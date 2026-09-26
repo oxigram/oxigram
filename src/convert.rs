@@ -580,6 +580,142 @@ pub fn edited_message_json(
     }))
 }
 
+/// The message echoed by a `messages.sendMessage` reply — the send-path
+/// mirror of `edited_message_json` and Pyrogram's return value for
+/// `send_message`.
+///
+/// The envelope (`updateNewMessage` / `updateNewChannelMessage`, and
+/// `updateNewScheduledMessage` for scheduled sends) carries the sent message
+/// together with its peers; when several messages are echoed, the one bound
+/// to our `random_id` (via `updateMessageId`) is picked. If Telegram does
+/// not echo the message (never observed), a message built from the call
+/// arguments keeps the return contract.
+pub fn sent_message_json(
+    updates: &tl::enums::Updates,
+    chat_id: i64,
+    text: &str,
+    reply_to_message_id: Option<i32>,
+    random_id: i64,
+) -> Value {
+    if let tl::enums::Updates::UpdateShortSentMessage(short) = updates {
+        return short_sent_message_json(short, text, reply_to_message_id);
+    }
+
+    let (list, users, chats): (
+        Option<&[tl::enums::Update]>,
+        &[tl::enums::User],
+        &[tl::enums::Chat],
+    ) = match updates {
+        tl::enums::Updates::Updates(u) => (Some(&u.updates), &u.users, &u.chats),
+        tl::enums::Updates::Combined(u) => (Some(&u.updates), &u.users, &u.chats),
+        _ => (None, &[], &[]),
+    };
+
+    // The new messages of this envelope; other updates riding along
+    // (`updateReadHistory`, …) are not candidates.
+    fn sent(update: &tl::enums::Update) -> Option<&tl::enums::Message> {
+        match update {
+            tl::enums::Update::NewMessage(u) => Some(&u.message),
+            tl::enums::Update::NewChannelMessage(u) => Some(&u.message),
+            tl::enums::Update::NewScheduledMessage(u) => Some(&u.message),
+            _ => None,
+        }
+    }
+
+    if let Some(list) = list {
+        let candidates: Vec<&tl::enums::Message> = list.iter().filter_map(sent).collect();
+        let message = match candidates.len() {
+            1 => candidates.first().copied(),
+            0 => None,
+            // Several messages echoed: bind ours through the `updateMessageId`
+            // the wire pairs with our `random_id`.
+            _ => list
+                .iter()
+                .find_map(|update| match update {
+                    tl::enums::Update::MessageId(u) if u.random_id == random_id => Some(u.id),
+                    _ => None,
+                })
+                .and_then(|id| candidates.iter().copied().find(|m| m.id() == id)),
+        };
+        if let Some(message) = message {
+            return raw_message_json(message, users, chats);
+        }
+    }
+
+    // Fallback (never observed): the id may at least be known from the
+    // `updateMessageId` pair; everything else comes from the call arguments.
+    let message_id = list
+        .and_then(|list| {
+            list.iter().find_map(|update| match update {
+                tl::enums::Update::MessageId(u) if u.random_id == random_id => Some(u.id),
+                _ => None,
+            })
+        })
+        .unwrap_or(0);
+
+    let text = (!text.is_empty()).then(|| text.to_string());
+    versioned(json!({
+        "id": message_id,
+        "text": text,
+        "caption": None::<String>,
+        "date": Value::Null,
+        "outgoing": true,
+        "service": false,
+        // Only the marked id is known; the chat kind is whatever the Python
+        // layer addressed (already resolved by the native side).
+        "chat": versioned(json!({
+            "id": chat_id,
+            "type": None::<String>,
+            "title": None::<String>,
+            "username": None::<String>,
+            "first_name": None::<String>,
+            "last_name": None::<String>,
+        })),
+        "from_user": Value::Null,
+        "sender_chat": Value::Null,
+        "reply_to_message_id": reply_to_message_id,
+        "media": false,
+    }))
+}
+
+/// The `updateShortSentMessage` echo of a private-chat send as schema
+/// `message`. The wire carries the id, date, media, entities and `out` flag
+/// of what was sent but no peer list and no `from_id` — the caller patches
+/// the chat in from its caches (grammers leaves the sender unset on its
+/// short-sent messages too).
+pub fn short_sent_message_json(
+    short: &tl::types::UpdateShortSentMessage,
+    text: &str,
+    reply_to_message_id: Option<i32>,
+) -> Value {
+    // Pyrogram contract: `text` for plain text, `caption` for media captions.
+    let media = short
+        .media
+        .as_ref()
+        .map(|media| !matches!(media, tl::enums::MessageMedia::Empty))
+        .unwrap_or(false);
+    let nonempty = |text: &str| (!text.is_empty()).then(|| text.to_string());
+    let (text, caption) = if media {
+        (None, nonempty(text))
+    } else {
+        (nonempty(text), None)
+    };
+
+    versioned(json!({
+        "id": short.id,
+        "text": text,
+        "caption": caption,
+        "date": short.date,
+        "outgoing": short.out,
+        "service": false,
+        "chat": Value::Null,
+        "from_user": Value::Null,
+        "sender_chat": Value::Null,
+        "reply_to_message_id": reply_to_message_id,
+        "media": media,
+    }))
+}
+
 /// A raw channel participant (supergroup/channel) as schema `chat_member`.
 pub fn channel_member_json(
     participant: &tl::enums::ChannelParticipant,
@@ -1068,5 +1204,185 @@ mod tests {
         assert_eq!(with_media.pointer("/text"), Some(&Value::Null));
         assert_eq!(with_media.pointer("/caption"), Some(&json!("a photo")));
         assert_eq!(with_media.pointer("/media"), Some(&json!(true)));
+    }
+
+    fn new_message_envelope(
+        messages: Vec<tl::enums::Message>,
+        users: Vec<tl::enums::User>,
+        chats: Vec<tl::enums::Chat>,
+        channel: bool,
+        random_ids: &[i64],
+    ) -> tl::enums::Updates {
+        let mut updates = Vec::new();
+        // `updateMessageId` binds the random ids to the message ids, in order.
+        for (random_id, message) in random_ids.iter().zip(messages.iter()) {
+            updates.push(tl::enums::Update::MessageId(tl::types::UpdateMessageId {
+                id: message.id(),
+                random_id: *random_id,
+            }));
+        }
+        for message in messages {
+            updates.push(if channel {
+                tl::enums::Update::NewChannelMessage(tl::types::UpdateNewChannelMessage {
+                    message,
+                    pts: 1,
+                    pts_count: 1,
+                })
+            } else {
+                tl::enums::Update::NewMessage(tl::types::UpdateNewMessage {
+                    message,
+                    pts: 1,
+                    pts_count: 1,
+                })
+            });
+        }
+        tl::enums::Updates::Updates(tl::types::Updates {
+            updates,
+            users,
+            chats,
+            date: 0,
+            seq: 0,
+        })
+    }
+
+    /// Group sends echo the full `Updates` with users/chats: the schema
+    /// message must come out with the chat typed from the envelope's chat
+    /// list and the sender as `from_user`, like the edit path.
+    #[test]
+    fn sent_message_json_extracts_the_sent_message() {
+        let message = tl_message(
+            5,
+            "hello",
+            tl::enums::Peer::Channel(tl::types::PeerChannel { channel_id: 7 }),
+            Some(tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 })),
+            true,
+        );
+        let value = sent_message_json(
+            &new_message_envelope(
+                vec![message],
+                vec![raw_user(None)],
+                vec![tl_channel(7, "Team", true)],
+                true,
+                &[77],
+            ),
+            -1000000000007,
+            "hello",
+            None,
+            77,
+        );
+        assert_eq!(value.pointer("/id"), Some(&json!(5)));
+        assert_eq!(value.pointer("/text"), Some(&json!("hello")));
+        assert_eq!(value.pointer("/outgoing"), Some(&json!(true)));
+        assert_eq!(value.pointer("/chat/id"), Some(&json!(-1000000000007i64)));
+        assert_eq!(value.pointer("/chat/type"), Some(&json!("supergroup")));
+        assert_eq!(value.pointer("/from_user/id"), Some(&json!(42)));
+    }
+
+    /// When several messages are echoed at once, the one bound to our
+    /// `random_id` through `updateMessageId` is the one returned.
+    #[test]
+    fn sent_message_json_binds_ours_by_random_id() {
+        let message = |id: i32, text: &str| {
+            tl_message(
+                id,
+                text,
+                tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 }),
+                None,
+                true,
+            )
+        };
+        let value = sent_message_json(
+            &new_message_envelope(
+                vec![message(3, "first"), message(9, "second")],
+                vec![raw_user(None)],
+                vec![],
+                false,
+                &[11, 22],
+            ),
+            42,
+            "second",
+            None,
+            22,
+        );
+        assert_eq!(value.pointer("/id"), Some(&json!(9)));
+        assert_eq!(value.pointer("/text"), Some(&json!("second")));
+    }
+
+    /// Private sends reply with `updateShortSentMessage`: the wire fields
+    /// (id, date, out, media) with the input's text and reply, and the chat
+    /// left for the caller to patch (the echo carries no peer list).
+    #[test]
+    fn short_sent_message_json_builds_the_wire_fields() {
+        let short = tl::types::UpdateShortSentMessage {
+            out: true,
+            id: 12,
+            pts: 1,
+            pts_count: 1,
+            date: 60,
+            media: None,
+            entities: None,
+            ttl_period: None,
+        };
+        let value = short_sent_message_json(&short, "hi", Some(3));
+        assert_eq!(value.pointer("/id"), Some(&json!(12)));
+        assert_eq!(value.pointer("/text"), Some(&json!("hi")));
+        assert_eq!(value.pointer("/date"), Some(&json!(60)));
+        assert_eq!(value.pointer("/outgoing"), Some(&json!(true)));
+        assert_eq!(value.pointer("/reply_to_message_id"), Some(&json!(3)));
+        assert_eq!(value.pointer("/media"), Some(&json!(false)));
+        assert_eq!(value.pointer("/chat"), Some(&Value::Null));
+
+        // media echo routes the text to `caption`, like every other media
+        // message.
+        let media = tl::types::UpdateShortSentMessage {
+            out: true,
+            id: 13,
+            pts: 1,
+            pts_count: 1,
+            date: 60,
+            media: Some(tl::enums::MessageMedia::Unsupported),
+            entities: None,
+            ttl_period: None,
+        };
+        let value = short_sent_message_json(&media, "a photo", None);
+        assert_eq!(value.pointer("/text"), Some(&Value::Null));
+        assert_eq!(value.pointer("/caption"), Some(&json!("a photo")));
+        assert_eq!(value.pointer("/media"), Some(&json!(true)));
+    }
+
+    /// `sent_message_json` also routes the short echo through the envelope
+    /// it arrives in.
+    #[test]
+    fn sent_message_json_routes_the_short_sent_echo() {
+        let value = sent_message_json(
+            &tl::enums::Updates::UpdateShortSentMessage(tl::types::UpdateShortSentMessage {
+                out: true,
+                id: 12,
+                pts: 1,
+                pts_count: 1,
+                date: 60,
+                media: None,
+                entities: None,
+                ttl_period: None,
+            }),
+            42,
+            "hi",
+            None,
+            7,
+        );
+        assert_eq!(value.pointer("/id"), Some(&json!(12)));
+        assert_eq!(value.pointer("/chat"), Some(&Value::Null));
+    }
+
+    /// A reply that does not echo the message (never observed) still keeps
+    /// the return contract with what the call itself knows.
+    #[test]
+    fn sent_message_json_falls_back_to_the_call_arguments() {
+        let value = sent_message_json(&tl::enums::Updates::TooLong, -100123, "v3", None, 7);
+        assert_eq!(value.pointer("/id"), Some(&json!(0)));
+        assert_eq!(value.pointer("/text"), Some(&json!("v3")));
+        assert_eq!(value.pointer("/outgoing"), Some(&json!(true)));
+        assert_eq!(value.pointer("/chat/id"), Some(&json!(-100123)));
+        assert_eq!(value.pointer("/chat/type"), Some(&Value::Null));
     }
 }

@@ -8,28 +8,31 @@
 //!   layer maps onto the Pyrogram error hierarchy (`oxigram/errors.py`).
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use grammers_client::client::{Client, UpdateStream, UpdatesConfiguration};
-use grammers_client::message::{Button, InputMessage, Message, ReplyMarkup};
+use grammers_client::message::{InputMessage, Message};
 use grammers_client::parsers::{parse_html_message, parse_markdown_message};
-use grammers_client::peer::Peer;
+use grammers_client::peer::{Peer, User};
 use grammers_client::sender::{SenderPool, SenderPoolFatHandle};
 use grammers_client::update::{Article, Update};
 use grammers_client::InvocationError;
 use grammers_session::storages::SqliteSession;
-use grammers_session::types::{PeerId, PeerKind, PeerRef};
+use grammers_session::types::{PeerId, PeerInfo, PeerKind, PeerRef};
 use grammers_session::updates::UpdatesLike;
+// `SqliteSession`'s trait methods (`peer`, `cache_peer`) — the same calls
+// grammers' high-level methods make against the session.
+use grammers_session::Session as _;
 use grammers_tl_types as tl;
 use pyo3::prelude::*;
 use serde_json::{json, Value};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::convert::{
-    channel_member_json, chat_json_stub, chat_member_json, edited_message_json, message_json,
-    peer_json, update_json, user_json, MEMBER_STATUS_ADMIN, MEMBER_STATUS_BANNED,
-    MEMBER_STATUS_CREATOR, MEMBER_STATUS_LEFT, MEMBER_STATUS_MEMBER,
+    channel_member_json, chat_json_stub, chat_member_json, edited_message_json, peer_json,
+    sent_message_json, update_json, user_json,
 };
 use crate::runtime::runtime;
 use crate::OxigramError;
@@ -101,52 +104,79 @@ fn rpc_payload_name(code: i32, name: &str, value: Option<Value>) -> Value {
     payload
 }
 
+/// Fetch the full peer a ref points at over the raw wire — the kind picks
+/// the request (`users.getUsers` / `messages.getChats` /
+/// `channels.getChannels`), and every peer the response carries is ingested
+/// on the way. `None` means the response did not include the peer.
+async fn resolve_peer_raw(
+    client: &Client,
+    session: &SqliteSession,
+    peers_full: &Mutex<HashMap<i64, Peer>>,
+    peer_ref: PeerRef,
+) -> Result<Option<Peer>, Value> {
+    let (users, chats) = match peer_ref.id.kind() {
+        PeerKind::User => (
+            client
+                .invoke(&tl::functions::users::GetUsers {
+                    id: vec![peer_ref.into()],
+                })
+                .await
+                .map_err(|e| invocation_payload(&e))?,
+            Vec::new(),
+        ),
+        PeerKind::Chat => (
+            Vec::new(),
+            match client
+                .invoke(&tl::functions::messages::GetChats {
+                    id: vec![peer_ref.into()],
+                })
+                .await
+                .map_err(|e| invocation_payload(&e))?
+            {
+                tl::enums::messages::Chats::Chats(chats) => chats.chats,
+                tl::enums::messages::Chats::Slice(slice) => slice.chats,
+            },
+        ),
+        PeerKind::Channel => (
+            Vec::new(),
+            match client
+                .invoke(&tl::functions::channels::GetChannels {
+                    id: vec![peer_ref.into()],
+                })
+                .await
+                .map_err(|e| invocation_payload(&e))?
+            {
+                tl::enums::messages::Chats::Chats(chats) => chats.chats,
+                tl::enums::messages::Chats::Slice(slice) => slice.chats,
+            },
+        ),
+    };
+
+    let peers = wire_peers(client, users, chats);
+    let found = peers.iter().find(|peer| peer.id() == peer_ref.id).cloned();
+    ingest_peers(session, peers_full, &peers).await;
+    Ok(found)
+}
+
 /// Resolve an unknown marked (Bot API) chat id into a full `Peer`.
-async fn resolve_peer_obj(client: &Client, chat_id: i64) -> Result<Peer, Value> {
+async fn resolve_peer_obj(
+    client: &Client,
+    session: &SqliteSession,
+    peers_full: &Mutex<HashMap<i64, Peer>>,
+    chat_id: i64,
+) -> Result<Peer, Value> {
     let peer_id = PeerId::from_bot_api_dialog_id(chat_id)
         .ok_or_else(|| err_payload("config", format!("invalid chat id: {chat_id}")))?;
 
-    // `resolve_peer` returns `Dropped` when the peer cannot be fetched (no
-    // access hash without having seen it first, deleted account, …) — which
-    // Telegram surfaces as a 400 PEER_ID_INVALID.
-    client
-        .resolve_peer(peer_id.to_ambient_ref())
-        .await
-        .map_err(|e| match e {
-            InvocationError::Dropped => peer_id_invalid(),
-            e => invocation_payload(&e),
-        })
+    // The response carrying no such peer (never seen, deleted account, …)
+    // — which Telegram surfaces as a 400 PEER_ID_INVALID.
+    resolve_peer_raw(client, session, peers_full, peer_id.to_ambient_ref())
+        .await?
+        .ok_or_else(peer_id_invalid)
 }
 
-/// Build a grammers `ReplyMarkup` (inline keyboard) from the JSON form the
-/// Python layer sends: rows of buttons with `text` + `callback_data` or `url`.
-fn reply_markup_from_json(markup: Option<&str>) -> Option<ReplyMarkup> {
-    let markup = markup?;
-    let value: Value = serde_json::from_str(markup).ok()?;
-    let rows = value.as_array()?;
-
-    let mut buttons: Vec<Vec<Button>> = Vec::with_capacity(rows.len());
-    for row in rows {
-        let row = row.as_array()?;
-        let mut row_buttons = Vec::with_capacity(row.len());
-        for button in row {
-            let text = button.get("text").and_then(Value::as_str)?;
-            let data = button.get("callback_data").and_then(Value::as_str);
-            let url = button.get("url").and_then(Value::as_str);
-            match (data, url) {
-                (Some(data), _) => row_buttons.push(Button::data(text, data.as_bytes().to_vec())),
-                (_, Some(url)) => row_buttons.push(Button::url(text, url)),
-                (None, None) => return None,
-            }
-        }
-        buttons.push(row_buttons);
-    }
-
-    Some(ReplyMarkup::from_buttons(&buttons))
-}
-
-/// Build the raw inline keyboard for direct `invoke` calls from the same JSON
-/// form `reply_markup_from_json` handles — the same wire format grammers'
+/// Build the raw inline keyboard for direct `invoke` calls from the JSON
+/// form the Python layer sends — the same wire format grammers'
 /// `Button`s produce (data buttons are `keyboardButtonCallback`, url buttons
 /// are `keyboardButtonUrl`).
 fn raw_reply_markup_from_json(markup: Option<&str>) -> Option<tl::enums::ReplyMarkup> {
@@ -188,6 +218,288 @@ fn raw_reply_markup_from_json(markup: Option<&str>) -> Option<tl::enums::ReplyMa
     ))
 }
 
+/// Generate a "random" id for a message send, the same way grammers does:
+/// a nanosecond timestamp seeds an atomic counter, which then increments.
+fn generate_random_id() -> i64 {
+    // This atomic isn't for anything critical, just to generate unique IDs
+    // without locks; Telegram only needs ids unique within this session.
+    static LAST_ID: AtomicI64 = AtomicI64::new(0);
+
+    while LAST_ID.load(Ordering::SeqCst) == 0 {
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system time is before epoch")
+            .as_nanos() as i64;
+
+        if LAST_ID
+            .compare_exchange(0, now, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            std::thread::yield_now();
+        }
+    }
+
+    LAST_ID.fetch_add(1, Ordering::SeqCst)
+}
+
+/// A plain reply (to a message id), the same shape grammers' `InputMessage`
+/// replies serialize to.
+fn input_reply_to(reply_to_msg_id: i32) -> tl::enums::InputReplyTo {
+    tl::enums::InputReplyTo::Message(tl::types::InputReplyToMessage {
+        reply_to_msg_id,
+        top_msg_id: None,
+        reply_to_peer_id: None,
+        quote_text: None,
+        quote_entities: None,
+        quote_offset: None,
+        monoforum_peer_id: None,
+        todo_item_id: None,
+        poll_option: None,
+    })
+}
+
+/// Fix up mention-name entities the same way grammers' high-level
+/// send/edit does (`parse_mention_entities`): the parsers can only emit a
+/// bare user id, but the wire wants the session's access hash bound to it.
+/// `None` means "no entities at all" — the wire's way of saying plain text.
+async fn resolve_mention_entities(
+    session: &SqliteSession,
+    entities: Vec<tl::enums::MessageEntity>,
+) -> Option<Vec<tl::enums::MessageEntity>> {
+    if entities.is_empty() {
+        return None;
+    }
+
+    if entities
+        .iter()
+        .any(|e| matches!(e, tl::enums::MessageEntity::MentionName(_)))
+    {
+        let mut entities = entities;
+        for entity in entities.iter_mut() {
+            if let tl::enums::MessageEntity::MentionName(mention) = entity {
+                *entity = tl::enums::MessageEntity::InputMessageEntityMentionName(
+                    tl::types::InputMessageEntityMentionName {
+                        offset: mention.offset,
+                        length: mention.length,
+                        user_id: tl::enums::InputUser::User(tl::types::InputUser {
+                            user_id: mention.user_id,
+                            access_hash: session
+                                .peer(PeerId::user_unchecked(mention.user_id))
+                                .await
+                                .ok()
+                                .flatten()
+                                .and_then(|peer| peer.auth())
+                                .unwrap_or_default()
+                                .hash(),
+                        }),
+                    },
+                );
+            }
+        }
+        return Some(entities);
+    }
+
+    Some(entities)
+}
+
+/// Wrap the peer lists a raw response carried into full `Peer` objects
+/// (metadata included), like grammers' `build_peer_map` does before handing
+/// them to its methods.
+fn wire_peers(
+    client: &Client,
+    users: Vec<tl::enums::User>,
+    chats: Vec<tl::enums::Chat>,
+) -> Vec<Peer> {
+    users
+        .into_iter()
+        .map(|user| Peer::User(User::from_raw(client, user)))
+        .chain(chats.into_iter().map(|chat| Peer::from_raw(client, chat)))
+        .collect()
+}
+
+/// Ingest response peers exactly like grammers' `build_peer_map` with
+/// `auto_cache_peers` on: every peer carrying an access hash is persisted
+/// into the session (so later sends — and sends after a restart — can
+/// resolve it), while the full object feeds the metadata cache and the
+/// marked-id ref map the send paths read.
+async fn ingest_peers(
+    session: &SqliteSession,
+    peers_full: &Mutex<HashMap<i64, Peer>>,
+    peers: &[Peer],
+) -> PeerRefs {
+    let mut refs: PeerRefs = Vec::with_capacity(peers.len());
+    for peer in peers {
+        // Same gate as `build_peer_map`: only peers carrying an access
+        // hash are worth a session write (basic groups never have one).
+        let info = PeerInfo::from(peer);
+        if info.auth().is_some() {
+            let _ = session.cache_peer(&info).await;
+        }
+        if let Ok(Some(peer_ref)) = peer.to_ref().await {
+            if let Some(id) = peer_ref.id.bot_api_dialog_id() {
+                cache_full_peer(peers_full, peer);
+                refs.push((id, peer_ref));
+            }
+        }
+    }
+    refs
+}
+
+/// The `updates`/`updatesCombined` peer lists of a raw `Updates` reply.
+fn updates_peer_lists(
+    updates: &tl::enums::Updates,
+) -> (Vec<tl::enums::User>, Vec<tl::enums::Chat>) {
+    match updates {
+        tl::enums::Updates::Updates(u) => (u.users.clone(), u.chats.clone()),
+        tl::enums::Updates::Combined(u) => (u.users.clone(), u.chats.clone()),
+        _ => (Vec::new(), Vec::new()),
+    }
+}
+
+/// Ingest every peer that rode along a raw `Updates` reply (send, edit,
+/// ban, promote, pin…) — the part of the response grammers' convenience
+/// builders drop on the floor.
+async fn ingest_updates(
+    client: &Client,
+    session: &SqliteSession,
+    peers_full: &Mutex<HashMap<i64, Peer>>,
+    updates: &tl::enums::Updates,
+) -> PeerRefs {
+    let (users, chats) = updates_peer_lists(updates);
+    let peers = wire_peers(client, users, chats);
+    ingest_peers(session, peers_full, &peers).await
+}
+
+/// Banned rights with everything allowed — the base grammers' builder starts
+/// from (taking a permission away means setting its flag to `true`).
+fn all_allowed_banned_rights() -> tl::types::ChatBannedRights {
+    tl::types::ChatBannedRights {
+        view_messages: false,
+        send_messages: false,
+        send_media: false,
+        send_stickers: false,
+        send_gifs: false,
+        send_games: false,
+        send_inline: false,
+        embed_links: false,
+        send_polls: false,
+        change_info: false,
+        invite_users: false,
+        pin_messages: false,
+        manage_topics: false,
+        send_photos: false,
+        send_videos: false,
+        send_roundvideos: false,
+        send_audios: false,
+        send_voices: false,
+        send_docs: false,
+        send_plain: false,
+        edit_rank: false,
+        send_reactions: false,
+        until_date: 0,
+    }
+}
+
+/// Apply banned rights over the raw wire — `channels.editBanned` for
+/// supergroups/channels, `messages.deleteChatUser` (a kick) for basic
+/// groups with a full ban, the same calls grammers' `set_banned_rights`
+/// builder makes — but with the `Updates` reply's peers ingested instead
+/// of dropped on the floor.
+async fn edit_banned_raw(
+    client: &Client,
+    session: &SqliteSession,
+    peers_full: &Mutex<HashMap<i64, Peer>>,
+    chat_ref: PeerRef,
+    user_ref: PeerRef,
+    rights: tl::types::ChatBannedRights,
+) -> Result<PeerRefs, Value> {
+    match chat_ref.id.kind() {
+        PeerKind::Channel => {
+            let updates = client
+                .invoke(&tl::functions::channels::EditBanned {
+                    channel: chat_ref.into(),
+                    participant: user_ref.into(),
+                    banned_rights: tl::enums::ChatBannedRights::Rights(rights),
+                })
+                .await
+                .map_err(|e| invocation_payload(&e))?;
+            Ok(ingest_updates(client, session, peers_full, &updates).await)
+        }
+        PeerKind::Chat => {
+            if rights.view_messages {
+                let updates = client
+                    .invoke(&tl::functions::messages::DeleteChatUser {
+                        chat_id: chat_ref.into(),
+                        user_id: user_ref.into(),
+                        revoke_history: false,
+                    })
+                    .await
+                    .map_err(|e| invocation_payload(&e))?;
+                Ok(ingest_updates(client, session, peers_full, &updates).await)
+            } else {
+                // Basic groups only support banning, exactly like grammers'
+                // builder reports.
+                Err(rpc_payload_name(400, "CHAT_INVALID", None))
+            }
+        }
+        PeerKind::User => Err(peer_id_invalid()),
+    }
+}
+
+/// Promote/demote over the raw wire — `channels.editAdmin` for
+/// supergroups/channels, `messages.editChatAdmin` for basic groups — with
+/// the `Updates` reply's peers ingested. `rank` is grammers' empty-badge
+/// default.
+async fn edit_admin_raw(
+    client: &Client,
+    session: &SqliteSession,
+    peers_full: &Mutex<HashMap<i64, Peer>>,
+    chat_ref: PeerRef,
+    user_ref: PeerRef,
+    rights: tl::types::ChatAdminRights,
+) -> Result<PeerRefs, Value> {
+    match chat_ref.id.kind() {
+        PeerKind::Channel => {
+            let updates = client
+                .invoke(&tl::functions::channels::EditAdmin {
+                    channel: chat_ref.into(),
+                    user_id: user_ref.into(),
+                    admin_rights: tl::enums::ChatAdminRights::Rights(rights),
+                    rank: Some(String::new()),
+                })
+                .await
+                .map_err(|e| invocation_payload(&e))?;
+            Ok(ingest_updates(client, session, peers_full, &updates).await)
+        }
+        PeerKind::Chat => {
+            // Same promotion test as grammers' builder: any right granted
+            // makes the member an admin.
+            let promote = rights.anonymous
+                || rights.change_info
+                || rights.post_messages
+                || rights.edit_messages
+                || rights.delete_messages
+                || rights.ban_users
+                || rights.invite_users
+                || rights.pin_messages
+                || rights.add_admins
+                || rights.manage_call;
+            let _ = client
+                .invoke(&tl::functions::messages::EditChatAdmin {
+                    chat_id: chat_ref.into(),
+                    user_id: user_ref.into(),
+                    is_admin: promote,
+                })
+                .await
+                .map_err(|e| invocation_payload(&e))?;
+            // `messages.editChatAdmin` returns a bare `Bool` — no peer lists
+            // ride along.
+            Ok(Vec::new())
+        }
+        PeerKind::User => Err(peer_id_invalid()),
+    }
+}
+
 /// Collect peer refs worth caching from a message (its chat and its sender).
 async fn collect_refs(message: &Message) -> PeerRefs {
     let mut refs: PeerRefs = Vec::new();
@@ -202,11 +514,6 @@ async fn collect_refs(message: &Message) -> PeerRefs {
         }
     }
     refs
-}
-
-/// Collect the ref of an arbitrary peer.
-async fn peer_ref_of(peer: &Peer) -> Option<PeerRef> {
-    peer.to_ref().await.ok().flatten()
 }
 
 /// Remember a full peer (names included) under its marked id: the
@@ -235,8 +542,17 @@ async fn peer_to_ref(peer: &Peer, chat_id: i64) -> Result<PeerRef, Value> {
 }
 
 /// Resolve a peer we have never seen from its marked (Bot API) id.
-async fn resolve_ref(client: &Client, chat_id: i64) -> Result<PeerRef, Value> {
-    peer_to_ref(&resolve_peer_obj(client, chat_id).await?, chat_id).await
+async fn resolve_ref(
+    client: &Client,
+    session: &SqliteSession,
+    peers_full: &Mutex<HashMap<i64, Peer>>,
+    chat_id: i64,
+) -> Result<PeerRef, Value> {
+    peer_to_ref(
+        &resolve_peer_obj(client, session, peers_full, chat_id).await?,
+        chat_id,
+    )
+    .await
 }
 
 // ---------------------------------------------------------------------------
@@ -246,6 +562,11 @@ async fn resolve_ref(client: &Client, chat_id: i64) -> Result<PeerRef, Value> {
 pub struct PyClient {
     api_hash: String,
     client: Client,
+    /// The sqlite session behind the pool — raw invocations need it to
+    /// persist peers the wire returns (`cache_peer`) and to resolve
+    /// mention-name entities, the two side-jobs grammers' high-level
+    /// methods used to do for us.
+    session: Arc<SqliteSession>,
     handle: SenderPoolFatHandle,
     /// marked chat id -> peer ref (access hash), filled from updates and sends.
     peers: Mutex<HashMap<i64, PeerRef>>,
@@ -299,7 +620,7 @@ impl PyClient {
             return Err(config_err("api_id must be a positive integer"));
         }
 
-        let (client, _session, handle, updates_rx) = runtime().block_on(async {
+        let (client, session, handle, updates_rx) = runtime().block_on(async {
             let session = match SqliteSession::open(&session_path).await {
                 Ok(session) => Arc::new(session),
                 Err(e) => {
@@ -325,6 +646,7 @@ impl PyClient {
         Ok(Self {
             api_hash,
             client,
+            session,
             handle,
             peers: Mutex::new(HashMap::new()),
             peers_full: Arc::new(Mutex::new(HashMap::new())),
@@ -336,6 +658,11 @@ impl PyClient {
     }
 
     /// True if the session's auth key has a signed-in account bound.
+    ///
+    /// Kept on grammers' method: it is a `updates.getState` probe whose
+    /// reply (`updates.State`) is *intentionally* discarded — the update
+    /// stream owns that state and seeds it from `bot_sign_in` — so there is
+    /// no wire data to keep here.
     fn is_authorized(&self, py: Python<'_>) -> PyResult<bool> {
         let client = self.client.clone();
         let result: Result<bool, Value> = py.detach(|| {
@@ -350,8 +677,15 @@ impl PyClient {
     }
 
     /// Sign in as a bot. Returns the bot user JSON, or None if already signed in.
+    ///
+    /// Kept on grammers' method: `auth.importBotAuthorization`'s lifecycle
+    /// side-work (DC migration on 303, caching the self user into the
+    /// session with `is_self`, seeding the update state) is the whole point
+    /// of `bot_sign_in` — the wire reply (`auth.Authorization`) carries
+    /// nothing beyond the user it already hands back.
     fn sign_in_bot(&self, py: Python<'_>, token: String) -> PyResult<Option<String>> {
         let client = self.client.clone();
+        let session = Arc::clone(&self.session);
         let api_hash = self.api_hash.clone();
         let peers_full = Arc::clone(&self.peers_full);
         let result: CoreResult<Option<(Value, PeerRefs)>> = py.detach(move || {
@@ -365,14 +699,8 @@ impl PyClient {
                         .bot_sign_in(&token, &api_hash)
                         .await
                         .map_err(|e| invocation_payload(&e))?;
-                    cache_full_peer(&peers_full, &Peer::User(user.clone()));
-
-                    let mut refs: PeerRefs = Vec::new();
-                    if let Some(peer_ref) = user.to_ref().await.ok().flatten() {
-                        if let Some(id) = peer_ref.id.bot_api_dialog_id() {
-                            refs.push((id, peer_ref));
-                        }
-                    }
+                    let refs =
+                        ingest_peers(&session, &peers_full, &[Peer::User(user.clone())]).await;
 
                     Ok(Some((user_json(&user), refs)))
                 } else {
@@ -391,6 +719,11 @@ impl PyClient {
     }
 
     /// Begin pumping updates. `catch_up` also processes updates received while offline.
+    ///
+    /// Kept on grammers' `UpdateStream`: it is the update machinery itself
+    /// (gap resolution, ordering, pts state) and it ingests every update's
+    /// peer lists into the session on the way — nothing it receives is
+    /// dropped before `next_update` sees it.
     fn start_updates(&self, py: Python<'_>, catch_up: bool) -> PyResult<()> {
         let client = self.client.clone();
         let updates_rx = self
@@ -473,21 +806,30 @@ impl PyClient {
     }
 
     /// User JSON for the logged-in account.
+    ///
+    /// Raw `users.getUsers` with `inputUserSelf` — the same request
+    /// grammers' `get_me` makes — with the full wire user kept.
     fn get_me(&self, py: Python<'_>) -> PyResult<String> {
         let client = self.client.clone();
+        let session = Arc::clone(&self.session);
         let peers_full = Arc::clone(&self.peers_full);
         let result: CoreResult<(Value, PeerRefs)> = py.detach(move || {
             runtime().block_on(async {
-                let user = client.get_me().await.map_err(|e| invocation_payload(&e))?;
+                let users = client
+                    .invoke(&tl::functions::users::GetUsers {
+                        id: vec![tl::enums::InputUser::UserSelf],
+                    })
+                    .await
+                    .map_err(|e| invocation_payload(&e))?;
+                let raw = users
+                    .into_iter()
+                    .next()
+                    .ok_or_else(|| err_payload("other", "users.getUsers returned no self user"))?;
+                let user = User::from_raw(&client, raw);
+
                 // The self peer makes sends to "me" (Saved Messages)
                 // self-contained too.
-                cache_full_peer(&peers_full, &Peer::User(user.clone()));
-                let mut refs: PeerRefs = Vec::new();
-                if let Some(peer_ref) = user.to_ref().await.ok().flatten() {
-                    if let Some(id) = peer_ref.id.bot_api_dialog_id() {
-                        refs.push((id, peer_ref));
-                    }
-                }
+                let refs = ingest_peers(&session, &peers_full, &[Peer::User(user.clone())]).await;
                 Ok((user_json(&user), refs))
             })
         });
@@ -499,6 +841,13 @@ impl PyClient {
 
     /// Send a text message; `parse_mode` is "markdown" | "html" | "none";
     /// `reply_markup_json` is the serialized inline keyboard, if any.
+    ///
+    /// Goes straight to the raw `messages.sendMessage` — same parsing as
+    /// before, plus the mention-entity fix-up grammers' high-level send
+    /// applies — so the whole reply envelope is kept: the peer lists are
+    /// ingested (session + metadata caches) and the message JSON is built
+    /// from what the wire echoed instead of grammers' reconstructed
+    /// `Message`.
     #[pyo3(signature = (chat_id, text, parse_mode = "markdown", reply_to_message_id = None, link_preview = true, reply_markup_json = None))]
     #[allow(clippy::too_many_arguments)]
     fn send_message(
@@ -512,8 +861,9 @@ impl PyClient {
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
         let client = self.client.clone();
+        let session = Arc::clone(&self.session);
         let cached = self.cached(chat_id);
-        let reply_markup = reply_markup_from_json(reply_markup_json.as_deref());
+        let reply_markup = raw_reply_markup_from_json(reply_markup_json.as_deref());
         let peers_full = Arc::clone(&self.peers_full);
 
         let result: CoreResult<(Value, PeerRefs)> = py.detach(move || {
@@ -522,61 +872,87 @@ impl PyClient {
                     Some(peer_ref) => peer_ref,
                     None => {
                         // Never-seen peer: resolving the full object once
-                        // yields the ref to send with *and* the chat metadata
-                        // the short-sent patch below may need — no second
+                        // yields the ref to send with *and* caches the chat
+                        // metadata the short-sent patch below may need (the
+                        // ingest inside the resolve did it) — no second
                         // fetch.
-                        let peer = resolve_peer_obj(&client, chat_id).await?;
-                        cache_full_peer(&peers_full, &peer);
+                        let peer =
+                            resolve_peer_obj(&client, &session, &peers_full, chat_id).await?;
                         peer_to_ref(&peer, chat_id).await?
                     }
                 };
 
-                let input = match parse_mode {
-                    "html" => InputMessage::new().html(text.as_str()),
-                    "none" => InputMessage::new().text(text.as_str()),
-                    _ => InputMessage::new().markdown(text.as_str()),
-                }
-                .reply_to(reply_to_message_id)
-                .link_preview(link_preview);
-
-                let input = match reply_markup {
-                    Some(markup) => input.reply_markup(markup),
-                    None => input,
+                // Same parsing `InputMessage::markdown`/`html` would apply;
+                // plain text needs no entities (grammers passes `None` too).
+                let (text, entities) = match parse_mode {
+                    "html" => parse_html_message(&text),
+                    "none" => (text, Vec::new()),
+                    _ => parse_markdown_message(&text),
                 };
+                let entities = resolve_mention_entities(&session, entities).await;
 
-                let message = client
-                    .send_message(peer_ref, input)
+                let random_id = generate_random_id();
+                let updates = client
+                    .invoke(&tl::functions::messages::SendMessage {
+                        no_webpage: !link_preview,
+                        silent: false,
+                        background: false,
+                        clear_draft: false,
+                        peer: peer_ref.into(),
+                        reply_to: reply_to_message_id.map(input_reply_to),
+                        message: text.clone(),
+                        random_id,
+                        reply_markup,
+                        entities,
+                        schedule_date: None,
+                        schedule_repeat_period: None,
+                        send_as: None,
+                        noforwards: false,
+                        update_stickersets_order: false,
+                        invert_media: false,
+                        quick_reply_shortcut: None,
+                        effect: None,
+                        allow_paid_floodskip: false,
+                        allow_paid_stars: None,
+                        suggested_post: None,
+                        rich_message: None,
+                    })
                     .await
                     .map_err(|e| invocation_payload(&e))?;
 
+                // Everything the reply carried: peers ingested, message
+                // built from the echo (short-sent private sends carry no
+                // peer list — the patch below fills the chat).
+                let refs = ingest_updates(&client, &session, &peers_full, &updates).await;
+                let mut message_value =
+                    sent_message_json(&updates, chat_id, &text, reply_to_message_id, random_id);
+
                 // Private-chat sends come back as `updateShortSentMessage`,
-                // which carries no peer list — grammers hands the message an
-                // empty peer map, so `chat` would be null. Bots edit and
-                // reply through the returned message's chat, so fill it from
-                // the full-peer cache (the user a private reply goes to has
+                // which carries no peer list. Bots edit and reply through
+                // the returned message's chat, so fill it from the
+                // full-peer cache (the user a private reply goes to has
                 // typically just been seen in the very update that triggered
                 // it; resolutions feed the cache too). Only a never-seen peer
                 // pays one resolve; group sends echo the full `Updates` with
                 // users/chats and are unaffected.
-                let mut message_value = message_json(&message);
                 if message_value["chat"].is_null() {
                     // Read and drop the lock before any await: the resolve
                     // below may take arbitrarily long.
                     let cached_full = peers_full.lock().unwrap().get(&chat_id).cloned();
                     let chat = match cached_full {
                         Some(peer) => peer_json(&peer),
-                        None => match resolve_peer_obj(&client, chat_id).await {
-                            Ok(peer) => {
-                                cache_full_peer(&peers_full, &peer);
-                                peer_json(&peer)
+                        None => {
+                            match resolve_peer_obj(&client, &session, &peers_full, chat_id).await {
+                                // The resolve's ingest already cached the full
+                                // peer; nothing more to keep.
+                                Ok(peer) => peer_json(&peer),
+                                Err(_) => chat_json_stub(chat_id, "private"),
                             }
-                            Err(_) => chat_json_stub(chat_id, "private"),
-                        },
+                        }
                     };
                     message_value["chat"] = chat;
                 }
 
-                let refs = collect_refs(&message).await;
                 Ok((message_value, refs))
             })
         });
@@ -606,14 +982,16 @@ impl PyClient {
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
         let client = self.client.clone();
+        let session = Arc::clone(&self.session);
+        let peers_full = Arc::clone(&self.peers_full);
         let cached = self.cached(chat_id);
         let reply_markup = raw_reply_markup_from_json(reply_markup_json.as_deref());
 
-        let result: CoreResult<Value> = py.detach(move || {
+        let result: CoreResult<(Value, PeerRefs)> = py.detach(move || {
             runtime().block_on(async move {
                 let peer_ref = match cached {
                     Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, chat_id).await?,
+                    None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
                 };
 
                 // Same parsing `InputMessage::markdown`/`html` would apply;
@@ -623,6 +1001,7 @@ impl PyClient {
                     "none" => (text, Vec::new()),
                     _ => parse_markdown_message(&text),
                 };
+                let entities = resolve_mention_entities(&session, entities).await;
 
                 let updates = client
                     .invoke(&tl::functions::messages::EditMessage {
@@ -633,7 +1012,7 @@ impl PyClient {
                         message: Some(text.clone()),
                         media: None,
                         reply_markup,
-                        entities: (!entities.is_empty()).then_some(entities),
+                        entities,
                         schedule_date: None,
                         schedule_repeat_period: None,
                         quick_reply_shortcut_id: None,
@@ -642,14 +1021,26 @@ impl PyClient {
                     .await
                     .map_err(|e| invocation_payload(&e))?;
 
-                Ok(edited_message_json(&updates, chat_id, message_id, &text))
+                // The reply's peer lists ride along with the edited message;
+                // ingest them so nothing the wire returned is lost.
+                let refs = ingest_updates(&client, &session, &peers_full, &updates).await;
+
+                Ok((
+                    edited_message_json(&updates, chat_id, message_id, &text),
+                    refs,
+                ))
             })
         });
 
-        result.map(|v| v.to_string()).map_err(to_py_err)
+        let (message, refs) = result.map_err(to_py_err)?;
+        self.cache_extend(refs);
+        Ok(message.to_string())
     }
 
     /// Delete messages; returns the number actually deleted.
+    ///
+    /// Raw `messages.deleteMessages` / `channels.deleteMessages` — the same
+    /// calls grammers makes, but without the convenience layer in between.
     #[pyo3(signature = (chat_id, message_ids))]
     fn delete_messages(
         &self,
@@ -658,19 +1049,39 @@ impl PyClient {
         message_ids: Vec<i32>,
     ) -> PyResult<usize> {
         let client = self.client.clone();
+        let session = Arc::clone(&self.session);
+        let peers_full = Arc::clone(&self.peers_full);
         let cached = self.cached(chat_id);
 
-        let result: Result<usize, Value> = py.detach(move || {
+        let result: CoreResult<usize> = py.detach(move || {
             runtime().block_on(async move {
                 let peer_ref = match cached {
                     Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, chat_id).await?,
+                    None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
                 };
 
-                client
-                    .delete_messages(peer_ref, &message_ids)
-                    .await
-                    .map_err(|e| invocation_payload(&e))
+                // The wire returns `affectedMessages` (a pts pair); the number
+                // of messages actually deleted is the pts_count, exactly what
+                // grammers reports back.
+                let affected = if peer_ref.id.kind() == PeerKind::Channel {
+                    client
+                        .invoke(&tl::functions::channels::DeleteMessages {
+                            channel: peer_ref.into(),
+                            id: message_ids.clone(),
+                        })
+                        .await
+                } else {
+                    client
+                        .invoke(&tl::functions::messages::DeleteMessages {
+                            revoke: true,
+                            id: message_ids.clone(),
+                        })
+                        .await
+                }
+                .map_err(|e| invocation_payload(&e))?;
+
+                let tl::enums::messages::AffectedMessages::Messages(affected) = affected;
+                Ok(affected.pts_count as usize)
             })
         });
 
@@ -680,6 +1091,7 @@ impl PyClient {
     /// Fetch one or more users by marked id; returns a JSON array of `user`.
     fn get_users(&self, py: Python<'_>, user_ids: Vec<i64>) -> PyResult<String> {
         let client = self.client.clone();
+        let session = Arc::clone(&self.session);
         let peers_full = Arc::clone(&self.peers_full);
         let cached: Vec<Option<PeerRef>> = user_ids.iter().map(|id| self.cached(*id)).collect();
 
@@ -687,14 +1099,15 @@ impl PyClient {
             runtime().block_on(async move {
                 let mut users = Vec::with_capacity(user_ids.len());
                 for (id, cached) in user_ids.iter().zip(cached) {
-                    let peer = match cached {
-                        Some(peer_ref) => client
-                            .resolve_peer(peer_ref)
-                            .await
-                            .map_err(|e| invocation_payload(&e))?,
-                        None => resolve_peer_obj(&client, *id).await?,
+                    let peer_ref = match cached {
+                        Some(peer_ref) => peer_ref,
+                        None => PeerId::from_bot_api_dialog_id(*id)
+                            .ok_or_else(|| err_payload("config", format!("invalid user id: {id}")))?
+                            .to_ambient_ref(),
                     };
-                    cache_full_peer(&peers_full, &peer);
+                    let peer = resolve_peer_raw(&client, &session, &peers_full, peer_ref)
+                        .await?
+                        .ok_or_else(peer_id_invalid)?;
                     users.push(match peer {
                         Peer::User(user) => user_json(&user),
                         _ => Value::Null,
@@ -818,9 +1231,17 @@ impl PyClient {
     }
 
     /// One chat member as `chat_member` JSON (status, user, privileges).
+    ///
+    /// Raw `channels.getParticipant` (supergroups/channels) /
+    /// `messages.getFullChat` (basic groups) — `getFullChat` is the same
+    /// request grammers' `get_permissions` makes for groups, but the
+    /// participants and the user objects the wire returns are kept instead
+    /// of being reduced to a permissions summary.
     #[pyo3(signature = (chat_id, user_id))]
     fn get_chat_member(&self, py: Python<'_>, chat_id: i64, user_id: i64) -> PyResult<String> {
         let client = self.client.clone();
+        let session = Arc::clone(&self.session);
+        let peers_full = Arc::clone(&self.peers_full);
         let chat_cached = self.cached(chat_id);
         let user_cached = self.cached(user_id);
 
@@ -828,11 +1249,11 @@ impl PyClient {
             runtime().block_on(async move {
                 let chat_ref = match chat_cached {
                     Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, chat_id).await?,
+                    None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
                 };
                 let user_ref = match user_cached {
                     Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, user_id).await?,
+                    None => resolve_ref(&client, &session, &peers_full, user_id).await?,
                 };
 
                 if chat_ref.id.kind() == PeerKind::Channel {
@@ -844,37 +1265,43 @@ impl PyClient {
                         .await
                         .map_err(|e| invocation_payload(&e))?;
                     let tl::enums::channels::ChannelParticipant::Participant(p) = res;
+                    let _ = ingest_peers(
+                        &session,
+                        &peers_full,
+                        &wire_peers(&client, p.users.clone(), p.chats),
+                    )
+                    .await;
                     Ok(channel_member_json(&p.participant, &p.users))
                 } else if chat_ref.id.kind() == PeerKind::Chat {
-                    let permissions = client
-                        .get_permissions(chat_ref, user_ref)
+                    let full = client
+                        .invoke(&tl::functions::messages::GetFullChat {
+                            chat_id: chat_ref.into(),
+                        })
                         .await
                         .map_err(|e| invocation_payload(&e))?;
-                    let status = if permissions.is_creator() {
-                        MEMBER_STATUS_CREATOR
-                    } else if permissions.is_admin() {
-                        MEMBER_STATUS_ADMIN
-                    } else if permissions.is_banned() {
-                        MEMBER_STATUS_BANNED
-                    } else if permissions.has_left() {
-                        MEMBER_STATUS_LEFT
-                    } else {
-                        MEMBER_STATUS_MEMBER
+                    let tl::enums::messages::ChatFull::Full(full) = full;
+                    let _ = ingest_peers(
+                        &session,
+                        &peers_full,
+                        &wire_peers(&client, full.users.clone(), full.chats),
+                    )
+                    .await;
+                    let tl::enums::ChatFull::Full(chat_full) = full.full_chat else {
+                        return Err(err_payload("other", "unexpected ChatFull response"));
                     };
-                    let user = match client
-                        .resolve_peer(user_ref)
-                        .await
-                        .map_err(|e| invocation_payload(&e))?
-                    {
-                        Peer::User(user) => user_json(&user),
-                        _ => Value::Null,
+                    let tl::enums::ChatParticipants::Participants(participants) =
+                        chat_full.participants
+                    else {
+                        // No participant list: only the self member can be
+                        // known, and this member is only it if it is us.
+                        return Err(rpc_payload_name(400, "USER_NOT_PARTICIPANT", None));
                     };
-                    Ok(json!({
-                        "status": status,
-                        "user": user,
-                        "privileges": Value::Null,
-                        "banned_rights": Value::Null,
-                    }))
+                    let participant = participants
+                        .participants
+                        .into_iter()
+                        .find(|p| p.user_id() == user_ref.id.bare_id().unwrap_or_default())
+                        .ok_or_else(|| rpc_payload_name(400, "USER_NOT_PARTICIPANT", None))?;
+                    Ok(chat_member_json(&participant, &full.users))
                 } else {
                     Err(peer_id_invalid())
                 }
@@ -885,18 +1312,79 @@ impl PyClient {
     }
 
     /// Number of members in a chat.
+    ///
+    /// Raw `channels.getParticipants` (the count comes with the response
+    /// regardless of the page size) / `messages.getFullChat` for basic
+    /// groups — the same figures grammers' `iter_participants().total()`
+    /// reports, fetched with a one-item page instead of two hundred.
     fn get_chat_members_count(&self, py: Python<'_>, chat_id: i64) -> PyResult<usize> {
         let client = self.client.clone();
+        let session = Arc::clone(&self.session);
+        let peers_full = Arc::clone(&self.peers_full);
         let cached = self.cached(chat_id);
 
         let result: Result<usize, Value> = py.detach(move || {
             runtime().block_on(async move {
                 let peer_ref = match cached {
                     Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, chat_id).await?,
+                    None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
                 };
-                let mut iter = client.iter_participants(peer_ref);
-                iter.total().await.map_err(|e| invocation_payload(&e))
+
+                match peer_ref.id.kind() {
+                    PeerKind::Channel => {
+                        let res = client
+                            .invoke(&tl::functions::channels::GetParticipants {
+                                channel: peer_ref.into(),
+                                filter:
+                                    tl::enums::ChannelParticipantsFilter::ChannelParticipantsRecent,
+                                offset: 0,
+                                limit: 1,
+                                hash: 0,
+                            })
+                            .await
+                            .map_err(|e| invocation_payload(&e))?;
+                        match res {
+                            tl::enums::channels::ChannelParticipants::Participants(p) => {
+                                let _ = ingest_peers(
+                                    &session,
+                                    &peers_full,
+                                    &wire_peers(&client, p.users, p.chats),
+                                )
+                                .await;
+                                Ok(p.count as usize)
+                            }
+                            tl::enums::channels::ChannelParticipants::NotModified => {
+                                Err(err_payload("other", "participants not modified"))
+                            }
+                        }
+                    }
+                    PeerKind::Chat => {
+                        let full = client
+                            .invoke(&tl::functions::messages::GetFullChat {
+                                chat_id: peer_ref.into(),
+                            })
+                            .await
+                            .map_err(|e| invocation_payload(&e))?;
+                        let tl::enums::messages::ChatFull::Full(full) = full;
+                        let _ = ingest_peers(
+                            &session,
+                            &peers_full,
+                            &wire_peers(&client, full.users, full.chats),
+                        )
+                        .await;
+                        let tl::enums::ChatFull::Full(chat_full) = full.full_chat else {
+                            return Err(err_payload("other", "unexpected ChatFull response"));
+                        };
+                        Ok(match chat_full.participants {
+                            tl::enums::ChatParticipants::Participants(p) => p.participants.len(),
+                            tl::enums::ChatParticipants::Forbidden(p) => {
+                                usize::from(p.self_participant.is_some())
+                            }
+                        })
+                    }
+                    // "user" has no members.
+                    PeerKind::User => Ok(0),
+                }
             })
         });
 
@@ -915,20 +1403,20 @@ impl PyClient {
         limit: i32,
     ) -> PyResult<String> {
         let client = self.client.clone();
+        let session = Arc::clone(&self.session);
+        let peers_full = Arc::clone(&self.peers_full);
         let cached = self.cached(chat_id);
 
-        let result: CoreResult<Value> = py.detach(move || {
+        let result: CoreResult<(Value, PeerRefs)> = py.detach(move || {
             runtime().block_on(async move {
                 let peer_ref = match cached {
                     Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, chat_id).await?,
+                    None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
                 };
 
                 if peer_ref.id.kind() != PeerKind::Channel {
                     // Basic groups have no server-side member filtering: report
                     // every participant and let the caller filter by status.
-                    // (No user objects are carried by this response; `user`
-                    // stays null unless the caller already knows the peer.)
                     let res = client
                         .invoke(&tl::functions::messages::GetFullChat {
                             chat_id: peer_ref.into(),
@@ -936,6 +1424,12 @@ impl PyClient {
                         .await
                         .map_err(|e| invocation_payload(&e))?;
                     let tl::enums::messages::ChatFull::Full(full) = res;
+                    let refs = ingest_peers(
+                        &session,
+                        &peers_full,
+                        &wire_peers(&client, full.users.clone(), full.chats),
+                    )
+                    .await;
                     let tl::enums::ChatFull::Full(chat_full) = full.full_chat else {
                         return Err(err_payload("other", "unexpected ChatFull response"));
                     };
@@ -944,12 +1438,14 @@ impl PyClient {
                     else {
                         return Err(err_payload("other", "unexpected participants response"));
                     };
+                    // The response does carry the users; members come out
+                    // with their `user` filled.
                     let members: Vec<Value> = participants
                         .participants
                         .iter()
-                        .map(|p| chat_member_json(p, &[]))
+                        .map(|p| chat_member_json(p, &full.users))
                         .collect();
-                    return Ok(json!({"total": members.len(), "members": members}));
+                    return Ok((json!({"total": members.len(), "members": members}), refs));
                 }
 
                 let filter = filter.unwrap_or_else(|| "recent".to_string());
@@ -977,27 +1473,39 @@ impl PyClient {
                     .await
                     .map_err(|e| invocation_payload(&e))?;
 
-                let (count, participants, users) = match res {
+                let (count, participants, users, chats) = match res {
                     tl::enums::channels::ChannelParticipants::Participants(p) => {
-                        (p.count, p.participants, p.users)
+                        (p.count, p.participants, p.users, p.chats)
                     }
                     tl::enums::channels::ChannelParticipants::NotModified => {
                         return Err(err_payload("other", "participants not modified"))
                     }
                 };
+                let refs = ingest_peers(
+                    &session,
+                    &peers_full,
+                    &wire_peers(&client, users.clone(), chats),
+                )
+                .await;
 
                 let members: Vec<Value> = participants
                     .iter()
                     .map(|p| channel_member_json(p, &users))
                     .collect();
-                Ok(json!({"total": count, "members": members}))
+                Ok((json!({"total": count, "members": members}), refs))
             })
         });
 
-        result.map_err(to_py_err).map(|v| v.to_string())
+        let (members, refs) = result.map_err(to_py_err)?;
+        self.cache_extend(refs);
+        Ok(members.to_string())
     }
 
     /// Ban (and kick) a member. `until_date` is a unix timestamp, if any.
+    ///
+    /// Raw `channels.editBanned` / `messages.deleteChatUser` via
+    /// `edit_banned_raw` — same wire calls as grammers' builder, with the
+    /// reply's peers kept.
     #[pyo3(signature = (chat_id, user_id, until_date = None))]
     fn ban_chat_member(
         &self,
@@ -1007,72 +1515,86 @@ impl PyClient {
         until_date: Option<i32>,
     ) -> PyResult<()> {
         let client = self.client.clone();
+        let session = Arc::clone(&self.session);
+        let peers_full = Arc::clone(&self.peers_full);
         let chat_cached = self.cached(chat_id);
         let user_cached = self.cached(user_id);
 
-        let result: Result<(), Value> = py.detach(move || {
+        let result: CoreResult<PeerRefs> = py.detach(move || {
             runtime().block_on(async move {
                 let chat_ref = match chat_cached {
                     Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, chat_id).await?,
+                    None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
                 };
                 let user_ref = match user_cached {
                     Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, user_id).await?,
+                    None => resolve_ref(&client, &session, &peers_full, user_id).await?,
                 };
 
-                let mut builder = client
-                    .set_banned_rights(chat_ref, user_ref)
-                    .view_messages(false)
-                    .send_messages(false)
-                    .send_media(false)
-                    .send_stickers(false)
-                    .send_gifs(false)
-                    .send_games(false)
-                    .send_inline(false)
-                    .embed_link_previews(false)
-                    .send_polls(false);
-                if let Some(until) = until_date {
-                    builder = builder.until(until);
-                }
-                builder.await.map_err(|e| invocation_payload(&e))
+                let mut rights = all_allowed_banned_rights();
+                rights.view_messages = true;
+                rights.send_messages = true;
+                rights.send_media = true;
+                rights.send_stickers = true;
+                rights.send_gifs = true;
+                rights.send_games = true;
+                rights.send_inline = true;
+                rights.embed_links = true;
+                rights.send_polls = true;
+                rights.until_date = until_date.unwrap_or(0);
+
+                edit_banned_raw(&client, &session, &peers_full, chat_ref, user_ref, rights).await
             })
         });
 
-        result.map_err(to_py_err)
+        self.cache_extend(result.map_err(to_py_err)?);
+        Ok(())
     }
 
     /// Unban a member (restore default permissions).
+    ///
+    /// The raw all-allowed `channels.editBanned` — "everything restored by
+    /// default == unban" — with the reply's peers kept.
     #[pyo3(signature = (chat_id, user_id))]
     fn unban_chat_member(&self, py: Python<'_>, chat_id: i64, user_id: i64) -> PyResult<()> {
         let client = self.client.clone();
+        let session = Arc::clone(&self.session);
+        let peers_full = Arc::clone(&self.peers_full);
         let chat_cached = self.cached(chat_id);
         let user_cached = self.cached(user_id);
 
-        let result: Result<(), Value> = py.detach(move || {
+        let result: CoreResult<PeerRefs> = py.detach(move || {
             runtime().block_on(async move {
                 let chat_ref = match chat_cached {
                     Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, chat_id).await?,
+                    None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
                 };
                 let user_ref = match user_cached {
                     Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, user_id).await?,
+                    None => resolve_ref(&client, &session, &peers_full, user_id).await?,
                 };
 
-                // All rights restored by default == unban.
-                client
-                    .set_banned_rights(chat_ref, user_ref)
-                    .await
-                    .map_err(|e| invocation_payload(&e))
+                edit_banned_raw(
+                    &client,
+                    &session,
+                    &peers_full,
+                    chat_ref,
+                    user_ref,
+                    all_allowed_banned_rights(),
+                )
+                .await
             })
         });
 
-        result.map_err(to_py_err)
+        self.cache_extend(result.map_err(to_py_err)?);
+        Ok(())
     }
 
     /// Restrict a member. `permissions_json` is a pyrogram `ChatPermissions`
     /// object (true == allowed).
+    ///
+    /// Raw `channels.editBanned` via `edit_banned_raw` — the flags grammers'
+    /// builder sets, inverted the same way ("not allowed" == banned flag on).
     #[pyo3(signature = (chat_id, user_id, permissions_json, until_date = None))]
     fn restrict_chat_member(
         &self,
@@ -1083,65 +1605,70 @@ impl PyClient {
         until_date: Option<i32>,
     ) -> PyResult<()> {
         let client = self.client.clone();
+        let session = Arc::clone(&self.session);
+        let peers_full = Arc::clone(&self.peers_full);
         let chat_cached = self.cached(chat_id);
         let user_cached = self.cached(user_id);
 
-        let result: Result<(), Value> = py.detach(move || {
+        let result: CoreResult<PeerRefs> = py.detach(move || {
             runtime().block_on(async move {
                 let chat_ref = match chat_cached {
                     Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, chat_id).await?,
+                    None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
                 };
                 let user_ref = match user_cached {
                     Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, user_id).await?,
+                    None => resolve_ref(&client, &session, &peers_full, user_id).await?,
                 };
 
                 let perms: Value = serde_json::from_str(&permissions_json)
                     .map_err(|e| err_payload("config", format!("invalid chat permissions: {e}")))?;
                 let allowed = |key: &str| perms.get(key).and_then(Value::as_bool).unwrap_or(false);
 
-                let mut builder = client.set_banned_rights(chat_ref, user_ref);
+                let mut rights = all_allowed_banned_rights();
                 if !allowed("can_send_messages") {
-                    builder = builder.send_messages(false);
+                    rights.send_messages = true;
                 }
                 if !allowed("can_send_media_messages") {
-                    builder = builder.send_media(false);
+                    rights.send_media = true;
                 }
                 if !allowed("can_send_other_messages") {
-                    builder = builder
-                        .send_stickers(false)
-                        .send_gifs(false)
-                        .send_games(false)
-                        .send_inline(false);
+                    rights.send_stickers = true;
+                    rights.send_gifs = true;
+                    rights.send_games = true;
+                    rights.send_inline = true;
                 }
                 if !allowed("can_send_polls") {
-                    builder = builder.send_polls(false);
+                    rights.send_polls = true;
                 }
                 if !allowed("can_add_web_page_previews") {
-                    builder = builder.embed_link_previews(false);
+                    rights.embed_links = true;
                 }
                 if !allowed("can_change_info") {
-                    builder = builder.change_info(false);
+                    rights.change_info = true;
                 }
                 if !allowed("can_invite_users") {
-                    builder = builder.invite_users(false);
+                    rights.invite_users = true;
                 }
                 if !allowed("can_pin_messages") {
-                    builder = builder.pin_messages(false);
+                    rights.pin_messages = true;
                 }
-                if let Some(until) = until_date {
-                    builder = builder.until(until);
-                }
-                builder.await.map_err(|e| invocation_payload(&e))
+                rights.until_date = until_date.unwrap_or(0);
+
+                edit_banned_raw(&client, &session, &peers_full, chat_ref, user_ref, rights).await
             })
         });
 
-        result.map_err(to_py_err)
+        self.cache_extend(result.map_err(to_py_err)?);
+        Ok(())
     }
 
     /// Promote or demote a member. `privileges_json` is a pyrogram
     /// `ChatPrivileges` object (all false == demote).
+    ///
+    /// Raw `channels.editAdmin` / `messages.editChatAdmin` via
+    /// `edit_admin_raw` — same wire calls as grammers' builder, with the
+    /// reply's peers kept.
     #[pyo3(signature = (chat_id, user_id, privileges_json))]
     fn promote_chat_member(
         &self,
@@ -1151,18 +1678,20 @@ impl PyClient {
         privileges_json: String,
     ) -> PyResult<()> {
         let client = self.client.clone();
+        let session = Arc::clone(&self.session);
+        let peers_full = Arc::clone(&self.peers_full);
         let chat_cached = self.cached(chat_id);
         let user_cached = self.cached(user_id);
 
-        let result: Result<(), Value> = py.detach(move || {
+        let result: CoreResult<PeerRefs> = py.detach(move || {
             runtime().block_on(async move {
                 let chat_ref = match chat_cached {
                     Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, chat_id).await?,
+                    None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
                 };
                 let user_ref = match user_cached {
                     Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, user_id).await?,
+                    None => resolve_ref(&client, &session, &peers_full, user_id).await?,
                 };
 
                 let privileges: Value = serde_json::from_str(&privileges_json)
@@ -1174,24 +1703,32 @@ impl PyClient {
                         .unwrap_or(false)
                 };
 
-                client
-                    .set_admin_rights(chat_ref, user_ref)
-                    .change_info(enabled("can_change_info"))
-                    .post_messages(enabled("can_post_messages"))
-                    .edit_messages(enabled("can_edit_messages"))
-                    .delete_messages(enabled("can_delete_messages"))
-                    .ban_users(enabled("can_restrict_members"))
-                    .invite_users(enabled("can_invite_users"))
-                    .pin_messages(enabled("can_pin_messages"))
-                    .add_admins(enabled("can_promote_members"))
-                    .manage_call(enabled("can_manage_video_chats"))
-                    .anonymous(enabled("is_anonymous"))
-                    .await
-                    .map_err(|e| invocation_payload(&e))
+                let rights = tl::types::ChatAdminRights {
+                    change_info: enabled("can_change_info"),
+                    post_messages: enabled("can_post_messages"),
+                    edit_messages: enabled("can_edit_messages"),
+                    delete_messages: enabled("can_delete_messages"),
+                    ban_users: enabled("can_restrict_members"),
+                    invite_users: enabled("can_invite_users"),
+                    pin_messages: enabled("can_pin_messages"),
+                    add_admins: enabled("can_promote_members"),
+                    anonymous: enabled("is_anonymous"),
+                    manage_call: enabled("can_manage_video_chats"),
+                    other: false,
+                    manage_topics: false,
+                    post_stories: false,
+                    edit_stories: false,
+                    delete_stories: false,
+                    manage_direct_messages: false,
+                    manage_ranks: false,
+                };
+
+                edit_admin_raw(&client, &session, &peers_full, chat_ref, user_ref, rights).await
             })
         });
 
-        result.map_err(to_py_err)
+        self.cache_extend(result.map_err(to_py_err)?);
+        Ok(())
     }
 
     /// Pin a message in a chat.
@@ -1205,18 +1742,20 @@ impl PyClient {
         silent: bool,
     ) -> PyResult<()> {
         let client = self.client.clone();
+        let session = Arc::clone(&self.session);
+        let peers_full = Arc::clone(&self.peers_full);
         let cached = self.cached(chat_id);
 
-        let result: Result<(), Value> = py.detach(move || {
+        let result: CoreResult<PeerRefs> = py.detach(move || {
             runtime().block_on(async move {
                 let peer_ref = match cached {
                     Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, chat_id).await?,
+                    None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
                 };
                 // Pins are visible to everyone by default; `both_sides` only
                 // matters for channel comments and has no TL counterpart here.
                 let _ = both_sides;
-                client
+                let updates = client
                     .invoke(&tl::functions::messages::UpdatePinnedMessage {
                         silent,
                         peer: peer_ref.into(),
@@ -1225,27 +1764,30 @@ impl PyClient {
                         pm_oneside: false,
                     })
                     .await
-                    .map(|_| ())
-                    .map_err(|e| invocation_payload(&e))
+                    .map_err(|e| invocation_payload(&e))?;
+                Ok(ingest_updates(&client, &session, &peers_full, &updates).await)
             })
         });
 
-        result.map_err(to_py_err)
+        self.cache_extend(result.map_err(to_py_err)?);
+        Ok(())
     }
 
     /// Unpin one message.
     #[pyo3(signature = (chat_id, message_id))]
     fn unpin_chat_message(&self, py: Python<'_>, chat_id: i64, message_id: i32) -> PyResult<()> {
         let client = self.client.clone();
+        let session = Arc::clone(&self.session);
+        let peers_full = Arc::clone(&self.peers_full);
         let cached = self.cached(chat_id);
 
-        let result: Result<(), Value> = py.detach(move || {
+        let result: CoreResult<PeerRefs> = py.detach(move || {
             runtime().block_on(async move {
                 let peer_ref = match cached {
                     Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, chat_id).await?,
+                    None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
                 };
-                client
+                let updates = client
                     .invoke(&tl::functions::messages::UpdatePinnedMessage {
                         silent: false,
                         peer: peer_ref.into(),
@@ -1254,25 +1796,30 @@ impl PyClient {
                         pm_oneside: false,
                     })
                     .await
-                    .map(|_| ())
-                    .map_err(|e| invocation_payload(&e))
+                    .map_err(|e| invocation_payload(&e))?;
+                Ok(ingest_updates(&client, &session, &peers_full, &updates).await)
             })
         });
 
-        result.map_err(to_py_err)
+        self.cache_extend(result.map_err(to_py_err)?);
+        Ok(())
     }
 
     /// Unpin every message in a chat.
     fn unpin_all_chat_messages(&self, py: Python<'_>, chat_id: i64) -> PyResult<()> {
         let client = self.client.clone();
+        let session = Arc::clone(&self.session);
+        let peers_full = Arc::clone(&self.peers_full);
         let cached = self.cached(chat_id);
 
-        let result: Result<(), Value> = py.detach(move || {
+        let result: CoreResult<()> = py.detach(move || {
             runtime().block_on(async move {
                 let peer_ref = match cached {
                     Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, chat_id).await?,
+                    None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
                 };
+                // `messages.unpinAllMessages` returns a bare `Bool` — no
+                // peer lists ride along.
                 client
                     .invoke(&tl::functions::messages::UnpinAllMessages {
                         peer: peer_ref.into(),
@@ -1289,26 +1836,40 @@ impl PyClient {
     }
 
     /// Resolve a @username (without the @) into a chat JSON, caching its ref.
+    ///
+    /// Raw `contacts.resolveUsername`: the `resolvedPeer` carries the peer
+    /// *and* its users/chats lists — all of them are ingested, like
+    /// grammers' method does, but with the wire response in hand.
     fn resolve_username(&self, py: Python<'_>, username: String) -> PyResult<Option<String>> {
         let client = self.client.clone();
+        let session = Arc::clone(&self.session);
         let peers_full = Arc::clone(&self.peers_full);
 
         let result: CoreResult<Option<(Value, PeerRefs)>> = py.detach(move || {
             runtime().block_on(async move {
-                match client.resolve_username(&username).await {
-                    Ok(Some(peer)) => {
-                        cache_full_peer(&peers_full, &peer);
-                        let mut refs: PeerRefs = Vec::new();
-                        if let Some(peer_ref) = peer_ref_of(&peer).await {
-                            if let Some(id) = peer_ref.id.bot_api_dialog_id() {
-                                refs.push((id, peer_ref));
-                            }
-                        }
-                        Ok(Some((peer_json(&peer), refs)))
-                    }
-                    Ok(None) => Ok(None),
-                    Err(e) => Err(invocation_payload(&e)),
-                }
+                let res = match client
+                    .invoke(&tl::functions::contacts::ResolveUsername {
+                        username: username.clone(),
+                        referer: None,
+                    })
+                    .await
+                {
+                    Ok(res) => res,
+                    // grammers maps this to "no such username".
+                    Err(e) if e.is("USERNAME_NOT_OCCUPIED") => return Ok(None),
+                    Err(e) => return Err(invocation_payload(&e)),
+                };
+                let tl::enums::contacts::ResolvedPeer::Peer(res) = res;
+
+                let peers = wire_peers(&client, res.users, res.chats);
+                let refs = ingest_peers(&session, &peers_full, &peers).await;
+                let peer_id = PeerId::from(res.peer);
+                let peer = peers
+                    .iter()
+                    .find(|peer| peer.id() == peer_id)
+                    .cloned()
+                    .ok_or_else(|| err_payload("other", "resolved peer missing from response"))?;
+                Ok(Some((peer_json(&peer), refs)))
             })
         });
 

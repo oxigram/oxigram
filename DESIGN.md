@@ -227,6 +227,27 @@ shared golden corpus `tests/parse_command.jsonl`),
 Rust-side exceptions: `RPCError` (with `code`, `name`, `value`) and `OxigramError`
 for bridge/config faults.
 
+**Raw-wire policy.** Every client method talks to Telegram through raw
+`tl::functions` invokes instead of grammers' high-level convenience methods
+(only `bot_sign_in`/`is_authorized`/the `UpdateStream` stay — they do session
+lifecycle work whose replies carry nothing schema-visible). Two reasons:
+
+- grammers' convenience layer summarizes replies (e.g. `set_banned_rights`
+  `.map(drop)`s the `Updates` echo, `send_message` reduces the envelope to a
+  `Message`), so raw responses that carried peer lists and extra fields were
+  lost before the converter ever saw them;
+- keeping the raw envelope means nothing the wire returns is dropped: the
+  peer lists riding along every reply are ingested (persisted to the session
+  like grammers' `build_peer_map`, plus the metadata/ref caches), and the
+  message JSON is built straight from the echo (`sent_message_json` /
+  `edited_message_json`), including the private-send `updateShortSentMessage`
+  path.
+
+The side-jobs the high-level methods used to perform are replicated
+explicitly: `cache_peer` persistence, mention-name entity resolution
+(`tg://user?id=` links need the session's access hash), `random_id` generation,
+and peer resolution (`users.getUsers`/`messages.getChats`/`channels.getChannels`).
+
 ## 3. Identity: chat IDs and peer resolution
 
 Pyrogram code uses **marked ("Bot API") IDs**: users positive (`123`), basic groups negated
