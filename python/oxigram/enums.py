@@ -59,6 +59,55 @@ class ChatMembersFilter(AutoName):
     ADMINISTRATORS = "administrators"
 
 
+class MessageMediaType(AutoName):
+    """Message media type enumeration used in ``Message``."""
+
+    AUDIO = auto()
+    "Audio media"
+
+    DOCUMENT = auto()
+    "Document media"
+
+    PHOTO = auto()
+    "Photo media"
+
+    STICKER = auto()
+    "Sticker media"
+
+    VIDEO = auto()
+    "Video media"
+
+    ANIMATION = auto()
+    "Animation media"
+
+    VOICE = auto()
+    "Voice media"
+
+    VIDEO_NOTE = auto()
+    "Video note media"
+
+    CONTACT = auto()
+    "Contact media"
+
+    LOCATION = auto()
+    "Location media"
+
+    VENUE = auto()
+    "Venue media"
+
+    POLL = auto()
+    "Poll media"
+
+    WEB_PAGE = auto()
+    "Web page media"
+
+    DICE = auto()
+    "Dice media"
+
+    GAME = auto()
+    "Game media"
+
+
 class MessageEntityType(AutoName):
     """Kinds of `message entity <https://core.telegram.org/bots/api#messageentity>`_."""
 
@@ -86,5 +135,6 @@ __all__ = [
     "ChatMembersFilter",
     "ChatType",
     "MessageEntityType",
+    "MessageMediaType",
     "ParseMode",
 ]

@@ -3,6 +3,7 @@
 mod client;
 mod command;
 mod convert;
+mod file_id;
 mod migration;
 mod runtime;
 

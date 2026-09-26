@@ -4,7 +4,7 @@
 > exposed to Python through PyO3. The Python surface stays Pyrogram-shaped; the network layer
 > underneath becomes a compiled native module.
 
-**Status:** design + proof of concept (bot login, message updates, filters/handlers, send/reply/edit/delete).
+**Status:** design + proof of concept (bot login, message updates, filters/handlers, send/reply/edit/delete, photo send/reply).
 **Target stack (pinned at PoC time):** grammers-client 0.10.0 · pyo3 0.29 · tokio 1 · maturin · Python 3.9+
 
 ---
@@ -170,10 +170,17 @@ The native layer stamps every envelope with `"v": 1` so wheel/core can evolve in
 {"v":1,"id":-1001234567890,"type":"supergroup","title":"My Group",
  "username":"mygroup","first_name":null,"last_name":null}
 
+// photo  (the first media tier; the file ids are packed in the Bot API /
+//         TDLib wire format by the core — see src/file_id.rs)
+{"v":1,"file_id":"AgACAgIAA…","file_unique_id":"AgAD…","width":1280,"height":720,
+ "file_size":8400,"date":1690000000,"ttl_seconds":null,"has_stickers":false,
+ "thumbs":[{"v":1,"file_id":"AgACAgIAA…","file_unique_id":"AgAD…",
+            "width":320,"height":180,"file_size":1200}]}
+
 // message
 {"v":1,"id":42,"text":"hi","caption":null,"date":1690000000,"outgoing":false,
  "service":false,"chat":{…},"from_user":{…},"sender_chat":null,
- "reply_to_message_id":null,"media":false}
+ "reply_to_message_id":null,"media":false,"photo":null}
 
 // update envelope  (type: new_message|edited_message|raw)
 {"v":1,"type":"new_message","message":{…}}
@@ -192,11 +199,22 @@ Field mapping (grammers 0.10 → schema → Pyrogram type):
 | `Message::sender()` (User) | `from_user` | `Message.from_user` |
 | `Message::sender()` (Channel) | `sender_chat` | `Message.sender_chat` |
 | `Message::reply_to_message_id()` | `reply_to_message_id` | `Message.reply_to_message_id` |
-| `Message::media()` Some | `media` | `Message.media` (bool stub until media tiers) |
+| `Message::media()` Some | `media` (bool stub; `"photo"` for the photo tier) | `Message.media` |
+| `Message::photo()` Some | `photo` (+ `media:"photo"`) | `Message.photo` / `MessageMediaType.PHOTO` |
 | `Peer::id().bot_api_dialog_id()` | chat/user `id` | marked IDs (see §3) |
 | `Peer::name()`/`title()`/`username()` | chat fields | `Chat.title` / `.username` / `.first_name` |
 | `User::is_bot()`/`first_name()`/… | user fields | `User.is_bot` / `.first_name` / … |
 | `User::photo()` (avatar) | user `dc_id` (the photo's datacenter; `null` without photo) | `User.dc_id` |
+
+The `photo` object mirrors Pyrogram's `Photo._parse`: the largest size's
+dimensions (`PhotoSizeProgressive` counts at its biggest part), its packed
+`file_id` (the photo-size source rides inside it, so thumbnails get their
+own), and one `Thumbnail` per plain size below the largest. The packing is
+the TDLib/Bot API format — binary record, zero-RLE, URL-safe base64,
+`[30, 4]` version trailer — reimplemented in `src/file_id.rs` and pinned by
+golden vectors; decoding it back yields the `(id, access hash, file
+reference)` a `send_photo(file_id=…)` needs, so re-sending is stateless
+exactly like Pyrogram's `get_input_media_from_file_id`.
 
 Only `NewMessage` and `MessageEdited` are normalized into friendly envelopes. Everything else
 from grammers' `Update` enum arrives as `{"type":"raw"}` and is passed to `RawUpdateHandler`
@@ -215,6 +233,7 @@ All methods are **blocking**, GIL-released, and safe to call from any thread.
 | `next_update()` | → update JSON or `None` | `None` = stopped; cancellable by `stop()` |
 | `get_me()` | → user JSON | cached after sign-in |
 | `send_message(chat_id, text, parse_mode, reply_to_id, link_preview)` | → message JSON | parse_mode: `"markdown"\|"html"\|"none"` |
+| `send_photo(chat_id, photo, file_name, caption, parse_mode, has_spoiler, ttl_seconds, disable_notification, reply_to_id, reply_markup_json)` | → message JSON | `photo` is a local path, bytes, an HTTP(S) URL or a photo `file_id` (Pyrogram's four kinds, in its resolution order); raw `messages.sendMedia` |
 | `edit_message_text(chat_id, message_id, text, parse_mode, link_preview)` | → message JSON | raw `messages.editMessage`; the reply's `updateEditMessage` carries the edited message |
 | `delete_messages(chat_id, message_ids)` | → `int` | count deleted |
 | `resolve_username(username)` | → chat JSON or `None` | caches PeerRef |
@@ -229,8 +248,10 @@ for bridge/config faults.
 
 **Raw-wire policy.** Every client method talks to Telegram through raw
 `tl::functions` invokes instead of grammers' high-level convenience methods
-(only `bot_sign_in`/`is_authorized`/the `UpdateStream` stay — they do session
-lifecycle work whose replies carry nothing schema-visible). Two reasons:
+(only `bot_sign_in`/`is_authorized`/the `UpdateStream`/`upload_stream` stay —
+they do session lifecycle or pure transport work whose replies carry nothing
+schema-visible; `upload_stream` is the multipart machinery — chunking, md5,
+parallel big-file parts — and its replies are bare bools). Two reasons:
 
 - grammers' convenience layer summarizes replies (e.g. `set_banned_rights`
   `.map(drop)`s the `Updates` echo, `send_message` reduces the envelope to a
@@ -317,18 +338,23 @@ These are the behaviors bot code can *observe*; each is implemented to match Pyr
 - `filters.private` ≡ chat type ∈ {PRIVATE, BOT}; `filters.group` ≡ {GROUP, SUPERGROUP};
   `filters.channel` ≡ {CHANNEL}; `text`, `caption`, `reply`, `forwarded`, `service`, `media`,
   `me`, `bot`, `incoming`, `outgoing`, `mentioned`, `via_bot` follow Pyrogram truthiness rules.
+- `filters.photo` matches the photo media tier (`Message.photo`); the other media-kind
+  filters (`video`, `audio`, …) stay truthiness stubs until their tiers land.
 - `filters.create(func)` for custom filters.
-- PoC omits the media-specific filters (`photo`, `video`, …) until media tiers land; they exist
-  as attribute stubs raising a clear `NotImplementedError` instead of silently `ImportError`ing.
 
 ### 4.3 `Message` bound methods
 
 - `reply_text(text, quote=None, …)` with Pyrogram's default: **quote=False in private chats,
   True otherwise**; `reply` is an alias of `reply_text` (verified against 2.0.106 — it has no
   separate `respond`/`answer`).
+- `reply_photo(photo, quote=None, caption="", …)` — same quote defaulting, `photo` accepts
+  the same four input kinds as `Client.send_photo`.
 - `edit_text(text, ...)` (alias `edit`), `delete(revoke=True)`.
 - `Message.text` is `None` for service and empty messages; media captions go to `.caption`
   (grammers reports caption via `text()`; the converter re-routes when `media()` is set).
+- `Message.media` is `MessageMediaType.PHOTO` for photos (Pyrogram's enum) and `True` for
+  other media kinds; `Message.photo` is the `Photo` with Bot API-compatible
+  `file_id`/`file_unique_id` (§2.2).
 
 ### 4.4 Client lifecycle
 
@@ -370,6 +396,8 @@ src/
   convert.rs   pure fns: grammers types → serde_json::Value (unit-testable)
   command.rs   pure fns: Pyrogram command parsing (unit-testable; golden
                corpus shared with the pytest suite)
+  file_id.rs   pure fns: the Bot API / TDLib file_id wire format (pack/
+               unpack photos; golden-vector-pinned, unit-testable)
   migration.rs Pyrogram → oxigram session writing via the Session trait
 
 target layout (M2+):
@@ -415,8 +443,10 @@ python/oxigram/
   dispatcher.py   Dispatcher + worker tasks (pyrogram semantics, §4.1)
   filters.py      Filter algebra + built-ins (§4.2)
   handlers/       Handler, MessageHandler, EditedMessageHandler, RawUpdateHandler
-  types/          Message (bound methods), User, Chat — constructed from schema dicts
-  enums.py        ParseMode, ChatType (pyrogram values via AutoName-style str enum)
+  types/          Message (bound methods), User, Chat, Photo, Thumbnail —
+                  constructed from schema dicts
+  enums.py        ParseMode, ChatType, MessageMediaType, … (pyrogram values
+                  via AutoName-style str enum)
   errors.py       RPCError family
 python/pyrogram/  the drop-in shim (re-exports oxigram symbols under pyrogram paths)
 ```
@@ -466,7 +496,12 @@ the tests pass is what users see.
 - **M1 — PoC (this repo)**: bot login, new/edited message updates, dispatcher+filters+handlers,
   send/reply/edit/delete/get_me/resolve, `pyrogram` shim, live-verified examples, tests.
 - **M2 — daily-driver bots**: media send/receive + streaming upload/download (the
-  big remaining item), parse-mode conformance (Pyrogram markdown/html dialect ported
+  big remaining item; ~~photos~~ ✅ *the first media tier is delivered: `send_photo`
+  in all four Pyrogram input kinds (path/bytes/URL/file_id), `Message.reply_photo`,
+  the `Photo`/`Thumbnail` types with Bot API-compatible `file_id`s packed by the
+  native core (`src/file_id.rs`), `MessageMediaType`, `filters.photo`, and photo
+  messages through every message path — updates, send echoes, private short-sent
+  echoes*), parse-mode conformance (Pyrogram markdown/html dialect ported
   into the Python layer so output is byte-identical), more filters.
   ~~callback queries, inline mode, full error-class table, plugin system~~ ✅ *delivered:
   callback queries (+`answer_callback_query`), inline queries (+`answer_inline_query`
@@ -506,7 +541,7 @@ oxigram/
 ├── Cargo.toml           oxigram-core (cdylib → _oxigram)
 ├── pyproject.toml       maturin config, python-source="python"
 ├── src/                 Rust core (lib.rs, runtime.rs, client.rs, convert.rs,
-│                        command.rs, migration.rs)
+│                        command.rs, file_id.rs, migration.rs)
 ├── python/oxigram/      pure-Python compat layer (+ bridge)
 ├── python/pyrogram/     drop-in shim package
 ├── examples/

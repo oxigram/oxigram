@@ -34,6 +34,7 @@ use crate::convert::{
     channel_member_json, chat_json_stub, chat_member_json, edited_message_json, peer_json,
     sent_message_json, update_json, user_json,
 };
+use crate::file_id::unpack_photo_file_id;
 use crate::runtime::runtime;
 use crate::OxigramError;
 
@@ -256,6 +257,83 @@ fn input_reply_to(reply_to_msg_id: i32) -> tl::enums::InputReplyTo {
         todo_item_id: None,
         poll_option: None,
     })
+}
+
+/// The parsing `InputMessage::markdown`/`html` would apply; plain text needs
+/// no entities (grammers passes `None` too).
+fn parse_text(parse_mode: &str, text: &str) -> (String, Vec<tl::enums::MessageEntity>) {
+    match parse_mode {
+        "html" => parse_html_message(text),
+        "none" => (text.to_string(), Vec::new()),
+        _ => parse_markdown_message(text),
+    }
+}
+
+/// Private-chat sends — text and media alike — reply with
+/// `updateShortSentMessage`, which carries no peer list. Bots edit and reply
+/// through the returned message's chat, so fill it from the full-peer cache
+/// (the user a private reply goes to has typically just been seen in the very
+/// update that triggered it; resolutions feed the cache too). Only a
+/// never-seen peer pays one resolve; group sends echo the full `Updates`
+/// with users/chats and are unaffected.
+async fn patch_short_sent_chat(
+    client: &Client,
+    session: &SqliteSession,
+    peers_full: &Mutex<HashMap<i64, Peer>>,
+    chat_id: i64,
+    message_value: &mut Value,
+) {
+    if !message_value["chat"].is_null() {
+        return;
+    }
+    // Read and drop the lock before any await: the resolve below may take
+    // arbitrarily long.
+    let cached_full = peers_full.lock().unwrap().get(&chat_id).cloned();
+    let chat = match cached_full {
+        Some(peer) => peer_json(&peer),
+        None => match resolve_peer_obj(client, session, peers_full, chat_id).await {
+            // The resolve's ingest already cached the full peer; nothing
+            // more to keep.
+            Ok(peer) => peer_json(&peer),
+            Err(_) => chat_json_stub(chat_id, "private"),
+        },
+    };
+    message_value["chat"] = chat;
+}
+
+/// The `inputMediaUploadedPhoto` for a to-be-uploaded photo — grammers'
+/// `upload_stream` does the multipart mechanics (chunking, md5, parallel
+/// parts for big files), and its `bool` replies carry nothing schema-visible.
+/// RPC faults surface wrapped in `io::Error`s; the original error keeps its
+/// classification when it survives inside.
+async fn uploaded_photo(
+    client: &Client,
+    data: Vec<u8>,
+    name: String,
+    spoiler: bool,
+    ttl_seconds: Option<i32>,
+) -> Result<tl::enums::InputMedia, Value> {
+    let size = data.len();
+    let mut stream = data.as_slice();
+    let uploaded = client
+        .upload_stream(&mut stream, size, name)
+        .await
+        .map_err(|e| {
+            e.get_ref()
+                .and_then(|inner| inner.downcast_ref::<InvocationError>())
+                .map(invocation_payload)
+                .unwrap_or_else(|| err_payload("io", e.to_string()))
+        })?;
+    Ok(tl::enums::InputMedia::UploadedPhoto(
+        tl::types::InputMediaUploadedPhoto {
+            spoiler,
+            live_photo: false,
+            file: uploaded.raw,
+            stickers: None,
+            ttl_seconds,
+            video: None,
+        },
+    ))
 }
 
 /// Fix up mention-name entities the same way grammers' high-level
@@ -884,11 +962,7 @@ impl PyClient {
 
                 // Same parsing `InputMessage::markdown`/`html` would apply;
                 // plain text needs no entities (grammers passes `None` too).
-                let (text, entities) = match parse_mode {
-                    "html" => parse_html_message(&text),
-                    "none" => (text, Vec::new()),
-                    _ => parse_markdown_message(&text),
-                };
+                let (text, entities) = parse_text(parse_mode, &text);
                 let entities = resolve_mention_entities(&session, entities).await;
 
                 let random_id = generate_random_id();
@@ -924,34 +998,202 @@ impl PyClient {
                 // built from the echo (short-sent private sends carry no
                 // peer list — the patch below fills the chat).
                 let refs = ingest_updates(&client, &session, &peers_full, &updates).await;
-                let mut message_value =
-                    sent_message_json(&updates, chat_id, &text, reply_to_message_id, random_id);
+                let mut message_value = sent_message_json(
+                    &updates,
+                    chat_id,
+                    &text,
+                    reply_to_message_id,
+                    random_id,
+                    false,
+                );
 
                 // Private-chat sends come back as `updateShortSentMessage`,
-                // which carries no peer list. Bots edit and reply through
-                // the returned message's chat, so fill it from the
-                // full-peer cache (the user a private reply goes to has
-                // typically just been seen in the very update that triggered
-                // it; resolutions feed the cache too). Only a never-seen peer
-                // pays one resolve; group sends echo the full `Updates` with
-                // users/chats and are unaffected.
-                if message_value["chat"].is_null() {
-                    // Read and drop the lock before any await: the resolve
-                    // below may take arbitrarily long.
-                    let cached_full = peers_full.lock().unwrap().get(&chat_id).cloned();
-                    let chat = match cached_full {
-                        Some(peer) => peer_json(&peer),
-                        None => {
-                            match resolve_peer_obj(&client, &session, &peers_full, chat_id).await {
-                                // The resolve's ingest already cached the full
-                                // peer; nothing more to keep.
-                                Ok(peer) => peer_json(&peer),
-                                Err(_) => chat_json_stub(chat_id, "private"),
-                            }
-                        }
-                    };
-                    message_value["chat"] = chat;
-                }
+                // which carries no peer list — fill the chat from the
+                // full-peer caches.
+                patch_short_sent_chat(&client, &session, &peers_full, chat_id, &mut message_value)
+                    .await;
+
+                Ok((message_value, refs))
+            })
+        });
+
+        let (message, refs) = result.map_err(to_py_err)?;
+        self.cache_extend(refs);
+        Ok(message.to_string())
+    }
+
+    /// Send a photo; `photo` is one of Pyrogram's four input kinds — a
+    /// local file path, raw bytes (uploaded under `file_name`), an HTTP(S)
+    /// URL (fetched by Telegram), or an existing photo `file_id` — resolved
+    /// in exactly Pyrogram's order (existing file, then URL, then file_id).
+    /// Returns the sent message JSON (schema `message`), photo media included.
+    ///
+    /// Same raw-wire policy as `send_message`: only the upload mechanics go
+    /// through grammers' `upload_stream` (chunking, md5, parallel big-file
+    /// parts — its replies are bare bools, nothing schema-visible is
+    /// dropped); the send itself is a raw `messages.sendMedia`, so the
+    /// reply envelope's peer lists are ingested and the message JSON is
+    /// built from what the wire echoed.
+    #[pyo3(signature = (chat_id, photo, file_name = None, caption = "", parse_mode = "markdown", has_spoiler = false, ttl_seconds = None, disable_notification = false, reply_to_message_id = None, reply_markup_json = None))]
+    #[allow(clippy::too_many_arguments)]
+    fn send_photo(
+        &self,
+        py: Python<'_>,
+        chat_id: i64,
+        photo: &Bound<'_, PyAny>,
+        file_name: Option<String>,
+        caption: &str,
+        parse_mode: &str,
+        has_spoiler: bool,
+        ttl_seconds: Option<i32>,
+        disable_notification: bool,
+        reply_to_message_id: Option<i32>,
+        reply_markup_json: Option<String>,
+    ) -> PyResult<String> {
+        let caption = caption.to_string();
+        // Pyrogram's photo resolution, in its order: a path that exists on
+        // disk is uploaded (read inside the detach below), an HTTP(S) URL is
+        // fetched by Telegram, and any other string is a file_id; bytes are
+        // uploaded as-is.
+        enum PhotoInput {
+            File(String),
+            Url(String),
+            FileId(String),
+            Bytes(Vec<u8>),
+        }
+
+        let input = if let Ok(text) = photo.extract::<String>() {
+            if std::path::Path::new(&text).is_file() {
+                PhotoInput::File(text)
+            } else if text.starts_with("http://") || text.starts_with("https://") {
+                PhotoInput::Url(text)
+            } else {
+                PhotoInput::FileId(text)
+            }
+        } else if let Ok(data) = photo.extract::<Vec<u8>>() {
+            PhotoInput::Bytes(data)
+        } else {
+            return Err(config_err(
+                "photo must be a local path, raw bytes, an HTTP(S) URL or a photo file_id",
+            ));
+        };
+
+        let client = self.client.clone();
+        let session = Arc::clone(&self.session);
+        let cached = self.cached(chat_id);
+        let reply_markup = raw_reply_markup_from_json(reply_markup_json.as_deref());
+        let peers_full = Arc::clone(&self.peers_full);
+
+        let result: CoreResult<(Value, PeerRefs)> = py.detach(move || {
+            runtime().block_on(async move {
+                let peer_ref = match cached {
+                    Some(peer_ref) => peer_ref,
+                    None => {
+                        // Never-seen peer: resolving the full object once
+                        // yields the ref to send with *and* caches the chat
+                        // metadata the short-sent patch below may need (the
+                        // ingest inside the resolve did it) — no second
+                        // fetch.
+                        let peer =
+                            resolve_peer_obj(&client, &session, &peers_full, chat_id).await?;
+                        peer_to_ref(&peer, chat_id).await?
+                    }
+                };
+
+                let media = match input {
+                    PhotoInput::File(path) => {
+                        let path = std::path::PathBuf::from(path);
+                        let data = std::fs::read(&path).map_err(|e| {
+                            err_payload(
+                                "io",
+                                format!("failed to read photo {}: {e}", path.display()),
+                            )
+                        })?;
+                        // Pyrogram uploads under the local file's name —
+                        // Telegram checks the extension to accept it as a photo.
+                        let name = path
+                            .file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_else(|| "photo.jpg".to_string());
+                        uploaded_photo(&client, data, name, has_spoiler, ttl_seconds).await?
+                    }
+                    PhotoInput::Bytes(data) => {
+                        let name = file_name.unwrap_or_else(|| "photo.jpg".to_string());
+                        uploaded_photo(&client, data, name, has_spoiler, ttl_seconds).await?
+                    }
+                    // Telegram fetches the image itself; the echo carries the
+                    // photo it produced.
+                    PhotoInput::Url(url) => {
+                        tl::enums::InputMedia::PhotoExternal(tl::types::InputMediaPhotoExternal {
+                            spoiler: has_spoiler,
+                            url,
+                            ttl_seconds,
+                        })
+                    }
+                    // The stateless re-send: the packed file_id carries the
+                    // photo's identity (id, access hash, reference).
+                    PhotoInput::FileId(file_id) => {
+                        let (id, access_hash, file_reference) = unpack_photo_file_id(&file_id)?;
+                        tl::enums::InputMedia::Photo(tl::types::InputMediaPhoto {
+                            spoiler: has_spoiler,
+                            live_photo: false,
+                            id: tl::enums::InputPhoto::Photo(tl::types::InputPhoto {
+                                id,
+                                access_hash,
+                                file_reference,
+                            }),
+                            ttl_seconds,
+                            video: None,
+                        })
+                    }
+                };
+
+                // Same caption parsing as `send_message` runs on its text.
+                let (caption, entities) = parse_text(parse_mode, &caption);
+                let entities = resolve_mention_entities(&session, entities).await;
+
+                let random_id = generate_random_id();
+                let updates = client
+                    .invoke(&tl::functions::messages::SendMedia {
+                        silent: disable_notification,
+                        background: false,
+                        clear_draft: false,
+                        noforwards: false,
+                        update_stickersets_order: false,
+                        invert_media: false,
+                        allow_paid_floodskip: false,
+                        peer: peer_ref.into(),
+                        reply_to: reply_to_message_id.map(input_reply_to),
+                        media,
+                        message: caption.clone(),
+                        random_id,
+                        reply_markup,
+                        entities,
+                        schedule_date: None,
+                        schedule_repeat_period: None,
+                        send_as: None,
+                        quick_reply_shortcut: None,
+                        effect: None,
+                        allow_paid_stars: None,
+                        suggested_post: None,
+                    })
+                    .await
+                    .map_err(|e| invocation_payload(&e))?;
+
+                // Everything the reply carried: peers ingested, message
+                // built from the echo (short-sent private sends carry no
+                // peer list — the patch fills the chat).
+                let refs = ingest_updates(&client, &session, &peers_full, &updates).await;
+                let mut message_value = sent_message_json(
+                    &updates,
+                    chat_id,
+                    &caption,
+                    reply_to_message_id,
+                    random_id,
+                    true,
+                );
+                patch_short_sent_chat(&client, &session, &peers_full, chat_id, &mut message_value)
+                    .await;
 
                 Ok((message_value, refs))
             })
@@ -996,11 +1238,7 @@ impl PyClient {
 
                 // Same parsing `InputMessage::markdown`/`html` would apply;
                 // plain text needs no entities (grammers passes `None` too).
-                let (text, entities) = match parse_mode {
-                    "html" => parse_html_message(&text),
-                    "none" => (text, Vec::new()),
-                    _ => parse_markdown_message(&text),
-                };
+                let (text, entities) = parse_text(parse_mode, &text);
                 let entities = resolve_mention_entities(&session, entities).await;
 
                 let updates = client

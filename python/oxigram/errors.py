@@ -342,4 +342,9 @@ def from_native(payload: str) -> BaseException:
     if kind in ("dropped", "io", "transport"):
         return ConnectionError(message)
 
+    # Pyrogram raises ValueError for file ids that are not photos (and for
+    # anything that does not decode at all) — keep the contract.
+    if kind == "invalid_file_id":
+        return ValueError(message)
+
     return OxigramError(message)

@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+import contextlib
 import json
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from ..enums import ChatType
+from ..enums import ChatType, MessageMediaType
 from ..errors import ContinuePropagation, StopPropagation
 from .chat import Chat
+from .photo import Photo
 from .update import Update
 from .user import User
 
@@ -47,6 +49,7 @@ class Message(Update):
         self.reply_to_message_id: int | None = None
         self.reply_to_message: Message | None = None
         self.media: Any | None = None
+        self.photo: Photo | None = None
         self.reply_markup: Any | None = None
         self.entities: Any | None = None
         self.caption_entities: Any | None = None
@@ -96,7 +99,16 @@ class Message(Update):
         self.from_user = User._from_dict(data.get("from_user"))
         self.sender_chat = Chat._from_dict(data.get("sender_chat"))
         self.reply_to_message_id = data.get("reply_to_message_id")
-        self.media = data.get("media") or None
+        # The media tier: `media` is a `MessageMediaType` for the kinds the
+        # core parses (Pyrogram's enum values) and `True` for other media,
+        # exactly Pyrogram's unknown-media flag.
+        media = data.get("media") or None
+        if isinstance(media, str):
+            # an unknown kind stays the raw schema string
+            with contextlib.suppress(ValueError):
+                media = MessageMediaType(media)
+        self.media = media
+        self.photo = Photo._from_dict(data.get("photo"))
         # Same routing rule as the Rust converter: a media message's raw text
         # is its caption (defense in depth for hand-built dicts).
         if self.media and self.text and self.caption is None:
@@ -173,6 +185,44 @@ class Message(Update):
 
     reply = reply_text
 
+    async def reply_photo(
+        self,
+        photo: str | bytes,
+        quote: bool | None = None,
+        caption: str = "",
+        parse_mode: Any | None = None,
+        caption_entities: Any | None = None,
+        has_spoiler: bool | None = None,
+        ttl_seconds: int | None = None,
+        disable_notification: bool | None = None,
+        reply_to_message_id: int | None = None,
+        reply_markup: Any | None = None,
+    ) -> Message:
+        """Send a photo in this message's chat.
+
+        Like Pyrogram: ``quote`` defaults to False in private chats and True
+        everywhere else; ``photo`` accepts the same inputs as
+        :meth:`Client.send_photo`.
+        """
+        if quote is None:
+            quote = self.chat is not None and self.chat.type != ChatType.PRIVATE
+
+        if reply_to_message_id is None and quote:
+            reply_to_message_id = self.id
+
+        return await self.client.send_photo(
+            chat_id=self._bound_chat_id(),
+            photo=photo,
+            caption=caption,
+            parse_mode=parse_mode,
+            caption_entities=caption_entities,
+            has_spoiler=has_spoiler,
+            ttl_seconds=ttl_seconds,
+            disable_notification=disable_notification,
+            reply_to_message_id=reply_to_message_id,
+            reply_markup=reply_markup,
+        )
+
     async def edit_text(
         self,
         text: str,
@@ -229,6 +279,10 @@ class Message(Update):
         }
         if self.sender_chat is not None:
             out["sender_chat"] = _obj_json(self.sender_chat)
+        if self.media is not None:
+            out["media"] = self.media
+        if self.photo is not None:
+            out["photo"] = _obj_json(self.photo)
         if self.entities is not None:
             out["entities"] = self.entities
         if self.reply_markup is not None:

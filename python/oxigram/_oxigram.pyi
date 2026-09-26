@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from typing import Final, final
+from typing import Any, Final, final
 CORE_VERSION: Final[str]
 
 LAYER: Final[int]
@@ -38,10 +38,17 @@ class PyClient:
     def ban_chat_member(self, /, chat_id: int, user_id: int, until_date: int |None = None) -> None:
         """
         Ban (and kick) a member. `until_date` is a unix timestamp, if any.
+        
+        Raw `channels.editBanned` / `messages.deleteChatUser` via
+        `edit_banned_raw` — same wire calls as grammers' builder, with the
+        reply's peers kept.
         """
     def delete_messages(self, /, chat_id: int, message_ids: Sequence[int]) -> int:
         """
         Delete messages; returns the number actually deleted.
+        
+        Raw `messages.deleteMessages` / `channels.deleteMessages` — the same
+        calls grammers makes, but without the convenience layer in between.
         """
     def edit_message_text(self, /, chat_id: int, message_id: int, text: str, parse_mode: str = "markdown", link_preview: bool = True, reply_markup_json: str |None = None) -> str:
         """
@@ -56,6 +63,12 @@ class PyClient:
     def get_chat_member(self, /, chat_id: int, user_id: int) -> str:
         """
         One chat member as `chat_member` JSON (status, user, privileges).
+        
+        Raw `channels.getParticipant` (supergroups/channels) /
+        `messages.getFullChat` (basic groups) — `getFullChat` is the same
+        request grammers' `get_permissions` makes for groups, but the
+        participants and the user objects the wire returns are kept instead
+        of being reduced to a permissions summary.
         """
     def get_chat_members(self, /, chat_id: int, filter: str |None = None, offset: int = 0, limit: int = 200) -> str:
         """
@@ -65,10 +78,18 @@ class PyClient:
     def get_chat_members_count(self, /, chat_id: int) -> int:
         """
         Number of members in a chat.
+        
+        Raw `channels.getParticipants` (the count comes with the response
+        regardless of the page size) / `messages.getFullChat` for basic
+        groups — the same figures grammers' `iter_participants().total()`
+        reports, fetched with a one-item page instead of two hundred.
         """
     def get_me(self, /) -> str:
         """
         User JSON for the logged-in account.
+        
+        Raw `users.getUsers` with `inputUserSelf` — the same request
+        grammers' `get_me` makes — with the full wire user kept.
         """
     def get_users(self, /, user_ids: Sequence[int]) -> str:
         """
@@ -77,6 +98,11 @@ class PyClient:
     def is_authorized(self, /) -> bool:
         """
         True if the session's auth key has a signed-in account bound.
+        
+        Kept on grammers' method: it is a `updates.getState` probe whose
+        reply (`updates.State`) is *intentionally* discarded — the update
+        stream owns that state and seeds it from `bot_sign_in` — so there is
+        no wire data to keep here.
         """
     def next_update(self, /) -> str |None:
         """
@@ -91,28 +117,72 @@ class PyClient:
         """
         Promote or demote a member. `privileges_json` is a pyrogram
         `ChatPrivileges` object (all false == demote).
+        
+        Raw `channels.editAdmin` / `messages.editChatAdmin` via
+        `edit_admin_raw` — same wire calls as grammers' builder, with the
+        reply's peers kept.
         """
     def resolve_username(self, /, username: str) -> str |None:
         """
         Resolve a @username (without the @) into a chat JSON, caching its ref.
+        
+        Raw `contacts.resolveUsername`: the `resolvedPeer` carries the peer
+        *and* its users/chats lists — all of them are ingested, like
+        grammers' method does, but with the wire response in hand.
         """
     def restrict_chat_member(self, /, chat_id: int, user_id: int, permissions_json: str, until_date: int |None = None) -> None:
         """
         Restrict a member. `permissions_json` is a pyrogram `ChatPermissions`
         object (true == allowed).
+        
+        Raw `channels.editBanned` via `edit_banned_raw` — the flags grammers'
+        builder sets, inverted the same way ("not allowed" == banned flag on).
         """
     def send_message(self, /, chat_id: int, text: str, parse_mode: str = "markdown", reply_to_message_id: int |None = None, link_preview: bool = True, reply_markup_json: str |None = None) -> str:
         """
         Send a text message; `parse_mode` is "markdown" | "html" | "none";
         `reply_markup_json` is the serialized inline keyboard, if any.
+        
+        Goes straight to the raw `messages.sendMessage` — same parsing as
+        before, plus the mention-entity fix-up grammers' high-level send
+        applies — so the whole reply envelope is kept: the peer lists are
+        ingested (session + metadata caches) and the message JSON is built
+        from what the wire echoed instead of grammers' reconstructed
+        `Message`.
+        """
+    def send_photo(self, /, chat_id: int, photo: Any, file_name: str |None = None, caption: str = "", parse_mode: str = "markdown", has_spoiler: bool = False, ttl_seconds: int |None = None, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+        """
+        Send a photo; `photo` is one of Pyrogram's four input kinds — a
+        local file path, raw bytes (uploaded under `file_name`), an HTTP(S)
+        URL (fetched by Telegram), or an existing photo `file_id` — resolved
+        in exactly Pyrogram's order (existing file, then URL, then file_id).
+        Returns the sent message JSON (schema `message`), photo media included.
+        
+        Same raw-wire policy as `send_message`: only the upload mechanics go
+        through grammers' `upload_stream` (chunking, md5, parallel big-file
+        parts — its replies are bare bools, nothing schema-visible is
+        dropped); the send itself is a raw `messages.sendMedia`, so the
+        reply envelope's peer lists are ingested and the message JSON is
+        built from what the wire echoed.
         """
     def sign_in_bot(self, /, token: str) -> str |None:
         """
         Sign in as a bot. Returns the bot user JSON, or None if already signed in.
+        
+        Kept on grammers' method: `auth.importBotAuthorization`'s lifecycle
+        side-work (DC migration on 303, caching the self user into the
+        session with `is_self`, seeding the update state) is the whole point
+        of `bot_sign_in` — the wire reply (`auth.Authorization`) carries
+        nothing beyond the user it already hands back.
         """
     def start_updates(self, /, catch_up: bool) -> None:
         """
         Begin pumping updates. `catch_up` also processes updates received while offline.
+        
+        Kept on grammers' `UpdateStream`: it is the update machinery itself
+        (gap resolution, ordering, pts state) and it ingests every update's
+        peer lists into the session on the way — nothing it receives is
+        dropped before `next_update` sees it.
         """
     def stop(self, /, updates_only: bool = False) -> None:
         """
@@ -123,6 +193,9 @@ class PyClient:
     def unban_chat_member(self, /, chat_id: int, user_id: int) -> None:
         """
         Unban a member (restore default permissions).
+        
+        The raw all-allowed `channels.editBanned` — "everything restored by
+        default == unban" — with the reply's peers kept.
         """
     def unpin_all_chat_messages(self, /, chat_id: int) -> None:
         """

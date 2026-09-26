@@ -10,7 +10,14 @@ use grammers_session::types::{PeerId, PeerKind};
 use grammers_tl_types as tl;
 use serde_json::{json, Value};
 
+use crate::file_id::{pack_document_unique_id, pack_photo_file_id};
+
 pub const SCHEMA_VERSION: i32 = 1;
+
+/// The schema value of `Message.media` when the media is a photo —
+/// Pyrogram's `MessageMediaType.PHOTO` (`"photo"`). Other media kinds stay
+/// `true` (Pyrogram's unknown-media flag) until their tiers land.
+pub const MEDIA_KIND_PHOTO: &str = "photo";
 
 /// Pyrogram `ChatMemberStatus` values.
 pub const MEMBER_STATUS_CREATOR: &str = "creator";
@@ -80,34 +87,112 @@ pub fn peer_json(peer: &Peer) -> Value {
     }))
 }
 
+/// A `messageMediaPhoto` as schema `photo` — Pyrogram's `Photo`: the packed
+/// `file_id` / `file_unique_id` (the Bot API / TDLib wire format, see
+/// `file_id.rs`), the largest size's dimensions, and every thumbnail with
+/// its own re-usable `file_id`. `None` when the photo object itself is
+/// empty — the message is still photo media, Pyrogram just has no `Photo`
+/// for it either.
+pub fn photo_media_json(media: &tl::types::MessageMediaPhoto) -> Option<Value> {
+    let tl::enums::Photo::Photo(photo) = media.photo.as_ref()? else {
+        return None;
+    };
+    let size_char = |r#type: &str| r#type.chars().next().unwrap_or('x');
+
+    // Pyrogram's `main` size: the real sizes (progressive ones count at
+    // their biggest part), sorted by size; the largest wins. Stripped and
+    // path sizes carry no dimensions and never qualify.
+    let mut candidates: Vec<(char, i32, i32, i32)> = Vec::new();
+    // Pyrogram's thumbnails (`Thumbnail._parse`): plain sizes only.
+    let mut plain_sizes: Vec<(char, i32, i32, i32)> = Vec::new();
+    for size in &photo.sizes {
+        match size {
+            tl::enums::PhotoSize::Size(s) => {
+                let entry = (size_char(&s.r#type), s.w, s.h, s.size);
+                candidates.push(entry);
+                plain_sizes.push(entry);
+            }
+            tl::enums::PhotoSize::Progressive(s) => candidates.push((
+                size_char(&s.r#type),
+                s.w,
+                s.h,
+                s.sizes.iter().copied().max().unwrap_or(0),
+            )),
+            _ => {}
+        }
+    }
+    candidates.sort_by_key(|&(_, _, _, size)| size);
+    plain_sizes.sort_by_key(|&(_, _, _, size)| size);
+    let main = candidates.last().copied()?;
+
+    let unique_id = pack_document_unique_id(photo.id);
+    let pack = |size_type: char| {
+        pack_photo_file_id(
+            photo.id,
+            photo.access_hash,
+            photo.dc_id,
+            &photo.file_reference,
+            &size_type.to_string(),
+        )
+    };
+
+    // Pyrogram's `Photo.thumbs`: every plain size but the largest, each with
+    // its own packed file_id (the size rides inside it).
+    let thumbs: Vec<Value> = plain_sizes[..plain_sizes.len() - 1]
+        .iter()
+        .map(|&(r#type, w, h, size)| {
+            versioned(json!({
+                "file_id": pack(r#type),
+                "file_unique_id": unique_id,
+                "width": w,
+                "height": h,
+                "file_size": size,
+            }))
+        })
+        .collect();
+
+    Some(versioned(json!({
+        "file_id": pack(main.0),
+        "file_unique_id": unique_id,
+        "width": main.1,
+        "height": main.2,
+        "file_size": main.3,
+        "date": photo.date,
+        "ttl_seconds": media.ttl_seconds,
+        "has_stickers": photo.has_stickers,
+        "thumbs": (!thumbs.is_empty()).then_some(thumbs),
+    })))
+}
+
 /// A message as schema `message`.
 pub fn message_json(message: &Message) -> Value {
     let service = message.action().is_some();
-    let media = message.media().is_some();
+    // A photo message keeps the `photo` media kind even when the photo object
+    // itself is empty — Pyrogram sets `Message.media` first, then tries to
+    // parse the photo out of it.
+    let photo = message.photo();
+    let (media, photo_value) = if let Some(photo) = &photo {
+        (
+            json!(MEDIA_KIND_PHOTO),
+            photo_media_json(&photo.raw).unwrap_or(Value::Null),
+        )
+    } else if message.media().is_some() {
+        (json!(true), Value::Null)
+    } else {
+        (json!(false), Value::Null)
+    };
+    let media = service.then_some(json!(false)).unwrap_or(media);
     let raw_text = message.text();
 
     // Pyrogram contract: `text` for plain text, `caption` for media captions,
     // `None` for both when this is a service message.
+    let nonempty = |text: &str| (!text.is_empty()).then(|| text.to_string());
     let (text, caption) = if service {
         (None, None)
-    } else if media {
-        (
-            None,
-            if raw_text.is_empty() {
-                None
-            } else {
-                Some(raw_text)
-            },
-        )
+    } else if media != json!(false) {
+        (None, nonempty(raw_text))
     } else {
-        (
-            if raw_text.is_empty() {
-                None
-            } else {
-                Some(raw_text)
-            },
-            None,
-        )
+        (nonempty(raw_text), None)
     };
 
     let (from_user, sender_chat) = match message.sender() {
@@ -129,6 +214,7 @@ pub fn message_json(message: &Message) -> Value {
         "sender_chat": sender_chat,
         "reply_to_message_id": message.reply_to_message_id(),
         "media": media,
+        "photo": photo_value,
     }))
 }
 
@@ -421,7 +507,7 @@ fn raw_sender_json(
 /// A raw TL message as schema `message`; `users` and `chats` come from the
 /// same reply envelope (edit replies carry the edited message plus its
 /// peers). Mirrors `message_json` exactly: `text` vs `caption`, marked ids,
-/// `from_user` vs `sender_chat`.
+/// `from_user` vs `sender_chat`, and the photo media tier.
 pub fn raw_message_json(
     message: &tl::enums::Message,
     users: &[tl::enums::User],
@@ -429,11 +515,19 @@ pub fn raw_message_json(
 ) -> Value {
     match message {
         tl::enums::Message::Message(m) => {
-            let media = m
-                .media
-                .as_ref()
-                .map(|media| !matches!(media, tl::enums::MessageMedia::Empty))
-                .unwrap_or(false);
+            // The media tier: photos carry a schema `photo` and the `photo`
+            // media kind; every other non-empty media stays a truthy flag
+            // until its tier lands.
+            let (media, photo) = match m.media.as_ref() {
+                Some(tl::enums::MessageMedia::Photo(p)) => (
+                    json!(MEDIA_KIND_PHOTO),
+                    photo_media_json(p).unwrap_or(Value::Null),
+                ),
+                Some(media) if !matches!(media, tl::enums::MessageMedia::Empty) => {
+                    (json!(true), Value::Null)
+                }
+                _ => (json!(false), Value::Null),
+            };
             raw_message_parts(
                 m.id,
                 &m.message,
@@ -441,6 +535,7 @@ pub fn raw_message_json(
                 m.out,
                 false,
                 media,
+                photo,
                 m.from_id.as_ref(),
                 &m.peer_id,
                 m.reply_to.as_ref().and_then(|reply| match reply {
@@ -457,7 +552,8 @@ pub fn raw_message_json(
             Some(m.date),
             m.out,
             true,
-            false,
+            json!(false),
+            Value::Null,
             m.from_id.as_ref(),
             &m.peer_id,
             None,
@@ -476,6 +572,7 @@ pub fn raw_message_json(
             "sender_chat": Value::Null,
             "reply_to_message_id": Value::Null,
             "media": false,
+            "photo": Value::Null,
         })),
     }
 }
@@ -487,7 +584,8 @@ fn raw_message_parts(
     date: Option<i32>,
     outgoing: bool,
     service: bool,
-    media: bool,
+    media: Value,
+    photo: Value,
     from_id: Option<&tl::enums::Peer>,
     peer_id: &tl::enums::Peer,
     reply_to_message_id: Option<i32>,
@@ -499,7 +597,7 @@ fn raw_message_parts(
     let nonempty = |text: &str| (!text.is_empty()).then(|| text.to_string());
     let (text, caption) = if service {
         (None, None)
-    } else if media {
+    } else if media != json!(false) {
         (None, nonempty(raw_text))
     } else {
         (nonempty(raw_text), None)
@@ -519,6 +617,7 @@ fn raw_message_parts(
         "sender_chat": sender_chat,
         "reply_to_message_id": reply_to_message_id,
         "media": media,
+        "photo": photo,
     }))
 }
 
@@ -577,25 +676,28 @@ pub fn edited_message_json(
         "sender_chat": Value::Null,
         "reply_to_message_id": Value::Null,
         "media": false,
+        "photo": Value::Null,
     }))
 }
 
-/// The message echoed by a `messages.sendMessage` reply — the send-path
-/// mirror of `edited_message_json` and Pyrogram's return value for
-/// `send_message`.
+/// The message echoed by a `messages.sendMessage` / `messages.sendMedia`
+/// reply — the send-path mirror of `edited_message_json` and Pyrogram's
+/// return value for `send_message` / `send_photo`.
 ///
 /// The envelope (`updateNewMessage` / `updateNewChannelMessage`, and
 /// `updateNewScheduledMessage` for scheduled sends) carries the sent message
 /// together with its peers; when several messages are echoed, the one bound
 /// to our `random_id` (via `updateMessageId`) is picked. If Telegram does
 /// not echo the message (never observed), a message built from the call
-/// arguments keeps the return contract.
+/// arguments keeps the return contract — with `is_photo_media` picking the
+/// photo media kind and caption routing for media sends.
 pub fn sent_message_json(
     updates: &tl::enums::Updates,
     chat_id: i64,
     text: &str,
     reply_to_message_id: Option<i32>,
     random_id: i64,
+    is_photo_media: bool,
 ) -> Value {
     if let tl::enums::Updates::UpdateShortSentMessage(short) = updates {
         return short_sent_message_json(short, text, reply_to_message_id);
@@ -653,11 +755,16 @@ pub fn sent_message_json(
         })
         .unwrap_or(0);
 
-    let text = (!text.is_empty()).then(|| text.to_string());
+    let nonempty = |text: &str| (!text.is_empty()).then(|| text.to_string());
+    let (text, caption) = if is_photo_media {
+        (None, nonempty(text))
+    } else {
+        (nonempty(text), None)
+    };
     versioned(json!({
         "id": message_id,
         "text": text,
-        "caption": None::<String>,
+        "caption": caption,
         "date": Value::Null,
         "outgoing": true,
         "service": false,
@@ -674,7 +781,8 @@ pub fn sent_message_json(
         "from_user": Value::Null,
         "sender_chat": Value::Null,
         "reply_to_message_id": reply_to_message_id,
-        "media": false,
+        "media": if is_photo_media { json!(MEDIA_KIND_PHOTO) } else { json!(false) },
+        "photo": Value::Null,
     }))
 }
 
@@ -689,13 +797,18 @@ pub fn short_sent_message_json(
     reply_to_message_id: Option<i32>,
 ) -> Value {
     // Pyrogram contract: `text` for plain text, `caption` for media captions.
-    let media = short
-        .media
-        .as_ref()
-        .map(|media| !matches!(media, tl::enums::MessageMedia::Empty))
-        .unwrap_or(false);
+    let (media, photo) = match short.media.as_ref() {
+        Some(tl::enums::MessageMedia::Photo(p)) => (
+            json!(MEDIA_KIND_PHOTO),
+            photo_media_json(p).unwrap_or(Value::Null),
+        ),
+        Some(media) if !matches!(media, tl::enums::MessageMedia::Empty) => {
+            (json!(true), Value::Null)
+        }
+        _ => (json!(false), Value::Null),
+    };
     let nonempty = |text: &str| (!text.is_empty()).then(|| text.to_string());
-    let (text, caption) = if media {
+    let (text, caption) = if media != json!(false) {
         (None, nonempty(text))
     } else {
         (nonempty(text), None)
@@ -713,6 +826,7 @@ pub fn short_sent_message_json(
         "sender_chat": Value::Null,
         "reply_to_message_id": reply_to_message_id,
         "media": media,
+        "photo": photo,
     }))
 }
 
@@ -1269,6 +1383,7 @@ mod tests {
             "hello",
             None,
             77,
+            false,
         );
         assert_eq!(value.pointer("/id"), Some(&json!(5)));
         assert_eq!(value.pointer("/text"), Some(&json!("hello")));
@@ -1303,6 +1418,7 @@ mod tests {
             "second",
             None,
             22,
+            false,
         );
         assert_eq!(value.pointer("/id"), Some(&json!(9)));
         assert_eq!(value.pointer("/text"), Some(&json!("second")));
@@ -1369,6 +1485,7 @@ mod tests {
             "hi",
             None,
             7,
+            false,
         );
         assert_eq!(value.pointer("/id"), Some(&json!(12)));
         assert_eq!(value.pointer("/chat"), Some(&Value::Null));
@@ -1378,11 +1495,194 @@ mod tests {
     /// the return contract with what the call itself knows.
     #[test]
     fn sent_message_json_falls_back_to_the_call_arguments() {
-        let value = sent_message_json(&tl::enums::Updates::TooLong, -100123, "v3", None, 7);
+        let value = sent_message_json(&tl::enums::Updates::TooLong, -100123, "v3", None, 7, false);
         assert_eq!(value.pointer("/id"), Some(&json!(0)));
         assert_eq!(value.pointer("/text"), Some(&json!("v3")));
         assert_eq!(value.pointer("/outgoing"), Some(&json!(true)));
         assert_eq!(value.pointer("/chat/id"), Some(&json!(-100123)));
         assert_eq!(value.pointer("/chat/type"), Some(&Value::Null));
+    }
+
+    // -- photo media tier ----------------------------------------------------
+
+    /// A raw TL photo (sizes in wire order, mixed kinds) with the file ids a
+    /// Pyrogram `Photo` would expose.
+    fn tl_photo_media() -> tl::types::MessageMediaPhoto {
+        tl::types::MessageMediaPhoto {
+            spoiler: false,
+            live_photo: false,
+            photo: Some(tl::enums::Photo::Photo(tl::types::Photo {
+                has_stickers: false,
+                id: 5253894098511084693,
+                access_hash: -7539493366264245473,
+                file_reference: b"reference".to_vec(),
+                date: 60,
+                sizes: vec![
+                    // Stripped sizes carry no dimensions and never qualify.
+                    tl::enums::PhotoSize::PhotoStrippedSize(tl::types::PhotoStrippedSize {
+                        r#type: "i".to_string(),
+                        bytes: vec![1, 2, 3],
+                    }),
+                    // A progressive size counts at its biggest part.
+                    tl::enums::PhotoSize::Progressive(tl::types::PhotoSizeProgressive {
+                        r#type: "f".to_string(),
+                        w: 1280,
+                        h: 720,
+                        sizes: vec![1000, 4200, 7000],
+                    }),
+                    tl::enums::PhotoSize::Size(tl::types::PhotoSize {
+                        r#type: "m".to_string(),
+                        w: 320,
+                        h: 180,
+                        size: 1200,
+                    }),
+                    // The main size: the largest of them all.
+                    tl::enums::PhotoSize::Size(tl::types::PhotoSize {
+                        r#type: "x".to_string(),
+                        w: 1280,
+                        h: 720,
+                        size: 8400,
+                    }),
+                ],
+                video_sizes: None,
+                dc_id: 2,
+            })),
+            ttl_seconds: None,
+            video: None,
+        }
+    }
+
+    /// The schema photo mirrors Pyrogram's `Photo`: the largest size's
+    /// dimensions, the packed `file_id` bound to that size, and one thumbnail
+    /// per *plain* size below it (progressive ones never become thumbs),
+    /// each with its own packed `file_id`.
+    #[test]
+    fn photo_media_json_builds_the_pyrogram_photo() {
+        let value = photo_media_json(&tl_photo_media()).expect("photo present");
+        assert_eq!(value.pointer("/width"), Some(&json!(1280)));
+        assert_eq!(value.pointer("/height"), Some(&json!(720)));
+        assert_eq!(value.pointer("/file_size"), Some(&json!(8400)));
+        assert_eq!(value.pointer("/date"), Some(&json!(60)));
+
+        // The golden packer (file_id.rs) pins these exact strings.
+        assert_eq!(
+            value.pointer("/file_id").and_then(Value::as_str),
+            Some("AgACAgIAAwlyZWZlcmVuY2UAApU8RqXYlOlIH9NntbpWXpcACAEAAwIAA3gABx4E")
+        );
+        assert_eq!(
+            value.pointer("/file_unique_id").and_then(Value::as_str),
+            Some("AgADlTxGpdiU6Ug")
+        );
+
+        // Only the "m" size becomes a thumbnail (progressive never does,
+        // and the largest is not its own thumb), with its own file_id.
+        let thumbs = value
+            .pointer("/thumbs")
+            .and_then(Value::as_array)
+            .expect("thumbs");
+        assert_eq!(thumbs.len(), 1);
+        assert_eq!(thumbs[0].pointer("/width"), Some(&json!(320)));
+        assert_eq!(thumbs[0].pointer("/height"), Some(&json!(180)));
+        assert_eq!(thumbs[0].pointer("/file_size"), Some(&json!(1200)));
+        assert_eq!(
+            thumbs[0].pointer("/file_id").and_then(Value::as_str),
+            Some("AgACAgIAAwlyZWZlcmVuY2UAApU8RqXYlOlIH9NntbpWXpcACAEAAwIAA20ABx4E")
+        );
+        // Pyrogram gives every thumbnail the photo's unique id.
+        assert_eq!(
+            thumbs[0].pointer("/file_unique_id").and_then(Value::as_str),
+            Some("AgADlTxGpdiU6Ug")
+        );
+    }
+
+    /// A photo message keeps the `photo` media kind even when the photo
+    /// object is empty — Pyrogram sets `Message.media` first.
+    #[test]
+    fn photo_media_json_handles_empty_photos() {
+        let empty = tl::types::MessageMediaPhoto {
+            spoiler: false,
+            live_photo: false,
+            photo: Some(tl::enums::Photo::Empty(tl::types::PhotoEmpty { id: 5 })),
+            ttl_seconds: None,
+            video: None,
+        };
+        assert!(photo_media_json(&empty).is_none());
+
+        // Still routed as a photo through `raw_message_json`.
+        let mut message = tl_message(
+            5,
+            "a caption",
+            tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 }),
+            None,
+            true,
+        );
+        let tl::enums::Message::Message(m) = &mut message else {
+            unreachable!()
+        };
+        m.media = Some(tl::enums::MessageMedia::Photo(empty));
+        let value = raw_message_json(&message, &[], &[]);
+        assert_eq!(value.pointer("/media"), Some(&json!("photo")));
+        assert_eq!(value.pointer("/photo"), Some(&Value::Null));
+        assert_eq!(value.pointer("/caption"), Some(&json!("a caption")));
+        assert_eq!(value.pointer("/text"), Some(&Value::Null));
+    }
+
+    /// The send echo of a photo: the caption lands in `caption`, `media`
+    /// is the photo kind and the photo object is built from the wire.
+    #[test]
+    fn raw_message_json_parses_photo_media() {
+        let mut message = tl_message(
+            5,
+            "a caption",
+            tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 }),
+            None,
+            true,
+        );
+        let tl::enums::Message::Message(m) = &mut message else {
+            unreachable!()
+        };
+        m.media = Some(tl::enums::MessageMedia::Photo(tl_photo_media()));
+        let value = raw_message_json(&message, &[], &[]);
+        assert_eq!(value.pointer("/media"), Some(&json!("photo")));
+        assert_eq!(value.pointer("/text"), Some(&Value::Null));
+        assert_eq!(value.pointer("/caption"), Some(&json!("a caption")));
+        assert_eq!(value.pointer("/photo/width"), Some(&json!(1280)));
+        assert_eq!(
+            value.pointer("/photo/file_id").and_then(Value::as_str),
+            Some("AgACAgIAAwlyZWZlcmVuY2UAApU8RqXYlOlIH9NntbpWXpcACAEAAwIAA3gABx4E")
+        );
+    }
+
+    /// The private-chat short echo of a photo send carries the media photo:
+    /// same routing as every other photo message.
+    #[test]
+    fn short_sent_message_json_parses_photo_media() {
+        let short = tl::types::UpdateShortSentMessage {
+            out: true,
+            id: 12,
+            pts: 1,
+            pts_count: 1,
+            date: 60,
+            media: Some(tl::enums::MessageMedia::Photo(tl_photo_media())),
+            entities: None,
+            ttl_period: None,
+        };
+        let value = short_sent_message_json(&short, "a caption", Some(3));
+        assert_eq!(value.pointer("/media"), Some(&json!("photo")));
+        assert_eq!(value.pointer("/text"), Some(&Value::Null));
+        assert_eq!(value.pointer("/caption"), Some(&json!("a caption")));
+        assert_eq!(value.pointer("/photo/file_size"), Some(&json!(8400)));
+    }
+
+    /// The never-observed no-echo fallback of a photo send keeps the photo
+    /// media kind and the caption routing.
+    #[test]
+    fn sent_message_json_photo_fallback_keeps_the_return_contract() {
+        let value = sent_message_json(&tl::enums::Updates::TooLong, 42, "v3", None, 7, true);
+        assert_eq!(value.pointer("/id"), Some(&json!(0)));
+        assert_eq!(value.pointer("/text"), Some(&Value::Null));
+        assert_eq!(value.pointer("/caption"), Some(&json!("v3")));
+        assert_eq!(value.pointer("/media"), Some(&json!("photo")));
+        assert_eq!(value.pointer("/photo"), Some(&Value::Null));
     }
 }

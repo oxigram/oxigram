@@ -6,6 +6,7 @@ from oxigram.enums import (
     ChatMemberStatus,
     ChatType,
     MessageEntityType,
+    MessageMediaType,
     ParseMode,
 )
 
@@ -15,5 +16,6 @@ __all__ = [
     "ChatMembersFilter",
     "ChatType",
     "MessageEntityType",
+    "MessageMediaType",
     "ParseMode",
 ]

@@ -12,6 +12,8 @@ from oxigram.types import (
     InlineQueryResultArticle,
     InputTextMessageContent,
     Message,
+    Photo,
+    Thumbnail,
     Update,
     User,
 )
@@ -28,6 +30,8 @@ __all__ = [
     "InlineQueryResultArticle",
     "InputTextMessageContent",
     "Message",
+    "Photo",
+    "Thumbnail",
     "Update",
     "User",
 ]

@@ -28,6 +28,7 @@ def make_message(
     outgoing=False,
     caption=None,
     media=False,
+    photo=None,
 ):
     m = Message._from_dict(
         None,
@@ -59,6 +60,7 @@ def make_message(
             "sender_chat": None,
             "reply_to_message_id": reply_to,
             "media": media,
+            "photo": photo,
         },
     )
     return m
@@ -85,6 +87,16 @@ def test_basic_filters():
     assert matches(app, filters.media, make_message(None, media=True))
     assert not matches(app, filters.media, make_message("x"))
     assert not matches(app, filters.photo, make_message("x"))  # absent field
+
+
+def test_photo_filter_matches_photo_messages():
+    app = make_client()
+    photo = {"v": 1, "file_id": "AgAD...", "width": 8, "height": 8, "file_size": 8}
+    m = make_message(None, caption="cap", media="photo", photo=photo)
+    assert matches(app, filters.photo, m)
+    assert matches(app, filters.media, m)
+    assert matches(app, filters.caption, m)
+    assert not matches(app, filters.text, m)
 
 
 def test_chat_type_filters():

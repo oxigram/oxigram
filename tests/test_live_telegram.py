@@ -17,9 +17,13 @@ from __future__ import annotations
 
 import asyncio
 import os
+import struct
+import zlib
 
 import pytest
 from oxigram import Client
+from oxigram.enums import MessageMediaType
+from oxigram.types import Photo
 
 API_ID = os.environ.get("TELEGRAM_API_ID")
 API_HASH = os.environ.get("TELEGRAM_API_HASH")
@@ -41,6 +45,27 @@ def make_client(tmp_path, name="live_test"):
         bot_token=BOT_TOKEN,
         workdir=str(tmp_path),
         workers=1,
+    )
+
+
+def png_bytes(width=64, height=64):
+    """A small valid PNG (solid color), built with the stdlib only."""
+
+    def chunk(tag, data):
+        return (
+            struct.pack(">I", len(data))
+            + tag
+            + data
+            + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+        )
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)  # 8-bit RGB
+    scanlines = b"".join(b"\x00" + bytes([0x30, 0x70, 0xC0]) * width for _ in range(height))
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", header)
+        + chunk(b"IDAT", zlib.compress(scanlines))
+        + chunk(b"IEND", b"")
     )
 
 
@@ -82,5 +107,43 @@ def test_send_edit_delete_roundtrip(tmp_path):
             assert edited.text == "oxigram live test (edited)"
 
             assert await app.delete_messages(chat_id, [sent.id]) is True
+
+    asyncio.run(main())
+
+
+@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
+def test_send_photo_roundtrip(tmp_path):
+    """The photo tier end to end: upload by path, reply, resend by file_id."""
+    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+
+    async def main():
+        photo_path = tmp_path / "live_test_photo.png"
+        photo_path.write_bytes(png_bytes())
+
+        app = make_client(tmp_path)
+        async with app:
+            sent = await app.send_photo(chat_id, str(photo_path), caption="oxigram live photo test")
+            assert sent.id is not None
+            assert sent.caption == "oxigram live photo test"
+            assert sent.media == MessageMediaType.PHOTO
+            assert isinstance(sent.photo, Photo)
+            assert sent.photo.file_id
+            assert sent.photo.width and sent.photo.height
+
+            # the bound method, replying to the photo we just sent
+            replied = await sent.reply_photo(png_bytes(), quote=True)
+            assert replied.reply_to_message_id == sent.id
+            assert isinstance(replied.photo, Photo)
+
+            # the stateless resend: the packed file_id carries the identity
+            resent = await app.send_photo(chat_id, sent.photo.file_id)
+            assert isinstance(resent.photo, Photo)
+            assert resent.photo.file_id
+
+            # invalid file ids are Pyrogram's ValueError
+            with pytest.raises(ValueError):
+                await app.send_photo(chat_id, "not-a-file-id")
+
+            assert await app.delete_messages(chat_id, [sent.id, replied.id, resent.id]) is True
 
     asyncio.run(main())

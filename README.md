@@ -30,6 +30,12 @@ Implemented and working (verified live against Telegram's servers):
 - New/edited message updates (grammers `UpdateStream`, gap resolution, catch-up)
 - `Client`: `start/stop/run/idle`, async context manager, `get_me`, `send_message`,
   `edit_message_text`, `delete_messages`, `set_parse_mode`, handler decorators
+- Photos, end to end: `send_photo` in all four Pyrogram input kinds (local path,
+  bytes/`BinaryIO`, HTTP URL, and `file_id` — so `send_photo(chat, photo.file_id)`
+  re-sends statelessly), `Message.reply_photo`, `Message.photo` /
+  `Message.media` (`MessageMediaType.PHOTO`), `filters.photo`, and `Photo` /
+  `Thumbnail` types whose `file_id`s use the Bot API / TDLib wire format —
+  interchangeable with Bot API photo file ids
 - Callback queries and inline queries (receive + `answer_callback_query` /
   `answer_inline_query` with article results)
 - Inline keyboards on send/edit (`InlineKeyboardMarkup`/`InlineKeyboardButton`,
@@ -59,10 +65,10 @@ Implemented and working (verified live against Telegram's servers):
 - `enums`: `ParseMode`, `ChatType`, `ChatMemberStatus`, `ChatMembersFilter`,
   `MessageEntityType`; `errors`: the RPC error table above
 
-Not yet (see DESIGN.md §9 roadmap): user accounts, media send/receive
-(`send_photo` and friends), callback-query message stubs beyond chat/id,
-the full inline result set, the raw TL escape hatch (`Client.invoke`,
-`pyrogram.raw`).
+Not yet (see DESIGN.md §9 roadmap): user accounts, the remaining media tiers
+(documents, video, audio, stickers, …) and media download, callback-query
+message stubs beyond chat/id, the full inline result set, the raw TL escape
+hatch (`Client.invoke`, `pyrogram.raw`).
 
 A second shim ships next to `python/pyrogram`: **`python/hydrogram`**
 exposes the same implementation under Hydrogram's import paths (plus
@@ -111,9 +117,9 @@ TELEGRAM_API_ID=… TELEGRAM_API_HASH=… TELEGRAM_BOT_TOKEN=… pytest \
 
 The live module skips itself unless `TELEGRAM_API_ID`,
 `TELEGRAM_API_HASH` and `TELEGRAM_BOT_TOKEN` are set; the send/edit/delete
-round-trip additionally needs `TELEGRAM_TEST_CHAT_ID` (a chat the bot may
-write to). `examples/echo_test.py` is the same idea as a runnable bot with
-verbose logging.
+and send-photo round-trips additionally need `TELEGRAM_TEST_CHAT_ID` (a chat
+the bot may write to). `examples/echo_test.py` is the same idea as a runnable
+bot with verbose logging.
 
 ## Layout
 
@@ -158,7 +164,7 @@ anywhere — pass it (and `api_id`) to `Client(...)` at runtime as usual.
 | command names containing regex metacharacters match literally | Pyrogram splices them into a regex (and raises `re.error` on invalid ones); literal matching is intentional |
 | session files are `{name}.oxigram.session` (sqlite, grammers format) | conversion from Pyrogram sessions: `python -m oxigram.convert` |
 | sync `with app:` not supported (use `async with` / `run()`) | pyrogram's sync magic wraps every method; PoC skips it |
-| media fields on `Message` are `None` | media tiers are M2 |
+| media fields on `Message` are `None` | photo media is delivered (`photo`, `media`); the other media kinds (document, video, …) are M2 tiers and stay `None`/`True` |
 | basic-group member listings carry no `user` objects | `messages.getFullChat` returns no users; supergroups (the common case) do |
 
 ## Code quality

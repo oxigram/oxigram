@@ -192,8 +192,9 @@ async def linked_channel_filter(_, __, m: Message) -> bool:
 
 linked_channel = create(linked_channel_filter)
 
-# media-kind filters: kept for import compatibility; the corresponding message
-# fields are None until media tiers land, so these match nothing yet.
+# media-kind filters: `photo` matches the first media tier (photo messages);
+# the others stay import-compatible stubs — the corresponding message fields
+# are None until their media tiers land, so they match nothing yet.
 audio = _bool_filter("audio")
 document = _bool_filter("document")
 photo = _bool_filter("photo")
