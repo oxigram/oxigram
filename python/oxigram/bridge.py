@@ -11,9 +11,9 @@ for real, without Telegram.
 from __future__ import annotations
 
 import os
-from typing import Any, Optional
+from typing import Any
 
-_native: Optional[Any] = None  # cached module object (real or fake)
+_native: Any | None = None  # cached module object (real or fake)
 
 
 def load_native() -> Any:

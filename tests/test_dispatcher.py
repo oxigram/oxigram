@@ -1,12 +1,11 @@
+from __future__ import annotations
+
 import asyncio
 
 import pytest
-
-from oxigram import Client, ContinuePropagation, StopPropagation, filters
-from oxigram.handlers import EditedMessageHandler, MessageHandler, RawUpdateHandler
-from oxigram.types import Message
-
 from conftest import envelope
+from oxigram import Client, ContinuePropagation, filters
+from oxigram.handlers import EditedMessageHandler, MessageHandler, RawUpdateHandler
 
 
 def make_client(workers=1):
@@ -20,12 +19,16 @@ def process(app, envelope_dict):
 
 # -- group semantics -------------------------------------------------------------
 
+
 def test_first_match_wins_within_group():
     app = make_client()
     calls = []
 
-    async def h1(client, message): calls.append("h1")
-    async def h2(client, message): calls.append("h2")
+    async def h1(client, message):
+        calls.append("h1")
+
+    async def h2(client, message):
+        calls.append("h2")
 
     app.add_handler(MessageHandler(h1), 0)
     app.add_handler(MessageHandler(h2), 0)
@@ -38,9 +41,14 @@ def test_all_groups_receive_the_update():
     app = make_client()
     calls = []
 
-    async def g0(client, message): calls.append("g0")
-    async def g1(client, message): calls.append("g1")
-    async def g2(client, message): calls.append("g2")
+    async def g0(client, message):
+        calls.append("g0")
+
+    async def g1(client, message):
+        calls.append("g1")
+
+    async def g2(client, message):
+        calls.append("g2")
 
     app.add_handler(MessageHandler(g0), 0)
     app.add_handler(MessageHandler(g1), 1)
@@ -57,6 +65,7 @@ def test_group_ordering():
     def make_handler(g):
         async def h(client, message):
             calls.append(g)
+
         return h
 
     for group in (5, -1, 0):
@@ -81,6 +90,7 @@ def test_filters_gate_the_handler():
 
 
 # -- propagation -------------------------------------------------------------------
+
 
 def test_continue_propagation_skips_to_next_handler_in_group():
     app = make_client()
@@ -168,12 +178,16 @@ def test_handler_exception_ends_group_but_not_others():
 
 # -- typed dispatch ------------------------------------------------------------------
 
+
 def test_edited_messages_go_to_edited_handler():
     app = make_client()
     calls = []
 
-    async def new_h(client, message): calls.append("new")
-    async def edited_h(client, message): calls.append("edited")
+    async def new_h(client, message):
+        calls.append("new")
+
+    async def edited_h(client, message):
+        calls.append("edited")
 
     app.add_handler(MessageHandler(new_h), 0)
     app.add_handler(EditedMessageHandler(edited_h), 0)
@@ -187,9 +201,11 @@ def test_raw_update_handler_receives_every_envelope():
     app = make_client()
     seen = []
 
-    async def raw_h(client, raw, users, chats): seen.append(raw["type"])
+    async def raw_h(client, raw, users, chats):
+        seen.append(raw["type"])
 
-    async def unknown_type(client, message): seen.append("message-handler")  # must not fire
+    async def unknown_type(client, message):
+        seen.append("message-handler")  # must not fire
 
     app.add_handler(RawUpdateHandler(raw_h), 0)
     app.add_handler(MessageHandler(unknown_type), 0)
@@ -201,11 +217,13 @@ def test_raw_update_handler_receives_every_envelope():
 
 # -- registry -------------------------------------------------------------------------
 
+
 def test_remove_handler():
     app = make_client()
     calls = []
 
-    async def h(client, message): calls.append("h")
+    async def h(client, message):
+        calls.append("h")
 
     handler = MessageHandler(h)
     app.add_handler(handler, 3)

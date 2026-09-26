@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from oxigram.handlers import (
     EditedMessageHandler,
     Handler,
@@ -6,8 +8,8 @@ from oxigram.handlers import (
 )
 
 __all__ = [
+    "EditedMessageHandler",
     "Handler",
     "MessageHandler",
-    "EditedMessageHandler",
     "RawUpdateHandler",
 ]

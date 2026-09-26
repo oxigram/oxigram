@@ -4,6 +4,8 @@ Oxigram's API mirrors Pyrogram's on purpose — this is what the same bot looks
 like without the compatibility shim.
 """
 
+from __future__ import annotations
+
 import os
 
 from oxigram import Client, filters

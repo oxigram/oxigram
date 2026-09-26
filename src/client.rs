@@ -28,6 +28,12 @@ use crate::convert::{message_json, peer_json, update_json, user_json};
 use crate::runtime::runtime;
 use crate::OxigramError;
 
+/// (marked chat id, peer ref) pairs collected from calls to extend the cache.
+type PeerRefs = Vec<(i64, PeerRef)>;
+
+/// Native work result with the JSON error payload channel (`to_py_err` maps it).
+type CoreResult<T> = Result<T, Value>;
+
 // ---------------------------------------------------------------------------
 // Error payloads
 
@@ -93,8 +99,8 @@ async fn resolve_ref(client: &Client, chat_id: i64) -> Result<PeerRef, Value> {
 }
 
 /// Collect peer refs worth caching from a message (its chat and its sender).
-async fn collect_refs(message: &Message) -> Vec<(i64, PeerRef)> {
-    let mut refs = Vec::new();
+async fn collect_refs(message: &Message) -> PeerRefs {
+    let mut refs: PeerRefs = Vec::new();
     if let Ok(Some(peer_ref)) = message.peer_ref().await {
         if let Some(id) = peer_ref.id.bot_api_dialog_id() {
             refs.push((id, peer_ref));
@@ -137,7 +143,7 @@ impl PyClient {
         self.peers.lock().unwrap().get(&chat_id).copied()
     }
 
-    fn cache_extend(&self, refs: Vec<(i64, PeerRef)>) {
+    fn cache_extend(&self, refs: PeerRefs) {
         let mut peers = self.peers.lock().unwrap();
         for (id, peer_ref) in refs {
             peers.insert(id, peer_ref);
@@ -219,7 +225,7 @@ impl PyClient {
     fn sign_in_bot(&self, py: Python<'_>, token: String) -> PyResult<Option<String>> {
         let client = self.client.clone();
         let api_hash = self.api_hash.clone();
-        let result: Result<Option<(Value, Vec<(i64, PeerRef)>)>, Value> = py.detach(move || {
+        let result: CoreResult<Option<(Value, PeerRefs)>> = py.detach(move || {
             runtime().block_on(async move {
                 if !client
                     .is_authorized()
@@ -231,7 +237,7 @@ impl PyClient {
                         .await
                         .map_err(|e| invocation_payload(&e))?;
 
-                    let mut refs = Vec::new();
+                    let mut refs: PeerRefs = Vec::new();
                     if let Some(peer_ref) = user.to_ref().await.ok().flatten() {
                         if let Some(id) = peer_ref.id.bot_api_dialog_id() {
                             refs.push((id, peer_ref));
@@ -299,7 +305,7 @@ impl PyClient {
             *slot = Some(tx);
         }
 
-        let result: Result<(Option<Value>, Vec<(i64, PeerRef)>), Value> = py.detach(|| {
+        let result: CoreResult<(Option<Value>, PeerRefs)> = py.detach(|| {
             runtime().block_on(async {
                 tokio::select! {
                     _ = rx => Ok((None, Vec::new())),
@@ -329,10 +335,10 @@ impl PyClient {
 
     fn get_me(&self, py: Python<'_>) -> PyResult<String> {
         let client = self.client.clone();
-        let result: Result<(Value, Vec<(i64, PeerRef)>), Value> = py.detach(|| {
+        let result: CoreResult<(Value, PeerRefs)> = py.detach(|| {
             runtime().block_on(async {
                 let user = client.get_me().await.map_err(|e| invocation_payload(&e))?;
-                let mut refs = Vec::new();
+                let mut refs: PeerRefs = Vec::new();
                 if let Some(peer_ref) = user.to_ref().await.ok().flatten() {
                     if let Some(id) = peer_ref.id.bot_api_dialog_id() {
                         refs.push((id, peer_ref));
@@ -360,7 +366,7 @@ impl PyClient {
         let client = self.client.clone();
         let cached = self.cached(chat_id);
 
-        let result: Result<(Value, Vec<(i64, PeerRef)>), Value> = py.detach(move || {
+        let result: CoreResult<(Value, PeerRefs)> = py.detach(move || {
             runtime().block_on(async move {
                 let peer_ref = match cached {
                     Some(peer_ref) => peer_ref,
@@ -456,11 +462,11 @@ impl PyClient {
     fn resolve_username(&self, py: Python<'_>, username: String) -> PyResult<Option<String>> {
         let client = self.client.clone();
 
-        let result: Result<Option<(Value, Vec<(i64, PeerRef)>)>, Value> = py.detach(move || {
+        let result: CoreResult<Option<(Value, PeerRefs)>> = py.detach(move || {
             runtime().block_on(async move {
                 match client.resolve_username(&username).await {
                     Ok(Some(peer)) => {
-                        let mut refs = Vec::new();
+                        let mut refs: PeerRefs = Vec::new();
                         if let Some(peer_ref) = peer_ref_of(&peer).await {
                             if let Some(id) = peer_ref.id.bot_api_dialog_id() {
                                 refs.push((id, peer_ref));

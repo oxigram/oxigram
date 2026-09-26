@@ -122,6 +122,25 @@ anywhere — pass it (and `api_id`) to `Client(...)` at runtime as usual.
 | sync `with app:` not supported (use `async with` / `run()`) | pyrogram's sync magic wraps every method; PoC skips it |
 | media fields on `Message` are `None` | media tiers are M2 |
 
+## Code quality
+
+The repo keeps five gates green; all commands run from the project root with
+`.venv` active:
+
+```sh
+pytest                                   # test suite (54 tests)
+cargo clippy -- -D warnings              # Rust lints
+cargo fmt --check                        # Rust formatting
+ruff check python examples tests         # Python lints (config in pyproject.toml)
+ruff format --check python examples tests
+mypy python/oxigram examples/            # type checking (stubs included)
+pyright                                  # same, from the editor's perspective
+```
+
+Ruff's `pyupgrade` rewrites rely on `from __future__ import annotations`
+being present (kept 3.9-compatible); the compiled core is typed for linters
+via `python/oxigram/_oxigram.pyi`.
+
 ## License
 
 MIT OR Apache-2.0 (dual), same as the underlying grammers/pyo3/tokio stack.

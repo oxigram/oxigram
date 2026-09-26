@@ -1,9 +1,9 @@
+from __future__ import annotations
+
 import asyncio
 
 import pytest
-
 from oxigram import Client, filters
-from oxigram.enums import ChatType
 from oxigram.types import Message, User
 
 pytestmark = pytest.mark.filterwarnings("ignore")
@@ -12,27 +12,55 @@ pytestmark = pytest.mark.filterwarnings("ignore")
 def make_client(workers=1):
     """A client that never touches the native layer (no start())."""
     app = Client("filters_test", api_id=1, api_hash="h", workers=workers)
-    app.me = User(id=999001, is_bot=True, first_name="Oxigram",
-                  last_name=None, username="oxigram_test_bot")
+    app.me = User(
+        id=999001, is_bot=True, first_name="Oxigram", last_name=None, username="oxigram_test_bot"
+    )
     return app
 
 
-def make_message(text, chat_type="private", sender_id=222, sender_bot=False,
-                 sender_username=None, reply_to=None, outgoing=False,
-                 caption=None, media=False):
-    m = Message._from_dict(None, {
-        "id": 1, "text": text, "caption": caption, "date": 0,
-        "outgoing": outgoing, "service": False,
-        "chat": {"v": 1, "id": 111 if chat_type in ("private", "bot") else -1001234,
-                 "type": chat_type, "title": "Group" if chat_type not in ("private", "bot") else None,
-                 "username": "test_chat",
-                 "first_name": "Alice" if chat_type in ("private", "bot") else None,
-                 "last_name": None},
-        "from_user": {"v": 1, "id": sender_id, "is_bot": sender_bot,
-                      "is_self": False, "first_name": "Alice", "last_name": None,
-                      "username": sender_username},
-        "sender_chat": None, "reply_to_message_id": reply_to, "media": media,
-    })
+def make_message(
+    text,
+    chat_type="private",
+    sender_id=222,
+    sender_bot=False,
+    sender_username=None,
+    reply_to=None,
+    outgoing=False,
+    caption=None,
+    media=False,
+):
+    m = Message._from_dict(
+        None,
+        {
+            "id": 1,
+            "text": text,
+            "caption": caption,
+            "date": 0,
+            "outgoing": outgoing,
+            "service": False,
+            "chat": {
+                "v": 1,
+                "id": 111 if chat_type in ("private", "bot") else -1001234,
+                "type": chat_type,
+                "title": "Group" if chat_type not in ("private", "bot") else None,
+                "username": "test_chat",
+                "first_name": "Alice" if chat_type in ("private", "bot") else None,
+                "last_name": None,
+            },
+            "from_user": {
+                "v": 1,
+                "id": sender_id,
+                "is_bot": sender_bot,
+                "is_self": False,
+                "first_name": "Alice",
+                "last_name": None,
+                "username": sender_username,
+            },
+            "sender_chat": None,
+            "reply_to_message_id": reply_to,
+            "media": media,
+        },
+    )
     return m
 
 
@@ -41,6 +69,7 @@ def matches(app, flt, message):
 
 
 # -- basic filters ------------------------------------------------------------
+
 
 def test_basic_filters():
     app = make_client()
@@ -95,6 +124,7 @@ def test_short_circuit_evaluated_once():
 
 
 # -- command filter -----------------------------------------------------------
+
 
 def test_command_basic():
     app = make_client()
@@ -153,6 +183,7 @@ def test_command_reset_on_non_match():
 
 
 # -- regex / user / chat filters -------------------------------------------------
+
 
 def test_regex_filter_sets_matches():
     app = make_client()

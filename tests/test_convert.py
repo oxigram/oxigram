@@ -5,11 +5,11 @@ pure local database write and needs no network. The fake is bypassed by
 importing `oxigram._oxigram` directly.
 """
 
-import json
+from __future__ import annotations
+
 import sqlite3
 
 import pytest
-
 from oxigram import _oxigram as real_native
 from oxigram.convert import (
     ConvertError,
@@ -47,8 +47,9 @@ CREATE TABLE version
 AUTH_KEY = bytes((i * 7) % 256 for i in range(256))
 
 
-def make_pyrogram_session(path, dc_id=2, test_mode=0, auth_key=AUTH_KEY,
-                          user_id=999001, is_bot=1, api_id=12345, peers=()):
+def make_pyrogram_session(
+    path, dc_id=2, test_mode=0, auth_key=AUTH_KEY, user_id=999001, is_bot=1, api_id=12345, peers=()
+):
     conn = sqlite3.connect(path)
     conn.executescript(SCHEMA)
     conn.execute("INSERT INTO version VALUES (3)")
@@ -67,12 +68,12 @@ def make_pyrogram_session(path, dc_id=2, test_mode=0, auth_key=AUTH_KEY,
 
 
 FULL_PEERS = [
-    (999001, 424242, "bot"),             # the self user, cached by Pyrogram
+    (999001, 424242, "bot"),  # the self user, cached by Pyrogram
     (222, 555, "user"),
-    (-333, 0, "group"),                  # basic groups have hash 0
+    (-333, 0, "group"),  # basic groups have hash 0
     (-1001234567890, 777, "supergroup"),
     (-1009876543210, 888, "channel"),
-    (7, 9, "weirdtype"),                 # unknown type -> skipped
+    (7, 9, "weirdtype"),  # unknown type -> skipped
 ]
 
 
@@ -156,7 +157,9 @@ def test_convert_end_to_end(tmp_path):
 
 def test_convert_user_session(tmp_path):
     src = make_pyrogram_session(
-        tmp_path / "user.session", user_id=1234, is_bot=0,
+        tmp_path / "user.session",
+        user_id=1234,
+        is_bot=0,
         peers=[(1234, 99, "user"), (222, 555, "user")],
     )
     report = convert(src, native=real_native)

@@ -17,3 +17,10 @@ classifiers = [
 python-source = "python"
 python-packages = ["oxigram", "pyrogram"]
 module-name = "oxigram._oxigram"
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "C4", "SIM", "RUF"]

@@ -20,8 +20,9 @@ import argparse
 import json
 import sqlite3
 import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Union
+from typing import Any
 
 PEER_TYPES = ("user", "bot", "group", "supergroup", "channel")
 
@@ -40,9 +41,7 @@ def _connect_ro(path: Path) -> sqlite3.Connection:
 
 
 def _tables(conn: sqlite3.Connection) -> set:
-    rows = conn.execute(
-        "SELECT name FROM sqlite_master WHERE type = 'table'"
-    ).fetchall()
+    rows = conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
     return {r["name"] for r in rows}
 
 
@@ -62,107 +61,96 @@ def read_pyrogram_session(path) -> dict:
         conn.close()
 
 
-def _read_pyrogram(conn: sqlite3.Connection, path: Path) -> Dict[str, Any]:
-    if True:
-        tables = _tables(conn)
-        if "sessions" not in tables or "peers" not in tables:
-            raise ConvertError(
-                f"{path} does not look like a Pyrogram session "
-                f"(tables found: {', '.join(sorted(tables)) or 'none'})"
-            )
+def _read_pyrogram(conn: sqlite3.Connection, path: Path) -> dict[str, Any]:
+    tables = _tables(conn)
+    if "sessions" not in tables or "peers" not in tables:
+        raise ConvertError(
+            f"{path} does not look like a Pyrogram session "
+            f"(tables found: {', '.join(sorted(tables)) or 'none'})"
+        )
 
-        version_row = conn.execute("SELECT number FROM version").fetchone()
-        version = version_row["number"] if version_row else None
-        if version is not None and version < 3:
-            print(
-                f"warning: old session schema (v{version}); attempting anyway",
-                file=sys.stderr,
-            )
+    version_row = conn.execute("SELECT number FROM version").fetchone()
+    version = version_row["number"] if version_row else None
+    if version is not None and version < 3:
+        print(
+            f"warning: old session schema (v{version}); attempting anyway",
+            file=sys.stderr,
+        )
 
-        try:
-            row = conn.execute(
-                "SELECT dc_id, test_mode, auth_key, user_id, is_bot FROM sessions LIMIT 1"
-            ).fetchone()
-        except sqlite3.OperationalError as e:
-            raise ConvertError(f"cannot read sessions table: {e}") from e
+    try:
+        row = conn.execute(
+            "SELECT dc_id, test_mode, auth_key, user_id, is_bot FROM sessions LIMIT 1"
+        ).fetchone()
+    except sqlite3.OperationalError as e:
+        raise ConvertError(f"cannot read sessions table: {e}") from e
 
-        if row is None:
-            raise ConvertError("sessions table is empty")
-        if row["test_mode"]:
-            raise ConvertError(
-                "test-mode sessions are not supported (connect to production instead)"
-            )
+    if row is None:
+        raise ConvertError("sessions table is empty")
+    if row["test_mode"]:
+        raise ConvertError("test-mode sessions are not supported (connect to production instead)")
 
-        auth_key = row["auth_key"]
-        if not auth_key:
-            raise ConvertError(
-                "the session has no auth key; sign in with Pyrogram first, then convert"
-            )
-        if len(auth_key) != 256:
-            raise ConvertError(
-                f"unexpected auth key length {len(auth_key)} (expected 256 bytes)"
-            )
+    auth_key = row["auth_key"]
+    if not auth_key:
+        raise ConvertError("the session has no auth key; sign in with Pyrogram first, then convert")
+    if len(auth_key) != 256:
+        raise ConvertError(f"unexpected auth key length {len(auth_key)} (expected 256 bytes)")
 
-        user_id = row["user_id"]
-        if user_id is None:
-            raise ConvertError(
-                "no account is bound to this session (incomplete Pyrogram login)"
-            )
+    user_id = row["user_id"]
+    if user_id is None:
+        raise ConvertError("no account is bound to this session (incomplete Pyrogram login)")
 
-        try:
-            api_id = conn.execute("SELECT api_id FROM sessions LIMIT 1").fetchone()["api_id"]
-        except sqlite3.OperationalError:
-            api_id = None  # schema < 3
-        if not api_id:
-            print("note: source session does not record an api_id", file=sys.stderr)
+    try:
+        api_id = conn.execute("SELECT api_id FROM sessions LIMIT 1").fetchone()["api_id"]
+    except sqlite3.OperationalError:
+        api_id = None  # schema < 3
+    if not api_id:
+        print("note: source session does not record an api_id", file=sys.stderr)
 
-        # api_hash is never stored by Pyrogram; the client must supply it at runtime.
+    # api_hash is never stored by Pyrogram; the client must supply it at runtime.
 
-        peers = []
-        self_hash = None
-        try:
-            rows = conn.execute(
-                "SELECT id, access_hash, type FROM peers"
-            ).fetchall()
-        except sqlite3.OperationalError:
-            rows = []
+    peers = []
+    self_hash = None
+    try:
+        rows = conn.execute("SELECT id, access_hash, type FROM peers").fetchall()
+    except sqlite3.OperationalError:
+        rows = []
 
-        for peer in rows:
-            marked_id = peer["id"]
-            peer_type = peer["type"]
-            if marked_id == user_id:  # handled separately as the self user
-                if peer_type in ("user", "bot"):
-                    self_hash = peer["access_hash"]
-                continue
-            if peer_type not in PEER_TYPES:
-                continue
-            peers.append(
-                {
-                    "id": marked_id,
-                    "access_hash": peer["access_hash"],
-                    "type": peer_type,
-                }
-            )
+    for peer in rows:
+        marked_id = peer["id"]
+        peer_type = peer["type"]
+        if marked_id == user_id:  # handled separately as the self user
+            if peer_type in ("user", "bot"):
+                self_hash = peer["access_hash"]
+            continue
+        if peer_type not in PEER_TYPES:
+            continue
+        peers.append(
+            {
+                "id": marked_id,
+                "access_hash": peer["access_hash"],
+                "type": peer_type,
+            }
+        )
 
-        return {
-            "format": "pyrogram",
-            "path": str(path),
-            "schema_version": version,
-            "home_dc": row["dc_id"],
-            "api_id": api_id,
-            "auth_key": auth_key,
-            "user_id": user_id,
-            "is_bot": bool(row["is_bot"]) if row["is_bot"] is not None else None,
-            "self_access_hash": self_hash,
-            "peers": peers,
-        }
+    return {
+        "format": "pyrogram",
+        "path": str(path),
+        "schema_version": version,
+        "home_dc": row["dc_id"],
+        "api_id": api_id,
+        "auth_key": auth_key,
+        "user_id": user_id,
+        "is_bot": bool(row["is_bot"]) if row["is_bot"] is not None else None,
+        "self_access_hash": self_hash,
+        "peers": peers,
+    }
 
 
 # ---------------------------------------------------------------------------
 # Reading oxigram (grammers) sessions
 
 
-def read_oxigram_session(path) -> Dict[str, Any]:
+def read_oxigram_session(path) -> dict[str, Any]:
     """Read back an oxigram session (its layout is part of the inspect tool)."""
     path = Path(path)
     conn = _connect_ro(path)
@@ -181,15 +169,11 @@ def read_oxigram_session(path) -> Dict[str, Any]:
                 "ipv4": r["ipv4"],
                 "auth_key": len(r["auth_key"]) == 256 if r["auth_key"] else False,
             }
-            for r in conn.execute(
-                "SELECT dc_id, ipv4, auth_key FROM dc_option"
-            ).fetchall()
+            for r in conn.execute("SELECT dc_id, ipv4, auth_key FROM dc_option").fetchall()
         ]
 
         peers = []
-        for r in conn.execute(
-            "SELECT peer_id, hash, subtype FROM peer_info"
-        ).fetchall():
+        for r in conn.execute("SELECT peer_id, hash, subtype FROM peer_info").fetchall():
             subtype = r["subtype"] or 0
             peers.append(
                 {
@@ -224,11 +208,11 @@ def read_oxigram_session(path) -> Dict[str, Any]:
 
 
 def convert(
-    source: Union[str, Path],
-    target: Optional[Union[str, Path]] = None,
+    source: str | Path,
+    target: str | Path | None = None,
     force: bool = False,
     native: Any = None,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Convert a Pyrogram session into an oxigram session. Returns a report."""
     from . import bridge
 
@@ -287,34 +271,37 @@ def convert(
 # CLI
 
 
-def _print_report(report: Dict[str, Any]) -> None:
+def _print_report(report: dict[str, Any]) -> None:
     print(f"source          {report['source']}")
     print(f"target          {report['target']}")
     print(f"account         id={report['user_id']} bot={report['is_bot']}")
     print(f"home dc         {report['home_dc']} (auth key stored)")
-    print(f"peers converted {report['peers_converted']} "
-          f"(skipped {report['peers_skipped']})")
+    print(f"peers converted {report['peers_converted']} (skipped {report['peers_skipped']})")
     verification = report.get("verification") or {}
     if verification:
         self_user = verification.get("self_user")
-        print(f"verify          self_user={self_user and self_user['id']}, "
-              f"peers={verification['peer_count']}, "
-              f"home_dc={verification['home_dc']}")
+        print(
+            f"verify          self_user={self_user and self_user['id']}, "
+            f"peers={verification['peer_count']}, "
+            f"home_dc={verification['home_dc']}"
+        )
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m oxigram.convert",
         description="Convert Pyrogram sessions to oxigram sessions",
     )
     parser.add_argument("source", help="Pyrogram .session file (or --inspect target)")
     parser.add_argument(
-        "target", nargs="?", help="output .oxigram.session path "
-        "(default: <source stem>.oxigram.session)"
+        "target",
+        nargs="?",
+        help="output .oxigram.session path (default: <source stem>.oxigram.session)",
     )
     parser.add_argument("--force", action="store_true", help="overwrite existing target")
     parser.add_argument(
-        "--inspect", action="store_true",
+        "--inspect",
+        action="store_true",
         help="inspect a session file (auto-detects format) instead of converting",
     )
     args = parser.parse_args(argv)

@@ -8,17 +8,17 @@ is intentionally small in the PoC; the full RPC error table is generated in M2.
 from __future__ import annotations
 
 import json
-from typing import Any, Optional, Union
+from typing import Any
 
 __all__ = [
-    "StopPropagation",
     "ContinuePropagation",
-    "StopTransmission",
-    "RPCError",
-    "UnknownError",
     "FloodWait",
-    "SlowmodeWait",
     "OxigramError",
+    "RPCError",
+    "SlowmodeWait",
+    "StopPropagation",
+    "StopTransmission",
+    "UnknownError",
     "from_native",
 ]
 
@@ -38,15 +38,15 @@ class StopTransmission(Exception):
 class RPCError(Exception):
     """Base class for Telegram RPC errors."""
 
-    ID: Optional[str] = None
-    CODE: Optional[int] = None
-    NAME: Optional[str] = None
+    ID: str | None = None
+    CODE: int | None = None
+    NAME: str | None = None
     MESSAGE: str = "{value}"
 
     def __init__(
         self,
         value: Any = None,
-        rpc_name: Optional[str] = None,
+        rpc_name: str | None = None,
         is_unknown: bool = False,
         is_signed: bool = False,
     ) -> None:
@@ -60,7 +60,7 @@ class RPCError(Exception):
             )
         )
         try:
-            self.value: Union[int, str, None] = int(value)
+            self.value: int | str | None = int(value)
         except (ValueError, TypeError):
             self.value = value
 

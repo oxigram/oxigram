@@ -4,6 +4,8 @@ IMPORTANT: install this *instead of* real Pyrogram, not alongside it (one of
 the two would win the import). Written clean-room — no Pyrogram code is used.
 """
 
+from __future__ import annotations
+
 from oxigram import (
     Client,
     ContinuePropagation,
@@ -19,9 +21,14 @@ from . import enums, errors, filters, handlers, types
 
 __all__ = [
     "Client",
-    "idle",
-    "StopPropagation",
     "ContinuePropagation",
+    "StopPropagation",
     "StopTransmission",
     "__version__",
+    "enums",
+    "errors",
+    "filters",
+    "handlers",
+    "idle",
+    "types",
 ]

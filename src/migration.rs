@@ -15,8 +15,8 @@ use grammers_session::Session;
 use pyo3::prelude::*;
 use serde_json::{json, Value};
 
-use crate::runtime::runtime;
 use crate::client::{err_payload, to_py_err};
+use crate::runtime::runtime;
 
 /// Production DC addresses (public Telegram constants, the same list grammers
 /// and Pyrogram hardcode; MTProto always speaks on port 443).
@@ -84,11 +84,10 @@ pub fn build_session(
 
     let summary: Result<Value, Value> = py.detach(move || {
         runtime().block_on(async move {
-            let session = Arc::new(
-                SqliteSession::open(&target)
-                    .await
-                    .map_err(|e| err_payload("io", format!("cannot create target session: {e}")))?,
-            );
+            let session =
+                Arc::new(SqliteSession::open(&target).await.map_err(|e| {
+                    err_payload("io", format!("cannot create target session: {e}"))
+                })?);
 
             // Home DC + its permanent auth key (grammers keeps keys inside DcOption).
             session
@@ -140,9 +139,7 @@ pub fn build_session(
 
             for peer in peers {
                 let marked = peer.get("id").and_then(Value::as_i64);
-                let hash = peer
-                    .get("access_hash")
-                    .and_then(Value::as_i64);
+                let hash = peer.get("access_hash").and_then(Value::as_i64);
                 let kind = peer.get("type").and_then(Value::as_str).unwrap_or("");
 
                 let peer_id = match marked.and_then(PeerId::from_bot_api_dialog_id) {

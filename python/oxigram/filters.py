@@ -5,7 +5,8 @@ from __future__ import annotations
 import inspect
 import re
 from functools import partial
-from typing import TYPE_CHECKING, Any, Callable, Iterable, List, Optional, Pattern, Union
+from re import Pattern
+from typing import TYPE_CHECKING, Any, Callable
 
 from . import enums
 from .types import Message, Update
@@ -73,7 +74,7 @@ async def _await(filter: Filter, client: Client, update: Any) -> bool:
 CUSTOM_FILTER_NAME = "CustomFilter"
 
 
-def create(func: Callable[..., Any], name: Optional[str] = None, **kwargs: Any) -> Filter:
+def create(func: Callable[..., Any], name: str | None = None, **kwargs: Any) -> Filter:
     """Easily create a custom filter from a ``(filter, client, update) -> bool`` callable."""
     return type(
         name or func.__name__ or CUSTOM_FILTER_NAME,
@@ -93,17 +94,20 @@ def _bool_filter(field: str) -> Filter:
 
 # -- basic filters ----------------------------------------------------------
 
+
 async def all_filter(_, __, ___: Any) -> bool:
     return True
 
 
 all = create(all_filter)
 
+
 async def me_filter(_, __, m: Message) -> bool:
-    return bool(m.from_user and m.from_user.is_self or getattr(m, "outgoing", False))
+    return bool((m.from_user and m.from_user.is_self) or getattr(m, "outgoing", False))
 
 
 me = create(me_filter)
+
 
 async def bot_filter(_, __, m: Message) -> bool:
     return bool(m.from_user and m.from_user.is_bot)
@@ -111,11 +115,13 @@ async def bot_filter(_, __, m: Message) -> bool:
 
 bot = create(bot_filter)
 
+
 async def incoming_filter(_, __, m: Message) -> bool:
     return not m.outgoing
 
 
 incoming = create(incoming_filter)
+
 
 async def outgoing_filter(_, __, m: Message) -> bool:
     return m.outgoing
@@ -123,11 +129,13 @@ async def outgoing_filter(_, __, m: Message) -> bool:
 
 outgoing = create(outgoing_filter)
 
+
 async def text_filter(_, __, m: Message) -> bool:
     return bool(m.text)
 
 
 text = create(text_filter)
+
 
 async def reply_filter(_, __, m: Message) -> bool:
     return bool(m.reply_to_message_id)
@@ -135,11 +143,13 @@ async def reply_filter(_, __, m: Message) -> bool:
 
 reply = create(reply_filter)
 
+
 async def caption_filter(_, __, m: Message) -> bool:
     return bool(m.caption)
 
 
 caption = create(caption_filter)
+
 
 async def media_filter(_, __, m: Message) -> bool:
     return bool(m.media)
@@ -147,11 +157,13 @@ async def media_filter(_, __, m: Message) -> bool:
 
 media = create(media_filter)
 
+
 async def service_filter(_, __, m: Message) -> bool:
     return bool(m.service)
 
 
 service = create(service_filter)
+
 
 async def mentioned_filter(_, __, m: Message) -> bool:
     return bool(m.mentioned)
@@ -159,17 +171,20 @@ async def mentioned_filter(_, __, m: Message) -> bool:
 
 mentioned = create(mentioned_filter)
 
+
 async def via_bot_filter(_, __, m: Message) -> bool:
     return bool(m.via_bot)
 
 
 via_bot = create(via_bot_filter)
 
+
 async def forwarded_filter(_, __, m: Message) -> bool:
     return bool(m.forward_date)
 
 
 forwarded = create(forwarded_filter)
+
 
 async def linked_channel_filter(_, __, m: Message) -> bool:
     return bool(m.forward_from_chat and not m.from_user)
@@ -218,17 +233,20 @@ from_scheduled = _bool_filter("from_scheduled")
 
 # -- chat-type filters -------------------------------------------------------
 
+
 async def private_filter(_, __, m: Message) -> bool:
     return bool(m.chat and m.chat.type in {enums.ChatType.PRIVATE, enums.ChatType.BOT})
 
 
 private = create(private_filter)
 
+
 async def group_filter(_, __, m: Message) -> bool:
     return bool(m.chat and m.chat.type in {enums.ChatType.GROUP, enums.ChatType.SUPERGROUP})
 
 
 group = create(group_filter)
+
 
 async def channel_filter(_, __, m: Message) -> bool:
     return bool(m.chat and m.chat.type == enums.ChatType.CHANNEL)
@@ -240,8 +258,8 @@ channel = create(channel_filter)
 
 
 def command(
-    commands: Union[str, List[str]],
-    prefixes: Optional[Union[str, List[str]]] = "/",
+    commands: str | list[str],
+    prefixes: str | list[str] | None = "/",
     case_sensitive: bool = False,
 ) -> Filter:
     """Filter commands, i.e. messages starting with "/" or any other custom prefix.
@@ -263,7 +281,7 @@ def command(
             if not text.startswith(prefix):
                 continue
 
-            without_prefix = text[len(prefix):]
+            without_prefix = text[len(prefix) :]
 
             for cmd in flt.commands:  # type: ignore[attr-defined]
                 if not re.match(
@@ -294,11 +312,11 @@ def command(
 
     command_set = (
         {c if case_sensitive else c.lower() for c in commands}
-        if isinstance(commands, list) else
-        {commands if case_sensitive else commands.lower()}
+        if isinstance(commands, list)
+        else {commands if case_sensitive else commands.lower()}
     )
 
-    prefix_list: List[str] = []
+    prefix_list: list[str] = []
     if prefixes is not None:
         prefix_list = prefixes if isinstance(prefixes, list) else [prefixes]
     prefix_set = set(prefix_list) if prefix_list else {""}
@@ -315,7 +333,7 @@ def command(
 # -- regex filter --------------------------------------------------------------
 
 
-def regex(pattern: Union[str, Pattern], flags: int = 0) -> Filter:
+def regex(pattern: str | Pattern, flags: int = 0) -> Filter:
     """Filter updates that match a regular expression, setting ``update.matches``."""
 
     async def func(flt: Filter, _: Client, update: Update) -> bool:
@@ -354,22 +372,23 @@ class user(Filter, set):
     def __invert__(self) -> Filter:
         return Filter.__invert__(self)
 
-    def __init__(self, users: Optional[Union[int, str, List[Union[int, str]]]] = None) -> None:
+    def __init__(self, users: int | str | list[int | str] | None = None) -> None:
         users = [] if users is None else users if isinstance(users, list) else [users]
 
         super().__init__(
-            "me" if u in ["me", "self"]
-            else u.lower().strip("@") if isinstance(u, str)
-            else u for u in users
+            "me" if u in ["me", "self"] else u.lower().strip("@") if isinstance(u, str) else u
+            for u in users
         )
 
     async def __call__(self, _: Client, message: Message) -> bool:
-        return bool(message.from_user
-                    and (message.from_user.id in self
-                         or (message.from_user.username
-                             and message.from_user.username.lower() in self)
-                         or ("me" in self
-                             and message.from_user.is_self)))
+        return bool(
+            message.from_user
+            and (
+                message.from_user.id in self
+                or (message.from_user.username and message.from_user.username.lower() in self)
+                or ("me" in self and message.from_user.is_self)
+            )
+        )
 
 
 # noinspection PyPep8Naming
@@ -386,39 +405,86 @@ class chat(Filter, set):
     def __invert__(self) -> Filter:
         return Filter.__invert__(self)
 
-    def __init__(self, chats: Optional[Union[int, str, List[Union[int, str]]]] = None) -> None:
+    def __init__(self, chats: int | str | list[int | str] | None = None) -> None:
         chats = [] if chats is None else chats if isinstance(chats, list) else [chats]
 
         super().__init__(
-            "me" if c in ["me", "self"]
-            else c.lower().strip("@") if isinstance(c, str)
-            else c for c in chats
+            "me" if c in ["me", "self"] else c.lower().strip("@") if isinstance(c, str) else c
+            for c in chats
         )
 
     async def __call__(self, _: Client, message: Message) -> bool:
-        return bool(message.chat
-                    and (message.chat.id in self
-                         or (message.chat.username
-                             and message.chat.username.lower() in self)
-                         or ("me" in self
-                             and message.from_user
-                             and message.from_user.is_self
-                             and not message.outgoing)))
+        return bool(
+            message.chat
+            and (
+                message.chat.id in self
+                or (message.chat.username and message.chat.username.lower() in self)
+                or (
+                    "me" in self
+                    and message.from_user
+                    and message.from_user.is_self
+                    and not message.outgoing
+                )
+            )
+        )
 
 
 __all__ = [
     "Filter",
+    "all",
+    "animation",
+    "audio",
+    "bot",
+    "caption",
+    "channel",
+    "channel_chat_created",
+    "chat",
+    "command",
+    "contact",
     "create",
-    "all", "me", "bot", "incoming", "outgoing", "text", "reply", "caption",
-    "media", "service", "mentioned", "via_bot", "forwarded", "linked_channel",
-    "audio", "document", "photo", "sticker", "video", "animation", "game",
-    "voice", "video_note", "contact", "location", "venue", "poll", "web_page",
-    "dice", "media_group", "media_spoiler",
-    "new_chat_members", "left_chat_member", "new_chat_title", "new_chat_photo",
-    "delete_chat_photo", "group_chat_created", "supergroup_chat_created",
-    "channel_chat_created", "migrate_to_chat_id", "migrate_from_chat_id",
-    "pinned_message", "game_high_score", "video_chat_started", "video_chat_ended",
-    "video_chat_members_invited", "scheduled", "from_scheduled",
-    "private", "group", "channel",
-    "command", "regex", "user", "chat",
+    "delete_chat_photo",
+    "dice",
+    "document",
+    "forwarded",
+    "from_scheduled",
+    "game",
+    "game_high_score",
+    "group",
+    "group_chat_created",
+    "incoming",
+    "left_chat_member",
+    "linked_channel",
+    "location",
+    "me",
+    "media",
+    "media_group",
+    "media_spoiler",
+    "mentioned",
+    "migrate_from_chat_id",
+    "migrate_to_chat_id",
+    "new_chat_members",
+    "new_chat_photo",
+    "new_chat_title",
+    "outgoing",
+    "photo",
+    "pinned_message",
+    "poll",
+    "private",
+    "regex",
+    "reply",
+    "scheduled",
+    "service",
+    "sticker",
+    "supergroup_chat_created",
+    "text",
+    "user",
+    "venue",
+    "via_bot",
+    "video",
+    "video_chat_ended",
+    "video_chat_members_invited",
+    "video_chat_started",
+    "video_note",
+    "voice",
+    "web_page",
 ]

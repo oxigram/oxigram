@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 import inspect
-from typing import TYPE_CHECKING, Any, Callable, Optional
+from typing import TYPE_CHECKING, Any, Callable
 
 if TYPE_CHECKING:
     from ..client import Client
 
 
 class Handler:
-    def __init__(self, callback: Callable, filters: Optional[Any] = None) -> None:
+    def __init__(self, callback: Callable, filters: Any | None = None) -> None:
         self.callback = callback
         self.filters = filters
 
@@ -23,7 +23,5 @@ class Handler:
             return bool(await call(client, update))
 
         return bool(
-            await client._require_loop().run_in_executor(
-                client.executor, call, client, update
-            )
+            await client._require_loop().run_in_executor(client.executor, call, client, update)
         )

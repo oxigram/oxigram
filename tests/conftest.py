@@ -1,5 +1,7 @@
 """Test configuration: force the offline fake native for every test."""
 
+from __future__ import annotations
+
 import json
 import os
 from pathlib import Path
@@ -23,17 +25,22 @@ def set_script(envelopes, path=None):
     script = Path(path) if path else DEFAULT_SCRIPT
     if path is not None:
         script.parent.mkdir(parents=True, exist_ok=True)
-        script.write_text(
-            "\n".join(json.dumps(e) for e in envelopes) + "\n", encoding="utf-8"
-        )
+        script.write_text("\n".join(json.dumps(e) for e in envelopes) + "\n", encoding="utf-8")
     os.environ["OXIGRAM_FAKE_NATIVE"] = str(script)
     bridge.reset()
     fakenative.configure(str(script))
     fakenative.reset()
 
 
-def envelope(text, chat_id=111, chat_type="private", message_id=1, sender_id=222,
-             update_type="new_message", **overrides):
+def envelope(
+    text,
+    chat_id=111,
+    chat_type="private",
+    message_id=1,
+    sender_id=222,
+    update_type="new_message",
+    **overrides,
+):
     """Build a schema envelope the way the native core would emit one."""
     message = {
         "v": 1,

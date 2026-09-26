@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Any
 
 from ..enums import ChatType
 
@@ -10,23 +10,23 @@ class Chat:
 
     def __init__(
         self,
-        id: Optional[int] = None,
-        type: Optional[str] = None,
-        title: Optional[str] = None,
-        username: Optional[str] = None,
-        first_name: Optional[str] = None,
-        last_name: Optional[str] = None,
+        id: int | None = None,
+        type: str | None = None,
+        title: str | None = None,
+        username: str | None = None,
+        first_name: str | None = None,
+        last_name: str | None = None,
         **_extra: Any,
     ) -> None:
         self.id = id
-        self.type: Optional[ChatType] = ChatType(type) if type is not None else None
+        self.type: ChatType | None = ChatType(type) if type is not None else None
         self.title = title
         self.username = username
         self.first_name = first_name
         self.last_name = last_name
 
     @classmethod
-    def _from_dict(cls, data: Optional[Dict[str, Any]]) -> Optional[Chat]:
+    def _from_dict(cls, data: dict[str, Any] | None) -> Chat | None:
         if data is None:
             return None
         return cls(**data)

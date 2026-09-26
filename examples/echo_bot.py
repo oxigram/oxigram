@@ -12,6 +12,8 @@ Run offline against the scripted session (no credentials, no network):
     OXIGRAM_FAKE_NATIVE=examples/fake_session.jsonl python examples/echo_bot.py
 """
 
+from __future__ import annotations
+
 import os
 
 from pyrogram import Client, filters

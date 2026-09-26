@@ -1,17 +1,15 @@
 """Full-stack tests through the fake native: start, dispatch, reply, stop."""
 
-import asyncio
-import json
-import os
+from __future__ import annotations
 
-import pytest
+import asyncio
 
 import oxigram._fakenative as fakenative
+import pytest
+from conftest import DEFAULT_SCRIPT, envelope, set_script
 from oxigram import Client, filters
 from oxigram.handlers import EditedMessageHandler
 from oxigram.types import Message
-
-from conftest import DEFAULT_SCRIPT, envelope, set_script
 
 
 @pytest.fixture(autouse=True)
@@ -28,8 +26,9 @@ def run_bot(app, script, tmp_path):
 
 
 def test_start_signs_in_and_gets_me(tmp_path):
-    app = Client("t_start", api_id=1, api_hash="h", bot_token="1:fake",
-                 workdir=str(tmp_path), workers=1)
+    app = Client(
+        "t_start", api_id=1, api_hash="h", bot_token="1:fake", workdir=str(tmp_path), workers=1
+    )
     run_bot(app, [], tmp_path)
 
     assert app.is_started is False  # stopped at the end
@@ -40,8 +39,9 @@ def test_start_signs_in_and_gets_me(tmp_path):
 
 
 def test_handler_receives_message_and_replies(tmp_path):
-    app = Client("t_reply", api_id=1, api_hash="h", bot_token="1:fake",
-                 workdir=str(tmp_path), workers=1)
+    app = Client(
+        "t_reply", api_id=1, api_hash="h", bot_token="1:fake", workdir=str(tmp_path), workers=1
+    )
     got = []
 
     @app.on_message(filters.command("start"))
@@ -53,10 +53,14 @@ def test_handler_receives_message_and_replies(tmp_path):
     async def echo(client, message):
         await message.reply(message.text, quote=False)
 
-    run_bot(app, [
-        envelope("/start"),
-        envelope("hello world"),
-    ], tmp_path)
+    run_bot(
+        app,
+        [
+            envelope("/start"),
+            envelope("hello world"),
+        ],
+        tmp_path,
+    )
 
     assert got and got[0].text == "/start"
     assert got[0].command == ["start"]
@@ -72,16 +76,21 @@ def test_handler_receives_message_and_replies(tmp_path):
 
 
 def test_quote_default_in_groups(tmp_path):
-    app = Client("t_quote", api_id=1, api_hash="h", bot_token="1:fake",
-                 workdir=str(tmp_path), workers=1)
+    app = Client(
+        "t_quote", api_id=1, api_hash="h", bot_token="1:fake", workdir=str(tmp_path), workers=1
+    )
 
     @app.on_message(filters.text)
     async def echo(client, message):
         await message.reply(message.text)
 
-    run_bot(app, [
-        envelope("hi from the group", chat_id=-1001234567890, chat_type="supergroup"),
-    ], tmp_path)
+    run_bot(
+        app,
+        [
+            envelope("hi from the group", chat_id=-1001234567890, chat_type="supergroup"),
+        ],
+        tmp_path,
+    )
 
     sends = [r for r in fakenative.SENT if r["method"] == "send_message"]
     assert sends[-1]["chat_id"] == -1001234567890
@@ -89,8 +98,9 @@ def test_quote_default_in_groups(tmp_path):
 
 
 def test_edited_update_and_unknown_envelopes(tmp_path):
-    app = Client("t_edited", api_id=1, api_hash="h", bot_token="1:fake",
-                 workdir=str(tmp_path), workers=1)
+    app = Client(
+        "t_edited", api_id=1, api_hash="h", bot_token="1:fake", workdir=str(tmp_path), workers=1
+    )
     seen = []
 
     @app.on_message(filters.all)
@@ -102,11 +112,15 @@ def test_edited_update_and_unknown_envelopes(tmp_path):
 
     app.add_handler(EditedMessageHandler(edited_h), 0)
 
-    run_bot(app, [
-        envelope("v1"),
-        envelope("v2", update_type="edited_message"),
-        {"v": 1, "type": "raw", "name": "user_status"},
-    ], tmp_path)
+    run_bot(
+        app,
+        [
+            envelope("v1"),
+            envelope("v2", update_type="edited_message"),
+            {"v": 1, "type": "raw", "name": "user_status"},
+        ],
+        tmp_path,
+    )
 
     assert seen == [("new", "v1"), ("edited", "v2")]
 
@@ -126,8 +140,9 @@ def test_run_offline_with_fake_credentials(tmp_path):
 
 def test_send_message_directly(tmp_path):
     async def main():
-        app = Client("t_send", api_id=1, api_hash="h", bot_token="1:fake",
-                     workdir=str(tmp_path), workers=1)
+        app = Client(
+            "t_send", api_id=1, api_hash="h", bot_token="1:fake", workdir=str(tmp_path), workers=1
+        )
         async with app:
             sent = await app.send_message(111, "direct hello")
             assert sent.id is not None
@@ -148,8 +163,14 @@ def test_send_message_directly(tmp_path):
 
 def test_send_message_by_username(tmp_path):
     async def main():
-        app = Client("t_username", api_id=1, api_hash="h", bot_token="1:fake",
-                     workdir=str(tmp_path), workers=1)
+        app = Client(
+            "t_username",
+            api_id=1,
+            api_hash="h",
+            bot_token="1:fake",
+            workdir=str(tmp_path),
+            workers=1,
+        )
         async with app:
             await app.send_message("@somebot", "hi")
             await app.send_message("me", "note to self")
@@ -163,18 +184,19 @@ def test_send_message_by_username(tmp_path):
 
 def test_parse_mode_mapping(tmp_path):
     async def main():
-        app = Client("t_parse", api_id=1, api_hash="h", bot_token="1:fake",
-                     workdir=str(tmp_path), workers=1)
+        app = Client(
+            "t_parse", api_id=1, api_hash="h", bot_token="1:fake", workdir=str(tmp_path), workers=1
+        )
         async with app:
             await app.send_message(111, "a")
             await app.send_message(111, "b", parse_mode="html")
             await app.send_message(111, "c", parse_mode="disabled")
             from oxigram.enums import ParseMode
+
             app.set_parse_mode(ParseMode.HTML)
             await app.send_message(111, "d")
 
-        modes = [r["parse_mode"] for r in fakenative.SENT
-                 if r["method"] == "send_message"]
+        modes = [r["parse_mode"] for r in fakenative.SENT if r["method"] == "send_message"]
         assert modes == ["markdown", "html", "none", "html"]
 
     asyncio.run(main())
@@ -182,8 +204,9 @@ def test_parse_mode_mapping(tmp_path):
 
 def test_start_twice_raises(tmp_path):
     async def main():
-        app = Client("t_twice", api_id=1, api_hash="h", bot_token="1:fake",
-                     workdir=str(tmp_path), workers=1)
+        app = Client(
+            "t_twice", api_id=1, api_hash="h", bot_token="1:fake", workdir=str(tmp_path), workers=1
+        )
         async with app:
             with pytest.raises(ConnectionError):
                 await app.start()
@@ -194,10 +217,10 @@ def test_start_twice_raises(tmp_path):
 def test_missing_credentials_when_not_fake(tmp_path, monkeypatch):
     monkeypatch.setenv("OXIGRAM_FAKE_NATIVE", "")
     import oxigram.bridge as bridge
+
     bridge.reset()
 
-    app = Client("t_nocreds_real", api_id=None, api_hash=None,
-                 workdir=str(tmp_path), workers=1)
+    app = Client("t_nocreds_real", api_id=None, api_hash=None, workdir=str(tmp_path), workers=1)
 
     async def main():
         with pytest.raises(ValueError):

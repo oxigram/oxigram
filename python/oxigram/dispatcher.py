@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import logging
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any
 
 from .errors import ContinuePropagation, StopPropagation
 from .handlers import EditedMessageHandler, Handler, MessageHandler, RawUpdateHandler
@@ -21,10 +21,10 @@ class Dispatcher:
     def __init__(self, client: Client) -> None:
         self.client = client
         self.updates_queue: asyncio.Queue = asyncio.Queue()
-        self.groups: Dict[int, List[Handler]] = {}  # group id -> [Handler], sorted by id
-        self.worker_tasks: List[asyncio.Task] = []
-        self.pump_task: Optional[asyncio.Task] = None
-        self.drained: Optional[asyncio.Event] = None  # created on start()
+        self.groups: dict[int, list[Handler]] = {}  # group id -> [Handler], sorted by id
+        self.worker_tasks: list[asyncio.Task] = []
+        self.pump_task: asyncio.Task | None = None
+        self.drained: asyncio.Event | None = None  # created on start()
 
     # -- handler registry -----------------------------------------------------
 
@@ -105,7 +105,7 @@ class Dispatcher:
 
         for group in self.groups.values():
             for handler in group:
-                args: Optional[Tuple[Any, ...]] = None
+                args: tuple[Any, ...] | None = None
 
                 if handler_type is not None and isinstance(handler, handler_type):
                     try:
@@ -138,7 +138,7 @@ class Dispatcher:
                 break
 
     @staticmethod
-    def _parse(client: Client, raw: dict) -> Tuple[Optional[Message], Optional[type]]:
+    def _parse(client: Client, raw: dict) -> tuple[Message | None, type | None]:
         """(parsed update, handler class) or (None, None) for unhandled types."""
         update_type = raw.get("type")
         if update_type == "new_message":

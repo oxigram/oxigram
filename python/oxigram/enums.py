@@ -1,5 +1,7 @@
 """Pyrogram-compatible enumerations (same names and string values)."""
 
+from __future__ import annotations
+
 from enum import Enum, auto
 
 
@@ -35,4 +37,4 @@ class ChatType(AutoName):
     CHANNEL = auto()
 
 
-__all__ = ["AutoName", "ParseMode", "ChatType"]
+__all__ = ["AutoName", "ChatType", "ParseMode"]

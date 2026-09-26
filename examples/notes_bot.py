@@ -5,6 +5,8 @@ group 0 holds the command handlers; group 2 logs raw envelopes via
 RawUpdateHandler. ``/save`` and ``/get`` manage a tiny notes dict.
 """
 
+from __future__ import annotations
+
 import os
 
 from pyrogram import Client, filters

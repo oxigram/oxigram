@@ -8,15 +8,15 @@ import json
 import logging
 import os
 import signal
+from collections.abc import Coroutine
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Coroutine, Optional, Union
+from typing import TYPE_CHECKING, Any, Callable
 
-from . import bridge, enums, errors
+from . import bridge, errors
 from .dispatcher import Dispatcher
 from .enums import ParseMode
-from .errors import ContinuePropagation, StopPropagation
 from .handlers import MessageHandler
 from .types import Message, User
 
@@ -30,14 +30,35 @@ WORKERS: int = min(32, (os.cpu_count() or 1) + 4)
 # Pyrogram's constructor kwargs; ones with no native effect yet are accepted
 # and ignored with a warning so existing bots keep running.
 _KNOWN_KWARGS = {
-    "app_version", "device_model", "system_version", "lang_code", "ipv6",
-    "proxy", "test_mode", "bot_token", "session_string", "in_memory",
-    "phone_number", "phone_code", "password", "workers", "workdir", "plugins",
-    "parse_mode", "no_updates", "takeout", "sleep_threshold", "hide_password",
+    "app_version",
+    "device_model",
+    "system_version",
+    "lang_code",
+    "ipv6",
+    "proxy",
+    "test_mode",
+    "bot_token",
+    "session_string",
+    "in_memory",
+    "phone_number",
+    "phone_code",
+    "password",
+    "workers",
+    "workdir",
+    "plugins",
+    "parse_mode",
+    "no_updates",
+    "takeout",
+    "sleep_threshold",
+    "hide_password",
     "max_concurrent_transmissions",
 }
 _IGNORED_KWARGS = _KNOWN_KWARGS - {
-    "bot_token", "workers", "workdir", "parse_mode", "no_updates",
+    "bot_token",
+    "workers",
+    "workdir",
+    "parse_mode",
+    "no_updates",
 }
 
 
@@ -46,14 +67,14 @@ class Client:
 
     def __init__(
         self,
-        name: Optional[str] = None,
-        api_id: Optional[int] = None,
-        api_hash: Optional[str] = None,
+        name: str | None = None,
+        api_id: int | None = None,
+        api_hash: str | None = None,
         **kwargs: Any,
     ) -> None:
         self.name: str = name if name is not None else "oxigram"
-        self.api_id: Optional[int] = int(api_id) if api_id else None
-        self.api_hash: Optional[str] = api_hash
+        self.api_id: int | None = int(api_id) if api_id else None
+        self.api_hash: str | None = api_hash
 
         for key in kwargs:
             if key not in _KNOWN_KWARGS:
@@ -62,7 +83,7 @@ class Client:
             if key in _IGNORED_KWARGS:
                 log.warning("Client argument %r is accepted but has no effect in oxigram yet", key)
 
-        self.bot_token: Optional[str] = kwargs.get("bot_token")
+        self.bot_token: str | None = kwargs.get("bot_token")
         self.workers: int = kwargs.get("workers") or WORKERS
         self.workdir: Path = Path(kwargs.get("workdir") or ".")
         self.parse_mode: Any = kwargs.get("parse_mode") or ParseMode.DEFAULT
@@ -79,10 +100,10 @@ class Client:
         )
         self.dispatcher = Dispatcher(self)
 
-        self.loop: Optional[asyncio.AbstractEventLoop] = None
-        self.me: Optional[User] = None
+        self.loop: asyncio.AbstractEventLoop | None = None
+        self.me: User | None = None
         self._native: Any = None
-        self._client: Optional[_PyClient] = None
+        self._client: _PyClient | None = None
 
     # -- lifecycle --------------------------------------------------------
 
@@ -102,7 +123,7 @@ class Client:
             raise ConnectionError("client is not started")
         return self.loop
 
-    async def start(self, bot_token: Optional[str] = None) -> Client:
+    async def start(self, bot_token: str | None = None) -> Client:
         """Connect, authorize (bot token), and begin pumping updates."""
         if self.is_started:
             raise ConnectionError("Client is already started")
@@ -119,9 +140,7 @@ class Client:
         session_path = self.workdir / f"{self.name}.oxigram.session"
 
         try:
-            self._client = self._native.PyClient(
-                self.api_id, self.api_hash, str(session_path)
-            )
+            self._client = self._native.PyClient(self.api_id, self.api_hash, str(session_path))
 
             token = bot_token or self.bot_token
             if not token and bridge.is_fake():
@@ -139,9 +158,7 @@ class Client:
             if not self.no_updates:
                 await self._call(self._require_client().start_updates, True)
 
-            self.me = User._from_dict(
-                json.loads(await self._call(self._require_client().get_me))
-            )
+            self.me = User._from_dict(json.loads(await self._call(self._require_client().get_me)))
             await self.dispatcher.start()
             log.info("Client started (%s)", self.me.username if self.me else "?")
             return self
@@ -184,12 +201,10 @@ class Client:
         return await self.start()
 
     async def __aexit__(self, *args: Any) -> None:
-        try:
+        with contextlib.suppress(ConnectionError):
             await self.stop()
-        except ConnectionError:
-            pass
 
-    def run(self, coroutine: Optional[Coroutine[Any, Any, Any]] = None) -> None:
+    def run(self, coroutine: Coroutine[Any, Any, Any] | None = None) -> None:
         """Start the client, idle until a signal, then stop.
 
         If a coroutine is passed, run it to completion instead (Pyrogram
@@ -211,10 +226,8 @@ class Client:
         try:
             await idle()
         finally:
-            try:
+            with contextlib.suppress(ConnectionError):
                 await self.stop()
-            except ConnectionError:
-                pass
 
     async def _run_drained(self) -> None:
         if not self.is_started:
@@ -225,10 +238,8 @@ class Client:
         try:
             await drained.wait()
         finally:
-            try:
+            with contextlib.suppress(ConnectionError):
                 await self.stop()
-            except ConnectionError:
-                pass
 
     # -- native bridge ------------------------------------------------------
 
@@ -241,7 +252,7 @@ class Client:
                 raise errors.from_native(str(e)) from e
             raise
 
-    async def _fetch_update(self) -> Optional[dict]:
+    async def _fetch_update(self) -> dict | None:
         raw = await self._call(self._require_client().next_update)
         if raw is None:
             return None
@@ -256,7 +267,7 @@ class Client:
             return "none"
         return "markdown"  # DEFAULT and MARKDOWN
 
-    async def _resolve_chat_id(self, chat_id: Union[int, str]) -> int:
+    async def _resolve_chat_id(self, chat_id: int | str) -> int:
         if isinstance(chat_id, str):
             if chat_id in ("me", "self"):
                 if self.me is None or self.me.id is None:
@@ -274,25 +285,23 @@ class Client:
     # -- API methods ----------------------------------------------------------
 
     async def get_me(self) -> User:
-        me = User._from_dict(
-            json.loads(await self._call(self._require_client().get_me))
-        )
+        me = User._from_dict(json.loads(await self._call(self._require_client().get_me)))
         if me is None:
             raise errors.OxigramError("the native core returned an empty user")
         return me
 
     async def send_message(
         self,
-        chat_id: Union[int, str],
+        chat_id: int | str,
         text: str,
-        parse_mode: Optional[Any] = None,
-        entities: Optional[Any] = None,
-        disable_web_page_preview: Optional[bool] = None,
-        disable_notification: Optional[bool] = None,
-        reply_to_message_id: Optional[int] = None,
-        schedule_date: Optional[Any] = None,
-        protect_content: Optional[bool] = None,
-        reply_markup: Optional[Any] = None,
+        parse_mode: Any | None = None,
+        entities: Any | None = None,
+        disable_web_page_preview: bool | None = None,
+        disable_notification: bool | None = None,
+        reply_to_message_id: int | None = None,
+        schedule_date: Any | None = None,
+        protect_content: bool | None = None,
+        reply_markup: Any | None = None,
     ) -> Message:
         """Send a text message. Returns the sent Message."""
         if not isinstance(text, str):
@@ -311,12 +320,12 @@ class Client:
 
     async def edit_message_text(
         self,
-        chat_id: Union[int, str],
+        chat_id: int | str,
         message_id: int,
         text: str,
-        parse_mode: Optional[Any] = None,
-        entities: Optional[Any] = None,
-        disable_web_page_preview: Optional[bool] = None,
+        parse_mode: Any | None = None,
+        entities: Any | None = None,
+        disable_web_page_preview: bool | None = None,
     ) -> None:
         """Edit the text of a message. Returns None (PoC divergence, see README)."""
         resolved = await self._resolve_chat_id(chat_id)
@@ -331,7 +340,7 @@ class Client:
 
     async def delete_messages(
         self,
-        chat_id: Union[int, str],
+        chat_id: int | str,
         message_ids: Any,
         revoke: bool = True,
     ) -> bool:
@@ -358,7 +367,7 @@ class Client:
     def remove_handler(self, handler: Any, group: int = 0) -> None:
         self.dispatcher.remove_handler(handler, group)
 
-    def on_message(self, filters: Optional[Any] = None, group: int = 0) -> Callable:
+    def on_message(self, filters: Any | None = None, group: int = 0) -> Callable:
         """Decorator registering a MessageHandler, like Pyrogram's."""
 
         def decorator(func: Callable) -> Callable:
@@ -370,11 +379,11 @@ class Client:
     # -- misc -------------------------------------------------------------------
 
     @property
-    def id(self) -> Optional[int]:
+    def id(self) -> int | None:
         return self.me.id if self.me else None
 
     @property
-    def username(self) -> Optional[str]:
+    def username(self) -> str | None:
         return self.me.username if self.me else None
 
 

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, Dict, Optional
+from typing import TYPE_CHECKING, Any
 
 from ..enums import ChatType
 from ..errors import ContinuePropagation, StopPropagation
@@ -23,61 +23,59 @@ class Message(Update):
     def __init__(self, **kwargs: Any) -> None:
         # Every Pyrogram-visible field defaults to None so bots can do
         # `if message.photo:` style checks on data this PoC doesn't parse yet.
-        self._client: Optional[Client] = None
-        self.id: Optional[int] = None
-        self.text: Optional[str] = None
-        self.caption: Optional[str] = None
-        self.date: Optional[datetime] = None
+        self._client: Client | None = None
+        self.id: int | None = None
+        self.text: str | None = None
+        self.caption: str | None = None
+        self.date: datetime | None = None
         self.outgoing: bool = False
         self.service: bool = False
-        self.chat: Optional[Chat] = None
-        self.from_user: Optional[User] = None
-        self.sender_chat: Optional[Chat] = None
-        self.reply_to_message_id: Optional[int] = None
-        self.reply_to_message: Optional[Message] = None
-        self.media: Optional[Any] = None
-        self.reply_markup: Optional[Any] = None
-        self.entities: Optional[Any] = None
-        self.mentioned: Optional[bool] = None
-        self.via_bot: Optional[User] = None
-        self.forward_date: Optional[int] = None
-        self.forward_from: Optional[User] = None
-        self.forward_from_chat: Optional[Chat] = None
-        self.new_chat_members: Optional[Any] = None
-        self.left_chat_member: Optional[User] = None
-        self.new_chat_title: Optional[str] = None
-        self.new_chat_photo: Optional[Any] = None
-        self.delete_chat_photo: Optional[bool] = None
-        self.group_chat_created: Optional[bool] = None
-        self.supergroup_chat_created: Optional[bool] = None
-        self.channel_chat_created: Optional[bool] = None
-        self.migrate_to_chat_id: Optional[int] = None
-        self.migrate_from_chat_id: Optional[int] = None
-        self.pinned_message: Optional[Message] = None
-        self.game_high_score: Optional[int] = None
-        self.video_chat_started: Optional[bool] = None
-        self.video_chat_ended: Optional[bool] = None
-        self.video_chat_members_invited: Optional[Any] = None
-        self.media_group_id: Optional[int] = None
-        self.has_media_spoiler: Optional[bool] = None
-        self.scheduled: Optional[bool] = None
-        self.from_scheduled: Optional[bool] = None
-        self.command: Optional[Any] = None
-        self.matches: Optional[Any] = None
+        self.chat: Chat | None = None
+        self.from_user: User | None = None
+        self.sender_chat: Chat | None = None
+        self.reply_to_message_id: int | None = None
+        self.reply_to_message: Message | None = None
+        self.media: Any | None = None
+        self.reply_markup: Any | None = None
+        self.entities: Any | None = None
+        self.mentioned: bool | None = None
+        self.via_bot: User | None = None
+        self.forward_date: int | None = None
+        self.forward_from: User | None = None
+        self.forward_from_chat: Chat | None = None
+        self.new_chat_members: Any | None = None
+        self.left_chat_member: User | None = None
+        self.new_chat_title: str | None = None
+        self.new_chat_photo: Any | None = None
+        self.delete_chat_photo: bool | None = None
+        self.group_chat_created: bool | None = None
+        self.supergroup_chat_created: bool | None = None
+        self.channel_chat_created: bool | None = None
+        self.migrate_to_chat_id: int | None = None
+        self.migrate_from_chat_id: int | None = None
+        self.pinned_message: Message | None = None
+        self.game_high_score: int | None = None
+        self.video_chat_started: bool | None = None
+        self.video_chat_ended: bool | None = None
+        self.video_chat_members_invited: Any | None = None
+        self.media_group_id: int | None = None
+        self.has_media_spoiler: bool | None = None
+        self.scheduled: bool | None = None
+        self.from_scheduled: bool | None = None
+        self.command: Any | None = None
+        self.matches: Any | None = None
         self.__dict__.update(kwargs)
 
     # -- construction ---------------------------------------------------------
 
     @classmethod
-    def _from_dict(cls, client: Optional[Client], data: Dict[str, Any]) -> Message:
+    def _from_dict(cls, client: Client | None, data: dict[str, Any]) -> Message:
         self = cls()
         self._client = client
         self.id = data.get("id")
         self.text = data.get("text")
         self.caption = data.get("caption")
-        self.date = (
-            datetime.fromtimestamp(data["date"]) if data.get("date") else None
-        )
+        self.date = datetime.fromtimestamp(data["date"]) if data.get("date") else None
         self.outgoing = bool(data.get("outgoing"))
         self.service = bool(data.get("service"))
         self.chat = Chat._from_dict(data.get("chat"))
@@ -111,7 +109,7 @@ class Message(Update):
         return self._client
 
     @property
-    def _chat_id(self) -> Optional[int]:
+    def _chat_id(self) -> int | None:
         return self.chat.id if self.chat else None
 
     # -- bound methods --------------------------------------------------------
@@ -129,13 +127,13 @@ class Message(Update):
     async def reply_text(
         self,
         text: str,
-        quote: Optional[bool] = None,
-        parse_mode: Optional[Any] = None,
-        entities: Optional[Any] = None,
-        disable_web_page_preview: Optional[bool] = None,
-        disable_notification: Optional[bool] = None,
-        reply_to_message_id: Optional[int] = None,
-        reply_markup: Optional[Any] = None,
+        quote: bool | None = None,
+        parse_mode: Any | None = None,
+        entities: Any | None = None,
+        disable_web_page_preview: bool | None = None,
+        disable_notification: bool | None = None,
+        reply_to_message_id: int | None = None,
+        reply_markup: Any | None = None,
     ) -> Message:
         """Send a text message in this message's chat.
 
@@ -164,10 +162,10 @@ class Message(Update):
     async def edit_text(
         self,
         text: str,
-        parse_mode: Optional[Any] = None,
-        entities: Optional[Any] = None,
-        disable_web_page_preview: Optional[bool] = None,
-        reply_markup: Optional[Any] = None,
+        parse_mode: Any | None = None,
+        entities: Any | None = None,
+        disable_web_page_preview: bool | None = None,
+        reply_markup: Any | None = None,
     ) -> None:
         """Edit this message's text. (Alias: ``edit``.)
 

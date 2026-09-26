@@ -7,6 +7,8 @@ run can be monitored while messages arrive.
         python examples/echo_test.py
 """
 
+from __future__ import annotations
+
 import logging
 import os
 

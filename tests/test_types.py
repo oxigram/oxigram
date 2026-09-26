@@ -1,19 +1,45 @@
+from __future__ import annotations
+
 import asyncio
 
 from oxigram.enums import ChatType, ParseMode
-from oxigram.types import Chat, Message, User
+from oxigram.types import Chat, Message
 
 
 def test_message_from_dict_text():
-    m = Message._from_dict(None, {
-        "v": 1, "id": 42, "text": "hello", "caption": None,
-        "date": 1750000000, "outgoing": False, "service": False,
-        "chat": {"v": 1, "id": 111, "type": "private", "title": None,
-                 "username": "alice", "first_name": "Alice", "last_name": None},
-        "from_user": {"v": 1, "id": 111, "is_bot": False, "is_self": False,
-                      "first_name": "Alice", "last_name": None, "username": "alice"},
-        "sender_chat": None, "reply_to_message_id": None, "media": False,
-    })
+    m = Message._from_dict(
+        None,
+        {
+            "v": 1,
+            "id": 42,
+            "text": "hello",
+            "caption": None,
+            "date": 1750000000,
+            "outgoing": False,
+            "service": False,
+            "chat": {
+                "v": 1,
+                "id": 111,
+                "type": "private",
+                "title": None,
+                "username": "alice",
+                "first_name": "Alice",
+                "last_name": None,
+            },
+            "from_user": {
+                "v": 1,
+                "id": 111,
+                "is_bot": False,
+                "is_self": False,
+                "first_name": "Alice",
+                "last_name": None,
+                "username": "alice",
+            },
+            "sender_chat": None,
+            "reply_to_message_id": None,
+            "media": False,
+        },
+    )
     assert m.id == 42
     assert m.text == "hello"
     assert m.caption is None
@@ -27,22 +53,44 @@ def test_message_from_dict_text():
 
 
 def test_message_caption_routing():
-    m = Message._from_dict(None, {
-        "id": 1, "text": "look at this", "caption": None, "date": 0,
-        "outgoing": False, "service": False, "chat": None, "from_user": None,
-        "sender_chat": None, "reply_to_message_id": None, "media": True,
-    })
+    m = Message._from_dict(
+        None,
+        {
+            "id": 1,
+            "text": "look at this",
+            "caption": None,
+            "date": 0,
+            "outgoing": False,
+            "service": False,
+            "chat": None,
+            "from_user": None,
+            "sender_chat": None,
+            "reply_to_message_id": None,
+            "media": True,
+        },
+    )
     assert m.text is None
     assert m.caption == "look at this"
     assert bool(m.media) is True
 
 
 def test_service_message():
-    m = Message._from_dict(None, {
-        "id": 1, "text": None, "caption": None, "date": 0, "outgoing": False,
-        "service": True, "chat": None, "from_user": None, "sender_chat": None,
-        "reply_to_message_id": None, "media": False,
-    })
+    m = Message._from_dict(
+        None,
+        {
+            "id": 1,
+            "text": None,
+            "caption": None,
+            "date": 0,
+            "outgoing": False,
+            "service": True,
+            "chat": None,
+            "from_user": None,
+            "sender_chat": None,
+            "reply_to_message_id": None,
+            "media": False,
+        },
+    )
     assert m.service is True
     assert m.text is None
 
@@ -57,12 +105,36 @@ def test_chat_types():
 
 
 def test_message_equality():
-    a = Message._from_dict(None, {"id": 1, "text": "x", "date": 0, "outgoing": False,
-                                  "chat": {"id": 111, "type": "private"}})
-    b = Message._from_dict(None, {"id": 1, "text": "y", "date": 0, "outgoing": False,
-                                  "chat": {"id": 111, "type": "private"}})
-    c = Message._from_dict(None, {"id": 2, "text": "x", "date": 0, "outgoing": False,
-                                  "chat": {"id": 111, "type": "private"}})
+    a = Message._from_dict(
+        None,
+        {
+            "id": 1,
+            "text": "x",
+            "date": 0,
+            "outgoing": False,
+            "chat": {"id": 111, "type": "private"},
+        },
+    )
+    b = Message._from_dict(
+        None,
+        {
+            "id": 1,
+            "text": "y",
+            "date": 0,
+            "outgoing": False,
+            "chat": {"id": 111, "type": "private"},
+        },
+    )
+    c = Message._from_dict(
+        None,
+        {
+            "id": 2,
+            "text": "x",
+            "date": 0,
+            "outgoing": False,
+            "chat": {"id": 111, "type": "private"},
+        },
+    )
     assert a == b
     assert a != c
 
@@ -81,16 +153,30 @@ class RecordingClient:
 
 
 def _msg(client, chat_type="private"):
-    return Message._from_dict(client, {
-        "id": 7, "text": "hi", "caption": None, "date": 0, "outgoing": False,
-        "service": False,
-        "chat": {"v": 1, "id": 111, "type": chat_type,
-                 "title": "Group" if chat_type != "private" else None,
-                 "username": None, "first_name": "Alice" if chat_type == "private" else None,
-                 "last_name": None},
-        "from_user": None, "sender_chat": None,
-        "reply_to_message_id": None, "media": False,
-    })
+    return Message._from_dict(
+        client,
+        {
+            "id": 7,
+            "text": "hi",
+            "caption": None,
+            "date": 0,
+            "outgoing": False,
+            "service": False,
+            "chat": {
+                "v": 1,
+                "id": 111,
+                "type": chat_type,
+                "title": "Group" if chat_type != "private" else None,
+                "username": None,
+                "first_name": "Alice" if chat_type == "private" else None,
+                "last_name": None,
+            },
+            "from_user": None,
+            "sender_chat": None,
+            "reply_to_message_id": None,
+            "media": False,
+        },
+    )
 
 
 def test_reply_text_quote_defaults():
