@@ -37,4 +37,54 @@ class ChatType(AutoName):
     CHANNEL = auto()
 
 
-__all__ = ["AutoName", "ChatType", "ParseMode"]
+class ChatMemberStatus(AutoName):
+    """The member's status in a chat (``value``s are Telegram's raw strings)."""
+
+    OWNER = "creator"
+    ADMINISTRATOR = "administrator"
+    MEMBER = "member"
+    RESTRICTED = "restricted"
+    LEFT = "left"
+    BANNED = "kicked"
+
+
+class ChatMembersFilter(AutoName):
+    """Filter values for ``Client.get_chat_members``."""
+
+    SEARCH = "search"
+    BANNED = "banned"
+    RESTRICTED = "restricted"
+    BOTS = "bots"
+    RECENT = "recent"
+    ADMINISTRATORS = "administrators"
+
+
+class MessageEntityType(AutoName):
+    """Kinds of `message entity <https://core.telegram.org/bots/api#messageentity>`_."""
+
+    MENTION = auto()
+    HASHTAG = auto()
+    CASHTAG = auto()
+    BOT_COMMAND = auto()
+    URL = auto()
+    EMAIL = auto()
+    PHONE_NUMBER = auto()
+    BOLD = auto()
+    ITALIC = auto()
+    UNDERLINE = auto()
+    STRIKETHROUGH = auto()
+    SPOILER = auto()
+    CODE = auto()
+    PRE = auto()
+    TEXT_LINK = auto()
+    TEXT_MENTION = auto()
+
+
+__all__ = [
+    "AutoName",
+    "ChatMemberStatus",
+    "ChatMembersFilter",
+    "ChatType",
+    "MessageEntityType",
+    "ParseMode",
+]

@@ -18,6 +18,7 @@ from typing import Any
 
 CORE_VERSION: str = "fake"
 SCHEMA_VERSION: int = 1
+LAYER: int = 0  # the offline fake does not implement a real TL layer
 
 
 class OxigramError(Exception):
@@ -117,6 +118,7 @@ class PyClient:
             "first_name": "Oxigram",
             "last_name": None,
             "username": "oxigram_test_bot",
+            "language_code": "en",
         }
 
     # -- lifecycle -------------------------------------------------------
@@ -153,8 +155,8 @@ class PyClient:
     def get_me(self) -> str:
         return json.dumps(self._me)
 
-    def stop(self) -> None:
-        _record(method="stop")
+    def stop(self, updates_only: bool = False) -> None:
+        _record(method="stop", updates_only=updates_only)
         return None
 
     # -- messages ---------------------------------------------------------
@@ -166,15 +168,19 @@ class PyClient:
         parse_mode: str = "markdown",
         reply_to_message_id: int | None = None,
         link_preview: bool = True,
+        reply_markup_json: str | None = None,
     ) -> str:
         self._next_id += 1
-        _record(
-            method="send_message",
-            chat_id=chat_id,
-            text=text,
-            parse_mode=parse_mode,
-            reply_to_message_id=reply_to_message_id,
-        )
+        record: dict[str, Any] = {
+            "method": "send_message",
+            "chat_id": chat_id,
+            "text": text,
+            "parse_mode": parse_mode,
+            "reply_to_message_id": reply_to_message_id,
+        }
+        if reply_markup_json is not None:
+            record["reply_markup"] = json.loads(reply_markup_json)
+        _record(**record)
         return json.dumps(
             {
                 "v": 1,
@@ -206,14 +212,18 @@ class PyClient:
         message_id: int,
         text: str,
         parse_mode: str = "markdown",
+        reply_markup_json: str | None = None,
     ) -> None:
-        _record(
-            method="edit_message_text",
-            chat_id=chat_id,
-            message_id=message_id,
-            text=text,
-            parse_mode=parse_mode,
-        )
+        record: dict[str, Any] = {
+            "method": "edit_message_text",
+            "chat_id": chat_id,
+            "message_id": message_id,
+            "text": text,
+            "parse_mode": parse_mode,
+        }
+        if reply_markup_json is not None:
+            record["reply_markup"] = json.loads(reply_markup_json)
+        _record(**record)
         return None
 
     def delete_messages(self, chat_id: int, message_ids: list[int]) -> int:
@@ -233,3 +243,181 @@ class PyClient:
                 "last_name": None,
             }
         )
+
+    # -- users and members --------------------------------------------------
+
+    def get_users(self, user_ids: list[int]) -> str:
+        _record(method="get_users", user_ids=user_ids)
+        users = [
+            {
+                "v": 1,
+                "id": user_id,
+                "is_bot": False,
+                "is_self": False,
+                "first_name": f"User{user_id}",
+                "last_name": None,
+                "username": f"user{user_id}",
+                "language_code": "en-US",
+            }
+            for user_id in user_ids
+        ]
+        return json.dumps(users)
+
+    def get_chat_member(self, chat_id: int, user_id: int) -> str:
+        _record(method="get_chat_member", chat_id=chat_id, user_id=user_id)
+        return json.dumps(
+            {
+                "v": 1,
+                "status": "administrator",
+                "user": {
+                    "v": 1,
+                    "id": user_id,
+                    "is_bot": False,
+                    "is_self": False,
+                    "first_name": f"User{user_id}",
+                    "last_name": None,
+                    "username": f"user{user_id}",
+                    "language_code": "en-US",
+                },
+                "privileges": {
+                    "can_change_info": True,
+                    "can_delete_messages": True,
+                    "can_edit_messages": False,
+                    "can_invite_users": True,
+                    "can_manage_video_chats": False,
+                    "can_pin_messages": True,
+                    "can_post_messages": False,
+                    "can_promote_members": False,
+                    "can_restrict_members": True,
+                    "is_anonymous": False,
+                },
+                "banned_rights": None,
+            }
+        )
+
+    def get_chat_members_count(self, chat_id: int) -> int:
+        _record(method="get_chat_members_count", chat_id=chat_id)
+        return 42
+
+    def get_chat_members(
+        self,
+        chat_id: int,
+        filter: str | None = None,
+        offset: int = 0,
+        limit: int = 200,
+    ) -> str:
+        _record(method="get_chat_members", chat_id=chat_id, filter=filter, offset=offset)
+        total = 2
+        members = [
+            {
+                "v": 1,
+                "status": "creator",
+                "user": {"v": 1, "id": 1, "is_bot": False, "first_name": "Owner"},
+                "privileges": {"can_change_info": True},
+                "banned_rights": None,
+            },
+            {
+                "v": 1,
+                "status": "administrator",
+                "user": {"v": 1, "id": 2, "is_bot": True, "first_name": "Admin"},
+                "privileges": {"can_delete_messages": True, "is_anonymous": False},
+                "banned_rights": None,
+            },
+        ]
+        window = members[offset : offset + limit]
+        return json.dumps({"total": total, "members": window})
+
+    # -- admin actions ------------------------------------------------------
+
+    def ban_chat_member(self, chat_id: int, user_id: int, until_date: int | None = None) -> None:
+        _record(method="ban_chat_member", chat_id=chat_id, user_id=user_id, until_date=until_date)
+        return None
+
+    def unban_chat_member(self, chat_id: int, user_id: int) -> None:
+        _record(method="unban_chat_member", chat_id=chat_id, user_id=user_id)
+        return None
+
+    def restrict_chat_member(
+        self,
+        chat_id: int,
+        user_id: int,
+        permissions_json: str,
+        until_date: int | None = None,
+    ) -> None:
+        _record(
+            method="restrict_chat_member",
+            chat_id=chat_id,
+            user_id=user_id,
+            permissions=json.loads(permissions_json),
+            until_date=until_date,
+        )
+        return None
+
+    def promote_chat_member(self, chat_id: int, user_id: int, privileges_json: str) -> None:
+        _record(
+            method="promote_chat_member",
+            chat_id=chat_id,
+            user_id=user_id,
+            privileges=json.loads(privileges_json),
+        )
+        return None
+
+    def pin_chat_message(
+        self, chat_id: int, message_id: int, both_sides: bool = False, silent: bool = False
+    ) -> None:
+        _record(
+            method="pin_chat_message",
+            chat_id=chat_id,
+            message_id=message_id,
+            both_sides=both_sides,
+            silent=silent,
+        )
+        return None
+
+    def unpin_chat_message(self, chat_id: int, message_id: int) -> None:
+        _record(method="unpin_chat_message", chat_id=chat_id, message_id=message_id)
+        return None
+
+    def unpin_all_chat_messages(self, chat_id: int) -> None:
+        _record(method="unpin_all_chat_messages", chat_id=chat_id)
+        return None
+
+    # -- callbacks and inline queries ----------------------------------------
+
+    def answer_callback_query(
+        self,
+        query_id: int,
+        text: str | None = None,
+        show_alert: bool = False,
+        url: str | None = None,
+        cache_time: int = 0,
+    ) -> None:
+        _record(
+            method="answer_callback_query",
+            query_id=query_id,
+            text=text,
+            show_alert=show_alert,
+            url=url,
+            cache_time=cache_time,
+        )
+        return None
+
+    def answer_inline_query(
+        self,
+        query_id: int,
+        results_json: str,
+        cache_time: int = 5,
+        is_personal: bool = False,
+        next_offset: str | None = None,
+        switch_pm_text: str | None = None,
+        switch_pm_param: str | None = None,
+    ) -> None:
+        _record(
+            method="answer_inline_query",
+            query_id=query_id,
+            results=json.loads(results_json),
+            cache_time=cache_time,
+            is_personal=is_personal,
+            switch_pm_text=switch_pm_text,
+        )
+        return None

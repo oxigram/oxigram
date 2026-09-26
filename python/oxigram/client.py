@@ -4,26 +4,42 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import importlib
 import json
 import logging
 import os
+import pkgutil
 import signal
-from collections.abc import Coroutine
+from collections.abc import AsyncIterator, Coroutine
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable
+from typing import TYPE_CHECKING, Any, Callable, Protocol
 
 from . import bridge, errors
 from .dispatcher import Dispatcher
 from .enums import ParseMode
-from .handlers import MessageHandler
-from .types import Message, User
+from .handlers import (
+    CallbackQueryHandler,
+    EditedMessageHandler,
+    Handler,
+    InlineQueryHandler,
+    MessageHandler,
+)
+from .types import (
+    ChatMember,
+    ChatPermissions,
+    ChatPrivileges,
+    InlineKeyboardMarkup,
+    Message,
+    User,
+)
 
 if TYPE_CHECKING:
     from ._oxigram import PyClient as _PyClient
 
 log = logging.getLogger(__name__)
+
 
 WORKERS: int = min(32, (os.cpu_count() or 1) + 4)
 
@@ -59,7 +75,53 @@ _IGNORED_KWARGS = _KNOWN_KWARGS - {
     "workdir",
     "parse_mode",
     "no_updates",
+    "plugins",
 }
+
+
+class _DecoratorFactory(Protocol):
+    """What ``@app.on_message(...)`` / ``@Client.on_message(...)`` look like."""
+
+    def __call__(
+        self, filters: Any | None = None, group: int = 0
+    ) -> Callable[[Callable[..., Any]], Callable[..., Any]]: ...
+
+
+class _HybridDecorator:
+    """The dual-natured ``on_*`` decorators (see ``Client.on_message``).
+
+    ``@app.on_message(...)`` registers the handler on that client at once;
+    ``@Client.on_message(...)`` (the plugin style) stashes it on the decorated
+    function, where :meth:`Client.load_plugins` finds it. Both go through
+    ``__get__``, which exposes the same ``(filters, group)`` call for instance
+    and class access, so type checkers see one clean signature.
+    """
+
+    def __init__(self, handler_cls: type[Handler]) -> None:
+        self._handler_cls = handler_cls
+
+    def __get__(
+        self,
+        obj: Client | None,
+        objtype: type[Client] | None = None,
+    ) -> _DecoratorFactory:
+        handler_cls = self._handler_cls
+
+        def decorator_factory(filters: Any | None = None, group: int = 0):
+            def decorator(func):
+                if obj is not None:
+                    obj.add_handler(handler_cls(func, filters), group)
+                else:
+                    if not hasattr(func, "handlers"):
+                        func.handlers = []  # type: ignore[attr-defined]
+                    func.handlers.append(  # type: ignore[attr-defined]
+                        (handler_cls, func, filters, group)
+                    )
+                return func
+
+            return decorator
+
+        return decorator_factory
 
 
 class Client:
@@ -88,6 +150,7 @@ class Client:
         self.workdir: Path = Path(kwargs.get("workdir") or ".")
         self.parse_mode: Any = kwargs.get("parse_mode") or ParseMode.DEFAULT
         self.no_updates: bool = bool(kwargs.get("no_updates"))
+        self.plugins: dict | None = kwargs.get("plugins")
 
         if bridge.is_fake() and not (self.api_id and self.api_hash):
             # Offline scripted mode (OXIGRAM_FAKE_NATIVE, DESIGN.md §8) so that
@@ -159,6 +222,13 @@ class Client:
                 await self._call(self._require_client().start_updates, True)
 
             self.me = User._from_dict(json.loads(await self._call(self._require_client().get_me)))
+
+            # Plugins load before the dispatcher starts consuming updates, so
+            # no early update is lost (Pyrogram semantics).
+            if self.plugins:
+                count = self.load_plugins(self.plugins)
+                log.info("Loaded %d handlers from plugins", count)
+
             await self.dispatcher.start()
             log.info("Client started (%s)", self.me.username if self.me else "?")
             return self
@@ -179,19 +249,24 @@ class Client:
         return self
 
     async def _do_stop(self) -> None:
+        # Pyrogram's shutdown order: stop feeding updates, let the dispatcher
+        # drain (in-flight handlers may still send), only then disconnect.
         if self._client is not None:
-            # Native stop first: it cancels next_update() so the pump can exit.
             with contextlib.suppress(Exception):
-                await self._call(self._client.stop)
+                await self._call(self._client.stop, True)
+            await self.dispatcher.stop()
+            with contextlib.suppress(Exception):
+                await self._call(self._client.stop, False)
+        else:
+            await self.dispatcher.stop()
         self._client = None
-        await self.dispatcher.stop()
         log.info("Client stopped")
 
     async def _hard_stop(self) -> None:
         """Best-effort stop used when start() fails halfway."""
         if self._client is not None:
             with contextlib.suppress(Exception):
-                await self._call(self._client.stop)
+                await self._call(self._client.stop, False)
         self._client = None
         if self.dispatcher.worker_tasks or self.dispatcher.pump_task:
             with contextlib.suppress(Exception):
@@ -241,6 +316,42 @@ class Client:
             with contextlib.suppress(ConnectionError):
                 await self.stop()
 
+    # -- plugin system (Pyrogram semantics) -----------------------------------
+
+    def load_plugins(self, config: dict | None = None) -> int:
+        """Import plugin modules and register their handlers.
+
+        Mirrors Pyrogram: modules under ``config["root"]`` are imported
+        (skipping ``config["exclude"]``) and every function carrying a
+        ``handlers`` list (attached by the class-level ``@Client.on_*``
+        decorators) gets registered.
+        """
+        config = config or self.plugins
+        if not config:
+            return 0
+
+        root = config["root"]
+        exclude = set(config.get("exclude") or [])
+        package = importlib.import_module(root)
+
+        modules = []
+        for mod_info in pkgutil.walk_packages(package.__path__, package.__name__ + "."):
+            leaf = mod_info.name.rsplit(".", 1)[-1]
+            if mod_info.name in exclude or leaf in exclude:
+                continue
+            modules.append(importlib.import_module(mod_info.name))
+
+        registered = 0
+        for module in modules:
+            for attr in vars(module).values():
+                handlers = getattr(attr, "handlers", None)
+                if not callable(attr) or not handlers:
+                    continue
+                for handler_cls, func, flt, group in handlers:
+                    self.add_handler(handler_cls(func, flt), group)
+                    registered += 1
+        return registered
+
     # -- native bridge ------------------------------------------------------
 
     async def _call(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
@@ -267,6 +378,17 @@ class Client:
             return "none"
         return "markdown"  # DEFAULT and MARKDOWN
 
+    def _reply_markup_json(self, reply_markup: Any) -> str | None:
+        if reply_markup is None:
+            return None
+        if isinstance(reply_markup, InlineKeyboardMarkup):
+            return reply_markup._to_native_json()
+        if isinstance(reply_markup, list):
+            return InlineKeyboardMarkup(reply_markup)._to_native_json()
+        if hasattr(reply_markup, "_to_native_json"):
+            return reply_markup._to_native_json()  # type: ignore[union-attr]
+        raise TypeError(f"unsupported reply_markup {reply_markup!r}")
+
     async def _resolve_chat_id(self, chat_id: int | str) -> int:
         if isinstance(chat_id, str):
             if chat_id in ("me", "self"):
@@ -289,6 +411,13 @@ class Client:
         if me is None:
             raise errors.OxigramError("the native core returned an empty user")
         return me
+
+    async def get_users(self, user_ids: int | list[int]) -> list[User]:
+        """Fetch one or more users by id."""
+        if not isinstance(user_ids, list):
+            user_ids = [user_ids]
+        payload = await self._call(self._require_client().get_users, [int(u) for u in user_ids])
+        return [User._from_dict(user) or User() for user in json.loads(payload)]
 
     async def send_message(
         self,
@@ -315,6 +444,7 @@ class Client:
             self._parse_mode_string(parse_mode),
             reply_to_message_id,
             not bool(disable_web_page_preview),
+            self._reply_markup_json(reply_markup),
         )
         return Message._from_dict(self, json.loads(payload))
 
@@ -326,6 +456,7 @@ class Client:
         parse_mode: Any | None = None,
         entities: Any | None = None,
         disable_web_page_preview: bool | None = None,
+        reply_markup: Any | None = None,
     ) -> None:
         """Edit the text of a message. Returns None (PoC divergence, see README)."""
         resolved = await self._resolve_chat_id(chat_id)
@@ -335,6 +466,7 @@ class Client:
             int(message_id),
             text,
             self._parse_mode_string(parse_mode),
+            self._reply_markup_json(reply_markup),
         )
         return None
 
@@ -355,6 +487,207 @@ class Client:
         )
         return True
 
+    # -- callbacks and inline queries ------------------------------------------
+
+    async def answer_callback_query(
+        self,
+        query_id: int,
+        text: str | None = None,
+        show_alert: bool = False,
+        url: str | None = None,
+        cache_time: int = 0,
+    ) -> bool:
+        """Answer an inline keyboard button press."""
+        await self._call(
+            self._require_client().answer_callback_query,
+            int(query_id),
+            text,
+            bool(show_alert),
+            url,
+            int(cache_time),
+        )
+        return True
+
+    async def answer_inline_query(
+        self,
+        query_id: int,
+        results: list[Any],
+        cache_time: int = 5,
+        is_personal: bool = False,
+        next_offset: str | None = None,
+        switch_pm_text: str | None = None,
+        switch_pm_parameter: str | None = None,
+    ) -> bool:
+        """Answer an inline query with a list of results (articles)."""
+        from .types.inline import InlineQueryResultArticle
+
+        payload: list[dict[str, Any]] = []
+        for result in results:
+            if isinstance(result, InlineQueryResultArticle):
+                payload.append(result._to_result_dict(self.parse_mode))
+            elif isinstance(result, dict):
+                payload.append(result)
+            else:
+                raise TypeError(f"unsupported inline result {result!r}")
+
+        await self._call(
+            self._require_client().answer_inline_query,
+            int(query_id),
+            json.dumps(payload),
+            int(cache_time),
+            bool(is_personal),
+            next_offset,
+            switch_pm_text,
+            switch_pm_parameter,
+        )
+        return True
+
+    # -- chat administration -----------------------------------------------------
+
+    async def get_chat_member(self, chat_id: int | str, user_id: int | str) -> ChatMember:
+        """Get information about one member of a chat."""
+        resolved = await self._resolve_chat_id(chat_id)
+        resolved_user = await self._resolve_chat_id(user_id)
+        payload = await self._call(self._require_client().get_chat_member, resolved, resolved_user)
+        return ChatMember._from_dict(json.loads(payload))
+
+    async def get_chat_members_count(self, chat_id: int | str) -> int:
+        """The number of members in a chat."""
+        resolved = await self._resolve_chat_id(chat_id)
+        return int(await self._call(self._require_client().get_chat_members_count, resolved))
+
+    async def get_chat_members(
+        self,
+        chat_id: int | str,
+        limit: int = 0,
+        filter: str | None = None,
+        offset: int = 0,
+    ) -> list[ChatMember]:
+        """One page of chat members (see ``iter_chat_members`` for iteration)."""
+        resolved = await self._resolve_chat_id(chat_id)
+        page = limit if limit and limit > 0 else 200
+        payload = await self._call(
+            self._require_client().get_chat_members,
+            resolved,
+            filter,
+            offset,
+            page,
+        )
+        data = json.loads(payload)
+        return [ChatMember._from_dict(member) for member in data["members"]]
+
+    async def iter_chat_members(
+        self,
+        chat_id: int | str,
+        limit: int = 0,
+        filter: str | None = None,
+    ) -> AsyncIterator[ChatMember]:
+        """Iterate over the members of a chat, paging as needed."""
+        offset = 0
+        served = 0
+        while True:
+            members = await self.get_chat_members(chat_id, limit=200, filter=filter, offset=offset)
+            if not members:
+                return
+            for member in members:
+                if limit and served >= limit:
+                    return
+                yield member
+                served += 1
+            offset += len(members)
+            if len(members) < 200:
+                return
+
+    async def ban_chat_member(
+        self,
+        chat_id: int | str,
+        user_id: int | str,
+        until_date: int | None = None,
+    ) -> bool:
+        """Ban (and kick) a member of a chat."""
+        resolved = await self._resolve_chat_id(chat_id)
+        resolved_user = await self._resolve_chat_id(user_id)
+        await self._call(
+            self._require_client().ban_chat_member,
+            resolved,
+            resolved_user,
+            int(until_date) if until_date else None,
+        )
+        return True
+
+    async def unban_chat_member(self, chat_id: int | str, user_id: int | str) -> bool:
+        """Unban a member of a chat."""
+        resolved = await self._resolve_chat_id(chat_id)
+        resolved_user = await self._resolve_chat_id(user_id)
+        await self._call(self._require_client().unban_chat_member, resolved, resolved_user)
+        return True
+
+    async def restrict_chat_member(
+        self,
+        chat_id: int | str,
+        user_id: int | str,
+        permissions: ChatPermissions | None = None,
+        until_date: int | None = None,
+    ) -> bool:
+        """Restrict what a member of a chat can do (all-False = mute)."""
+        resolved = await self._resolve_chat_id(chat_id)
+        resolved_user = await self._resolve_chat_id(user_id)
+        if permissions is None:
+            permissions = ChatPermissions()
+        await self._call(
+            self._require_client().restrict_chat_member,
+            resolved,
+            resolved_user,
+            json.dumps(permissions._to_dict()),
+            int(until_date) if until_date else None,
+        )
+        return True
+
+    async def promote_chat_member(
+        self,
+        chat_id: int | str,
+        user_id: int | str,
+        privileges: ChatPrivileges | None = None,
+    ) -> bool:
+        """Promote (or demote, with all-false privileges) a member."""
+        resolved = await self._resolve_chat_id(chat_id)
+        resolved_user = await self._resolve_chat_id(user_id)
+        if privileges is None:
+            privileges = ChatPrivileges()
+        await self._call(
+            self._require_client().promote_chat_member,
+            resolved,
+            resolved_user,
+            json.dumps(privileges._to_dict()),
+        )
+        return True
+
+    async def pin_chat_message(
+        self,
+        chat_id: int | str,
+        message_id: int,
+        both_sides: bool = False,
+        silent: bool = False,
+    ) -> bool:
+        """Pin a message in a chat."""
+        resolved = await self._resolve_chat_id(chat_id)
+        await self._call(
+            self._require_client().pin_chat_message, resolved, int(message_id), both_sides, silent
+        )
+        return True
+
+    async def unpin_chat_message(self, chat_id: int | str, message_id: int) -> bool:
+        """Unpin one message of a chat."""
+        resolved = await self._resolve_chat_id(chat_id)
+        await self._call(self._require_client().unpin_chat_message, resolved, int(message_id))
+        return True
+
+    async def unpin_all_chat_messages(self, chat_id: int | str) -> bool:
+        """Unpin every message of a chat."""
+        resolved = await self._resolve_chat_id(chat_id)
+        await self._call(self._require_client().unpin_all_chat_messages, resolved)
+        return True
+
     def set_parse_mode(self, parse_mode: Any) -> None:
         self.parse_mode = parse_mode
 
@@ -367,14 +700,16 @@ class Client:
     def remove_handler(self, handler: Any, group: int = 0) -> None:
         self.dispatcher.remove_handler(handler, group)
 
-    def on_message(self, filters: Any | None = None, group: int = 0) -> Callable:
-        """Decorator registering a MessageHandler, like Pyrogram's."""
+    # The on_* decorators are "hybrid", like Pyrogram's: on an instance they
+    # register the handler right away; on the class (``@Client.on_message``
+    # inside a plugin module) they stash it on the function for
+    # :meth:`load_plugins` to pick up. Both paths share the exact same
+    # ``(filters, group)`` signature — see ``_HybridDecorator``.
 
-        def decorator(func: Callable) -> Callable:
-            self.add_handler(MessageHandler(func, filters), group)
-            return func
-
-        return decorator
+    on_message = _HybridDecorator(MessageHandler)
+    on_edited_message = _HybridDecorator(EditedMessageHandler)
+    on_callback_query = _HybridDecorator(CallbackQueryHandler)
+    on_inline_query = _HybridDecorator(InlineQueryHandler)
 
     # -- misc -------------------------------------------------------------------
 

@@ -1,23 +1,39 @@
 """Pyrogram-compatible error hierarchy.
 
 Errors from the native core arrive as ``OxigramError`` with a JSON payload and
-are mapped here by :meth:`from_native` (called from the client). The class set
-is intentionally small in the PoC; the full RPC error table is generated in M2.
+are mapped here by :meth:`from_native` (called from the client). RPC errors
+are classified by their numeric code into the same families Pyrogram uses
+(``BadRequest``, ``Unauthorized``, ``Forbidden``, …) and, when the error name
+is known, into the exact subclass (``PeerIdInvalid``, …).
+
+Divergence from Pyrogram: unknown error *names* map to their code-family base
+class (e.g. any unrecognized 400 is a ``BadRequest``), so bots can rely on
+``except BadRequest``; Pyrogram raises ``UnknownError`` for names missing from
+its generated table.
 """
 
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 __all__ = [
+    "BadRequest",
     "ContinuePropagation",
     "FloodWait",
+    "Forbidden",
+    "InternalServerError",
+    "NotAcceptable",
+    "NotFound",
     "OxigramError",
+    "PeerIdInvalid",
     "RPCError",
+    "SeeOther",
     "SlowmodeWait",
     "StopPropagation",
     "StopTransmission",
+    "Unauthorized",
     "UnknownError",
     "from_native",
 ]
@@ -65,9 +81,34 @@ class RPCError(Exception):
             self.value = value
 
 
-class UnknownError(RPCError):
-    CODE = 520
-    MESSAGE = "{value}"
+class SeeOther(RPCError):
+    CODE = 303
+    MESSAGE = "The request should be repeated, but redirected to a different DC"
+
+
+class BadRequest(RPCError):
+    CODE = 400
+    MESSAGE = "The query was malformed or missing"
+
+
+class Unauthorized(RPCError):
+    CODE = 401
+    MESSAGE = "The authorization key is invalid or not authorized"
+
+
+class Forbidden(RPCError):
+    CODE = 403
+    MESSAGE = "You are not allowed to perform this action"
+
+
+class NotFound(RPCError):
+    CODE = 404
+    MESSAGE = "The requested object was not found"
+
+
+class NotAcceptable(RPCError):
+    CODE = 406
+    MESSAGE = "The query is not acceptable"
 
 
 class FloodWait(RPCError):
@@ -81,8 +122,191 @@ class SlowmodeWait(FloodWait):
     MESSAGE = "A wait of {value} seconds is required to send messages in this chat"
 
 
+class InternalServerError(RPCError):
+    CODE = 500
+    MESSAGE = "An internal Telegram server error occurred"
+
+
+class UnknownError(RPCError):
+    CODE = 520
+    MESSAGE = "{value}"
+
+
+# ---------------------------------------------------------------------------
+# Named errors (the subset real bots catch; every other name still maps to
+# its code family via from_native).
+
+
+class NetworkMigrate(SeeOther):
+    NAME = "NETWORK_MIGRATE"
+
+
+class PhoneMigrate(SeeOther):
+    NAME = "PHONE_MIGRATE"
+
+
+class UserMigrate(SeeOther):
+    NAME = "USER_MIGRATE"
+
+
+class PeerIdInvalid(BadRequest):
+    NAME = "PEER_ID_INVALID"
+
+
+class UserIdInvalid(BadRequest):
+    NAME = "USER_ID_INVALID"
+
+
+class UsernameInvalid(BadRequest):
+    NAME = "USERNAME_INVALID"
+
+
+class UsernameNotOccupied(BadRequest):
+    NAME = "USERNAME_NOT_OCCUPIED"
+
+
+class UserNotParticipant(BadRequest):
+    NAME = "USER_NOT_PARTICIPANT"
+
+
+class StickersetInvalid(BadRequest):
+    NAME = "STICKERSET_INVALID"
+
+
+class MessageIdInvalid(BadRequest):
+    NAME = "MESSAGE_ID_INVALID"
+
+
+class MessageIdsEmpty(BadRequest):
+    NAME = "MESSAGE_IDS_EMPTY"
+
+
+class MediaEmpty(BadRequest):
+    NAME = "MEDIA_EMPTY"
+
+
+class ChatAdminRequired(BadRequest):
+    NAME = "CHAT_ADMIN_REQUIRED"
+
+
+class ChatWriteForbidden(Forbidden):
+    NAME = "CHAT_WRITE_FORBIDDEN"
+
+
+class ChannelPrivate(Forbidden):
+    NAME = "CHANNEL_PRIVATE"
+
+
+class UserIsBot(BadRequest):
+    NAME = "USER_IS_BOT"
+
+
+class BotDomainInvalid(BadRequest):
+    NAME = "BOT_DOMAIN_INVALID"
+
+
+class ButtonDataInvalid(BadRequest):
+    NAME = "BUTTON_DATA_INVALID"
+
+
+class QueryIdInvalid(BadRequest):
+    NAME = "QUERY_ID_INVALID"
+
+
+class RightForbidden(Forbidden):
+    NAME = "RIGHT_FORBIDDEN"
+
+
+class UserRestricted(BadRequest):
+    NAME = "USER_RESTRICTED"
+
+
+class UserBannedInChannel(BadRequest):
+    NAME = "USER_BANNED_IN_CHANNEL"
+
+
+class UserAlreadyParticipant(BadRequest):
+    NAME = "USER_ALREADY_PARTICIPANT"
+
+
+class FilePartMissing(BadRequest):
+    NAME = "FILE_PART_MISSING"
+
+
+class FilePart0Missing(BadRequest):
+    NAME = "FILE_PART0_MISSING"
+
+
+class EntityTooLarge(BadRequest):
+    NAME = "ENTITY_TOO_LARGE"
+
+
+class AuthBytesInvalid(Unauthorized):
+    NAME = "AUTH_BYTES_INVALID"
+
+
+class AuthKeyUnregistered(Unauthorized):
+    NAME = "AUTH_KEY_UNREGISTERED"
+
+
+class SessionPasswordNeeded(Unauthorized):
+    NAME = "SESSION_PASSWORD_NEEDED"
+
+
 class OxigramError(Exception):
     """A fault raised by the native core that is not an RPC error."""
+
+
+# name (with any numeric suffix stripped) -> class
+_NAMED_ERRORS: dict[str, type[RPCError]] = {
+    # see-other
+    "NETWORK_MIGRATE": NetworkMigrate,
+    "PHONE_MIGRATE": PhoneMigrate,
+    "USER_MIGRATE": UserMigrate,
+    # bad request
+    "PEER_ID_INVALID": PeerIdInvalid,
+    "USER_ID_INVALID": UserIdInvalid,
+    "USERNAME_INVALID": UsernameInvalid,
+    "USERNAME_NOT_OCCUPIED": UsernameNotOccupied,
+    "USER_NOT_PARTICIPANT": UserNotParticipant,
+    "STICKERSET_INVALID": StickersetInvalid,
+    "MESSAGE_ID_INVALID": MessageIdInvalid,
+    "MESSAGE_IDS_EMPTY": MessageIdsEmpty,
+    "MEDIA_EMPTY": MediaEmpty,
+    "CHAT_ADMIN_REQUIRED": ChatAdminRequired,
+    "USER_IS_BOT": UserIsBot,
+    "BOT_DOMAIN_INVALID": BotDomainInvalid,
+    "BUTTON_DATA_INVALID": ButtonDataInvalid,
+    "QUERY_ID_INVALID": QueryIdInvalid,
+    "USER_RESTRICTED": UserRestricted,
+    "USER_BANNED_IN_CHANNEL": UserBannedInChannel,
+    "USER_ALREADY_PARTICIPANT": UserAlreadyParticipant,
+    "FILE_PART_MISSING": FilePartMissing,
+    "FILE_PART0_MISSING": FilePart0Missing,
+    "ENTITY_TOO_LARGE": EntityTooLarge,
+    # forbidden
+    "CHAT_WRITE_FORBIDDEN": ChatWriteForbidden,
+    "CHANNEL_PRIVATE": ChannelPrivate,
+    "RIGHT_FORBIDDEN": RightForbidden,
+    # unauthorized
+    "AUTH_BYTES_INVALID": AuthBytesInvalid,
+    "AUTH_KEY_UNREGISTERED": AuthKeyUnregistered,
+    "SESSION_PASSWORD_NEEDED": SessionPasswordNeeded,
+}
+
+_CODE_FAMILIES: dict[int, type[RPCError]] = {
+    303: SeeOther,
+    400: BadRequest,
+    401: Unauthorized,
+    403: Forbidden,
+    404: NotFound,
+    406: NotAcceptable,
+    420: FloodWait,
+    429: FloodWait,
+    500: InternalServerError,
+}
+
+_STRIP_SUFFIX = re.compile(r"_\d+$")
 
 
 def from_native(payload: str) -> BaseException:
@@ -98,11 +322,22 @@ def from_native(payload: str) -> BaseException:
     if kind == "rpc":
         name = data.get("name") or ""
         value = data.get("value")
-        if name.startswith("FLOOD_WAIT"):
+        code = data.get("code")
+
+        base = name.upper()
+        if base.startswith("FLOOD_WAIT"):
             return FloodWait(value, rpc_name=name)
-        if name.startswith("SLOWMODE_WAIT"):
+        if base.startswith("SLOWMODE_WAIT"):
             return SlowmodeWait(value, rpc_name=name)
-        return UnknownError(f"[{data.get('code')} {name}]", rpc_name=name)
+
+        stripped = _STRIP_SUFFIX.sub("", base)
+        if stripped in _NAMED_ERRORS:
+            return _NAMED_ERRORS[stripped](value, rpc_name=name)
+
+        family = _CODE_FAMILIES.get(int(code or 0), UnknownError)
+        error = family(value, rpc_name=name, is_unknown=True)
+        error.NAME = base or None
+        return error
 
     if kind in ("dropped", "io", "transport"):
         return ConnectionError(message)

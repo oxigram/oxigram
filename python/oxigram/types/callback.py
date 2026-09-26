@@ -1,0 +1,110 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from .message import Message
+
+if TYPE_CHECKING:
+    from ..client import Client
+
+
+class CallbackQuery:
+    """An inline keyboard button press (Pyrogram-compatible subset)."""
+
+    def __init__(
+        self,
+        id: int | None = None,
+        from_user: Any | None = None,
+        chat: Any | None = None,
+        message_id: int | None = None,
+        data: str | None = None,
+        inline_message_id: str | None = None,
+        **_extra: Any,
+    ) -> None:
+        self.id = id
+        self.from_user = from_user
+        self.chat = chat
+        self._message_id = message_id
+        self.data = data
+        self.inline_message_id = inline_message_id
+        self._client: Client | None = None
+        self._message: Message | None = None
+        self.__dict__.update(_extra)
+
+    @classmethod
+    def _from_dict(cls, client: Client | None, data: dict[str, Any]) -> CallbackQuery:
+        from .chat import Chat
+        from .user import User
+
+        self = cls(
+            id=data.get("id"),
+            from_user=User._from_dict(data.get("from_user")),
+            chat=Chat._from_dict(data.get("chat")),
+            message_id=data.get("message_id"),
+            data=data.get("data"),
+        )
+        self._client = client
+        return self
+
+    # -- bound objects --------------------------------------------------------
+
+    @property
+    def client(self) -> Client:
+        if self._client is None:
+            raise ConnectionError("this CallbackQuery is not bound to a client")
+        return self._client
+
+    @property
+    def message(self) -> Message:
+        """The message carrying the pressed button (a stub holding chat + id,
+        enough to edit the message or inspect the chat)."""
+        if self._message is None:
+            if self.chat is None or self.chat.id is None or self._message_id is None:
+                raise ValueError("this callback query did not come from a message")
+            self._message = Message(id=self._message_id, chat=self.chat)
+            self._message._client = self._client
+        return self._message
+
+    # -- bound methods (Pyrogram subset) ---------------------------------------
+
+    async def answer(
+        self,
+        text: str | None = None,
+        show_alert: bool = False,
+        url: str | None = None,
+        cache_time: int = 0,
+    ) -> bool:
+        """Answer this callback query (stop the client's loading spinner)."""
+        await self.client.answer_callback_query(
+            query_id=self.id or 0,
+            text=text,
+            show_alert=show_alert,
+            url=url,
+            cache_time=cache_time,
+        )
+        return True
+
+    async def edit_message_text(
+        self,
+        text: str,
+        parse_mode: Any | None = None,
+        entities: Any | None = None,
+        disable_web_page_preview: bool | None = None,
+        reply_markup: Any | None = None,
+    ) -> None:
+        """Edit the text of the message that carried the pressed button."""
+        message = self.message
+        if message.chat is None or message.chat.id is None or message.id is None:
+            raise ValueError("this callback query did not come from a message")
+        await self.client.edit_message_text(
+            chat_id=message.chat.id,
+            message_id=message.id,
+            text=text,
+            parse_mode=parse_mode,
+            entities=entities,
+            disable_web_page_preview=disable_web_page_preview,
+            reply_markup=reply_markup,
+        )
+
+    def __repr__(self) -> str:
+        return f"CallbackQuery(id={self.id!r}, data={self.data!r})"

@@ -16,6 +16,9 @@ class User:
         last_name: str | None = None,
         username: str | None = None,
         is_self: bool | None = None,
+        language_code: str | None = None,
+        is_verified: bool | None = None,
+        is_deleted: bool | None = None,
         **_extra: Any,
     ) -> None:
         self.id = id
@@ -24,6 +27,9 @@ class User:
         self.last_name = last_name
         self.username = username
         self.is_self = bool(is_self)
+        self.language_code = language_code
+        self.is_verified = bool(is_verified)
+        self.is_deleted = bool(is_deleted)
 
     @classmethod
     def _from_dict(cls, data: dict[str, Any] | None) -> User | None:
@@ -39,6 +45,23 @@ class User:
         if self.last_name:
             return f"{self.first_name} {self.last_name}"
         return self.first_name
+
+    @property
+    def mention(self) -> str:
+        """An HTML mention for this user, like Pyrogram's (``mention`` property)."""
+        name = self.name or "Deleted Account"
+        return f'<a href="tg://user?id={self.id}">{name}</a>'
+
+    def json(self) -> dict[str, Any]:
+        """This user as a plain dict."""
+        return {
+            "id": self.id,
+            "is_bot": self.is_bot,
+            "first_name": self.first_name,
+            "last_name": self.last_name,
+            "username": self.username,
+            "language_code": self.language_code,
+        }
 
     def __repr__(self) -> str:
         return f"User(id={self.id!r}, first_name={self.first_name!r}, username={self.username!r})"

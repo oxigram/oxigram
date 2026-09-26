@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -11,6 +12,16 @@ from .user import User
 
 if TYPE_CHECKING:
     from ..client import Client
+
+
+def _obj_json(obj: Any) -> Any:
+    """Best-effort dict form for nested objects (``json()`` or the raw value)."""
+    if obj is None or isinstance(obj, (str, int, float, bool, list)):
+        return obj
+    json_method = getattr(obj, "json", None)
+    if callable(json_method):
+        return json_method()
+    return str(obj)
 
 
 class Message(Update):
@@ -38,6 +49,7 @@ class Message(Update):
         self.media: Any | None = None
         self.reply_markup: Any | None = None
         self.entities: Any | None = None
+        self.caption_entities: Any | None = None
         self.mentioned: bool | None = None
         self.via_bot: User | None = None
         self.forward_date: int | None = None
@@ -79,6 +91,8 @@ class Message(Update):
         self.outgoing = bool(data.get("outgoing"))
         self.service = bool(data.get("service"))
         self.chat = Chat._from_dict(data.get("chat"))
+        if self.chat is not None and client is not None:
+            self.chat._bind(client)
         self.from_user = User._from_dict(data.get("from_user"))
         self.sender_chat = Chat._from_dict(data.get("sender_chat"))
         self.reply_to_message_id = data.get("reply_to_message_id")
@@ -179,6 +193,7 @@ class Message(Update):
             parse_mode=parse_mode,
             entities=entities,
             disable_web_page_preview=disable_web_page_preview,
+            reply_markup=reply_markup,
         )
 
     edit = edit_text
@@ -197,6 +212,32 @@ class Message(Update):
 
     def continue_propagation(self) -> None:
         raise ContinuePropagation
+
+    # -- serialization ----------------------------------------------------------
+
+    def json(self) -> dict[str, Any]:
+        """This message as a plain dict (Pyrogram's ``Message.json`` shape)."""
+        out: dict[str, Any] = {
+            "message_id": self.id,
+            "chat": _obj_json(self.chat),
+            "from": _obj_json(self.from_user),
+            "text": self.text,
+            "caption": self.caption,
+            "date": int(self.date.timestamp()) if self.date else None,
+            "outgoing": self.outgoing,
+            "service": self.service,
+            "reply_to_message_id": self.reply_to_message_id,
+        }
+        if self.sender_chat is not None:
+            out["sender_chat"] = _obj_json(self.sender_chat)
+        if self.entities is not None:
+            out["entities"] = self.entities
+        if self.reply_markup is not None:
+            out["reply_markup"] = self.reply_markup
+        return out
+
+    def __str__(self) -> str:
+        return json.dumps(self.json(), indent=2, ensure_ascii=False, default=str)
 
     # -- misc -------------------------------------------------------------------
 

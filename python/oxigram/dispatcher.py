@@ -8,8 +8,15 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 from .errors import ContinuePropagation, StopPropagation
-from .handlers import EditedMessageHandler, Handler, MessageHandler, RawUpdateHandler
-from .types import Message
+from .handlers import (
+    CallbackQueryHandler,
+    EditedMessageHandler,
+    Handler,
+    InlineQueryHandler,
+    MessageHandler,
+    RawUpdateHandler,
+)
+from .types import CallbackQuery, InlineQuery, Message
 
 if TYPE_CHECKING:
     from .client import Client
@@ -138,11 +145,15 @@ class Dispatcher:
                 break
 
     @staticmethod
-    def _parse(client: Client, raw: dict) -> tuple[Message | None, type | None]:
+    def _parse(client: Client, raw: dict) -> tuple[Any, type | None]:
         """(parsed update, handler class) or (None, None) for unhandled types."""
         update_type = raw.get("type")
         if update_type == "new_message":
             return Message._from_dict(client, raw["message"]), MessageHandler
         if update_type == "edited_message":
             return Message._from_dict(client, raw["message"]), EditedMessageHandler
+        if update_type == "callback_query":
+            return CallbackQuery._from_dict(client, raw["callback_query"]), CallbackQueryHandler
+        if update_type == "inline_query":
+            return InlineQuery._from_dict(client, raw["inline_query"]), InlineQueryHandler
         return None, None

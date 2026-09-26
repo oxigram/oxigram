@@ -1,0 +1,38 @@
+"""Drop-in shim: exposes the oxigram implementation under Hydrogram's import
+paths (Hydrogram is AmanoTeam's Pyrogram fork, so the surface mirrors
+Pyrogram's plus Hydrogram's additions: ``helpers``, ``errors.exceptions``,
+``raw``).
+
+IMPORTANT: install this *instead of* real Hydrogram, not alongside it (one of
+the two would win the import). Written clean-room — no Hydrogram code is used;
+the extra helpers are re-implemented from their documented behavior.
+"""
+
+from __future__ import annotations
+
+from oxigram import (
+    Client,
+    ContinuePropagation,
+    StopPropagation,
+    StopTransmission,
+    __version__,
+    idle,
+)
+
+__version__ = __version__
+
+from . import enums, errors, filters, handlers, types
+
+__all__ = [
+    "Client",
+    "ContinuePropagation",
+    "StopPropagation",
+    "StopTransmission",
+    "__version__",
+    "enums",
+    "errors",
+    "filters",
+    "handlers",
+    "idle",
+    "types",
+]

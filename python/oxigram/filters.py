@@ -9,7 +9,7 @@ from re import Pattern
 from typing import TYPE_CHECKING, Any, Callable
 
 from . import bridge, enums
-from .types import Message, Update
+from .types import CallbackQuery, InlineQuery, Message, Update
 
 if TYPE_CHECKING:
     from .client import Client
@@ -322,6 +322,10 @@ def regex(pattern: str | Pattern, flags: int = 0) -> Filter:
     async def func(flt: Filter, _: Client, update: Update) -> bool:
         if isinstance(update, Message):
             value = update.text or update.caption
+        elif isinstance(update, CallbackQuery):
+            value = update.data
+        elif isinstance(update, InlineQuery):
+            value = update.query
         else:
             raise ValueError(f"Regex filter doesn't work with {type(update)}")
 

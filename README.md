@@ -30,19 +30,45 @@ Implemented and working (offline-verified):
 - New/edited message updates (grammers `UpdateStream`, gap resolution, catch-up)
 - `Client`: `start/stop/run/idle`, async context manager, `get_me`, `send_message`,
   `edit_message_text`, `delete_messages`, `set_parse_mode`, handler decorators
+- Callback queries and inline queries (receive + `answer_callback_query` /
+  `answer_inline_query` with article results)
+- Inline keyboards on send/edit (`InlineKeyboardMarkup`/`InlineKeyboardButton`,
+  plus hydrogram's `ikb` helper in the hydrogram shim)
+- Chat administration: `get_chat_member`, `get_chat_members[_count]`,
+  `ban/unban/restrict/promote_chat_member`, `pin/unpin_chat_message(s)`
+- The plugin system: `plugins={"root": ..., "exclude": [...]}` plus the
+  class-level `@Client.on_*` decorators Pyrogram bots rely on
 - `filters`: full algebra (`&` `|` `~`), `command` (incl. `message.command`
   parsing with quoting and `@botname` suffixes — parsed natively in the Rust
-  core, pinned by a shared golden corpus), `regex`, `user`, `chat`,
+  core, pinned by a shared golden corpus), `regex` (messages, callback
+  queries and inline queries), `user`, `chat`,
   `private/group/channel/text/...` builtins, `create()`
-- Handlers: `MessageHandler`, `EditedMessageHandler`, `RawUpdateHandler`,
-  handler groups, `StopPropagation`/`ContinuePropagation` — Pyrogram's exact
-  dispatcher semantics
-- `types`: `Message` (`reply_text`/`reply`/`edit_text`/`edit`/`delete`,
-  quote-defaulting identical to Pyrogram), `User`, `Chat`
-- `enums`: `ParseMode`, `ChatType`; `errors`: `RPCError`, `FloodWait`, …
+- Handlers: `MessageHandler`, `EditedMessageHandler`, `CallbackQueryHandler`,
+  `InlineQueryHandler`, `RawUpdateHandler`, handler groups,
+  `StopPropagation`/`ContinuePropagation` — Pyrogram's exact dispatcher
+  semantics
+- The Pyrogram error hierarchy: code families (`BadRequest`, `Forbidden`,
+  `Unauthorized`, …) and the named errors bots catch (`PeerIdInvalid`,
+  `UserNotParticipant`, `FloodWait`, …); unresolvable chat ids map to
+  `PeerIdInvalid` instead of a connection error
+- `types`: `Message` (`reply_text`/`reply`/`edit_text`/`edit`/`delete`/
+  `json`, quote-defaulting identical to Pyrogram), `User` (incl.
+  `language_code`, `mention`), `Chat` (with bound member/admin methods),
+  `ChatMember`, `ChatPrivileges`, `ChatPermissions`, `CallbackQuery`,
+  `InlineQuery`
+- `enums`: `ParseMode`, `ChatType`, `ChatMemberStatus`, `ChatMembersFilter`,
+  `MessageEntityType`; `errors`: the RPC error table above
 
-Not yet (see DESIGN.md §9 roadmap): user accounts, media, inline keyboards,
-callback queries, the full RPC error table, `edit_message_text` return value.
+Not yet (see DESIGN.md §9 roadmap): user accounts, media send/receive
+(`send_photo` and friends), callback-query message stubs beyond chat/id,
+the full inline result set, the raw TL escape hatch (`Client.invoke`,
+`pyrogram.raw`), `edit_message_text` return value.
+
+A second shim ships next to `python/pyrogram`: **`python/hydrogram`**
+exposes the same implementation under Hydrogram's import paths (plus
+Hydrogram's `helpers`, `errors.exceptions` and a `raw.all.layer` that
+reports the bundled grammers layer) — so Hydrogram bots such as EduuRobot
+run unmodified.
 
 ## Build & install
 
@@ -56,7 +82,8 @@ pytest                   # pure-Python test suite (runs against the offline fake
 ```
 
 `pip uninstall pyrogram` first if real Pyrogram is installed — both provide the
-`pyrogram` package and only one can win the import.
+`pyrogram` package and only one can win the import. The same applies to
+real Hydrogram vs the bundled `python/hydrogram` shim.
 
 ## Running bots
 
@@ -88,6 +115,7 @@ DESIGN.md               end-to-end design document
 src/                    Rust core (PyO3 module oxigram._oxigram)
 python/oxigram/         pure-Python compatibility layer
 python/pyrogram/        drop-in import shim (re-exports oxigram)
+python/hydrogram/        drop-in import shim for Hydrogram bots
 examples/               bots + offline session script
 tests/                  pytest suite (filters, dispatcher, types, full-stack)
 ```
@@ -117,12 +145,15 @@ anywhere — pass it (and `api_id`) to `Client(...)` at runtime as usual.
 | Divergence | Why / plan |
 |---|---|
 | `edit_message_text` returns `None`, not `Message` | grammers' edit returns nothing; refetch is an M2 item |
-| `RawUpdateHandler` receives the schema envelope dict, not TLObjects | raw TL escape hatch is M3 (`pyrogram.raw`) |
+| unknown RPC error *names* map to their code family (any unknown 400 is a `BadRequest`) | more forgiving than Pyrogram, which raises `UnknownError`; bots can rely on `except BadRequest` |
+| `CallbackQuery.message` is a stub (chat + id, no content) | the native callback envelope carries ids, not the full message; refetch is an M2 item |
+| raw TL (`.raw.*` classes, `Client.invoke`) raises `NotImplementedError` | raw TL escape hatch is M3 (`pyrogram.raw`); the hydrogram shim exposes `raw.all.layer` (the grammers layer) so imports resolve |
 | parse modes map to grammers' markdown/html dialects | combined Pyrogram parser lands in M2 |
 | command names containing regex metacharacters match literally | Pyrogram splices them into a regex (and raises `re.error` on invalid ones); literal matching is intentional |
 | session files are `{name}.oxigram.session` (sqlite, grammers format) | conversion from Pyrogram sessions: `python -m oxigram.convert` |
 | sync `with app:` not supported (use `async with` / `run()`) | pyrogram's sync magic wraps every method; PoC skips it |
 | media fields on `Message` are `None` | media tiers are M2 |
+| basic-group member listings carry no `user` objects | `messages.getFullChat` returns no users; supergroups (the common case) do |
 
 ## Code quality
 
@@ -130,7 +161,7 @@ The repo keeps five gates green; all commands run from the project root with
 `.venv` active:
 
 ```sh
-pytest                                   # test suite (124 tests)
+pytest                                   # test suite (166 tests)
 cargo clippy -- -D warnings              # Rust lints
 cargo fmt --check                        # Rust formatting
 ruff check python examples tests         # Python lints (config in pyproject.toml)

@@ -1,6 +1,13 @@
 from collections.abc import Sequence
 from typing import Final, final
 CORE_VERSION: Final[str]
+
+LAYER: Final[int]
+"""
+The MTProto layer of the bundled grammers schema — what
+`pyrogram.raw.all.layer` / `hydrogram.raw.all.layer` report.
+"""
+
 SCHEMA_VERSION: Final[int]
 
 @final
@@ -19,17 +26,47 @@ class PyClient:
         """
         Open the session file, start the connection pool and connect to Telegram.
         """
+    def answer_callback_query(self, /, query_id: int, text: str |None = None, show_alert: bool = False, url: str |None = None, cache_time: int = 0) -> None:
+        """
+        Answer an inline callback button press.
+        """
+    def answer_inline_query(self, /, query_id: int, results_json: str, cache_time: int = 5, is_personal: bool = False, next_offset: str |None = None, switch_pm_text: str |None = None, switch_pm_param: str |None = None) -> None:
+        """
+        Answer an inline query with a list of article results (JSON):
+        `[{"title", "description"?, "message_text", "parse_mode"?}]`.
+        """
+    def ban_chat_member(self, /, chat_id: int, user_id: int, until_date: int |None = None) -> None:
+        """
+        Ban (and kick) a member. `until_date` is a unix timestamp, if any.
+        """
     def delete_messages(self, /, chat_id: int, message_ids: Sequence[int]) -> int:
         """
         Delete messages; returns the number actually deleted.
         """
-    def edit_message_text(self, /, chat_id: int, message_id: int, text: str, parse_mode: str = "markdown") -> None:
+    def edit_message_text(self, /, chat_id: int, message_id: int, text: str, parse_mode: str = "markdown", reply_markup_json: str |None = None) -> None:
         """
         Edit the text of an existing message.
+        """
+    def get_chat_member(self, /, chat_id: int, user_id: int) -> str:
+        """
+        One chat member as `chat_member` JSON (status, user, privileges).
+        """
+    def get_chat_members(self, /, chat_id: int, filter: str |None = None, offset: int = 0, limit: int = 200) -> str:
+        """
+        One page of chat members as `{total, members}` JSON. `filter` is a
+        pyrogram `ChatMembersFilter` value.
+        """
+    def get_chat_members_count(self, /, chat_id: int) -> int:
+        """
+        Number of members in a chat.
         """
     def get_me(self, /) -> str:
         """
         User JSON for the logged-in account.
+        """
+    def get_users(self, /, user_ids: Sequence[int]) -> str:
+        """
+        Fetch one or more users by marked id; returns a JSON array of `user`.
         """
     def is_authorized(self, /) -> bool:
         """
@@ -40,13 +77,28 @@ class PyClient:
         Block until the next update arrives.
         Returns its JSON envelope, or None once `stop()` has been called.
         """
+    def pin_chat_message(self, /, chat_id: int, message_id: int, both_sides: bool = False, silent: bool = False) -> None:
+        """
+        Pin a message in a chat.
+        """
+    def promote_chat_member(self, /, chat_id: int, user_id: int, privileges_json: str) -> None:
+        """
+        Promote or demote a member. `privileges_json` is a pyrogram
+        `ChatPrivileges` object (all false == demote).
+        """
     def resolve_username(self, /, username: str) -> str |None:
         """
         Resolve a @username (without the @) into a chat JSON, caching its ref.
         """
-    def send_message(self, /, chat_id: int, text: str, parse_mode: str = "markdown", reply_to_message_id: int |None = None, link_preview: bool = True) -> str:
+    def restrict_chat_member(self, /, chat_id: int, user_id: int, permissions_json: str, until_date: int |None = None) -> None:
         """
-        Send a text message; `parse_mode` is "markdown" | "html" | "none".
+        Restrict a member. `permissions_json` is a pyrogram `ChatPermissions`
+        object (true == allowed).
+        """
+    def send_message(self, /, chat_id: int, text: str, parse_mode: str = "markdown", reply_to_message_id: int |None = None, link_preview: bool = True, reply_markup_json: str |None = None) -> str:
+        """
+        Send a text message; `parse_mode` is "markdown" | "html" | "none";
+        `reply_markup_json` is the serialized inline keyboard, if any.
         """
     def sign_in_bot(self, /, token: str) -> str |None:
         """
@@ -56,9 +108,23 @@ class PyClient:
         """
         Begin pumping updates. `catch_up` also processes updates received while offline.
         """
-    def stop(self, /) -> None:
+    def stop(self, /, updates_only: bool = False) -> None:
         """
         Cancel any in-flight `next_update`, sync update state, close connections.
+        `updates_only` leaves the sender pool alive so in-flight handler calls
+        (e.g. replies) can still complete while the dispatcher drains.
+        """
+    def unban_chat_member(self, /, chat_id: int, user_id: int) -> None:
+        """
+        Unban a member (restore default permissions).
+        """
+    def unpin_all_chat_messages(self, /, chat_id: int) -> None:
+        """
+        Unpin every message in a chat.
+        """
+    def unpin_chat_message(self, /, chat_id: int, message_id: int) -> None:
+        """
+        Unpin one message.
         """
 
 def build_session(target: str, home_dc_id: int, auth_key: "bytes", self_json: str |None, peers_json: str) -> str:

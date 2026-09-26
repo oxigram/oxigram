@@ -447,9 +447,17 @@ real. This is what makes the PoC verifiable in environments without Telegram acc
 
 - **M1 — PoC (this repo)**: bot login, new/edited message updates, dispatcher+filters+handlers,
   send/reply/edit/delete/get_me/resolve, `pyrogram` shim, offline fake mode, examples, tests.
-- **M2 — daily-driver bots**: media send/receive + streaming upload/download, callback queries,
-  inline mode, full error-class table (codegen), parse-mode conformance (Pyrogram markdown/html
-  dialect ported into the Python layer so output is byte-identical), more filters, plugin system.
+- **M2 — daily-driver bots**: media send/receive + streaming upload/download (the
+  big remaining item), parse-mode conformance (Pyrogram markdown/html dialect ported
+  into the Python layer so output is byte-identical), more filters.
+  ~~callback queries, inline mode, full error-class table, plugin system~~ ✅ *delivered:
+  callback queries (+`answer_callback_query`), inline queries (+`answer_inline_query`
+  with article results), inline keyboards on send/edit, the plugin system
+  (`plugins=` loader + class-level `@Client.on_*` decorators), the RPC error
+  hierarchy (code families + named errors), chat administration (member/ban/restrict/
+  promote/pin), bound `Chat` methods, `User.language_code`/`mention`, `Message.json`,
+  and a second import shim: `python/hydrogram` (EduuRobot runs on it, 115 handlers,
+  offline and live).*
 - **M3 — parity & performance**: user login (+2FA), ~~Pyrogram `.session` **migration tool**~~
   ✅ *delivered in the PoC — `python -m oxigram.convert` (validated live: a real Pyrogram
   2.0.106 bot session converted and reused by oxigram with no re-login; also unlocks

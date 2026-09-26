@@ -1060,6 +1060,7 @@ version = "0.1.0"
 dependencies = [
  "grammers-client",
  "grammers-session",
+ "grammers-tl-types",
  "pyo3",
  "serde_json",
  "tokio",

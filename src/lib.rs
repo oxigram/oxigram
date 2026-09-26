@@ -59,4 +59,9 @@ mod _oxigram {
 
     #[pymodule_export]
     const SCHEMA_VERSION: i32 = convert::SCHEMA_VERSION;
+
+    /// The MTProto layer of the bundled grammers schema — what
+    /// `pyrogram.raw.all.layer` / `hydrogram.raw.all.layer` report.
+    #[pymodule_export]
+    const LAYER: i32 = grammers_tl_types::LAYER;
 }

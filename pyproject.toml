@@ -15,7 +15,7 @@ classifiers = [
 
 [tool.maturin]
 python-source = "python"
-python-packages = ["oxigram", "pyrogram"]
+python-packages = ["oxigram", "pyrogram", "hydrogram"]
 module-name = "oxigram._oxigram"
 
 [tool.ruff]
