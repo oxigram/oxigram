@@ -5,20 +5,54 @@ mod convert;
 mod migration;
 mod runtime;
 
-use pyo3::create_exception;
+use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
 
 // Base exception for everything raised by the core. The message is always a
 // JSON payload (`{"kind", "message", "code", "name", "value"}`) which the
 // Python layer maps onto the Pyrogram-compatible error hierarchy.
-create_exception!(_oxigram, OxigramError, pyo3::exceptions::PyException);
+//
+// Defined as a `#[pyclass]` extending `PyException` (rather than via
+// `create_exception!`) so that `experimental-inspect` generates a fragment for
+// it and the generated `_oxigram.pyi` keeps `class OxigramError(Exception)`.
+#[pyclass(module = "_oxigram", extends = PyException)]
+struct OxigramError {
+    /// JSON payload; `str(e)` (what the Python layer parses) returns it.
+    #[pyo3(get)]
+    payload: String,
+}
 
+#[pymethods]
+impl OxigramError {
+    #[new]
+    fn new(payload: String) -> Self {
+        Self { payload }
+    }
+
+    fn __str__(&self) -> String {
+        self.payload.clone()
+    }
+}
+
+// Declarative module form (instead of a `fn(m: &Bound<'_, PyModule>)` body):
+// `experimental-inspect` can only introspect modules declared this way, which
+// is what lets `maturin generate-stubs` produce `_oxigram.pyi` from this code.
 #[pymodule]
-fn _oxigram(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    m.add_class::<client::PyClient>()?;
-    m.add("OxigramError", m.py().get_type::<OxigramError>())?;
-    m.add("CORE_VERSION", env!("CARGO_PKG_VERSION"))?;
-    m.add("SCHEMA_VERSION", convert::SCHEMA_VERSION)?;
-    m.add_function(wrap_pyfunction!(migration::build_session, m)?)?;
-    Ok(())
+mod _oxigram {
+    use super::convert;
+
+    #[pymodule_export]
+    use super::OxigramError;
+
+    #[pymodule_export]
+    use super::client::PyClient;
+
+    #[pymodule_export]
+    use super::migration::build_session;
+
+    #[pymodule_export]
+    const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+    #[pymodule_export]
+    const SCHEMA_VERSION: i32 = convert::SCHEMA_VERSION;
 }

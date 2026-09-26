@@ -208,6 +208,7 @@ impl PyClient {
         })
     }
 
+    /// True if the session's auth key has a signed-in account bound.
     fn is_authorized(&self, py: Python<'_>) -> PyResult<bool> {
         let client = self.client.clone();
         let result: Result<bool, Value> = py.detach(|| {
@@ -333,6 +334,7 @@ impl PyClient {
         Ok(value.map(|v| v.to_string()))
     }
 
+    /// User JSON for the logged-in account.
     fn get_me(&self, py: Python<'_>) -> PyResult<String> {
         let client = self.client.clone();
         let result: CoreResult<(Value, PeerRefs)> = py.detach(|| {
@@ -353,6 +355,7 @@ impl PyClient {
         Ok(me.to_string())
     }
 
+    /// Send a text message; `parse_mode` is "markdown" | "html" | "none".
     #[pyo3(signature = (chat_id, text, parse_mode = "markdown", reply_to_message_id = None, link_preview = true))]
     fn send_message(
         &self,
@@ -396,6 +399,7 @@ impl PyClient {
         Ok(message.to_string())
     }
 
+    /// Edit the text of an existing message.
     #[pyo3(signature = (chat_id, message_id, text, parse_mode = "markdown"))]
     fn edit_message_text(
         &self,
@@ -431,6 +435,7 @@ impl PyClient {
         result.map_err(to_py_err)
     }
 
+    /// Delete messages; returns the number actually deleted.
     #[pyo3(signature = (chat_id, message_ids))]
     fn delete_messages(
         &self,

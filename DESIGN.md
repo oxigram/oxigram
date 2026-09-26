@@ -331,7 +331,8 @@ Crate layout (PoC: one crate; target split shown for post-PoC):
 
 ```
 src/
-  lib.rs       #[pymodule] _oxigram; exception types; version consts
+  lib.rs       #[pymodule] _oxigram, declarative form (introspectable:
+               maturin generate-stubs); exception types; version consts
   runtime.rs   static tokio Runtime (multi-thread, lazily init'd OnceLock)
   client.rs    PyClient: session+SenderPool wiring, peer cache, methods
   convert.rs   pure fns: grammers types → serde_json::Value (unit-testable)
@@ -440,7 +441,9 @@ real. This is what makes the PoC verifiable in environments without Telegram acc
   user-account sessions via conversion)*, pyo3 coroutine bridge (no thread-per-call),
   direct-dict hot path behind schema v1, `pyrogram.raw` escape hatch via grammers `tl`.
 - **M4 — ecosystem**: abi3 wheels + CI matrix, docs site, `oxigram daemon` (out-of-process core
-  serving multiple language bindings over the same JSON schema), type stubs.
+  serving multiple language bindings over the same JSON schema), type stubs ✅ *partially
+  delivered: the native module ships `_oxigram.pyi`, auto-generated from pyo3's
+  `experimental-inspect` introspection via `maturin develop --generate-stubs`*.
 
 ## 10. Risks and mitigations
 

@@ -54,7 +54,9 @@ fn session_error(e: impl std::fmt::Display) -> Value {
 ///
 /// Returns a JSON summary.
 #[pyfunction]
-#[pyo3(signature = (target, home_dc_id, auth_key, self_json, peers_json))]
+// The `auth_key: "bytes"` annotation only feeds stub generation (maturin
+// generate-stubs): at runtime pyo3's `Vec<u8>` already extracts from bytes.
+#[pyo3(signature = (target, home_dc_id, auth_key: "bytes", self_json, peers_json))]
 pub fn build_session(
     py: Python<'_>,
     target: String,

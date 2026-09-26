@@ -138,8 +138,22 @@ pyright                                  # same, from the editor's perspective
 ```
 
 Ruff's `pyupgrade` rewrites rely on `from __future__ import annotations`
-being present (kept 3.9-compatible); the compiled core is typed for linters
-via `python/oxigram/_oxigram.pyi`.
+being present (kept 3.9-compatible).
+
+`python/oxigram/_oxigram.pyi` — the compiled core's type stub — is generated,
+not hand-written: the `experimental-inspect` pyo3 feature embeds introspection
+fragments in the extension module, and maturin extracts them into a stub
+(signatures, defaults, docstrings). Regenerate it whenever the native surface
+changes:
+
+```sh
+maturin develop --generate-stubs    # rebuild, regenerate the .pyi, reinstall
+```
+
+The generator needs the default dev profile — the release profile strips
+symbols, which removes the introspection fragments (and the JSON is dead
+weight there anyway). Release wheels simply ship the committed `.pyi`, so
+nothing needs to introspect a stripped binary.
 
 ## License
 
