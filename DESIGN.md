@@ -164,7 +164,7 @@ The native layer stamps every envelope with `"v": 1` so wheel/core can evolve in
 ```jsonc
 // user
 {"v":1,"id":123,"is_bot":true,"first_name":"Echo","last_name":null,
- "username":"echo_bot","is_self":false}
+ "username":"echo_bot","is_self":false,"dc_id":null}
 
 // chat  (type: private|bot|group|supergroup|channel — pyrogram ChatType values)
 {"v":1,"id":-1001234567890,"type":"supergroup","title":"My Group",
@@ -196,6 +196,7 @@ Field mapping (grammers 0.10 → schema → Pyrogram type):
 | `Peer::id().bot_api_dialog_id()` | chat/user `id` | marked IDs (see §3) |
 | `Peer::name()`/`title()`/`username()` | chat fields | `Chat.title` / `.username` / `.first_name` |
 | `User::is_bot()`/`first_name()`/… | user fields | `User.is_bot` / `.first_name` / … |
+| `User::photo()` (avatar) | user `dc_id` (the photo's datacenter; `null` without photo) | `User.dc_id` |
 
 Only `NewMessage` and `MessageEdited` are normalized into friendly envelopes. Everything else
 from grammers' `Update` enum arrives as `{"type":"raw"}` and is passed to `RawUpdateHandler`

@@ -37,6 +37,9 @@ pub fn user_json(user: &User) -> Value {
         "last_name": user.last_name(),
         "username": user.username(),
         "language_code": user.lang_code(),
+        // Pyrogram contract: `dc_id` is the datacenter of the profile photo,
+        // so it is only known when the user actually has one.
+        "dc_id": user.photo().map(|photo| photo.dc_id),
     }))
 }
 
@@ -201,16 +204,24 @@ pub fn inline_query_json(query: &InlineQuery) -> Value {
 /// e.g. inside participant listings).
 pub fn raw_user_json(user: &tl::enums::User) -> Value {
     match user {
-        tl::enums::User::User(u) => versioned(json!({
-            "id": u.id,
-            "is_bot": u.bot,
-            "is_deleted": u.deleted,
-            "first_name": u.first_name,
-            "last_name": u.last_name,
-            "username": u.username,
-            "language_code": u.lang_code,
-            "is_verified": u.verified,
-        })),
+        tl::enums::User::User(u) => {
+            // Same avatar → dc_id contract as `user_json`.
+            let dc_id = u.photo.as_ref().and_then(|photo| match photo {
+                tl::enums::UserProfilePhoto::Photo(photo) => Some(photo.dc_id),
+                tl::enums::UserProfilePhoto::Empty => None,
+            });
+            versioned(json!({
+                "id": u.id,
+                "is_bot": u.bot,
+                "is_deleted": u.deleted,
+                "first_name": u.first_name,
+                "last_name": u.last_name,
+                "username": u.username,
+                "language_code": u.lang_code,
+                "is_verified": u.verified,
+                "dc_id": dc_id,
+            }))
+        }
         tl::enums::User::Empty(empty) => versioned(json!({
             "id": empty.id,
             "is_bot": false,
@@ -220,6 +231,7 @@ pub fn raw_user_json(user: &tl::enums::User) -> Value {
             "username": None::<String>,
             "language_code": None::<String>,
             "is_verified": false,
+            "dc_id": None::<i32>,
         })),
     }
 }
@@ -346,4 +358,98 @@ pub fn chat_member_json(
         "privileges": Value::Null,
         "banned_rights": Value::Null,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn avatar_photo(dc_id: i32) -> tl::enums::UserProfilePhoto {
+        tl::enums::UserProfilePhoto::Photo(tl::types::UserProfilePhoto {
+            has_video: false,
+            personal: false,
+            photo_id: 0x1234,
+            stripped_thumb: None,
+            dc_id,
+        })
+    }
+
+    fn raw_user(photo: Option<tl::enums::UserProfilePhoto>) -> tl::enums::User {
+        tl::enums::User::User(tl::types::User {
+            is_self: false,
+            contact: false,
+            mutual_contact: false,
+            deleted: false,
+            bot: false,
+            bot_chat_history: false,
+            bot_nochats: false,
+            verified: false,
+            restricted: false,
+            min: false,
+            bot_inline_geo: false,
+            support: false,
+            scam: false,
+            apply_min_photo: false,
+            fake: false,
+            bot_attach_menu: false,
+            premium: false,
+            attach_menu_enabled: false,
+            bot_can_edit: false,
+            close_friend: false,
+            stories_hidden: false,
+            stories_unavailable: false,
+            contact_require_premium: false,
+            bot_business: false,
+            bot_has_main_app: false,
+            bot_forum_view: false,
+            bot_forum_can_manage_topics: false,
+            bot_can_manage_bots: false,
+            bot_guestchat: false,
+            bot_guard: false,
+            id: 42,
+            access_hash: None,
+            first_name: Some("Alice".to_string()),
+            last_name: None,
+            username: Some("alice".to_string()),
+            phone: None,
+            photo,
+            status: None,
+            bot_info_version: None,
+            restriction_reason: None,
+            bot_inline_placeholder: None,
+            lang_code: None,
+            emoji_status: None,
+            usernames: None,
+            stories_max_id: None,
+            color: None,
+            profile_color: None,
+            bot_active_users: None,
+            bot_verification_icon: None,
+            send_paid_messages_stars: None,
+        })
+    }
+
+    /// Pyrogram's `dc_id` contract: the datacenter of the profile photo, so
+    /// `null` for users without one.
+    #[test]
+    fn raw_user_dc_id_comes_from_the_avatar() {
+        assert_eq!(
+            raw_user_json(&raw_user(Some(avatar_photo(4)))).pointer("/dc_id"),
+            Some(&json!(4))
+        );
+        assert_eq!(
+            raw_user_json(&raw_user(Some(tl::enums::UserProfilePhoto::Empty)))
+                .pointer("/dc_id"),
+            Some(&Value::Null)
+        );
+        assert_eq!(
+            raw_user_json(&raw_user(None)).pointer("/dc_id"),
+            Some(&Value::Null)
+        );
+        assert_eq!(
+            raw_user_json(&tl::enums::User::Empty(tl::types::UserEmpty { id: 1 }))
+                .pointer("/dc_id"),
+            Some(&Value::Null)
+        );
+    }
 }

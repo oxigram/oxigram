@@ -17,6 +17,7 @@ class User:
         username: str | None = None,
         is_self: bool | None = None,
         language_code: str | None = None,
+        dc_id: int | None = None,
         is_verified: bool | None = None,
         is_deleted: bool | None = None,
         **_extra: Any,
@@ -28,6 +29,7 @@ class User:
         self.username = username
         self.is_self = bool(is_self)
         self.language_code = language_code
+        self.dc_id = dc_id
         self.is_verified = bool(is_verified)
         self.is_deleted = bool(is_deleted)
 
@@ -54,7 +56,7 @@ class User:
 
     def json(self) -> dict[str, Any]:
         """This user as a plain dict."""
-        return {
+        out: dict[str, Any] = {
             "id": self.id,
             "is_bot": self.is_bot,
             "first_name": self.first_name,
@@ -62,6 +64,9 @@ class User:
             "username": self.username,
             "language_code": self.language_code,
         }
+        if self.dc_id is not None:
+            out["dc_id"] = self.dc_id
+        return out
 
     def __repr__(self) -> str:
         return f"User(id={self.id!r}, first_name={self.first_name!r}, username={self.username!r})"

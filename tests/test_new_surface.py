@@ -124,6 +124,46 @@ def test_user_mention_and_language_code():
     assert User(id=1, language_code="pt-BR").language_code == "pt-BR"
 
 
+# -- user dc_id ---------------------------------------------------------------------
+
+
+def test_user_dc_id_defaults_to_none_and_is_json_roundtrippable():
+    assert User(id=1).dc_id is None
+    user = User(id=1, dc_id=4)
+    assert user.dc_id == 4
+    assert user.json()["dc_id"] == 4
+    assert User(id=1, dc_id=None).json() == {
+        "id": 1,
+        "is_bot": None,
+        "first_name": None,
+        "last_name": None,
+        "username": None,
+        "language_code": None,
+    }
+
+
+def test_user_dc_id_flows_from_the_envelope():
+    update = envelope("hi")
+    update["message"]["from_user"]["dc_id"] = 5
+    message = Message._from_dict(None, update["message"])
+    assert message.from_user.dc_id == 5
+
+
+def test_me_and_get_users_carry_dc_id(tmp_path):
+    app = make_client(tmp_path)
+
+    async def main():
+        await app.start()
+        me = await app.get_me()
+        users = await app.get_users([1, 2])
+        await app.stop()
+        return me, users
+
+    me, users = asyncio.run(main())
+    assert me.dc_id == 2
+    assert all(user.dc_id == 2 for user in users)
+
+
 # -- chat administration ------------------------------------------------------------
 
 

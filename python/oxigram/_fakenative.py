@@ -119,6 +119,7 @@ class PyClient:
             "last_name": None,
             "username": "oxigram_test_bot",
             "language_code": "en",
+            "dc_id": 2,
         }
 
     # -- lifecycle -------------------------------------------------------
@@ -258,6 +259,7 @@ class PyClient:
                 "last_name": None,
                 "username": f"user{user_id}",
                 "language_code": "en-US",
+                "dc_id": 2,
             }
             for user_id in user_ids
         ]
@@ -278,6 +280,7 @@ class PyClient:
                     "last_name": None,
                     "username": f"user{user_id}",
                     "language_code": "en-US",
+                    "dc_id": 2,
                 },
                 "privileges": {
                     "can_change_info": True,
