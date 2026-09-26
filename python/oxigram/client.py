@@ -14,7 +14,7 @@ from collections.abc import AsyncIterator, Coroutine
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Protocol
+from typing import TYPE_CHECKING, Any, Callable, Protocol, overload
 
 from . import bridge, errors
 from .dispatcher import Dispatcher
@@ -412,12 +412,27 @@ class Client:
             raise errors.OxigramError("the native core returned an empty user")
         return me
 
-    async def get_users(self, user_ids: int | list[int]) -> list[User]:
-        """Fetch one or more users by id."""
-        if not isinstance(user_ids, list):
-            user_ids = [user_ids]
-        payload = await self._call(self._require_client().get_users, [int(u) for u in user_ids])
-        return [User._from_dict(user) or User() for user in json.loads(payload)]
+    @overload
+    async def get_users(self, user_ids: int) -> User: ...
+
+    @overload
+    async def get_users(self, user_ids: list[int]) -> list[User]: ...
+
+    async def get_users(self, user_ids: int | list[int]) -> User | list[User]:
+        """Fetch one or more users by id.
+
+        A single id returns one User; a list of ids returns a list
+        (Pyrogram semantics).
+        """
+        single = not isinstance(user_ids, list)
+        ids = [int(user_ids)] if single else [int(u) for u in user_ids]
+        payload = await self._call(self._require_client().get_users, ids)
+        users = [User._from_dict(user) or User() for user in json.loads(payload)]
+        if not single:
+            return users
+        if not users:
+            raise errors.OxigramError(f"the native core returned no user for id {ids[0]}")
+        return users[0]
 
     async def send_message(
         self,

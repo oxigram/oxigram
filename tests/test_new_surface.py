@@ -107,12 +107,15 @@ def test_get_users(tmp_path):
     async def main():
         await app.start()
         users = await app.get_users([1, 2])
+        single = await app.get_users(3)
         await app.stop()
-        return users
+        return users, single
 
-    users = asyncio.run(main())
+    users, single = asyncio.run(main())
     assert [u.id for u in users] == [1, 2]
     assert all(isinstance(u, User) for u in users)
+    assert isinstance(single, User)
+    assert single.id == 3
 
 
 def test_user_mention_and_language_code():
