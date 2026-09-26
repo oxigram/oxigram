@@ -1,7 +1,7 @@
 """A tour of handler groups, propagation, editing and deleting — Pyrogram style.
 
-Group 0 holds the command handlers; group 1 is an observer that sees every
-message first and lets it continue; group 2 logs raw envelopes via
+Group -1 holds an observer that sees every message first and lets it continue;
+group 0 holds the command handlers; group 2 logs raw envelopes via
 RawUpdateHandler. ``/save`` and ``/get`` manage a tiny notes dict.
 """
 
@@ -11,9 +11,15 @@ from pyrogram import Client, filters
 from pyrogram.handlers import MessageHandler, RawUpdateHandler
 from pyrogram.types import Message
 
+
+def env_int(name: str) -> int | None:
+    value = os.environ.get(name)
+    return int(value) if value else None
+
+
 app = Client(
     "notes_bot",
-    api_id=os.environ.get("TELEGRAM_API_ID"),
+    api_id=env_int("TELEGRAM_API_ID"),
     api_hash=os.environ.get("TELEGRAM_API_HASH"),
     bot_token=os.environ.get("TELEGRAM_BOT_TOKEN"),
 )
@@ -22,7 +28,9 @@ NOTES: dict[str, str] = {}
 
 
 async def observer(client: Client, message: Message):
-    print(f"[observer] chat={message.chat.id} from={message.from_user.id if message.from_user else None} text={message.text!r}")
+    chat_id = message.chat.id if message.chat else "?"
+    from_id = message.from_user.id if message.from_user else None
+    print(f"[observer] chat={chat_id} from={from_id} text={message.text!r}")
     if not message.text:
         return  # a normal return ends THIS group only; group 0 still runs
     message.continue_propagation()  # pass to the remaining handlers of THIS group
@@ -34,17 +42,18 @@ app.add_handler(MessageHandler(observer), -1)
 @app.on_message(filters.command("save"), group=0)
 async def save(client: Client, message: Message):
     # message.command is ["/save", *args] — quoting supported, like Pyrogram
-    if len(message.command) < 3:
+    command = message.command or []
+    if len(command) < 3:
         await message.reply_text('Usage: /save key "some value"')
         return
-    key, value = message.command[1], " ".join(message.command[2:])
-    NOTES[key] = value
-    await message.reply_text(f"Saved {key!r}.")
+    NOTES[command[1]] = " ".join(command[2:])
+    await message.reply_text(f"Saved {command[1]!r}.")
 
 
 @app.on_message(filters.command("get"), group=0)
 async def get(client: Client, message: Message):
-    key = message.command[1] if len(message.command) > 1 else ""
+    command = message.command or []
+    key = command[1] if len(command) > 1 else ""
     if key not in NOTES:
         await message.reply_text(f"No note named {key!r}.")
         return

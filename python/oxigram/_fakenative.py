@@ -8,23 +8,26 @@ whole stack — client, dispatcher, filters, handlers, bound methods — runs fo
 real without talking to Telegram.
 """
 
+from __future__ import annotations
+
 import json
 import sys
 from collections import deque
+from typing import Any, Deque, Dict, List, Optional
 
-CORE_VERSION = "fake"
-SCHEMA_VERSION = 1
+CORE_VERSION: str = "fake"
+SCHEMA_VERSION: int = 1
 
 
 class OxigramError(Exception):
     pass
 
 
-SENT = []          # every outbound call, in order
-_script = deque()  # pending scripted update envelopes
+SENT: List[Dict[str, Any]] = []  # every outbound call, in order
+_script: Deque[Dict[str, Any]] = deque()  # pending scripted update envelopes
 
 
-def configure(path):
+def configure(path: str) -> None:
     """Load the JSONL script (one update envelope per line)."""
     global _script
     _script = deque()
@@ -38,23 +41,23 @@ def configure(path):
         pass
 
 
-def _record(**record):
+def _record(**record: Any) -> None:
     SENT.append(record)
     print(json.dumps(record), file=sys.stdout, flush=True)
 
 
-def reset():
+def reset() -> None:
     SENT.clear()
 
 
 class PyClient:
-    def __init__(self, api_id, api_hash, session_path):
+    def __init__(self, api_id: int, api_hash: str, session_path: str) -> None:
         self.api_id = api_id
         self.api_hash = api_hash
         self.session_path = session_path
         self._authorized = False
         self._next_id = 1000
-        self._me = {
+        self._me: Dict[str, Any] = {
             "v": 1, "id": 999001, "is_bot": True, "is_self": True,
             "first_name": "Oxigram", "last_name": None,
             "username": "oxigram_test_bot",
@@ -62,10 +65,10 @@ class PyClient:
 
     # -- lifecycle -------------------------------------------------------
 
-    def is_authorized(self):
+    def is_authorized(self) -> bool:
         return self._authorized
 
-    def sign_in_bot(self, token):
+    def sign_in_bot(self, token: str) -> Optional[str]:
         if not isinstance(token, str) or ":" not in token or not token.split(":", 1)[0].isdigit():
             raise OxigramError(json.dumps({
                 "kind": "rpc", "message": "Telegram says: [401 AUTH_KEY_UNREGISTERED]",
@@ -75,26 +78,32 @@ class PyClient:
         _record(method="sign_in_bot")
         return json.dumps(self._me)
 
-    def start_updates(self, catch_up):
+    def start_updates(self, catch_up: bool) -> None:
         _record(method="start_updates", catch_up=catch_up)
         return None
 
-    def next_update(self):
+    def next_update(self) -> Optional[str]:
         if not _script:
             return None  # exhausted: the dispatcher drains and stops
         return json.dumps(_script.popleft())
 
-    def get_me(self):
+    def get_me(self) -> str:
         return json.dumps(self._me)
 
-    def stop(self):
+    def stop(self) -> None:
         _record(method="stop")
         return None
 
     # -- messages ---------------------------------------------------------
 
-    def send_message(self, chat_id, text, parse_mode="markdown",
-                     reply_to_message_id=None, link_preview=True):
+    def send_message(
+        self,
+        chat_id: int,
+        text: str,
+        parse_mode: str = "markdown",
+        reply_to_message_id: Optional[int] = None,
+        link_preview: bool = True,
+    ) -> str:
         self._next_id += 1
         _record(
             method="send_message", chat_id=chat_id, text=text,
@@ -109,16 +118,22 @@ class PyClient:
             "reply_to_message_id": reply_to_message_id, "media": False,
         })
 
-    def edit_message_text(self, chat_id, message_id, text, parse_mode="markdown"):
+    def edit_message_text(
+        self,
+        chat_id: int,
+        message_id: int,
+        text: str,
+        parse_mode: str = "markdown",
+    ) -> None:
         _record(method="edit_message_text", chat_id=chat_id,
                 message_id=message_id, text=text, parse_mode=parse_mode)
         return None
 
-    def delete_messages(self, chat_id, message_ids):
+    def delete_messages(self, chat_id: int, message_ids: List[int]) -> int:
         _record(method="delete_messages", chat_id=chat_id, message_ids=message_ids)
         return len(message_ids)
 
-    def resolve_username(self, username):
+    def resolve_username(self, username: str) -> Optional[str]:
         _record(method="resolve_username", username=username)
         return json.dumps({
             "v": 1, "id": hash(username) % 100000, "type": "channel",

@@ -5,7 +5,10 @@ are mapped here by :meth:`from_native` (called from the client). The class set
 is intentionally small in the PoC; the full RPC error table is generated in M2.
 """
 
+from __future__ import annotations
+
 import json
+from typing import Any, Optional, Union
 
 __all__ = [
     "StopPropagation",
@@ -35,13 +38,18 @@ class StopTransmission(Exception):
 class RPCError(Exception):
     """Base class for Telegram RPC errors."""
 
-    ID = None
-    CODE = None
-    NAME = None
-    MESSAGE = "{value}"
+    ID: Optional[str] = None
+    CODE: Optional[int] = None
+    NAME: Optional[str] = None
+    MESSAGE: str = "{value}"
 
-    def __init__(self, value=None, rpc_name: str = None, is_unknown: bool = False,
-                 is_signed: bool = False):
+    def __init__(
+        self,
+        value: Any = None,
+        rpc_name: Optional[str] = None,
+        is_unknown: bool = False,
+        is_signed: bool = False,
+    ) -> None:
         super().__init__(
             "Telegram says: [{}{} {}] - {} {}".format(
                 "-" if is_signed else "",
@@ -52,7 +60,7 @@ class RPCError(Exception):
             )
         )
         try:
-            self.value = int(value)
+            self.value: Union[int, str, None] = int(value)
         except (ValueError, TypeError):
             self.value = value
 
@@ -77,7 +85,7 @@ class OxigramError(Exception):
     """A fault raised by the native core that is not an RPC error."""
 
 
-def from_native(payload: str):
+def from_native(payload: str) -> BaseException:
     """Build the right exception instance from a native ``OxigramError`` payload."""
     try:
         data = json.loads(payload)

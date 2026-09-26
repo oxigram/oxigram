@@ -14,11 +14,14 @@ converting a **user** session gives the PoC user-account support even before
 interactive login is implemented.
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import sqlite3
 import sys
 from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, Union
 
 PEER_TYPES = ("user", "bot", "group", "supergroup", "channel")
 
@@ -59,7 +62,7 @@ def read_pyrogram_session(path) -> dict:
         conn.close()
 
 
-def _read_pyrogram(conn: sqlite3.Connection, path: Path) -> dict:
+def _read_pyrogram(conn: sqlite3.Connection, path: Path) -> Dict[str, Any]:
     if True:
         tables = _tables(conn)
         if "sessions" not in tables or "peers" not in tables:
@@ -159,7 +162,7 @@ def _read_pyrogram(conn: sqlite3.Connection, path: Path) -> dict:
 # Reading oxigram (grammers) sessions
 
 
-def read_oxigram_session(path) -> dict:
+def read_oxigram_session(path) -> Dict[str, Any]:
     """Read back an oxigram session (its layout is part of the inspect tool)."""
     path = Path(path)
     conn = _connect_ro(path)
@@ -220,7 +223,12 @@ def read_oxigram_session(path) -> dict:
 # Conversion
 
 
-def convert(source, target=None, force=False, native=None) -> dict:
+def convert(
+    source: Union[str, Path],
+    target: Optional[Union[str, Path]] = None,
+    force: bool = False,
+    native: Any = None,
+) -> Dict[str, Any]:
     """Convert a Pyrogram session into an oxigram session. Returns a report."""
     from . import bridge
 
@@ -235,7 +243,8 @@ def convert(source, target=None, force=False, native=None) -> dict:
             raise ConvertError(f"target exists: {target} (use --force to overwrite)")
         target.unlink()
 
-    native = native or bridge.load_native()
+    if native is None:
+        native = bridge.load_native()
     if not hasattr(native, "build_session"):
         raise ConvertError(
             "the offline fake native cannot convert sessions; "
@@ -278,7 +287,7 @@ def convert(source, target=None, force=False, native=None) -> dict:
 # CLI
 
 
-def _print_report(report: dict):
+def _print_report(report: Dict[str, Any]) -> None:
     print(f"source          {report['source']}")
     print(f"target          {report['target']}")
     print(f"account         id={report['user_id']} bot={report['is_bot']}")
@@ -293,7 +302,7 @@ def _print_report(report: dict):
               f"home_dc={verification['home_dc']}")
 
 
-def main(argv=None) -> int:
+def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m oxigram.convert",
         description="Convert Pyrogram sessions to oxigram sessions",

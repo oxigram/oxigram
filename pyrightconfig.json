@@ -1,0 +1,7 @@
+{
+  "include": ["python", "examples"],
+  "exclude": ["**/__pycache__"],
+  "venvPath": ".",
+  "venv": ".venv",
+  "typeCheckingMode": "basic"
+}

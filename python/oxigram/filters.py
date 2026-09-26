@@ -1,41 +1,47 @@
 """Pyrogram-compatible filters (same algebra and semantics, see DESIGN.md §4.2)."""
 
+from __future__ import annotations
+
 import inspect
 import re
-from typing import Callable, Union, List, Pattern
+from functools import partial
+from typing import TYPE_CHECKING, Any, Callable, Iterable, List, Optional, Pattern, Union
 
 from . import enums
 from .types import Message, Update
 
+if TYPE_CHECKING:
+    from .client import Client
+
 
 class Filter:
-    async def __call__(self, client: "Client", update: Update):
+    async def __call__(self, client: Client, update: Any) -> bool:
         raise NotImplementedError
 
-    def __invert__(self):
+    def __invert__(self) -> Filter:
         return InvertFilter(self)
 
-    def __and__(self, other):
+    def __and__(self, other: Filter) -> Filter:
         return AndFilter(self, other)
 
-    def __or__(self, other):
+    def __or__(self, other: Filter) -> Filter:
         return OrFilter(self, other)
 
 
 class InvertFilter(Filter):
-    def __init__(self, base):
+    def __init__(self, base: Filter) -> None:
         self.base = base
 
-    async def __call__(self, client, update):
+    async def __call__(self, client: Client, update: Any) -> bool:
         return not await _await(self.base, client, update)
 
 
 class AndFilter(Filter):
-    def __init__(self, base, other):
+    def __init__(self, base: Filter, other: Filter) -> None:
         self.base = base
         self.other = other
 
-    async def __call__(self, client, update):
+    async def __call__(self, client: Client, update: Any) -> bool:
         # short circuit
         if not await _await(self.base, client, update):
             return False
@@ -43,30 +49,31 @@ class AndFilter(Filter):
 
 
 class OrFilter(Filter):
-    def __init__(self, base, other):
+    def __init__(self, base: Filter, other: Filter) -> None:
         self.base = base
         self.other = other
 
-    async def __call__(self, client, update):
+    async def __call__(self, client: Client, update: Any) -> bool:
         # short circuit
         if await _await(self.base, client, update):
             return True
         return await _await(self.other, client, update)
 
 
-async def _await(filter, client, update):
+async def _await(filter: Filter, client: Client, update: Any) -> bool:
     """Call a filter, supporting both coroutine and plain functions."""
     if inspect.iscoroutinefunction(filter.__call__):
         return await filter(client, update)
-    return await client.loop.run_in_executor(
-        client.executor, filter, client, update
-    )
+    # the plain-callable fallback only triggers for custom filters built from
+    # non-async functions (see filters.create)
+    call: Any = partial(filter, client, update)
+    return await client._require_loop().run_in_executor(client.executor, call)
 
 
 CUSTOM_FILTER_NAME = "CustomFilter"
 
 
-def create(func: Callable, name: str = None, **kwargs) -> Filter:
+def create(func: Callable[..., Any], name: Optional[str] = None, **kwargs: Any) -> Filter:
     """Easily create a custom filter from a ``(filter, client, update) -> bool`` callable."""
     return type(
         name or func.__name__ or CUSTOM_FILTER_NAME,
@@ -75,138 +82,168 @@ def create(func: Callable, name: str = None, **kwargs) -> Filter:
     )()
 
 
-# region basic filters
+def _bool_filter(field: str) -> Filter:
+    """A filter that matches when the given (possibly absent) field is truthy."""
 
-async def all_filter(_, __, ___):
+    async def func(_, __, m: Message) -> bool:
+        return bool(getattr(m, field, None))
+
+    return create(func, f"{field}_filter")
+
+
+# -- basic filters ----------------------------------------------------------
+
+async def all_filter(_, __, ___: Any) -> bool:
     return True
 
 
 all = create(all_filter)
 
-async def me_filter(_, __, m: Message):
+async def me_filter(_, __, m: Message) -> bool:
     return bool(m.from_user and m.from_user.is_self or getattr(m, "outgoing", False))
 
 
 me = create(me_filter)
 
-async def bot_filter(_, __, m: Message):
+async def bot_filter(_, __, m: Message) -> bool:
     return bool(m.from_user and m.from_user.is_bot)
 
 
 bot = create(bot_filter)
 
-async def incoming_filter(_, __, m: Message):
+async def incoming_filter(_, __, m: Message) -> bool:
     return not m.outgoing
 
 
 incoming = create(incoming_filter)
 
-async def outgoing_filter(_, __, m: Message):
+async def outgoing_filter(_, __, m: Message) -> bool:
     return m.outgoing
 
 
 outgoing = create(outgoing_filter)
 
-async def text_filter(_, __, m: Message):
+async def text_filter(_, __, m: Message) -> bool:
     return bool(m.text)
 
 
 text = create(text_filter)
 
-async def reply_filter(_, __, m: Message):
+async def reply_filter(_, __, m: Message) -> bool:
     return bool(m.reply_to_message_id)
 
 
 reply = create(reply_filter)
 
-async def caption_filter(_, __, m: Message):
+async def caption_filter(_, __, m: Message) -> bool:
     return bool(m.caption)
 
 
 caption = create(caption_filter)
 
-async def media_filter(_, __, m: Message):
+async def media_filter(_, __, m: Message) -> bool:
     return bool(m.media)
 
 
 media = create(media_filter)
 
-async def service_filter(_, __, m: Message):
+async def service_filter(_, __, m: Message) -> bool:
     return bool(m.service)
 
 
 service = create(service_filter)
 
-async def mentioned_filter(_, __, m: Message):
+async def mentioned_filter(_, __, m: Message) -> bool:
     return bool(m.mentioned)
 
 
 mentioned = create(mentioned_filter)
 
-async def via_bot_filter(_, __, m: Message):
+async def via_bot_filter(_, __, m: Message) -> bool:
     return bool(m.via_bot)
 
 
 via_bot = create(via_bot_filter)
 
-async def forwarded_filter(_, __, m: Message):
+async def forwarded_filter(_, __, m: Message) -> bool:
     return bool(m.forward_date)
 
 
 forwarded = create(forwarded_filter)
 
+async def linked_channel_filter(_, __, m: Message) -> bool:
+    return bool(m.forward_from_chat and not m.from_user)
+
+
+linked_channel = create(linked_channel_filter)
+
 # media-kind filters: kept for import compatibility; the corresponding message
 # fields are None until media tiers land, so these match nothing yet.
+audio = _bool_filter("audio")
+document = _bool_filter("document")
+photo = _bool_filter("photo")
+sticker = _bool_filter("sticker")
+video = _bool_filter("video")
+animation = _bool_filter("animation")
+game = _bool_filter("game")
+voice = _bool_filter("voice")
+video_note = _bool_filter("video_note")
+contact = _bool_filter("contact")
+location = _bool_filter("location")
+venue = _bool_filter("venue")
+poll = _bool_filter("poll")
+web_page = _bool_filter("web_page")
+dice = _bool_filter("dice")
+media_group = _bool_filter("media_group_id")
+media_spoiler = _bool_filter("has_media_spoiler")
 
+# service-message filters (fields are parsed in a later media/service tier)
+new_chat_members = _bool_filter("new_chat_members")
+left_chat_member = _bool_filter("left_chat_member")
+new_chat_title = _bool_filter("new_chat_title")
+new_chat_photo = _bool_filter("new_chat_photo")
+delete_chat_photo = _bool_filter("delete_chat_photo")
+group_chat_created = _bool_filter("group_chat_created")
+supergroup_chat_created = _bool_filter("supergroup_chat_created")
+channel_chat_created = _bool_filter("channel_chat_created")
+migrate_to_chat_id = _bool_filter("migrate_to_chat_id")
+migrate_from_chat_id = _bool_filter("migrate_from_chat_id")
+pinned_message = _bool_filter("pinned_message")
+game_high_score = _bool_filter("game_high_score")
+video_chat_started = _bool_filter("video_chat_started")
+video_chat_ended = _bool_filter("video_chat_ended")
+video_chat_members_invited = _bool_filter("video_chat_members_invited")
+scheduled = _bool_filter("scheduled")
+from_scheduled = _bool_filter("from_scheduled")
 
-def _make_bool_filter(field):
-    async def func(_, __, m: Message):
-        return bool(getattr(m, field, None))
-    return create(func, f"{field}_filter")
+# -- chat-type filters -------------------------------------------------------
 
-
-for _field in (
-    "audio", "document", "photo", "sticker", "video", "animation", "game",
-    "voice", "video_note", "contact", "location", "venue", "poll", "web_page",
-    "dice", "new_chat_members", "left_chat_member", "new_chat_title",
-    "new_chat_photo", "delete_chat_photo", "group_chat_created",
-    "supergroup_chat_created", "channel_chat_created", "migrate_to_chat_id",
-    "migrate_from_chat_id", "pinned_message", "game_high_score",
-    "video_chat_started", "video_chat_ended", "video_chat_members_invited",
-    "media_group_id", "has_media_spoiler", "scheduled", "from_scheduled",
-):
-    globals()[_field] = _make_bool_filter(_field)
-
-# endregion
-
-
-# region chat-type filters
-
-async def private_filter(_, __, m: Message):
+async def private_filter(_, __, m: Message) -> bool:
     return bool(m.chat and m.chat.type in {enums.ChatType.PRIVATE, enums.ChatType.BOT})
 
 
 private = create(private_filter)
 
-async def group_filter(_, __, m: Message):
+async def group_filter(_, __, m: Message) -> bool:
     return bool(m.chat and m.chat.type in {enums.ChatType.GROUP, enums.ChatType.SUPERGROUP})
 
 
 group = create(group_filter)
 
-async def channel_filter(_, __, m: Message):
+async def channel_filter(_, __, m: Message) -> bool:
     return bool(m.chat and m.chat.type == enums.ChatType.CHANNEL)
 
 
 channel = create(channel_filter)
 
-# endregion
+# -- command filter -----------------------------------------------------------
 
 
-# region command_filter
-
-def command(commands: Union[str, List[str]], prefixes: Union[str, List[str]] = "/",
-            case_sensitive: bool = False):
+def command(
+    commands: Union[str, List[str]],
+    prefixes: Optional[Union[str, List[str]]] = "/",
+    case_sensitive: bool = False,
+) -> Filter:
     """Filter commands, i.e. messages starting with "/" or any other custom prefix.
 
     On match, ``message.command`` is set to ``[command, *args]``, honoring quoted
@@ -214,7 +251,7 @@ def command(commands: Union[str, List[str]], prefixes: Union[str, List[str]] = "
     """
     command_re = re.compile(r"([\"'])(.*?)(?<!\\)\1|(\S+)")
 
-    async def func(flt, client, message: Message):
+    async def func(flt: Filter, client: Client, message: Message) -> bool:
         username = (client.me.username or "") if client.me else ""
         text = message.text or message.caption
         message.command = None
@@ -222,23 +259,30 @@ def command(commands: Union[str, List[str]], prefixes: Union[str, List[str]] = "
         if not text:
             return False
 
-        for prefix in flt.prefixes:
+        for prefix in flt.prefixes:  # type: ignore[attr-defined]
             if not text.startswith(prefix):
                 continue
 
             without_prefix = text[len(prefix):]
 
-            for cmd in flt.commands:
-                if not re.match(rf"^(?:{cmd}(?:@?{username})?)(?:\s|$)", without_prefix,
-                                flags=re.IGNORECASE if not flt.case_sensitive else 0):
+            for cmd in flt.commands:  # type: ignore[attr-defined]
+                if not re.match(
+                    rf"^(?:{cmd}(?:@?{username})?)(?:\s|$)",
+                    without_prefix,
+                    flags=re.IGNORECASE if not flt.case_sensitive else 0,  # type: ignore[attr-defined]
+                ):
                     continue
 
-                without_command = re.sub(rf"{cmd}(?:@?{username})?\s?", "", without_prefix,
-                                         count=1,
-                                         flags=re.IGNORECASE if not flt.case_sensitive else 0)
+                without_command = re.sub(
+                    rf"{cmd}(?:@?{username})?\s?",
+                    "",
+                    without_prefix,
+                    count=1,
+                    flags=re.IGNORECASE if not flt.case_sensitive else 0,  # type: ignore[attr-defined]
+                )
 
-                # match.groups are 1-indexed, group(1) is the quote, group(2) is the
-                # text between the quotes, group(3) is unquoted, whitespace-split text
+                # match.groups are 1-indexed, group(1) is the quote, group(2) is
+                # the text between the quotes, group(3) is unquoted text
                 message.command = [cmd] + [
                     re.sub(r"\\([\"'])", r"\1", m.group(2) or m.group(3) or "")
                     for m in command_re.finditer(without_command)
@@ -248,35 +292,40 @@ def command(commands: Union[str, List[str]], prefixes: Union[str, List[str]] = "
 
         return False
 
-    commands = commands if isinstance(commands, list) else [commands]
-    commands = {c if case_sensitive else c.lower() for c in commands}
+    command_set = (
+        {c if case_sensitive else c.lower() for c in commands}
+        if isinstance(commands, list) else
+        {commands if case_sensitive else commands.lower()}
+    )
 
-    prefixes = [] if prefixes is None else prefixes
-    prefixes = prefixes if isinstance(prefixes, list) else [prefixes]
-    prefixes = set(prefixes) if prefixes else {""}
+    prefix_list: List[str] = []
+    if prefixes is not None:
+        prefix_list = prefixes if isinstance(prefixes, list) else [prefixes]
+    prefix_set = set(prefix_list) if prefix_list else {""}
 
     return create(
         func,
         "CommandFilter",
-        commands=commands,
-        prefixes=prefixes,
+        commands=command_set,
+        prefixes=prefix_set,
         case_sensitive=case_sensitive,
     )
 
-# endregion
+
+# -- regex filter --------------------------------------------------------------
 
 
-def regex(pattern: Union[str, Pattern], flags: int = 0):
+def regex(pattern: Union[str, Pattern], flags: int = 0) -> Filter:
     """Filter updates that match a regular expression, setting ``update.matches``."""
 
-    async def func(flt, _, update: Update):
+    async def func(flt: Filter, _: Client, update: Update) -> bool:
         if isinstance(update, Message):
             value = update.text or update.caption
         else:
             raise ValueError(f"Regex filter doesn't work with {type(update)}")
 
         if value:
-            update.matches = list(flt.p.finditer(value)) or None
+            update.matches = list(flt.p.finditer(value)) or None  # type: ignore[attr-defined]
 
         return bool(update.matches)
 
@@ -287,11 +336,25 @@ def regex(pattern: Union[str, Pattern], flags: int = 0):
     )
 
 
+# -- set-backed filters ----------------------------------------------------------
+
+
 # noinspection PyPep8Naming
 class user(Filter, set):
     """Filter messages coming from one or more users (ids or usernames)."""
 
-    def __init__(self, users: Union[int, str, List[Union[int, str]]] = None):
+    # Filter and set both define __and__/__or__/__invert__; these explicit
+    # overrides pin the Filter algebra (the Pyrogram-compatible behavior).
+    def __and__(self, other: Any) -> Filter:  # type: ignore[override]
+        return Filter.__and__(self, other)
+
+    def __or__(self, other: Any) -> Filter:  # type: ignore[override]
+        return Filter.__or__(self, other)
+
+    def __invert__(self) -> Filter:
+        return Filter.__invert__(self)
+
+    def __init__(self, users: Optional[Union[int, str, List[Union[int, str]]]] = None) -> None:
         users = [] if users is None else users if isinstance(users, list) else [users]
 
         super().__init__(
@@ -300,20 +363,30 @@ class user(Filter, set):
             else u for u in users
         )
 
-    async def __call__(self, _, message: Message):
-        return (message.from_user
-                and (message.from_user.id in self
-                     or (message.from_user.username
-                         and message.from_user.username.lower() in self)
-                     or ("me" in self
-                         and message.from_user.is_self)))
+    async def __call__(self, _: Client, message: Message) -> bool:
+        return bool(message.from_user
+                    and (message.from_user.id in self
+                         or (message.from_user.username
+                             and message.from_user.username.lower() in self)
+                         or ("me" in self
+                             and message.from_user.is_self)))
 
 
 # noinspection PyPep8Naming
 class chat(Filter, set):
     """Filter messages coming from one or more chats (ids or usernames)."""
 
-    def __init__(self, chats: Union[int, str, List[Union[int, str]]] = None):
+    # see `user` for the override rationale
+    def __and__(self, other: Any) -> Filter:  # type: ignore[override]
+        return Filter.__and__(self, other)
+
+    def __or__(self, other: Any) -> Filter:  # type: ignore[override]
+        return Filter.__or__(self, other)
+
+    def __invert__(self) -> Filter:
+        return Filter.__invert__(self)
+
+    def __init__(self, chats: Optional[Union[int, str, List[Union[int, str]]]] = None) -> None:
         chats = [] if chats is None else chats if isinstance(chats, list) else [chats]
 
         super().__init__(
@@ -322,12 +395,30 @@ class chat(Filter, set):
             else c for c in chats
         )
 
-    async def __call__(self, _, message: Message):
-        return (message.chat
-                and (message.chat.id in self
-                     or (message.chat.username
-                         and message.chat.username.lower() in self)
-                     or ("me" in self
-                         and message.from_user
-                         and message.from_user.is_self
-                         and not message.outgoing)))
+    async def __call__(self, _: Client, message: Message) -> bool:
+        return bool(message.chat
+                    and (message.chat.id in self
+                         or (message.chat.username
+                             and message.chat.username.lower() in self)
+                         or ("me" in self
+                             and message.from_user
+                             and message.from_user.is_self
+                             and not message.outgoing)))
+
+
+__all__ = [
+    "Filter",
+    "create",
+    "all", "me", "bot", "incoming", "outgoing", "text", "reply", "caption",
+    "media", "service", "mentioned", "via_bot", "forwarded", "linked_channel",
+    "audio", "document", "photo", "sticker", "video", "animation", "game",
+    "voice", "video_note", "contact", "location", "venue", "poll", "web_page",
+    "dice", "media_group", "media_spoiler",
+    "new_chat_members", "left_chat_member", "new_chat_title", "new_chat_photo",
+    "delete_chat_photo", "group_chat_created", "supergroup_chat_created",
+    "channel_chat_created", "migrate_to_chat_id", "migrate_from_chat_id",
+    "pinned_message", "game_high_score", "video_chat_started", "video_chat_ended",
+    "video_chat_members_invited", "scheduled", "from_scheduled",
+    "private", "group", "channel",
+    "command", "regex", "user", "chat",
+]

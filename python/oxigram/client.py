@@ -1,5 +1,7 @@
 """The Pyrogram-compatible high-level client (DESIGN.md §4.4)."""
 
+from __future__ import annotations
+
 import asyncio
 import contextlib
 import json
@@ -9,17 +11,21 @@ import signal
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, Callable, Coroutine, Optional, Union
 
 from . import bridge, enums, errors
 from .dispatcher import Dispatcher
-from .enums import ChatType, ParseMode
+from .enums import ParseMode
 from .errors import ContinuePropagation, StopPropagation
 from .handlers import MessageHandler
-from .types import Chat, Message, User
+from .types import Message, User
+
+if TYPE_CHECKING:
+    from ._oxigram import PyClient as _PyClient
 
 log = logging.getLogger(__name__)
 
-WORKERS = min(32, (os.cpu_count() or 1) + 4)
+WORKERS: int = min(32, (os.cpu_count() or 1) + 4)
 
 # Pyrogram's constructor kwargs; ones with no native effect yet are accepted
 # and ignored with a warning so existing bots keep running.
@@ -38,10 +44,16 @@ _IGNORED_KWARGS = _KNOWN_KWARGS - {
 class Client:
     """A Telegram MTProto client, drop-in compatible with a Pyrogram bot."""
 
-    def __init__(self, name: str = None, api_id: int = None, api_hash: str = None, **kwargs):
-        self.name = name if name is not None else "oxigram"
-        self.api_id = int(api_id) if api_id else None
-        self.api_hash = api_hash
+    def __init__(
+        self,
+        name: Optional[str] = None,
+        api_id: Optional[int] = None,
+        api_hash: Optional[str] = None,
+        **kwargs: Any,
+    ) -> None:
+        self.name: str = name if name is not None else "oxigram"
+        self.api_id: Optional[int] = int(api_id) if api_id else None
+        self.api_hash: Optional[str] = api_hash
 
         for key in kwargs:
             if key not in _KNOWN_KWARGS:
@@ -50,11 +62,11 @@ class Client:
             if key in _IGNORED_KWARGS:
                 log.warning("Client argument %r is accepted but has no effect in oxigram yet", key)
 
-        self.bot_token = kwargs.get("bot_token")
-        self.workers = kwargs.get("workers") or WORKERS
-        self.workdir = Path(kwargs.get("workdir") or ".")
-        self.parse_mode = kwargs.get("parse_mode") or ParseMode.DEFAULT
-        self.no_updates = bool(kwargs.get("no_updates"))
+        self.bot_token: Optional[str] = kwargs.get("bot_token")
+        self.workers: int = kwargs.get("workers") or WORKERS
+        self.workdir: Path = Path(kwargs.get("workdir") or ".")
+        self.parse_mode: Any = kwargs.get("parse_mode") or ParseMode.DEFAULT
+        self.no_updates: bool = bool(kwargs.get("no_updates"))
 
         if bridge.is_fake() and not (self.api_id and self.api_hash):
             # Offline scripted mode (OXIGRAM_FAKE_NATIVE, DESIGN.md §8) so that
@@ -62,13 +74,15 @@ class Client:
             self.api_id = self.api_id or 1
             self.api_hash = self.api_hash or "fake"
 
-        self.executor = ThreadPoolExecutor(self.workers, thread_name_prefix="Handler")
+        self.executor: ThreadPoolExecutor = ThreadPoolExecutor(
+            self.workers, thread_name_prefix="Handler"
+        )
         self.dispatcher = Dispatcher(self)
 
-        self.loop = None
-        self.me: User = None
-        self._native = None
-        self._client = None
+        self.loop: Optional[asyncio.AbstractEventLoop] = None
+        self.me: Optional[User] = None
+        self._native: Any = None
+        self._client: Optional[_PyClient] = None
 
     # -- lifecycle --------------------------------------------------------
 
@@ -76,7 +90,19 @@ class Client:
     def is_started(self) -> bool:
         return self._client is not None
 
-    async def start(self, bot_token: str = None):
+    def _require_client(self) -> _PyClient:
+        if self._client is None:
+            raise ConnectionError(
+                "client is not started; use `async with` or `await client.start()` first"
+            )
+        return self._client
+
+    def _require_loop(self) -> asyncio.AbstractEventLoop:
+        if self.loop is None:
+            raise ConnectionError("client is not started")
+        return self.loop
+
+    async def start(self, bot_token: Optional[str] = None) -> Client:
         """Connect, authorize (bot token), and begin pumping updates."""
         if self.is_started:
             raise ConnectionError("Client is already started")
@@ -100,28 +126,30 @@ class Client:
             token = bot_token or self.bot_token
             if not token and bridge.is_fake():
                 token = "1:fake"
-            if not await self._call(self._client.is_authorized):
+            if not await self._call(self._require_client().is_authorized):
                 if not token:
                     raise errors.OxigramError(
                         "no bot token available; the PoC supports bot accounts only "
                         "(pass bot_token= or the TELEGRAM_BOT_TOKEN environment variable)"
                     )
-                me = await self._call(self._client.sign_in_bot, token)
+                me = await self._call(self._require_client().sign_in_bot, token)
                 if me:
                     log.info("Signed in as %s", json.loads(me).get("username"))
 
             if not self.no_updates:
-                await self._call(self._client.start_updates, True)
+                await self._call(self._require_client().start_updates, True)
 
-            self.me = User._from_dict(json.loads(await self._call(self._client.get_me)))
+            self.me = User._from_dict(
+                json.loads(await self._call(self._require_client().get_me))
+            )
             await self.dispatcher.start()
-            log.info("Client started (%s)", self.me.username)
+            log.info("Client started (%s)", self.me.username if self.me else "?")
             return self
         except Exception:
             await self._hard_stop()
             raise
 
-    async def stop(self, block: bool = True):
+    async def stop(self, block: bool = True) -> Client:
         """Stop the client: cancel update pumping, sync state, disconnect."""
         if not self.is_started:
             raise ConnectionError("Client is already stopped")
@@ -129,11 +157,11 @@ class Client:
         if block:
             await self._do_stop()
         else:
-            self.loop.create_task(self._do_stop())
+            self._require_loop().create_task(self._do_stop())
 
         return self
 
-    async def _do_stop(self):
+    async def _do_stop(self) -> None:
         if self._client is not None:
             # Native stop first: it cancels next_update() so the pump can exit.
             with contextlib.suppress(Exception):
@@ -142,7 +170,7 @@ class Client:
         await self.dispatcher.stop()
         log.info("Client stopped")
 
-    async def _hard_stop(self):
+    async def _hard_stop(self) -> None:
         """Best-effort stop used when start() fails halfway."""
         if self._client is not None:
             with contextlib.suppress(Exception):
@@ -152,16 +180,16 @@ class Client:
             with contextlib.suppress(Exception):
                 await self.dispatcher.stop()
 
-    async def __aenter__(self):
+    async def __aenter__(self) -> Client:
         return await self.start()
 
-    async def __aexit__(self, *args):
+    async def __aexit__(self, *args: Any) -> None:
         try:
             await self.stop()
         except ConnectionError:
             pass
 
-    def run(self, coroutine=None):
+    def run(self, coroutine: Optional[Coroutine[Any, Any, Any]] = None) -> None:
         """Start the client, idle until a signal, then stop.
 
         If a coroutine is passed, run it to completion instead (Pyrogram
@@ -177,7 +205,7 @@ class Client:
         else:
             asyncio.run(self._run_idle())
 
-    async def _run_idle(self):
+    async def _run_idle(self) -> None:
         if not self.is_started:
             await self.start()
         try:
@@ -188,11 +216,14 @@ class Client:
             except ConnectionError:
                 pass
 
-    async def _run_drained(self):
+    async def _run_drained(self) -> None:
         if not self.is_started:
             await self.start()
+        drained = self.dispatcher.drained
+        if drained is None:
+            raise ConnectionError("updates are disabled; nothing to drain")
         try:
-            await self.dispatcher.drained.wait()
+            await drained.wait()
         finally:
             try:
                 await self.stop()
@@ -201,28 +232,22 @@ class Client:
 
     # -- native bridge ------------------------------------------------------
 
-    async def _call(self, fn, *args, **kwargs):
+    async def _call(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
         call = partial(fn, *args, **kwargs)
         try:
-            return await self.loop.run_in_executor(self.executor, call)
+            return await self._require_loop().run_in_executor(self.executor, call)
         except Exception as e:
             if self._native is not None and isinstance(e, self._native.OxigramError):
                 raise errors.from_native(str(e)) from e
             raise
 
-    async def _fetch_update(self):
-        raw = await self._call(self._client.next_update)
+    async def _fetch_update(self) -> Optional[dict]:
+        raw = await self._call(self._require_client().next_update)
         if raw is None:
             return None
         return json.loads(raw)
 
-    def _assert_started(self):
-        if not self.is_started:
-            raise ConnectionError(
-                "client is not started; use `async with` or `await client.start()` first"
-            )
-
-    def _parse_mode_string(self, parse_mode) -> str:
+    def _parse_mode_string(self, parse_mode: Any) -> str:
         mode = parse_mode or self.parse_mode
         value = mode.value if hasattr(mode, "value") else mode
         if value in ("html", ParseMode.HTML.value):
@@ -231,16 +256,16 @@ class Client:
             return "none"
         return "markdown"  # DEFAULT and MARKDOWN
 
-    async def _resolve_chat_id(self, chat_id) -> int:
+    async def _resolve_chat_id(self, chat_id: Union[int, str]) -> int:
         if isinstance(chat_id, str):
             if chat_id in ("me", "self"):
-                if self.me is None:
+                if self.me is None or self.me.id is None:
                     raise ValueError("'me' cannot be used before the client is started")
-                return self.me.id
+                return int(self.me.id)
             username = chat_id.strip().lstrip("@")
             if not username:
                 raise ValueError("empty username")
-            chat = await self._call(self._client.resolve_username, username)
+            chat = await self._call(self._require_client().resolve_username, username)
             if chat is None:
                 raise ValueError(f"username @{username} not found")
             return json.loads(chat)["id"]
@@ -249,31 +274,34 @@ class Client:
     # -- API methods ----------------------------------------------------------
 
     async def get_me(self) -> User:
-        self._assert_started()
-        return User._from_dict(json.loads(await self._call(self._client.get_me)))
+        me = User._from_dict(
+            json.loads(await self._call(self._require_client().get_me))
+        )
+        if me is None:
+            raise errors.OxigramError("the native core returned an empty user")
+        return me
 
     async def send_message(
         self,
-        chat_id,
+        chat_id: Union[int, str],
         text: str,
-        parse_mode=None,
-        entities=None,
-        disable_web_page_preview: bool = None,
-        disable_notification: bool = None,
-        reply_to_message_id: int = None,
-        schedule_date=None,
-        protect_content: bool = None,
-        reply_markup=None,
+        parse_mode: Optional[Any] = None,
+        entities: Optional[Any] = None,
+        disable_web_page_preview: Optional[bool] = None,
+        disable_notification: Optional[bool] = None,
+        reply_to_message_id: Optional[int] = None,
+        schedule_date: Optional[Any] = None,
+        protect_content: Optional[bool] = None,
+        reply_markup: Optional[Any] = None,
     ) -> Message:
         """Send a text message. Returns the sent Message."""
-        self._assert_started()
         if not isinstance(text, str):
             text = str(text)
 
-        chat_id = await self._resolve_chat_id(chat_id)
+        resolved = await self._resolve_chat_id(chat_id)
         payload = await self._call(
-            self._client.send_message,
-            chat_id,
+            self._require_client().send_message,
+            resolved,
             text,
             self._parse_mode_string(parse_mode),
             reply_to_message_id,
@@ -283,54 +311,57 @@ class Client:
 
     async def edit_message_text(
         self,
-        chat_id,
+        chat_id: Union[int, str],
         message_id: int,
         text: str,
-        parse_mode=None,
-        entities=None,
-        disable_web_page_preview: bool = None,
-    ):
+        parse_mode: Optional[Any] = None,
+        entities: Optional[Any] = None,
+        disable_web_page_preview: Optional[bool] = None,
+    ) -> None:
         """Edit the text of a message. Returns None (PoC divergence, see README)."""
-        self._assert_started()
-        chat_id = await self._resolve_chat_id(chat_id)
+        resolved = await self._resolve_chat_id(chat_id)
         await self._call(
-            self._client.edit_message_text,
-            chat_id,
+            self._require_client().edit_message_text,
+            resolved,
             int(message_id),
             text,
             self._parse_mode_string(parse_mode),
         )
         return None
 
-    async def delete_messages(self, chat_id, message_ids, revoke: bool = True) -> bool:
+    async def delete_messages(
+        self,
+        chat_id: Union[int, str],
+        message_ids: Any,
+        revoke: bool = True,
+    ) -> bool:
         """Delete one or more messages. Returns True on success."""
-        self._assert_started()
         if not isinstance(message_ids, list):
             message_ids = [message_ids]
-        chat_id = await self._resolve_chat_id(chat_id)
+        resolved = await self._resolve_chat_id(chat_id)
         await self._call(
-            self._client.delete_messages,
-            chat_id,
+            self._require_client().delete_messages,
+            resolved,
             [int(m) for m in message_ids],
         )
         return True
 
-    def set_parse_mode(self, parse_mode):
+    def set_parse_mode(self, parse_mode: Any) -> None:
         self.parse_mode = parse_mode
 
     # -- handler management ---------------------------------------------------
 
-    def add_handler(self, handler, group: int = 0):
+    def add_handler(self, handler: Any, group: int = 0) -> Any:
         self.dispatcher.add_handler(handler, group)
         return handler
 
-    def remove_handler(self, handler, group: int = 0):
+    def remove_handler(self, handler: Any, group: int = 0) -> None:
         self.dispatcher.remove_handler(handler, group)
 
-    def on_message(self, filters=None, group: int = 0):
+    def on_message(self, filters: Optional[Any] = None, group: int = 0) -> Callable:
         """Decorator registering a MessageHandler, like Pyrogram's."""
 
-        def decorator(func):
+        def decorator(func: Callable) -> Callable:
             self.add_handler(MessageHandler(func, filters), group)
             return func
 
@@ -339,20 +370,20 @@ class Client:
     # -- misc -------------------------------------------------------------------
 
     @property
-    def id(self):
+    def id(self) -> Optional[int]:
         return self.me.id if self.me else None
 
     @property
-    def username(self):
+    def username(self) -> Optional[str]:
         return self.me.username if self.me else None
 
 
-async def idle():
+async def idle() -> None:
     """Block until SIGINT/SIGTERM/SIGABRT is received (like pyrogram.idle)."""
     loop = asyncio.get_running_loop()
     stop = asyncio.Event()
 
-    def handler():
+    def handler() -> None:
         stop.set()
 
     for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGABRT):
