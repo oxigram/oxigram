@@ -1,0 +1,10 @@
+.venv/
+target/
+__pycache__/
+*.pyc
+*.oxigram.session*
+dist/
+.pytest_cache/
+python/**/*.so
+*.so
+tests/data/

@@ -1,0 +1,19 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "oxigram"
+version = "0.1.0"
+description = "Pyrogram-compatible Telegram MTProto client library, powered by grammers (Rust)"
+requires-python = ">=3.9"
+dependencies = []
+classifiers = [
+    "Programming Language :: Rust",
+    "Programming Language :: Python :: 3 :: Only",
+]
+
+[tool.maturin]
+python-source = "python"
+python-packages = ["oxigram", "pyrogram"]
+module-name = "oxigram._oxigram"

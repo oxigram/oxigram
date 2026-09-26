@@ -1,0 +1,142 @@
+"""Dispatcher with Pyrogram's exact update-propagation semantics (DESIGN.md §4.1)."""
+
+import asyncio
+import inspect
+import logging
+
+from .errors import ContinuePropagation, StopPropagation
+from .handlers import EditedMessageHandler, MessageHandler, RawUpdateHandler
+from .types import Message
+
+log = logging.getLogger(__name__)
+
+
+class Dispatcher:
+    def __init__(self, client):
+        self.client = client
+        self.updates_queue = asyncio.Queue()
+        self.groups = {}  # group id -> [Handler], kept sorted by id
+        self.worker_tasks = []
+        self.pump_task = None
+        self.drained = None  # asyncio.Event, created on start()
+
+    # -- handler registry -----------------------------------------------------
+
+    def add_handler(self, handler, group: int = 0):
+        if group not in self.groups:
+            self.groups[group] = []
+            self.groups = dict(sorted(self.groups.items()))
+        self.groups[group].append(handler)
+
+    def remove_handler(self, handler, group: int = 0):
+        if group not in self.groups:
+            raise ValueError(f"Group {group} does not exist. Handler was not removed.")
+        self.groups[group].remove(handler)
+
+    # -- lifecycle -------------------------------------------------------------
+
+    async def start(self):
+        if self.client.no_updates:
+            return
+        self.drained = asyncio.Event()
+        self.worker_tasks = [
+            asyncio.create_task(self._worker(), name=f"OxigramHandler{i}")
+            for i in range(self.client.workers)
+        ]
+        self.pump_task = asyncio.create_task(self._pump())
+
+    async def stop(self):
+        """Stop workers. The client must have requested native stop first, so
+        the pump exits on its own (next_update returns None)."""
+        if self.pump_task is not None:
+            await asyncio.gather(self.pump_task, return_exceptions=True)
+            self.pump_task = None
+
+        if self.worker_tasks:
+            for _ in self.worker_tasks:
+                self.updates_queue.put_nowait(None)
+            await asyncio.gather(*self.worker_tasks, return_exceptions=True)
+            self.worker_tasks.clear()
+
+    # -- update pump ------------------------------------------------------------
+
+    async def _pump(self):
+        """Pull update envelopes from the native core into the queue.
+
+        Exits when the native stream is exhausted/stopped, then waits for the
+        queue to be fully processed before marking the client as drained.
+        """
+        while True:
+            raw = await self.client._fetch_update()
+            if raw is None:
+                break
+            await self.updates_queue.put(raw)
+
+        await self.updates_queue.join()
+        if self.drained is not None:
+            self.drained.set()
+
+    # -- workers ---------------------------------------------------------------
+
+    async def _worker(self):
+        while True:
+            packet = await self.updates_queue.get()
+            try:
+                if packet is None:
+                    return
+                await self._process(packet)
+            except StopPropagation:
+                pass
+            except Exception as e:
+                log.exception(e)
+            finally:
+                self.updates_queue.task_done()
+
+    async def _process(self, raw: dict):
+        client = self.client
+
+        parsed_update, handler_type = self._parse(client, raw)
+
+        for group in self.groups.values():
+            for handler in group:
+                args = None
+
+                if handler_type is not None and isinstance(handler, handler_type):
+                    try:
+                        if await handler.check(client, parsed_update):
+                            args = (parsed_update,)
+                    except Exception as e:
+                        log.exception(e)
+                        continue
+
+                elif isinstance(handler, RawUpdateHandler):
+                    args = (raw, None, None)
+
+                if args is None:
+                    continue
+
+                try:
+                    if inspect.iscoroutinefunction(handler.callback):
+                        await handler.callback(client, *args)
+                    else:
+                        await client.loop.run_in_executor(
+                            client.executor, handler.callback, client, *args
+                        )
+                except StopPropagation:
+                    return
+                except ContinuePropagation:
+                    continue
+                except Exception as e:
+                    log.exception(e)
+
+                break
+
+    @staticmethod
+    def _parse(client, raw: dict):
+        """(parsed update, handler class) or (None, None) for unhandled types."""
+        update_type = raw.get("type")
+        if update_type == "new_message":
+            return Message._from_dict(client, raw["message"]), MessageHandler
+        if update_type == "edited_message":
+            return Message._from_dict(client, raw["message"]), EditedMessageHandler
+        return None, None

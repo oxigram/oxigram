@@ -1,0 +1,224 @@
+import asyncio
+
+import pytest
+
+from oxigram import Client, ContinuePropagation, StopPropagation, filters
+from oxigram.handlers import EditedMessageHandler, MessageHandler, RawUpdateHandler
+from oxigram.types import Message
+
+from conftest import envelope
+
+
+def make_client(workers=1):
+    app = Client("dispatcher_test", api_id=1, api_hash="h", workers=workers)
+    return app
+
+
+def process(app, envelope_dict):
+    asyncio.run(app.dispatcher._process(envelope_dict))
+
+
+# -- group semantics -------------------------------------------------------------
+
+def test_first_match_wins_within_group():
+    app = make_client()
+    calls = []
+
+    async def h1(client, message): calls.append("h1")
+    async def h2(client, message): calls.append("h2")
+
+    app.add_handler(MessageHandler(h1), 0)
+    app.add_handler(MessageHandler(h2), 0)
+
+    process(app, envelope("hello"))
+    assert calls == ["h1"]
+
+
+def test_all_groups_receive_the_update():
+    app = make_client()
+    calls = []
+
+    async def g0(client, message): calls.append("g0")
+    async def g1(client, message): calls.append("g1")
+    async def g2(client, message): calls.append("g2")
+
+    app.add_handler(MessageHandler(g0), 0)
+    app.add_handler(MessageHandler(g1), 1)
+    app.add_handler(MessageHandler(g2), 2)
+
+    process(app, envelope("hello"))
+    assert calls == ["g0", "g1", "g2"]
+
+
+def test_group_ordering():
+    app = make_client()
+    calls = []
+
+    def make_handler(g):
+        async def h(client, message):
+            calls.append(g)
+        return h
+
+    for group in (5, -1, 0):
+        app.add_handler(MessageHandler(make_handler(group)), group)
+
+    process(app, envelope("hello"))
+    assert calls == [-1, 0, 5]
+
+
+def test_filters_gate_the_handler():
+    app = make_client()
+    calls = []
+
+    async def only_group_chats(client, message):
+        calls.append(message.chat.id)
+
+    app.add_handler(MessageHandler(only_group_chats, filters.group), 0)
+
+    process(app, envelope("private message", chat_id=111, chat_type="private"))
+    process(app, envelope("group message", chat_id=-100, chat_type="supergroup"))
+    assert calls == [-100]  # only the group chat id passed
+
+
+# -- propagation -------------------------------------------------------------------
+
+def test_continue_propagation_skips_to_next_handler_in_group():
+    app = make_client()
+    calls = []
+
+    async def first(client, message):
+        calls.append("first")
+        raise ContinuePropagation
+
+    async def second(client, message):
+        calls.append("second")
+
+    async def other_group(client, message):
+        calls.append("other")
+
+    app.add_handler(MessageHandler(first), 0)
+    app.add_handler(MessageHandler(second), 0)
+    app.add_handler(MessageHandler(other_group), 1)
+
+    process(app, envelope("hello"))
+    assert calls == ["first", "second", "other"]
+
+
+def test_continue_propagation_falls_through_to_next_group():
+    app = make_client()
+    calls = []
+
+    async def first(client, message):
+        calls.append("first")
+        raise ContinuePropagation
+
+    async def other_group(client, message):
+        calls.append("other")
+
+    app.add_handler(MessageHandler(first), 0)
+    app.add_handler(MessageHandler(other_group), 1)
+
+    process(app, envelope("hello"))
+    assert calls == ["first", "other"]
+
+
+def test_stop_propagation_ends_everything():
+    app = make_client()
+    calls = []
+
+    async def first(client, message):
+        calls.append("first")
+        message.stop_propagation()
+
+    async def second(client, message):
+        calls.append("second")
+
+    async def other_group(client, message):
+        calls.append("other")
+
+    app.add_handler(MessageHandler(first), 0)
+    app.add_handler(MessageHandler(second), 0)
+    app.add_handler(MessageHandler(other_group), 1)
+
+    process(app, envelope("hello"))
+    assert calls == ["first"]
+
+
+def test_handler_exception_ends_group_but_not_others():
+    app = make_client()
+    calls = []
+
+    async def boom(client, message):
+        calls.append("boom")
+        raise RuntimeError("handler exploded")
+
+    async def same_group(client, message):
+        calls.append("same_group")  # skipped: group ended
+
+    async def other_group(client, message):
+        calls.append("other")
+
+    app.add_handler(MessageHandler(boom), 0)
+    app.add_handler(MessageHandler(same_group), 0)
+    app.add_handler(MessageHandler(other_group), 1)
+
+    process(app, envelope("hello"))
+    assert calls == ["boom", "other"]
+
+
+# -- typed dispatch ------------------------------------------------------------------
+
+def test_edited_messages_go_to_edited_handler():
+    app = make_client()
+    calls = []
+
+    async def new_h(client, message): calls.append("new")
+    async def edited_h(client, message): calls.append("edited")
+
+    app.add_handler(MessageHandler(new_h), 0)
+    app.add_handler(EditedMessageHandler(edited_h), 0)
+
+    process(app, envelope("hello"))
+    process(app, envelope("hello", update_type="edited_message"))
+    assert calls == ["new", "edited"]
+
+
+def test_raw_update_handler_receives_every_envelope():
+    app = make_client()
+    seen = []
+
+    async def raw_h(client, raw, users, chats): seen.append(raw["type"])
+
+    async def unknown_type(client, message): seen.append("message-handler")  # must not fire
+
+    app.add_handler(RawUpdateHandler(raw_h), 0)
+    app.add_handler(MessageHandler(unknown_type), 0)
+
+    process(app, envelope("hello"))
+    process(app, {"v": 1, "type": "raw", "name": "user_status"})
+    assert seen == ["new_message", "raw"]
+
+
+# -- registry -------------------------------------------------------------------------
+
+def test_remove_handler():
+    app = make_client()
+    calls = []
+
+    async def h(client, message): calls.append("h")
+
+    handler = MessageHandler(h)
+    app.add_handler(handler, 3)
+    process(app, envelope("hello"))
+    assert calls == ["h"]
+
+    app.remove_handler(handler, 3)
+    calls.clear()
+    process(app, envelope("hello"))
+    assert calls == []
+
+
+def test_remove_missing_group_raises():
+    app = make_client()
+    with pytest.raises(ValueError):
+        app.remove_handler(MessageHandler(lambda c, m: None), 7)
