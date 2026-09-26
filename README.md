@@ -31,7 +31,8 @@ Implemented and working (offline-verified):
 - `Client`: `start/stop/run/idle`, async context manager, `get_me`, `send_message`,
   `edit_message_text`, `delete_messages`, `set_parse_mode`, handler decorators
 - `filters`: full algebra (`&` `|` `~`), `command` (incl. `message.command`
-  parsing with quoting and `@botname` suffixes), `regex`, `user`, `chat`,
+  parsing with quoting and `@botname` suffixes — parsed natively in the Rust
+  core, pinned by a shared golden corpus), `regex`, `user`, `chat`,
   `private/group/channel/text/...` builtins, `create()`
 - Handlers: `MessageHandler`, `EditedMessageHandler`, `RawUpdateHandler`,
   handler groups, `StopPropagation`/`ContinuePropagation` — Pyrogram's exact
@@ -118,6 +119,7 @@ anywhere — pass it (and `api_id`) to `Client(...)` at runtime as usual.
 | `edit_message_text` returns `None`, not `Message` | grammers' edit returns nothing; refetch is an M2 item |
 | `RawUpdateHandler` receives the schema envelope dict, not TLObjects | raw TL escape hatch is M3 (`pyrogram.raw`) |
 | parse modes map to grammers' markdown/html dialects | combined Pyrogram parser lands in M2 |
+| command names containing regex metacharacters match literally | Pyrogram splices them into a regex (and raises `re.error` on invalid ones); literal matching is intentional |
 | session files are `{name}.oxigram.session` (sqlite, grammers format) | conversion from Pyrogram sessions: `python -m oxigram.convert` |
 | sync `with app:` not supported (use `async with` / `run()`) | pyrogram's sync magic wraps every method; PoC skips it |
 | media fields on `Message` are `None` | media tiers are M2 |
@@ -128,7 +130,7 @@ The repo keeps five gates green; all commands run from the project root with
 `.venv` active:
 
 ```sh
-pytest                                   # test suite (54 tests)
+pytest                                   # test suite (124 tests)
 cargo clippy -- -D warnings              # Rust lints
 cargo fmt --check                        # Rust formatting
 ruff check python examples tests         # Python lints (config in pyproject.toml)

@@ -1,6 +1,7 @@
 //! `oxigram._oxigram` — the native MTProto engine (PyO3 module).
 
 mod client;
+mod command;
 mod convert;
 mod migration;
 mod runtime;
@@ -49,6 +50,9 @@ mod _oxigram {
 
     #[pymodule_export]
     use super::migration::build_session;
+
+    #[pymodule_export]
+    use super::command::parse_command;
 
     #[pymodule_export]
     const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");

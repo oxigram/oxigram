@@ -219,8 +219,12 @@ All methods are **blocking**, GIL-released, and safe to call from any thread.
 | `resolve_username(username)` | → chat JSON or `None` | caches PeerRef |
 | `stop()` | — | cancels `next_update`, syncs update state, quits pool |
 
-Plus module-level constants (`CORE_VERSION`, schema `v`). Rust-side exceptions: `RPCError`
-(with `code`, `name`, `value`) and `OxigramError` for bridge/config faults.
+Plus module-level functions and constants: `parse_command` (the command-parsing
+hot path used by `filters.command`, §4.2 — pure, no client state, mirrored by
+`_fakenative` and pinned by the shared golden corpus `tests/parse_command.jsonl`),
+`build_session` (Pyrogram session conversion, §9), `CORE_VERSION`, schema `v`.
+Rust-side exceptions: `RPCError` (with `code`, `name`, `value`) and `OxigramError`
+for bridge/config faults.
 
 ## 3. Identity: chat IDs and peer resolution
 
@@ -275,10 +279,17 @@ These are the behaviors bot code can *observe*; each is implemented to match Pyr
 
 - `Filter` objects with async `__call__(client, update)` and `&` / `|` / `~` algebra
   (`AndFilter` short-circuits left-to-right, `OrFilter` short-circuits on first `True`).
-- `filters.command(...)` **sets `message.command`** to `[command, *args]` on match, with the
-  exact same argument-quoting regex as Pyrogram (`(["'])(.*?)(?<!\\)\1|(\S+)`, backslash-escape
-  stripping), optional `@botusername` suffixing, case-insensitivity by default, and
-  `prefixes=None/""` meaning "no prefix".
+- `filters.command(...)` **sets `message.command`** to `[command, *args]` on match, with
+  the exact same argument-quoting rules as Pyrogram (`(["'])(.*?)(?<!\\)\1|(\S+)`
+  semantics: quoted runs, escaped quotes, `\"`/`\'` unescaping), optional
+  `@botusername` suffixing, case-insensitivity by default, and
+  `prefixes=None/""` meaning "no prefix". The parsing runs in the native core
+  (`_oxigram.parse_command`) as a per-message hot path — the offline fake
+  mirrors it in Python as the reference, and a shared golden corpus
+  (`tests/parse_command.jsonl`, run by both `cargo test` and pytest)
+  keeps the two in lockstep. One deliberate divergence: commands are matched
+  literally — Pyrogram splices the command into a regex, so names containing
+  regex metacharacters raise `re.error` there and match literally here.
 - `filters.regex(...)` sets `update.matches` to the list of `re.Match` objects.
 - `filters.user(...)` / `filters.chat(...)` are set-backed and accept ids or usernames
   (plus `"me"`/`"self"`).
@@ -336,6 +347,9 @@ src/
   runtime.rs   static tokio Runtime (multi-thread, lazily init'd OnceLock)
   client.rs    PyClient: session+SenderPool wiring, peer cache, methods
   convert.rs   pure fns: grammers types → serde_json::Value (unit-testable)
+  command.rs   pure fns: Pyrogram command parsing (unit-testable; golden
+               corpus shared with the pytest suite)
+  migration.rs Pyrogram → oxigram session writing via the Session trait
 
 target layout (M2+):
   oxigram-core   # no pyo3; grammers orchestration, JSON out — reusable by CLI/daemon
@@ -417,7 +431,8 @@ Design rules for the layer:
 | Layer | How | What |
 |---|---|---|
 | Rust converters | `cargo test` | schema golden JSON (user/chat/message/envelope), marked-ID math |
-| Python filters | pytest | command parsing (quoting, @botname, prefixes, case), regex, algebra short-circuit, set filters |
+| Command parsing | `cargo test` + pytest, shared corpus | `tests/parse_command.jsonl`: quoting, escapes, `@bot` suffixes, prefixes, case — fake native (reference) and real native must both agree |
+| Python filters | pytest | regex, algebra short-circuit, set filters |
 | Python dispatcher | pytest | group ordering, first-match-wins, Continue/StopPropagation, worker stop semantics |
 | Types & bound methods | pytest | quote defaulting, text/caption routing, propagation methods |
 | **Full stack, offline** | `OXIGRAM_FAKE_NATIVE=script.jsonl` | the bridge swaps the native module for `_fakenative`, which replays scripted updates and records sends — **the example bots run to completion without Telegram** |
@@ -464,7 +479,8 @@ oxigram/
 ├── README.md            build/run/usage quickstart
 ├── Cargo.toml           oxigram-core (cdylib → _oxigram)
 ├── pyproject.toml       maturin config, python-source="python"
-├── src/                 Rust core (lib.rs, runtime.rs, client.rs, convert.rs)
+├── src/                 Rust core (lib.rs, runtime.rs, client.rs, convert.rs,
+│                        command.rs, migration.rs)
 ├── python/oxigram/      pure-Python compat layer (+ _fakenative, bridge)
 ├── python/pyrogram/     drop-in shim package
 ├── examples/
@@ -474,7 +490,8 @@ oxigram/
 │   ├── echo_test.py         live-tested echo bot (OXIGRAM_SESSION_NAME override)
 │   └── fake_session*.jsonl  offline demo scripts for _fakenative
 ├── python/oxigram/convert.py   Pyrogram → oxigram session converter + inspector (CLI)
-└── tests/               pytest suite (filters, dispatcher, types, client, shim, convert)
+└── tests/               pytest suite (filters, dispatcher, types, client, shim,
+                        convert, native-command corpus) + data/ golden corpora
 ```
 
 — end of design —

@@ -11,6 +11,7 @@ real without talking to Telegram.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from collections import deque
 from typing import Any
@@ -48,6 +49,57 @@ def _record(**record: Any) -> None:
 
 def reset() -> None:
     SENT.clear()
+
+
+# -- pure functions ----------------------------------------------------------
+
+
+def parse_command(
+    text: str,
+    prefixes: list[str],
+    commands: list[str],
+    username: str,
+    case_sensitive: bool,
+) -> tuple[str, list[str]] | None:
+    """Offline mirror of the native ``parse_command`` (DESIGN.md §4.2).
+
+    This is the reference implementation: the same re-based logic
+    Pyrogram 2.0.106 uses, which the Rust core reimplements literally.
+    The shared golden corpus ``tests/parse_command.jsonl`` (checked by
+    both ``cargo test`` and ``tests/test_native_parse.py``) keeps the
+    two engines in lockstep.
+    """
+    command_re = re.compile(r"([\"'])(.*?)(?<!\\)\1|(\S+)")
+
+    for prefix in prefixes:
+        if not text.startswith(prefix):
+            continue
+        without_prefix = text[len(prefix) :]
+
+        for cmd in commands:
+            flags = 0 if case_sensitive else re.IGNORECASE
+            if not re.match(
+                rf"^(?:{cmd}(?:@?{username})?)(?:\s|$)",
+                without_prefix,
+                flags=flags,
+            ):
+                continue
+
+            without_command = re.sub(
+                rf"{cmd}(?:@?{username})?\s?",
+                "",
+                without_prefix,
+                count=1,
+                flags=flags,
+            )
+
+            args = [
+                re.sub(r"\\([\"'])", r"\1", m.group(2) or m.group(3) or "")
+                for m in command_re.finditer(without_command)
+            ]
+            return (cmd, args)
+
+    return None
 
 
 class PyClient:

@@ -1,0 +1,35 @@
+{"label": "basic", "text": "/start", "prefixes": ["/"], "commands": ["start"], "username": "mybot", "case_sensitive": false, "expected": ["start", []]}
+{"label": "with_args", "text": "/start now", "prefixes": ["/"], "commands": ["start"], "username": "mybot", "case_sensitive": false, "expected": ["start", ["now"]]}
+{"label": "wrong_command", "text": "/help", "prefixes": ["/"], "commands": ["start"], "username": "mybot", "case_sensitive": false, "expected": null}
+{"label": "quoted_args", "text": "/save key \"some value here\"", "prefixes": ["/"], "commands": ["save"], "username": "mybot", "case_sensitive": false, "expected": ["save", ["key", "some value here"]]}
+{"label": "bot_suffix", "text": "/start@mybot hello", "prefixes": ["/"], "commands": ["start"], "username": "mybot", "case_sensitive": false, "expected": ["start", ["hello"]]}
+{"label": "other_bot_suffix", "text": "/start@other_bot hello", "prefixes": ["/"], "commands": ["start"], "username": "mybot", "case_sensitive": false, "expected": null}
+{"label": "uppercase", "text": "/START", "prefixes": ["/"], "commands": ["start"], "username": "mybot", "case_sensitive": false, "expected": ["start", []]}
+{"label": "case_sensitive_miss", "text": "/start", "prefixes": ["/"], "commands": ["Start"], "username": "mybot", "case_sensitive": true, "expected": null}
+{"label": "case_sensitive_hit", "text": "/Start", "prefixes": ["/"], "commands": ["Start"], "username": "mybot", "case_sensitive": true, "expected": ["Start", []]}
+{"label": "custom_prefixes", "text": "!start", "prefixes": ["!", "."], "commands": ["start"], "username": "mybot", "case_sensitive": false, "expected": ["start", []]}
+{"label": "no_prefixes", "text": "start", "prefixes": [""], "commands": ["start"], "username": "mybot", "case_sensitive": false, "expected": ["start", []]}
+{"label": "multiple_commands", "text": "/help", "prefixes": ["/"], "commands": ["start", "help"], "username": "mybot", "case_sensitive": false, "expected": ["help", []]}
+{"label": "extra_spaces", "text": "/start  double  space", "prefixes": ["/"], "commands": ["start"], "username": "mybot", "case_sensitive": false, "expected": ["start", ["double", "space"]]}
+{"label": "newline_arg", "text": "/start\narg", "prefixes": ["/"], "commands": ["start"], "username": "mybot", "case_sensitive": false, "expected": ["start", ["arg"]]}
+{"label": "trailing_newline", "text": "/start\n", "prefixes": ["/"], "commands": ["start"], "username": "mybot", "case_sensitive": false, "expected": ["start", []]}
+{"label": "glued_text", "text": "/startX", "prefixes": ["/"], "commands": ["start"], "username": "mybot", "case_sensitive": false, "expected": null}
+{"label": "escaped_quotes", "text": "/say \"a \\\"b\\\" c\"", "prefixes": ["/"], "commands": ["say"], "username": "mybot", "case_sensitive": false, "expected": ["say", ["a \"b\" c"]]}
+{"label": "single_quotes", "text": "/say 'x y'", "prefixes": ["/"], "commands": ["say"], "username": "mybot", "case_sensitive": false, "expected": ["say", ["x y"]]}
+{"label": "apostrophe_in_double_quotes", "text": "/say \"it's\"", "prefixes": ["/"], "commands": ["say"], "username": "mybot", "case_sensitive": false, "expected": ["say", ["it's"]]}
+{"label": "unterminated_quote", "text": "/say \"abc", "prefixes": ["/"], "commands": ["say"], "username": "mybot", "case_sensitive": false, "expected": ["say", ["\"abc"]]}
+{"label": "empty_quoted_arg", "text": "/opt \"\" x", "prefixes": ["/"], "commands": ["opt"], "username": "mybot", "case_sensitive": false, "expected": ["opt", ["", "x"]]}
+{"label": "suffix_no_args", "text": "/start@mybot", "prefixes": ["/"], "commands": ["start"], "username": "mybot", "case_sensitive": false, "expected": ["start", []]}
+{"label": "suffix_glued", "text": "/start@mybotX", "prefixes": ["/"], "commands": ["start"], "username": "mybot", "case_sensitive": false, "expected": null}
+{"label": "bare_username_suffix", "text": "startmybot x", "prefixes": [""], "commands": ["start"], "username": "mybot", "case_sensitive": false, "expected": ["start", ["x"]]}
+{"label": "lone_at_empty_username", "text": "start@ x", "prefixes": [""], "commands": ["start"], "username": "", "case_sensitive": false, "expected": ["start", ["x"]]}
+{"label": "trailing_at_empty_username", "text": "start@", "prefixes": [""], "commands": ["start"], "username": "", "case_sensitive": false, "expected": ["start", []]}
+{"label": "backslash_in_token", "text": "/say a\\sb", "prefixes": ["/"], "commands": ["say"], "username": "mybot", "case_sensitive": false, "expected": ["say", ["a\\sb"]]}
+{"label": "unicode_case", "text": "/СТАРТ", "prefixes": ["/"], "commands": ["старт"], "username": "mybot", "case_sensitive": false, "expected": ["старт", []]}
+{"label": "newline_in_quotes", "text": "/say \"a\nb\" c", "prefixes": ["/"], "commands": ["say"], "username": "mybot", "case_sensitive": false, "expected": ["say", ["\"a", "b\"", "c"]]}
+{"label": "prefix_fallback", "text": "!start", "prefixes": ["/", "!"], "commands": ["start"], "username": "mybot", "case_sensitive": false, "expected": ["start", []]}
+{"label": "quote_mid_token", "text": "/cmd ab\"c d\"e", "prefixes": ["/"], "commands": ["cmd"], "username": "mybot", "case_sensitive": false, "expected": ["cmd", ["ab\"c", "d\"e"]]}
+{"label": "suffix_case_insensitive", "text": "/start@MYBOT x", "prefixes": ["/"], "commands": ["start"], "username": "mybot", "case_sensitive": false, "expected": ["start", ["x"]]}
+{"label": "args_case_preserved", "text": "/START Now", "prefixes": ["/"], "commands": ["start"], "username": "mybot", "case_sensitive": false, "expected": ["start", ["Now"]]}
+{"label": "escaped_quote_closer", "text": "/say \"a\\\" b\"", "prefixes": ["/"], "commands": ["say"], "username": "mybot", "case_sensitive": false, "expected": ["say", ["a\" b"]]}
+{"label": "double_backslash_quote", "text": "/say \"a\\\\\" b\"", "prefixes": ["/"], "commands": ["say"], "username": "mybot", "case_sensitive": false, "expected": ["say", ["a\\\" b"]]}

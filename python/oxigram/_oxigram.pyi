@@ -76,3 +76,18 @@ def build_session(target: str, home_dc_id: int, auth_key: "bytes", self_json: st
     
     Returns a JSON summary.
     """
+
+def parse_command(text: str, prefixes: Sequence[str], commands: Sequence[str], username: str, case_sensitive: bool) -> tuple[str, list[str]] |None:
+    """
+    Parse a Pyrogram command out of `text` (DESIGN.md §4.2).
+    
+    Mirrors `filters.command` exactly: `prefixes` and `commands` are tried in
+    the given order; a command matches when the text starts with the prefix,
+    then the command, then the bot `username` — with or without its `@`, or
+    nothing — followed by whitespace or the end of the text. Arguments are
+    then split honoring Pyrogram's quoting rules (quoted runs, escaped quotes
+    and `\"` / `\'` unescaping).
+    
+    Returns `(command, args)` on a match — the *registered* command as
+    iterated, not as typed — or `None` when nothing matches.
+    """

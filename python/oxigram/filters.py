@@ -8,7 +8,7 @@ from functools import partial
 from re import Pattern
 from typing import TYPE_CHECKING, Any, Callable
 
-from . import enums
+from . import bridge, enums
 from .types import Message, Update
 
 if TYPE_CHECKING:
@@ -265,9 +265,11 @@ def command(
     """Filter commands, i.e. messages starting with "/" or any other custom prefix.
 
     On match, ``message.command`` is set to ``[command, *args]``, honoring quoted
-    arguments — identical to Pyrogram's implementation.
+    arguments — identical to Pyrogram's implementation. The parsing itself runs
+    in the native core (``_oxigram.parse_command``, a pure function); the
+    offline fake mirrors it, pinned by the shared golden corpus
+    ``tests/parse_command.jsonl``.
     """
-    command_re = re.compile(r"([\"'])(.*?)(?<!\\)\1|(\S+)")
 
     async def func(flt: Filter, client: Client, message: Message) -> bool:
         username = (client.me.username or "") if client.me else ""
@@ -277,38 +279,19 @@ def command(
         if not text:
             return False
 
-        for prefix in flt.prefixes:  # type: ignore[attr-defined]
-            if not text.startswith(prefix):
-                continue
+        parsed = bridge.load_native().parse_command(
+            text,
+            list(flt.prefixes),  # type: ignore[attr-defined]
+            list(flt.commands),  # type: ignore[attr-defined]
+            username,
+            bool(flt.case_sensitive),  # type: ignore[attr-defined]
+        )
+        if parsed is None:
+            return False
 
-            without_prefix = text[len(prefix) :]
-
-            for cmd in flt.commands:  # type: ignore[attr-defined]
-                if not re.match(
-                    rf"^(?:{cmd}(?:@?{username})?)(?:\s|$)",
-                    without_prefix,
-                    flags=re.IGNORECASE if not flt.case_sensitive else 0,  # type: ignore[attr-defined]
-                ):
-                    continue
-
-                without_command = re.sub(
-                    rf"{cmd}(?:@?{username})?\s?",
-                    "",
-                    without_prefix,
-                    count=1,
-                    flags=re.IGNORECASE if not flt.case_sensitive else 0,  # type: ignore[attr-defined]
-                )
-
-                # match.groups are 1-indexed, group(1) is the quote, group(2) is
-                # the text between the quotes, group(3) is unquoted text
-                message.command = [cmd] + [
-                    re.sub(r"\\([\"'])", r"\1", m.group(2) or m.group(3) or "")
-                    for m in command_re.finditer(without_command)
-                ]
-
-                return True
-
-        return False
+        cmd, args = parsed
+        message.command = [cmd, *args]
+        return True
 
     command_set = (
         {c if case_sensitive else c.lower() for c in commands}
