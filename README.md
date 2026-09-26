@@ -62,7 +62,7 @@ Implemented and working (offline-verified):
 Not yet (see DESIGN.md §9 roadmap): user accounts, media send/receive
 (`send_photo` and friends), callback-query message stubs beyond chat/id,
 the full inline result set, the raw TL escape hatch (`Client.invoke`,
-`pyrogram.raw`), `edit_message_text` return value.
+`pyrogram.raw`).
 
 A second shim ships next to `python/pyrogram`: **`python/hydrogram`**
 exposes the same implementation under Hydrogram's import paths (plus
@@ -144,7 +144,6 @@ anywhere — pass it (and `api_id`) to `Client(...)` at runtime as usual.
 
 | Divergence | Why / plan |
 |---|---|
-| `edit_message_text` returns `None`, not `Message` | grammers' edit returns nothing; refetch is an M2 item |
 | unknown RPC error *names* map to their code family (any unknown 400 is a `BadRequest`) | more forgiving than Pyrogram, which raises `UnknownError`; bots can rely on `except BadRequest` |
 | `CallbackQuery.message` is a stub (chat + id, no content) | the native callback envelope carries ids, not the full message; refetch is an M2 item |
 | raw TL (`.raw.*` classes, `Client.invoke`) raises `NotImplementedError` | raw TL escape hatch is M3 (`pyrogram.raw`); the hydrogram shim exposes `raw.all.layer` (the grammers layer) so imports resolve |

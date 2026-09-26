@@ -153,6 +153,19 @@ def test_send_message_directly(tmp_path):
             edits = [r for r in fakenative.SENT if r["method"] == "edit_message_text"]
             assert edits[-1]["text"] == "edited hello"
 
+            # edits return the edited Message, like Pyrogram
+            edited = await app.edit_message_text(111, sent.id, "edited again")
+            assert isinstance(edited, Message)
+            assert edited.id == sent.id
+            assert edited.text == "edited again"
+            assert edited.outgoing is True
+
+            # the bound method returns it too
+            rebound = await sent.edit_text("bound edit")
+            assert isinstance(rebound, Message)
+            assert rebound.text == "bound edit"
+            assert rebound.chat.id == 111
+
             assert await app.delete_messages(111, [sent.id]) is True
             assert app.me.username == "oxigram_test_bot"
             assert app.username == "oxigram_test_bot"

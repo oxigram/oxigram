@@ -91,12 +91,15 @@ class CallbackQuery:
         entities: Any | None = None,
         disable_web_page_preview: bool | None = None,
         reply_markup: Any | None = None,
-    ) -> None:
-        """Edit the text of the message that carried the pressed button."""
+    ) -> Message:
+        """Edit the text of the message that carried the pressed button.
+
+        Returns the edited Message, like Pyrogram.
+        """
         message = self.message
         if message.chat is None or message.chat.id is None or message.id is None:
             raise ValueError("this callback query did not come from a message")
-        await self.client.edit_message_text(
+        return await self.client.edit_message_text(
             chat_id=message.chat.id,
             message_id=message.id,
             text=text,

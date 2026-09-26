@@ -425,7 +425,7 @@ class Client:
         (Pyrogram semantics).
         """
         single = not isinstance(user_ids, list)
-        ids = [int(user_ids)] if single else [int(u) for u in user_ids]
+        ids = [int(u) for u in user_ids] if isinstance(user_ids, list) else [int(user_ids)]
         payload = await self._call(self._require_client().get_users, ids)
         users = [User._from_dict(user) or User() for user in json.loads(payload)]
         if not single:
@@ -472,18 +472,19 @@ class Client:
         entities: Any | None = None,
         disable_web_page_preview: bool | None = None,
         reply_markup: Any | None = None,
-    ) -> None:
-        """Edit the text of a message. Returns None (PoC divergence, see README)."""
+    ) -> Message:
+        """Edit the text of a message. Returns the edited Message."""
         resolved = await self._resolve_chat_id(chat_id)
-        await self._call(
+        payload = await self._call(
             self._require_client().edit_message_text,
             resolved,
             int(message_id),
             text,
             self._parse_mode_string(parse_mode),
+            not bool(disable_web_page_preview),
             self._reply_markup_json(reply_markup),
         )
-        return None
+        return Message._from_dict(self, json.loads(payload))
 
     async def delete_messages(
         self,

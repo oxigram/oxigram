@@ -180,11 +180,10 @@ class Message(Update):
         entities: Any | None = None,
         disable_web_page_preview: bool | None = None,
         reply_markup: Any | None = None,
-    ) -> None:
+    ) -> Message:
         """Edit this message's text. (Alias: ``edit``.)
 
-        Note: unlike Pyrogram (which returns the new Message), the PoC returns
-        None — see README "compatibility status".
+        Returns the edited Message, like Pyrogram.
         """
         return await self.client.edit_message_text(
             chat_id=self._bound_chat_id(),

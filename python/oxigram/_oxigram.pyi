@@ -43,9 +43,15 @@ class PyClient:
         """
         Delete messages; returns the number actually deleted.
         """
-    def edit_message_text(self, /, chat_id: int, message_id: int, text: str, parse_mode: str = "markdown", reply_markup_json: str |None = None) -> None:
+    def edit_message_text(self, /, chat_id: int, message_id: int, text: str, parse_mode: str = "markdown", link_preview: bool = True, reply_markup_json: str |None = None) -> str:
         """
-        Edit the text of an existing message.
+        Edit the text of an existing message; returns the edited message JSON
+        (schema `message`).
+        
+        Goes straight to the raw `messages.editMessage` — using the public
+        parsers `InputMessage::markdown`/`html` run — so the reply, which
+        carries the edited message, is not discarded on the way (grammers'
+        convenience method returns nothing).
         """
     def get_chat_member(self, /, chat_id: int, user_id: int) -> str:
         """

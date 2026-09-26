@@ -6,7 +6,7 @@
 use grammers_client::message::Message;
 use grammers_client::peer::{Peer, User};
 use grammers_client::update::{CallbackQuery, InlineQuery, Update};
-use grammers_session::types::PeerKind;
+use grammers_session::types::{PeerId, PeerKind};
 use grammers_tl_types as tl;
 use serde_json::{json, Value};
 
@@ -274,14 +274,310 @@ pub fn banned_rights_json(rights: &tl::enums::ChatBannedRights) -> Value {
 }
 
 fn user_by_id(users: &[tl::enums::User], user_id: i64) -> Value {
-    users
-        .iter()
-        .find(|u| match u {
-            tl::enums::User::User(u) => u.id == user_id,
-            tl::enums::User::Empty(u) => u.id == user_id,
-        })
+    find_user(users, user_id)
         .map(raw_user_json)
         .unwrap_or(Value::Null)
+}
+
+fn find_user(users: &[tl::enums::User], user_id: i64) -> Option<&tl::enums::User> {
+    users.iter().find(|u| u.id() == user_id)
+}
+
+fn find_chat(chats: &[tl::enums::Chat], chat_id: i64) -> Option<&tl::enums::Chat> {
+    chats.iter().find(|c| c.id() == chat_id)
+}
+
+fn marked_user_id(id: i64) -> i64 {
+    PeerId::user_unchecked(id).bot_api_dialog_id_unchecked()
+}
+
+fn marked_chat_id(id: i64) -> i64 {
+    PeerId::chat_unchecked(id).bot_api_dialog_id_unchecked()
+}
+
+fn marked_channel_id(id: i64) -> i64 {
+    PeerId::channel_unchecked(id).bot_api_dialog_id_unchecked()
+}
+
+/// A `chat` schema dict with null metadata (fallback when the envelope does
+/// not carry the peer's full object).
+pub fn chat_json_stub(id: i64, chat_type: &str) -> Value {
+    versioned(json!({
+        "id": id,
+        "type": chat_type,
+        "title": None::<String>,
+        "username": None::<String>,
+        "first_name": None::<String>,
+        "last_name": None::<String>,
+    }))
+}
+
+/// A raw TL user as schema `chat` — the user's side of a private
+/// conversation (same shape as `peer_json`'s `Peer::User` arm).
+pub fn raw_user_chat_json(user: &tl::enums::User) -> Value {
+    let (id, is_bot, username, first_name, last_name) = match user {
+        tl::enums::User::User(u) => (
+            marked_user_id(u.id),
+            u.bot,
+            u.username.clone(),
+            u.first_name.clone(),
+            u.last_name.clone(),
+        ),
+        tl::enums::User::Empty(u) => (marked_user_id(u.id), false, None, None, None),
+    };
+    versioned(json!({
+        "id": id,
+        "type": if is_bot { "bot" } else { "private" },
+        "title": None::<String>,
+        "username": username,
+        "first_name": first_name,
+        "last_name": last_name,
+    }))
+}
+
+/// A raw TL chat (basic group, channel, supergroup) as schema `chat` (same
+/// shape as `peer_json`'s group/channel arms).
+pub fn raw_chat_json(chat: &tl::enums::Chat) -> Value {
+    let (id, chat_type, title, username): (i64, &str, Option<String>, Option<String>) = match chat {
+        tl::enums::Chat::Chat(c) => (marked_chat_id(c.id), "group", Some(c.title.clone()), None),
+        tl::enums::Chat::Forbidden(c) => {
+            (marked_chat_id(c.id), "group", Some(c.title.clone()), None)
+        }
+        tl::enums::Chat::Empty(c) => (marked_chat_id(c.id), "group", None, None),
+        tl::enums::Chat::Channel(c) => (
+            marked_channel_id(c.id),
+            if c.megagroup { "supergroup" } else { "channel" },
+            Some(c.title.clone()),
+            c.username.clone(),
+        ),
+        tl::enums::Chat::ChannelForbidden(c) => (
+            marked_channel_id(c.id),
+            if c.megagroup { "supergroup" } else { "channel" },
+            Some(c.title.clone()),
+            None,
+        ),
+    };
+    versioned(json!({
+        "id": id,
+        "type": chat_type,
+        "title": title,
+        "username": username,
+        "first_name": None::<String>,
+        "last_name": None::<String>,
+    }))
+}
+
+/// The conversation a raw message belongs to, looked up in the envelope's
+/// user/chat lists (marked id + type; a stub when the peer is missing).
+fn raw_peer_chat_json(
+    peer: &tl::enums::Peer,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
+    match peer {
+        tl::enums::Peer::User(p) => find_user(users, p.user_id)
+            .map(raw_user_chat_json)
+            .unwrap_or_else(|| chat_json_stub(marked_user_id(p.user_id), "private")),
+        tl::enums::Peer::Chat(p) => find_chat(chats, p.chat_id)
+            .map(raw_chat_json)
+            .unwrap_or_else(|| chat_json_stub(marked_chat_id(p.chat_id), "group")),
+        tl::enums::Peer::Channel(p) => find_chat(chats, p.channel_id)
+            .map(raw_chat_json)
+            .unwrap_or_else(|| chat_json_stub(marked_channel_id(p.channel_id), "channel")),
+    }
+}
+
+/// A raw message sender as the (`from_user`, `sender_chat`) pair — same
+/// routing rule as `message_json`: user senders go to `from_user`, group and
+/// channel senders (anonymous admins, channel posts) go to `sender_chat`.
+fn raw_sender_json(
+    from_id: Option<&tl::enums::Peer>,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> (Value, Value) {
+    match from_id {
+        Some(tl::enums::Peer::User(p)) => (
+            find_user(users, p.user_id)
+                .map(raw_user_json)
+                .unwrap_or(Value::Null),
+            Value::Null,
+        ),
+        Some(tl::enums::Peer::Chat(p)) => (
+            Value::Null,
+            find_chat(chats, p.chat_id)
+                .map(raw_chat_json)
+                .unwrap_or_else(|| chat_json_stub(marked_chat_id(p.chat_id), "group")),
+        ),
+        Some(tl::enums::Peer::Channel(p)) => (
+            Value::Null,
+            find_chat(chats, p.channel_id)
+                .map(raw_chat_json)
+                .unwrap_or_else(|| chat_json_stub(marked_channel_id(p.channel_id), "channel")),
+        ),
+        None => (Value::Null, Value::Null),
+    }
+}
+
+/// A raw TL message as schema `message`; `users` and `chats` come from the
+/// same reply envelope (edit replies carry the edited message plus its
+/// peers). Mirrors `message_json` exactly: `text` vs `caption`, marked ids,
+/// `from_user` vs `sender_chat`.
+pub fn raw_message_json(
+    message: &tl::enums::Message,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
+    match message {
+        tl::enums::Message::Message(m) => {
+            let media = m
+                .media
+                .as_ref()
+                .map(|media| !matches!(media, tl::enums::MessageMedia::Empty))
+                .unwrap_or(false);
+            raw_message_parts(
+                m.id,
+                &m.message,
+                Some(m.date),
+                m.out,
+                false,
+                media,
+                m.from_id.as_ref(),
+                &m.peer_id,
+                m.reply_to.as_ref().and_then(|reply| match reply {
+                    tl::enums::MessageReplyHeader::Header(h) => h.reply_to_msg_id,
+                    _ => None,
+                }),
+                users,
+                chats,
+            )
+        }
+        tl::enums::Message::Service(m) => raw_message_parts(
+            m.id,
+            "",
+            Some(m.date),
+            m.out,
+            true,
+            false,
+            m.from_id.as_ref(),
+            &m.peer_id,
+            None,
+            users,
+            chats,
+        ),
+        tl::enums::Message::Empty(m) => versioned(json!({
+            "id": m.id,
+            "text": None::<String>,
+            "caption": None::<String>,
+            "date": Value::Null,
+            "outgoing": false,
+            "service": false,
+            "chat": Value::Null,
+            "from_user": Value::Null,
+            "sender_chat": Value::Null,
+            "reply_to_message_id": Value::Null,
+            "media": false,
+        })),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn raw_message_parts(
+    id: i32,
+    raw_text: &str,
+    date: Option<i32>,
+    outgoing: bool,
+    service: bool,
+    media: bool,
+    from_id: Option<&tl::enums::Peer>,
+    peer_id: &tl::enums::Peer,
+    reply_to_message_id: Option<i32>,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
+    // Pyrogram contract: `text` for plain text, `caption` for media captions,
+    // `None` for both when this is a service message.
+    let nonempty = |text: &str| (!text.is_empty()).then(|| text.to_string());
+    let (text, caption) = if service {
+        (None, None)
+    } else if media {
+        (None, nonempty(raw_text))
+    } else {
+        (nonempty(raw_text), None)
+    };
+
+    let (from_user, sender_chat) = raw_sender_json(from_id, users, chats);
+
+    versioned(json!({
+        "id": id,
+        "text": text,
+        "caption": caption,
+        "date": date,
+        "outgoing": outgoing,
+        "service": service,
+        "chat": raw_peer_chat_json(peer_id, users, chats),
+        "from_user": from_user,
+        "sender_chat": sender_chat,
+        "reply_to_message_id": reply_to_message_id,
+        "media": media,
+    }))
+}
+
+/// The edited message echoed by a `messages.editMessage` reply — Pyrogram's
+/// return value for `edit_message_text`.
+///
+/// The envelope (`updateEditMessage` / `updateEditChannelMessage`) carries
+/// the edited message together with its peers. If Telegram does not echo it
+/// (never observed), a message built from the call arguments keeps the
+/// return contract.
+pub fn edited_message_json(
+    updates: &tl::enums::Updates,
+    chat_id: i64,
+    message_id: i32,
+    text: &str,
+) -> Value {
+    let (updates, users, chats): (
+        Option<&[tl::enums::Update]>,
+        &[tl::enums::User],
+        &[tl::enums::Chat],
+    ) = match updates {
+        tl::enums::Updates::Updates(u) => (Some(&u.updates), &u.users, &u.chats),
+        tl::enums::Updates::Combined(u) => (Some(&u.updates), &u.users, &u.chats),
+        _ => (None, &[], &[]),
+    };
+
+    if let Some(edited) = updates.and_then(|updates| {
+        updates.iter().find_map(|update| match update {
+            tl::enums::Update::EditMessage(u) => Some(&u.message),
+            tl::enums::Update::EditChannelMessage(u) => Some(&u.message),
+            _ => None,
+        })
+    }) {
+        return raw_message_json(edited, users, chats);
+    }
+
+    let text = (!text.is_empty()).then(|| text.to_string());
+    versioned(json!({
+        "id": message_id,
+        "text": text,
+        "caption": None::<String>,
+        "date": Value::Null,
+        "outgoing": true,
+        "service": false,
+        // Only the marked id is known; the chat kind is whatever the Python
+        // layer addressed (already resolved by the native side).
+        "chat": versioned(json!({
+            "id": chat_id,
+            "type": None::<String>,
+            "title": None::<String>,
+            "username": None::<String>,
+            "first_name": None::<String>,
+            "last_name": None::<String>,
+        })),
+        "from_user": Value::Null,
+        "sender_chat": Value::Null,
+        "reply_to_message_id": Value::Null,
+        "media": false,
+    }))
 }
 
 /// A raw channel participant (supergroup/channel) as schema `chat_member`.
@@ -438,8 +734,7 @@ mod tests {
             Some(&json!(4))
         );
         assert_eq!(
-            raw_user_json(&raw_user(Some(tl::enums::UserProfilePhoto::Empty)))
-                .pointer("/dc_id"),
+            raw_user_json(&raw_user(Some(tl::enums::UserProfilePhoto::Empty))).pointer("/dc_id"),
             Some(&Value::Null)
         );
         assert_eq!(
@@ -451,5 +746,327 @@ mod tests {
                 .pointer("/dc_id"),
             Some(&Value::Null)
         );
+    }
+
+    fn tl_group(id: i64, title: &str) -> tl::enums::Chat {
+        tl::enums::Chat::Chat(tl::types::Chat {
+            creator: false,
+            left: false,
+            deactivated: false,
+            call_active: false,
+            call_not_empty: false,
+            noforwards: false,
+            id,
+            title: title.to_string(),
+            photo: tl::enums::ChatPhoto::Empty,
+            participants_count: 2,
+            date: 0,
+            version: 0,
+            migrated_to: None,
+            admin_rights: None,
+            default_banned_rights: None,
+        })
+    }
+
+    fn tl_channel(id: i64, title: &str, megagroup: bool) -> tl::enums::Chat {
+        tl::enums::Chat::Channel(tl::types::Channel {
+            creator: false,
+            left: false,
+            broadcast: !megagroup,
+            verified: false,
+            megagroup,
+            restricted: false,
+            signatures: false,
+            min: false,
+            scam: false,
+            has_link: false,
+            has_geo: false,
+            slowmode_enabled: false,
+            call_active: false,
+            call_not_empty: false,
+            fake: false,
+            gigagroup: false,
+            noforwards: false,
+            join_to_send: false,
+            join_request: false,
+            forum: false,
+            stories_hidden: false,
+            stories_hidden_min: false,
+            stories_unavailable: false,
+            signature_profiles: false,
+            autotranslation: false,
+            broadcast_messages_allowed: false,
+            monoforum: false,
+            forum_tabs: false,
+            id,
+            access_hash: None,
+            title: title.to_string(),
+            username: None,
+            photo: tl::enums::ChatPhoto::Empty,
+            date: 0,
+            restriction_reason: None,
+            admin_rights: None,
+            banned_rights: None,
+            default_banned_rights: None,
+            participants_count: None,
+            usernames: None,
+            stories_max_id: None,
+            color: None,
+            profile_color: None,
+            emoji_status: None,
+            level: None,
+            subscription_until_date: None,
+            bot_verification_icon: None,
+            send_paid_messages_stars: None,
+            linked_monoforum_id: None,
+        })
+    }
+
+    fn tl_message(
+        id: i32,
+        text: &str,
+        peer: tl::enums::Peer,
+        from_id: Option<tl::enums::Peer>,
+        out: bool,
+    ) -> tl::enums::Message {
+        tl::enums::Message::Message(tl::types::Message {
+            out,
+            mentioned: false,
+            media_unread: false,
+            silent: false,
+            post: false,
+            from_scheduled: false,
+            legacy: false,
+            edit_hide: false,
+            pinned: false,
+            noforwards: false,
+            invert_media: false,
+            offline: false,
+            video_processing_pending: false,
+            paid_suggested_post_stars: false,
+            paid_suggested_post_ton: false,
+            id,
+            from_id,
+            from_boosts_applied: None,
+            from_rank: None,
+            peer_id: peer,
+            saved_peer_id: None,
+            fwd_from: None,
+            via_bot_id: None,
+            via_business_bot_id: None,
+            guestchat_via_from: None,
+            reply_to: None,
+            date: 60,
+            message: text.to_string(),
+            media: None,
+            reply_markup: None,
+            entities: None,
+            views: None,
+            forwards: None,
+            replies: None,
+            edit_date: None,
+            post_author: None,
+            grouped_id: None,
+            reactions: None,
+            restriction_reason: None,
+            ttl_period: None,
+            quick_reply_shortcut_id: None,
+            effect: None,
+            factcheck: None,
+            report_delivery_until_date: None,
+            paid_message_stars: None,
+            suggested_post: None,
+            schedule_repeat_period: None,
+            summary_from_language: None,
+            rich_message: None,
+        })
+    }
+
+    fn edit_envelope(
+        message: tl::enums::Message,
+        users: Vec<tl::enums::User>,
+        chats: Vec<tl::enums::Chat>,
+        channel: bool,
+    ) -> tl::enums::Updates {
+        let update = if channel {
+            tl::enums::Update::EditChannelMessage(tl::types::UpdateEditChannelMessage {
+                message,
+                pts: 1,
+                pts_count: 1,
+            })
+        } else {
+            tl::enums::Update::EditMessage(tl::types::UpdateEditMessage {
+                message,
+                pts: 1,
+                pts_count: 1,
+            })
+        };
+        tl::enums::Updates::Updates(tl::types::Updates {
+            updates: vec![update],
+            users,
+            chats,
+            date: 0,
+            seq: 0,
+        })
+    }
+
+    /// Pyrogram's private-chat shape: the user's side of the conversation
+    /// with the marked id and `private`/`bot` typing.
+    #[test]
+    fn raw_user_chat_json_marks_the_id_and_types_the_user() {
+        let value = raw_user_chat_json(&raw_user(None));
+        assert_eq!(value.pointer("/id"), Some(&json!(42)));
+        assert_eq!(value.pointer("/type"), Some(&json!("private")));
+        assert_eq!(value.pointer("/first_name"), Some(&json!("Alice")));
+        assert_eq!(value.pointer("/last_name"), Some(&Value::Null));
+
+        let mut bot = raw_user(None);
+        let tl::enums::User::User(u) = &mut bot else {
+            unreachable!()
+        };
+        u.bot = true;
+        assert_eq!(
+            raw_user_chat_json(&bot).pointer("/type"),
+            Some(&json!("bot"))
+        );
+    }
+
+    /// Basic groups keep `group`, channels split `channel`/`supergroup` by
+    /// the megagroup flag — with Pyrogram's marked ids.
+    #[test]
+    fn raw_chat_json_types_groups_channels_and_supergroups() {
+        assert_eq!(
+            raw_chat_json(&tl_group(7, "Pals")).pointer("/id"),
+            Some(&json!(-7))
+        );
+        assert_eq!(
+            raw_chat_json(&tl_group(7, "Pals")).pointer("/type"),
+            Some(&json!("group"))
+        );
+        let supergroup = raw_chat_json(&tl_channel(7, "Team", true));
+        assert_eq!(supergroup.pointer("/id"), Some(&json!(-1000000000007i64)));
+        assert_eq!(supergroup.pointer("/type"), Some(&json!("supergroup")));
+        assert_eq!(
+            raw_chat_json(&tl_channel(9, "News", false)).pointer("/type"),
+            Some(&json!("channel"))
+        );
+    }
+
+    /// The edit reply carries the edited message plus its peers: the schema
+    /// message must come out with marked ids, the chat typed from the
+    /// envelope's chat list and the sender as `from_user`.
+    #[test]
+    fn edited_message_json_extracts_the_edited_message() {
+        let users = vec![raw_user(None)];
+        let chats = vec![tl_channel(7, "Team", true)];
+        let message = tl_message(
+            5,
+            "v2",
+            tl::enums::Peer::Channel(tl::types::PeerChannel { channel_id: 7 }),
+            Some(tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 })),
+            true,
+        );
+
+        let value = edited_message_json(
+            &edit_envelope(message, users, chats, true),
+            -1000000000007,
+            5,
+            "v2",
+        );
+        assert_eq!(value.pointer("/id"), Some(&json!(5)));
+        assert_eq!(value.pointer("/text"), Some(&json!("v2")));
+        assert_eq!(value.pointer("/outgoing"), Some(&json!(true)));
+        assert_eq!(value.pointer("/chat/id"), Some(&json!(-1000000000007i64)));
+        assert_eq!(value.pointer("/chat/type"), Some(&json!("supergroup")));
+        assert_eq!(value.pointer("/from_user/id"), Some(&json!(42)));
+    }
+
+    /// Private chats and basic groups route through the envelope's user /
+    /// chat lists the same way.
+    #[test]
+    fn edited_message_json_marks_private_chats_and_groups() {
+        let value = edited_message_json(
+            &edit_envelope(
+                tl_message(
+                    3,
+                    "v2",
+                    tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 }),
+                    Some(tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 })),
+                    true,
+                ),
+                vec![raw_user(None)],
+                vec![],
+                false,
+            ),
+            42,
+            3,
+            "v2",
+        );
+        assert_eq!(value.pointer("/chat/id"), Some(&json!(42)));
+        assert_eq!(value.pointer("/chat/type"), Some(&json!("private")));
+
+        let group = edited_message_json(
+            &edit_envelope(
+                tl_message(
+                    4,
+                    "v2",
+                    tl::enums::Peer::Chat(tl::types::PeerChat { chat_id: 7 }),
+                    Some(tl::enums::Peer::Chat(tl::types::PeerChat { chat_id: 7 })),
+                    true,
+                ),
+                vec![],
+                vec![tl_group(7, "Pals")],
+                false,
+            ),
+            -7,
+            4,
+            "v2",
+        );
+        // anonymous group admin: sender goes to `sender_chat`
+        assert_eq!(group.pointer("/from_user"), Some(&Value::Null));
+        assert_eq!(group.pointer("/sender_chat/type"), Some(&json!("group")));
+        assert_eq!(group.pointer("/chat/id"), Some(&json!(-7)));
+    }
+
+    /// A reply that does not echo the message (never observed) still keeps
+    /// the return contract with what the call itself knows.
+    #[test]
+    fn edited_message_json_falls_back_to_the_call_arguments() {
+        let value = edited_message_json(&tl::enums::Updates::TooLong, -100123, 9, "v3");
+        assert_eq!(value.pointer("/id"), Some(&json!(9)));
+        assert_eq!(value.pointer("/text"), Some(&json!("v3")));
+        assert_eq!(value.pointer("/outgoing"), Some(&json!(true)));
+        assert_eq!(value.pointer("/chat/id"), Some(&json!(-100123)));
+        assert_eq!(value.pointer("/chat/type"), Some(&Value::Null));
+    }
+
+    /// The text/caption contract of `message_json`, applied to raw messages.
+    #[test]
+    fn raw_message_json_keeps_the_text_caption_contract() {
+        let mut media = tl_message(
+            5,
+            "a photo",
+            tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 }),
+            None,
+            true,
+        );
+        let tl::enums::Message::Message(m) = &mut media else {
+            unreachable!()
+        };
+        m.media = Some(tl::enums::MessageMedia::Empty);
+        // messageMediaEmpty is no media: the text stays a text.
+        assert_eq!(
+            raw_message_json(&media, &[], &[]).pointer("/text"),
+            Some(&json!("a photo"))
+        );
+
+        let tl::enums::Message::Message(m) = &mut media else {
+            unreachable!()
+        };
+        m.media = Some(tl::enums::MessageMedia::Unsupported);
+        let with_media = raw_message_json(&media, &[], &[]);
+        assert_eq!(with_media.pointer("/text"), Some(&Value::Null));
+        assert_eq!(with_media.pointer("/caption"), Some(&json!("a photo")));
+        assert_eq!(with_media.pointer("/media"), Some(&json!(true)));
     }
 }

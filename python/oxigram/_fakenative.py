@@ -213,8 +213,9 @@ class PyClient:
         message_id: int,
         text: str,
         parse_mode: str = "markdown",
+        link_preview: bool = True,
         reply_markup_json: str | None = None,
-    ) -> None:
+    ) -> str:
         record: dict[str, Any] = {
             "method": "edit_message_text",
             "chat_id": chat_id,
@@ -225,7 +226,30 @@ class PyClient:
         if reply_markup_json is not None:
             record["reply_markup"] = json.loads(reply_markup_json)
         _record(**record)
-        return None
+        return json.dumps(
+            {
+                "v": 1,
+                "id": message_id,
+                "text": text,
+                "caption": None,
+                "date": 0,
+                "outgoing": True,
+                "service": False,
+                "chat": {
+                    "v": 1,
+                    "id": chat_id,
+                    "type": "private",
+                    "title": None,
+                    "username": None,
+                    "first_name": None,
+                    "last_name": None,
+                },
+                "from_user": None,
+                "sender_chat": None,
+                "reply_to_message_id": None,
+                "media": False,
+            }
+        )
 
     def delete_messages(self, chat_id: int, message_ids: list[int]) -> int:
         _record(method="delete_messages", chat_id=chat_id, message_ids=message_ids)

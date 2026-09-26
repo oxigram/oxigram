@@ -215,7 +215,7 @@ All methods are **blocking**, GIL-released, and safe to call from any thread.
 | `next_update()` | → update JSON or `None` | `None` = stopped; cancellable by `stop()` |
 | `get_me()` | → user JSON | cached after sign-in |
 | `send_message(chat_id, text, parse_mode, reply_to_id, link_preview)` | → message JSON | parse_mode: `"markdown"\|"html"\|"none"` |
-| `edit_message_text(chat_id, message_id, text, parse_mode)` | → `None` | |
+| `edit_message_text(chat_id, message_id, text, parse_mode, link_preview)` | → message JSON | raw `messages.editMessage`; the reply's `updateEditMessage` carries the edited message |
 | `delete_messages(chat_id, message_ids)` | → `int` | count deleted |
 | `resolve_username(username)` | → chat JSON or `None` | caches PeerRef |
 | `stop()` | — | cancels `next_update`, syncs update state, quits pool |

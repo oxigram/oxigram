@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex};
 
 use grammers_client::client::{Client, UpdateStream, UpdatesConfiguration};
 use grammers_client::message::{Button, InputMessage, Message, ReplyMarkup};
+use grammers_client::parsers::{parse_html_message, parse_markdown_message};
 use grammers_client::peer::Peer;
 use grammers_client::sender::{SenderPool, SenderPoolFatHandle};
 use grammers_client::update::{Article, Update};
@@ -26,9 +27,9 @@ use serde_json::{json, Value};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::convert::{
-    channel_member_json, chat_member_json, message_json, peer_json, update_json, user_json,
-    MEMBER_STATUS_ADMIN, MEMBER_STATUS_BANNED, MEMBER_STATUS_CREATOR, MEMBER_STATUS_LEFT,
-    MEMBER_STATUS_MEMBER,
+    channel_member_json, chat_json_stub, chat_member_json, edited_message_json, message_json,
+    peer_json, update_json, user_json, MEMBER_STATUS_ADMIN, MEMBER_STATUS_BANNED,
+    MEMBER_STATUS_CREATOR, MEMBER_STATUS_LEFT, MEMBER_STATUS_MEMBER,
 };
 use crate::runtime::runtime;
 use crate::OxigramError;
@@ -117,23 +118,6 @@ async fn resolve_peer_obj(client: &Client, chat_id: i64) -> Result<Peer, Value> 
         })
 }
 
-/// Resolve a peer we have never seen from its marked (Bot API) id.
-async fn resolve_ref(client: &Client, chat_id: i64) -> Result<PeerRef, Value> {
-    let peer = resolve_peer_obj(client, chat_id).await?;
-
-    peer.to_ref()
-        .await
-        .map_err(|e| err_payload("session", e.to_string()))?
-        .ok_or_else(|| {
-            err_payload(
-                "dropped",
-                format!(
-                    "no cached access hash for chat {chat_id}; it must be seen in an update first"
-                ),
-            )
-        })
-}
-
 /// Build a grammers `ReplyMarkup` (inline keyboard) from the JSON form the
 /// Python layer sends: rows of buttons with `text` + `callback_data` or `url`.
 fn reply_markup_from_json(markup: Option<&str>) -> Option<ReplyMarkup> {
@@ -161,6 +145,49 @@ fn reply_markup_from_json(markup: Option<&str>) -> Option<ReplyMarkup> {
     Some(ReplyMarkup::from_buttons(&buttons))
 }
 
+/// Build the raw inline keyboard for direct `invoke` calls from the same JSON
+/// form `reply_markup_from_json` handles — the same wire format grammers'
+/// `Button`s produce (data buttons are `keyboardButtonCallback`, url buttons
+/// are `keyboardButtonUrl`).
+fn raw_reply_markup_from_json(markup: Option<&str>) -> Option<tl::enums::ReplyMarkup> {
+    let value: Value = serde_json::from_str(markup?).ok()?;
+    let rows = value.as_array()?;
+
+    let mut tl_rows: Vec<tl::enums::KeyboardButtonRow> = Vec::with_capacity(rows.len());
+    for row in rows {
+        let row = row.as_array()?;
+        let mut buttons = Vec::with_capacity(row.len());
+        for button in row {
+            let text = button.get("text").and_then(Value::as_str)?;
+            let data = button.get("callback_data").and_then(Value::as_str);
+            let url = button.get("url").and_then(Value::as_str);
+            buttons.push(match (data, url) {
+                (Some(data), _) => {
+                    tl::enums::KeyboardButton::Callback(tl::types::KeyboardButtonCallback {
+                        requires_password: false,
+                        style: None,
+                        text: text.to_string(),
+                        data: data.as_bytes().to_vec(),
+                    })
+                }
+                (_, Some(url)) => tl::enums::KeyboardButton::Url(tl::types::KeyboardButtonUrl {
+                    style: None,
+                    text: text.to_string(),
+                    url: url.to_string(),
+                }),
+                (None, None) => return None,
+            });
+        }
+        tl_rows.push(tl::enums::KeyboardButtonRow::Row(
+            tl::types::KeyboardButtonRow { buttons },
+        ));
+    }
+
+    Some(tl::enums::ReplyMarkup::ReplyInlineMarkup(
+        tl::types::ReplyInlineMarkup { rows: tl_rows },
+    ))
+}
+
 /// Collect peer refs worth caching from a message (its chat and its sender).
 async fn collect_refs(message: &Message) -> PeerRefs {
     let mut refs: PeerRefs = Vec::new();
@@ -182,6 +209,36 @@ async fn peer_ref_of(peer: &Peer) -> Option<PeerRef> {
     peer.to_ref().await.ok().flatten()
 }
 
+/// Remember a full peer (names included) under its marked id: the
+/// short-sent private-send patch reads this instead of re-resolving, and
+/// every resolution path inserts here so a peer is never fetched twice.
+fn cache_full_peer(cache: &Mutex<HashMap<i64, Peer>>, peer: &Peer) {
+    if let Some(id) = peer.id().bot_api_dialog_id() {
+        cache.lock().unwrap().insert(id, peer.clone());
+    }
+}
+
+/// The `PeerRef` of a just-resolved peer (error handling shared by the
+/// resolution paths).
+async fn peer_to_ref(peer: &Peer, chat_id: i64) -> Result<PeerRef, Value> {
+    peer.to_ref()
+        .await
+        .map_err(|e| err_payload("session", e.to_string()))?
+        .ok_or_else(|| {
+            err_payload(
+                "dropped",
+                format!(
+                    "no cached access hash for chat {chat_id}; it must be seen in an update first"
+                ),
+            )
+        })
+}
+
+/// Resolve a peer we have never seen from its marked (Bot API) id.
+async fn resolve_ref(client: &Client, chat_id: i64) -> Result<PeerRef, Value> {
+    peer_to_ref(&resolve_peer_obj(client, chat_id).await?, chat_id).await
+}
+
 // ---------------------------------------------------------------------------
 // PyClient
 
@@ -192,6 +249,12 @@ pub struct PyClient {
     handle: SenderPoolFatHandle,
     /// marked chat id -> peer ref (access hash), filled from updates and sends.
     peers: Mutex<HashMap<i64, PeerRef>>,
+    /// marked chat id -> full peer object (names included), filled from
+    /// updates and resolutions. Private-chat sends reply with
+    /// `updateShortSentMessage`, which carries no peer list, so the returned
+    /// message's chat is filled from here — without it every private send
+    /// would cost an extra resolve round trip.
+    peers_full: Arc<Mutex<HashMap<i64, Peer>>>,
     /// update receiver from the sender pool, consumed by `start_updates`.
     updates_rx: Mutex<Option<mpsc::UnboundedReceiver<UpdatesLike>>>,
     /// the grammers update stream once pumping has started.
@@ -264,6 +327,7 @@ impl PyClient {
             client,
             handle,
             peers: Mutex::new(HashMap::new()),
+            peers_full: Arc::new(Mutex::new(HashMap::new())),
             updates_rx: Mutex::new(Some(updates_rx)),
             stream: Mutex::new(None),
             cancel_slot: Mutex::new(None),
@@ -289,6 +353,7 @@ impl PyClient {
     fn sign_in_bot(&self, py: Python<'_>, token: String) -> PyResult<Option<String>> {
         let client = self.client.clone();
         let api_hash = self.api_hash.clone();
+        let peers_full = Arc::clone(&self.peers_full);
         let result: CoreResult<Option<(Value, PeerRefs)>> = py.detach(move || {
             runtime().block_on(async move {
                 if !client
@@ -300,6 +365,7 @@ impl PyClient {
                         .bot_sign_in(&token, &api_hash)
                         .await
                         .map_err(|e| invocation_payload(&e))?;
+                    cache_full_peer(&peers_full, &Peer::User(user.clone()));
 
                     let mut refs: PeerRefs = Vec::new();
                     if let Some(peer_ref) = user.to_ref().await.ok().flatten() {
@@ -369,6 +435,7 @@ impl PyClient {
             *slot = Some(tx);
         }
 
+        let peers_full = Arc::clone(&self.peers_full);
         let result: CoreResult<(Option<Value>, PeerRefs)> = py.detach(|| {
             runtime().block_on(async {
                 tokio::select! {
@@ -378,6 +445,14 @@ impl PyClient {
                             Ok(update) => {
                                 let refs = match &update {
                                     Update::NewMessage(message) | Update::MessageEdited(message) => {
+                                        // Full chat + sender peers ride along
+                                        // with every message update; keeping
+                                        // them makes private-chat replies
+                                        // self-contained (short-sent replies
+                                        // carry no peer list of their own).
+                                        for peer in [message.peer(), message.sender()].into_iter().flatten() {
+                                            cache_full_peer(&peers_full, peer);
+                                        }
                                         collect_refs(message).await
                                     }
                                     _ => Vec::new(),
@@ -400,9 +475,13 @@ impl PyClient {
     /// User JSON for the logged-in account.
     fn get_me(&self, py: Python<'_>) -> PyResult<String> {
         let client = self.client.clone();
-        let result: CoreResult<(Value, PeerRefs)> = py.detach(|| {
+        let peers_full = Arc::clone(&self.peers_full);
+        let result: CoreResult<(Value, PeerRefs)> = py.detach(move || {
             runtime().block_on(async {
                 let user = client.get_me().await.map_err(|e| invocation_payload(&e))?;
+                // The self peer makes sends to "me" (Saved Messages)
+                // self-contained too.
+                cache_full_peer(&peers_full, &Peer::User(user.clone()));
                 let mut refs: PeerRefs = Vec::new();
                 if let Some(peer_ref) = user.to_ref().await.ok().flatten() {
                     if let Some(id) = peer_ref.id.bot_api_dialog_id() {
@@ -435,12 +514,21 @@ impl PyClient {
         let client = self.client.clone();
         let cached = self.cached(chat_id);
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref());
+        let peers_full = Arc::clone(&self.peers_full);
 
         let result: CoreResult<(Value, PeerRefs)> = py.detach(move || {
             runtime().block_on(async move {
                 let peer_ref = match cached {
                     Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, chat_id).await?,
+                    None => {
+                        // Never-seen peer: resolving the full object once
+                        // yields the ref to send with *and* the chat metadata
+                        // the short-sent patch below may need — no second
+                        // fetch.
+                        let peer = resolve_peer_obj(&client, chat_id).await?;
+                        cache_full_peer(&peers_full, &peer);
+                        peer_to_ref(&peer, chat_id).await?
+                    }
                 };
 
                 let input = match parse_mode {
@@ -461,8 +549,35 @@ impl PyClient {
                     .await
                     .map_err(|e| invocation_payload(&e))?;
 
+                // Private-chat sends come back as `updateShortSentMessage`,
+                // which carries no peer list — grammers hands the message an
+                // empty peer map, so `chat` would be null. Bots edit and
+                // reply through the returned message's chat, so fill it from
+                // the full-peer cache (the user a private reply goes to has
+                // typically just been seen in the very update that triggered
+                // it; resolutions feed the cache too). Only a never-seen peer
+                // pays one resolve; group sends echo the full `Updates` with
+                // users/chats and are unaffected.
+                let mut message_value = message_json(&message);
+                if message_value["chat"].is_null() {
+                    // Read and drop the lock before any await: the resolve
+                    // below may take arbitrarily long.
+                    let cached_full = peers_full.lock().unwrap().get(&chat_id).cloned();
+                    let chat = match cached_full {
+                        Some(peer) => peer_json(&peer),
+                        None => match resolve_peer_obj(&client, chat_id).await {
+                            Ok(peer) => {
+                                cache_full_peer(&peers_full, &peer);
+                                peer_json(&peer)
+                            }
+                            Err(_) => chat_json_stub(chat_id, "private"),
+                        },
+                    };
+                    message_value["chat"] = chat;
+                }
+
                 let refs = collect_refs(&message).await;
-                Ok((message_json(&message), refs))
+                Ok((message_value, refs))
             })
         });
 
@@ -471,8 +586,15 @@ impl PyClient {
         Ok(message.to_string())
     }
 
-    /// Edit the text of an existing message.
-    #[pyo3(signature = (chat_id, message_id, text, parse_mode = "markdown", reply_markup_json = None))]
+    /// Edit the text of an existing message; returns the edited message JSON
+    /// (schema `message`).
+    ///
+    /// Goes straight to the raw `messages.editMessage` — using the public
+    /// parsers `InputMessage::markdown`/`html` run — so the reply, which
+    /// carries the edited message, is not discarded on the way (grammers'
+    /// convenience method returns nothing).
+    #[pyo3(signature = (chat_id, message_id, text, parse_mode = "markdown", link_preview = true, reply_markup_json = None))]
+    #[allow(clippy::too_many_arguments)]
     fn edit_message_text(
         &self,
         py: Python<'_>,
@@ -480,38 +602,51 @@ impl PyClient {
         message_id: i32,
         text: String,
         parse_mode: &str,
+        link_preview: bool,
         reply_markup_json: Option<String>,
-    ) -> PyResult<()> {
+    ) -> PyResult<String> {
         let client = self.client.clone();
         let cached = self.cached(chat_id);
-        let reply_markup = reply_markup_from_json(reply_markup_json.as_deref());
+        let reply_markup = raw_reply_markup_from_json(reply_markup_json.as_deref());
 
-        let result: Result<(), Value> = py.detach(move || {
+        let result: CoreResult<Value> = py.detach(move || {
             runtime().block_on(async move {
                 let peer_ref = match cached {
                     Some(peer_ref) => peer_ref,
                     None => resolve_ref(&client, chat_id).await?,
                 };
 
-                let input = match parse_mode {
-                    "html" => InputMessage::new().html(text.as_str()),
-                    "none" => InputMessage::new().text(text.as_str()),
-                    _ => InputMessage::new().markdown(text.as_str()),
+                // Same parsing `InputMessage::markdown`/`html` would apply;
+                // plain text needs no entities (grammers passes `None` too).
+                let (text, entities) = match parse_mode {
+                    "html" => parse_html_message(&text),
+                    "none" => (text, Vec::new()),
+                    _ => parse_markdown_message(&text),
                 };
 
-                let input = match reply_markup {
-                    Some(markup) => input.reply_markup(markup),
-                    None => input,
-                };
-
-                client
-                    .edit_message(peer_ref, message_id, input)
+                let updates = client
+                    .invoke(&tl::functions::messages::EditMessage {
+                        no_webpage: !link_preview,
+                        invert_media: false,
+                        peer: peer_ref.into(),
+                        id: message_id,
+                        message: Some(text.clone()),
+                        media: None,
+                        reply_markup,
+                        entities: (!entities.is_empty()).then_some(entities),
+                        schedule_date: None,
+                        schedule_repeat_period: None,
+                        quick_reply_shortcut_id: None,
+                        rich_message: None,
+                    })
                     .await
-                    .map_err(|e| invocation_payload(&e))
+                    .map_err(|e| invocation_payload(&e))?;
+
+                Ok(edited_message_json(&updates, chat_id, message_id, &text))
             })
         });
 
-        result.map_err(to_py_err)
+        result.map(|v| v.to_string()).map_err(to_py_err)
     }
 
     /// Delete messages; returns the number actually deleted.
@@ -545,6 +680,7 @@ impl PyClient {
     /// Fetch one or more users by marked id; returns a JSON array of `user`.
     fn get_users(&self, py: Python<'_>, user_ids: Vec<i64>) -> PyResult<String> {
         let client = self.client.clone();
+        let peers_full = Arc::clone(&self.peers_full);
         let cached: Vec<Option<PeerRef>> = user_ids.iter().map(|id| self.cached(*id)).collect();
 
         let result: CoreResult<Value> = py.detach(move || {
@@ -558,6 +694,7 @@ impl PyClient {
                             .map_err(|e| invocation_payload(&e))?,
                         None => resolve_peer_obj(&client, *id).await?,
                     };
+                    cache_full_peer(&peers_full, &peer);
                     users.push(match peer {
                         Peer::User(user) => user_json(&user),
                         _ => Value::Null,
@@ -1154,11 +1291,13 @@ impl PyClient {
     /// Resolve a @username (without the @) into a chat JSON, caching its ref.
     fn resolve_username(&self, py: Python<'_>, username: String) -> PyResult<Option<String>> {
         let client = self.client.clone();
+        let peers_full = Arc::clone(&self.peers_full);
 
         let result: CoreResult<Option<(Value, PeerRefs)>> = py.detach(move || {
             runtime().block_on(async move {
                 match client.resolve_username(&username).await {
                     Ok(Some(peer)) => {
+                        cache_full_peer(&peers_full, &peer);
                         let mut refs: PeerRefs = Vec::new();
                         if let Some(peer_ref) = peer_ref_of(&peer).await {
                             if let Some(id) = peer_ref.id.bot_api_dialog_id() {

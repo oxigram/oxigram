@@ -121,11 +121,12 @@ def test_callback_handler_fires_and_answers(tmp_path):
     async def pick(client, callback_query):
         seen.append(callback_query.data)
         await callback_query.answer("picked", show_alert=True)
-        await callback_query.edit_message_text("done!")
+        edited = await callback_query.edit_message_text("done!")
+        seen.append((edited.id, edited.text, edited.chat.id))
 
     run_bot(app, [callback_envelope()], tmp_path)
 
-    assert seen == ["pick"]
+    assert seen == ["pick", (5, "done!", -100123)]
     answers = [r for r in fakenative.SENT if r["method"] == "answer_callback_query"]
     assert answers and answers[0]["text"] == "picked" and answers[0]["show_alert"] is True
     edits = [r for r in fakenative.SENT if r["method"] == "edit_message_text"]
