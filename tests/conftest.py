@@ -1,35 +1,11 @@
-"""Test configuration: force the offline fake native for every test."""
+"""Shared helpers for the unit tests.
+
+The unit tests exercise the pure-Python compat logic (dispatcher, filters,
+types, shims) with hand-built schema envelopes. Everything that needs
+MTProto runs against Telegram's own servers in ``test_live_telegram.py``.
+"""
 
 from __future__ import annotations
-
-import json
-import os
-from pathlib import Path
-
-DATA = Path(__file__).parent / "data"
-DATA.mkdir(exist_ok=True)
-
-# Default script: empty (next_update returns None immediately).
-DEFAULT_SCRIPT = DATA / "default.jsonl"
-if not DEFAULT_SCRIPT.exists():
-    DEFAULT_SCRIPT.write_text("", encoding="utf-8")
-
-os.environ["OXIGRAM_FAKE_NATIVE"] = str(DEFAULT_SCRIPT)
-
-import oxigram._fakenative as fakenative  # noqa: E402
-import oxigram.bridge as bridge  # noqa: E402
-
-
-def set_script(envelopes, path=None):
-    """Point OXIGRAM_FAKE_NATIVE at a fresh script and reset the bridge."""
-    script = Path(path) if path else DEFAULT_SCRIPT
-    if path is not None:
-        script.parent.mkdir(parents=True, exist_ok=True)
-        script.write_text("\n".join(json.dumps(e) for e in envelopes) + "\n", encoding="utf-8")
-    os.environ["OXIGRAM_FAKE_NATIVE"] = str(script)
-    bridge.reset()
-    fakenative.configure(str(script))
-    fakenative.reset()
 
 
 def envelope(

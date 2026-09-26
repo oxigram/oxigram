@@ -266,9 +266,8 @@ def command(
 
     On match, ``message.command`` is set to ``[command, *args]``, honoring quoted
     arguments — identical to Pyrogram's implementation. The parsing itself runs
-    in the native core (``_oxigram.parse_command``, a pure function); the
-    offline fake mirrors it, pinned by the shared golden corpus
-    ``tests/parse_command.jsonl``.
+    in the native core (``_oxigram.parse_command``, a pure function), pinned by
+    the shared golden corpus ``tests/parse_command.jsonl``.
     """
 
     async def func(flt: Filter, client: Client, message: Message) -> bool:

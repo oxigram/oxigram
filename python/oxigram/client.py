@@ -152,12 +152,6 @@ class Client:
         self.no_updates: bool = bool(kwargs.get("no_updates"))
         self.plugins: dict | None = kwargs.get("plugins")
 
-        if bridge.is_fake() and not (self.api_id and self.api_hash):
-            # Offline scripted mode (OXIGRAM_FAKE_NATIVE, DESIGN.md §8) so that
-            # bots written against real credentials run unchanged without them.
-            self.api_id = self.api_id or 1
-            self.api_hash = self.api_hash or "fake"
-
         self.executor: ThreadPoolExecutor = ThreadPoolExecutor(
             self.workers, thread_name_prefix="Handler"
         )
@@ -206,8 +200,6 @@ class Client:
             self._client = self._native.PyClient(self.api_id, self.api_hash, str(session_path))
 
             token = bot_token or self.bot_token
-            if not token and bridge.is_fake():
-                token = "1:fake"
             if not await self._call(self._require_client().is_authorized):
                 if not token:
                     raise errors.OxigramError(
@@ -283,35 +275,18 @@ class Client:
         """Start the client, idle until a signal, then stop.
 
         If a coroutine is passed, run it to completion instead (Pyrogram
-        semantics). In offline fake mode (OXIGRAM_FAKE_NATIVE), drains the
-        scripted updates and exits — see README.
+        semantics).
         """
         if coroutine is not None:
             asyncio.run(coroutine)
             return
-
-        if bridge.is_fake():
-            asyncio.run(self._run_drained())
-        else:
-            asyncio.run(self._run_idle())
+        asyncio.run(self._run_idle())
 
     async def _run_idle(self) -> None:
         if not self.is_started:
             await self.start()
         try:
             await idle()
-        finally:
-            with contextlib.suppress(ConnectionError):
-                await self.stop()
-
-    async def _run_drained(self) -> None:
-        if not self.is_started:
-            await self.start()
-        drained = self.dispatcher.drained
-        if drained is None:
-            raise ConnectionError("updates are disabled; nothing to drain")
-        try:
-            await drained.wait()
         finally:
             with contextlib.suppress(ConnectionError):
                 await self.stop()

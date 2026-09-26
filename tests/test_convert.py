@@ -1,8 +1,7 @@
 """Session conversion tests: synthetic Pyrogram session -> oxigram session.
 
-These tests use the *real* native module (not the fake): `build_session` is a
-pure local database write and needs no network. The fake is bypassed by
-importing `oxigram._oxigram` directly.
+These tests use the real native module: `build_session` is a pure local
+database write and needs no network.
 """
 
 from __future__ import annotations

@@ -33,8 +33,8 @@ implementation (0.10.0 released July 2026). Wrapping it for Python gives:
 2. **Native core**: all MTProto traffic (auth, RPC, update stream) executes in Rust on tokio.
 3. **Pyrogram semantics fidelity** where they are observable to bot code: dispatcher groups,
    propagation exceptions, `command` parsing, `reply_text` quote-defaulting, marked chat IDs.
-4. **A verifiable PoC**: a bot written *in Pyrogram style* runs end-to-end, and an offline
-   "fake native" mode lets the whole stack be tested without Telegram credentials.
+4. **A verifiable PoC**: a bot written *in Pyrogram style* runs end-to-end against
+   Telegram's own servers, with the test suite exercising the real MTProto path.
 
 ### Non-goals (for the PoC; roadmap items instead)
 
@@ -221,8 +221,8 @@ All methods are **blocking**, GIL-released, and safe to call from any thread.
 | `stop()` | — | cancels `next_update`, syncs update state, quits pool |
 
 Plus module-level functions and constants: `parse_command` (the command-parsing
-hot path used by `filters.command`, §4.2 — pure, no client state, mirrored by
-`_fakenative` and pinned by the shared golden corpus `tests/parse_command.jsonl`),
+hot path used by `filters.command`, §4.2 — pure, no client state, pinned by the
+shared golden corpus `tests/parse_command.jsonl`),
 `build_session` (Pyrogram session conversion, §9), `CORE_VERSION`, schema `v`.
 Rust-side exceptions: `RPCError` (with `code`, `name`, `value`) and `OxigramError`
 for bridge/config faults.
@@ -285,10 +285,9 @@ These are the behaviors bot code can *observe*; each is implemented to match Pyr
   semantics: quoted runs, escaped quotes, `\"`/`\'` unescaping), optional
   `@botusername` suffixing, case-insensitivity by default, and
   `prefixes=None/""` meaning "no prefix". The parsing runs in the native core
-  (`_oxigram.parse_command`) as a per-message hot path — the offline fake
-  mirrors it in Python as the reference, and a shared golden corpus
-  (`tests/parse_command.jsonl`, run by both `cargo test` and pytest)
-  keeps the two in lockstep. One deliberate divergence: commands are matched
+  (`_oxigram.parse_command`) as a per-message hot path, pinned by a shared
+  golden corpus (`tests/parse_command.jsonl`, run by both `cargo test` and
+  pytest). One deliberate divergence: commands are matched
   literally — Pyrogram splices the command into a regex, so names containing
   regex metacharacters raise `re.error` there and match literally here.
 - `filters.regex(...)` sets `update.matches` to the list of `re.Match` objects.
@@ -390,9 +389,7 @@ telegram ─MTProto→ SenderPoolRunner ─UpdatesLike→ UpdateStream (gap reso
 ```
 python/oxigram/
   __init__.py     Client, idle, StopPropagation, ContinuePropagation, __version__
-  bridge.py       native module loader + OXIGRAM_FAKE_NATIVE hook (for tests/demo)
-  _fakenative.py  offline double of the native surface (JSONL-scripted updates,
-                  captured sends) — enables running example bots with zero credentials
+  bridge.py       native module loader (the compiled Rust extension)
   client.py       Client (lifecycle, executor, dispatcher wiring, high-level methods)
   dispatcher.py   Dispatcher + worker tasks (pyrogram semantics, §4.1)
   filters.py      Filter algebra + built-ins (§4.2)
@@ -432,22 +429,21 @@ Design rules for the layer:
 | Layer | How | What |
 |---|---|---|
 | Rust converters | `cargo test` | schema golden JSON (user/chat/message/envelope), marked-ID math |
-| Command parsing | `cargo test` + pytest, shared corpus | `tests/parse_command.jsonl`: quoting, escapes, `@bot` suffixes, prefixes, case — fake native (reference) and real native must both agree |
+| Command parsing | `cargo test` + pytest, shared corpus | `tests/parse_command.jsonl`: quoting, escapes, `@bot` suffixes, prefixes, case — the real native core must agree with Pyrogram 2.0.106 |
 | Python filters | pytest | regex, algebra short-circuit, set filters |
 | Python dispatcher | pytest | group ordering, first-match-wins, Continue/StopPropagation, worker stop semantics |
 | Types & bound methods | pytest | quote defaulting, text/caption routing, propagation methods |
-| **Full stack, offline** | `OXIGRAM_FAKE_NATIVE=script.jsonl` | the bridge swaps the native module for `_fakenative`, which replays scripted updates and records sends — **the example bots run to completion without Telegram** |
-| Full stack, online | `examples/echo_bot.py` with real api_id/hash/token | smoke test, manual; optional CI job with secrets |
+| **Full stack, live** | pytest `tests/test_live_telegram.py`, real api_id/hash/token | sign-in, `get_me`, send/edit/delete round-trip — against Telegram's own servers; skipped without credentials |
+| Full stack, manual | `examples/echo_test.py`, real credentials | long-running smoke bot with verbose logging |
 | Conformance (M2) | record/replay corpus | same bot run against pyrogram and oxigram, comparing outbound requests |
 
-`_fakenative` is not a mock of behavior *inside* the Python layer — it implements the *native
-contract* (same methods, same JSON schema), so everything above the boundary is exercised for
-real. This is what makes the PoC verifiable in environments without Telegram access.
+MTProto behavior is verified against Telegram's production servers, so what
+the tests pass is what users see.
 
 ## 9. Roadmap
 
 - **M1 — PoC (this repo)**: bot login, new/edited message updates, dispatcher+filters+handlers,
-  send/reply/edit/delete/get_me/resolve, `pyrogram` shim, offline fake mode, examples, tests.
+  send/reply/edit/delete/get_me/resolve, `pyrogram` shim, live-verified examples, tests.
 - **M2 — daily-driver bots**: media send/receive + streaming upload/download (the
   big remaining item), parse-mode conformance (Pyrogram markdown/html dialect ported
   into the Python layer so output is byte-identical), more filters.
@@ -457,8 +453,8 @@ real. This is what makes the PoC verifiable in environments without Telegram acc
   (`plugins=` loader + class-level `@Client.on_*` decorators), the RPC error
   hierarchy (code families + named errors), chat administration (member/ban/restrict/
   promote/pin), bound `Chat` methods, `User.language_code`/`mention`, `Message.json`,
-  and a second import shim: `python/hydrogram` (EduuRobot runs on it, 115 handlers,
-  offline and live).*
+  and a second import shim: `python/hydrogram` (EduuRobot runs on it live, 115
+  handlers).*
 - **M3 — parity & performance**: user login (+2FA), ~~Pyrogram `.session` **migration tool**~~
   ✅ *delivered in the PoC — `python -m oxigram.convert` (validated live: a real Pyrogram
   2.0.106 bot session converted and reused by oxigram with no re-login; also unlocks
@@ -490,17 +486,16 @@ oxigram/
 ├── pyproject.toml       maturin config, python-source="python"
 ├── src/                 Rust core (lib.rs, runtime.rs, client.rs, convert.rs,
 │                        command.rs, migration.rs)
-├── python/oxigram/      pure-Python compat layer (+ _fakenative, bridge)
+├── python/oxigram/      pure-Python compat layer (+ bridge)
 ├── python/pyrogram/     drop-in shim package
 ├── examples/
 │   ├── echo_bot.py          canonical Pyrogram-style bot (runs via shim)
 │   ├── notes_bot.py         groups/edit/delete/commands/raw-handler showcase
 │   ├── echo_bot_oxigram.py  same bot using native oxigram imports
-│   ├── echo_test.py         live-tested echo bot (OXIGRAM_SESSION_NAME override)
-│   └── fake_session*.jsonl  offline demo scripts for _fakenative
+│   └── echo_test.py         live-tested echo bot (OXIGRAM_SESSION_NAME override)
 ├── python/oxigram/convert.py   Pyrogram → oxigram session converter + inspector (CLI)
 └── tests/               pytest suite (filters, dispatcher, types, client, shim,
-                        convert, native-command corpus) + data/ golden corpora
+                        convert, native-command corpus, live Telegram)
 ```
 
 — end of design —

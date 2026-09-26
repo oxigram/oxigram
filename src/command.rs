@@ -16,8 +16,8 @@
 //! * every token then has `\"` / `\'` unescaped into plain quotes — a lone
 //!   backslash survives.
 //!
-//! The shared golden corpus `tests/parse_command.jsonl` pins this to the
-//! Python reference implementation (`oxigram._fakenative.parse_command`).
+//! The shared golden corpus `tests/parse_command.jsonl` (run by `cargo test`
+//! and `tests/test_native_parse.py`) pins this to Pyrogram 2.0.106.
 //!
 //! Divergence from Pyrogram: command names are matched literally here, while
 //! Pyrogram splices them into a regex — names containing regex metacharacters
@@ -225,8 +225,8 @@ fn parse_command_inner(
 mod tests {
     use super::*;
 
-    /// The same corpus pytest cross-checks against the Python reference
-    /// (`tests/test_native_parse.py`) — one source of truth for both engines.
+    /// The same corpus pytest cross-checks from Python
+    /// (`tests/test_native_parse.py`) — one source of truth.
     const CORPUS: &str = include_str!("../tests/parse_command.jsonl");
 
     #[test]

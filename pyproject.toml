@@ -18,6 +18,9 @@ python-source = "python"
 python-packages = ["oxigram", "pyrogram", "hydrogram"]
 module-name = "oxigram._oxigram"
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py39"

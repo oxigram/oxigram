@@ -1,11 +1,10 @@
-"""Golden corpus for command parsing: one truth, three checkpoints.
+"""Golden corpus for command parsing: one truth, two checkpoints.
 
 ``tests/parse_command.jsonl`` encodes Pyrogram 2.0.106's
-``filters.command`` semantics. The offline fake re-implements it in Python
-(the reference); the Rust core implements it natively (``cargo test`` runs the
-same corpus); these tests pin the fake and — when the extension is built — the
-real native core to it, so ``filters.command`` behaves identically online and
-offline.
+``filters.command`` semantics. The Rust core implements it natively
+(``cargo test`` runs the same corpus); these tests pin the real native
+core to it, so ``filters.command`` behaves like Pyrogram on live
+traffic.
 """
 
 from __future__ import annotations
@@ -15,7 +14,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from oxigram import _fakenative
 
 CORPUS = Path(__file__).parent / "parse_command.jsonl"
 
@@ -45,12 +43,7 @@ def assert_matches_golden(got: tuple[str, list[str]] | None, expected: Any) -> N
 
 
 @pytest.mark.parametrize("case", cases(), ids=lambda c: c["label"])
-def test_fake_native_matches_golden(case: dict[str, Any]) -> None:
-    assert_matches_golden(parse(_fakenative, case), case["expected"])
-
-
-@pytest.mark.parametrize("case", cases(), ids=lambda c: c["label"])
-def test_real_native_matches_golden(case: dict[str, Any]) -> None:
+def test_native_matches_golden(case: dict[str, Any]) -> None:
     native = pytest.importorskip(
         "oxigram._oxigram", reason="native core not built (run maturin develop)"
     )

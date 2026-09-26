@@ -31,7 +31,6 @@ class Dispatcher:
         self.groups: dict[int, list[Handler]] = {}  # group id -> [Handler], sorted by id
         self.worker_tasks: list[asyncio.Task] = []
         self.pump_task: asyncio.Task | None = None
-        self.drained: asyncio.Event | None = None  # created on start()
 
     # -- handler registry -----------------------------------------------------
 
@@ -51,7 +50,6 @@ class Dispatcher:
     async def start(self) -> None:
         if self.client.no_updates:
             return
-        self.drained = asyncio.Event()
         self.worker_tasks = [
             asyncio.create_task(self._worker(), name=f"OxigramHandler{i}")
             for i in range(self.client.workers)
@@ -76,8 +74,8 @@ class Dispatcher:
     async def _pump(self) -> None:
         """Pull update envelopes from the native core into the queue.
 
-        Exits when the native stream is exhausted/stopped, then waits for the
-        queue to be fully processed before marking the client as drained.
+        Exits when the native stream is stopped (`next_update` returns
+        `None`), after the queue has been fully processed.
         """
         while True:
             raw = await self.client._fetch_update()
@@ -86,8 +84,6 @@ class Dispatcher:
             await self.updates_queue.put(raw)
 
         await self.updates_queue.join()
-        if self.drained is not None:
-            self.drained.set()
 
     # -- workers ---------------------------------------------------------------
 

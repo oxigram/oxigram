@@ -24,7 +24,7 @@ See [DESIGN.md](DESIGN.md) for the full end-to-end architecture.
 
 ## Status — proof of concept
 
-Implemented and working (offline-verified):
+Implemented and working (verified live against Telegram's servers):
 
 - Bot sign-in (`bot_token`), session persistence (sqlite, `{name}.oxigram.session`)
 - New/edited message updates (grammers `UpdateStream`, gap resolution, catch-up)
@@ -78,7 +78,7 @@ Requirements: Rust ≥ 1.85, Python ≥ 3.9.
 python3 -m venv .venv && source .venv/bin/activate
 pip install maturin pytest
 maturin develop          # builds the Rust core and installs oxigram + pyrogram shim
-pytest                   # pure-Python test suite (runs against the offline fake)
+pytest                   # test suite (see Testing below)
 ```
 
 `pip uninstall pyrogram` first if real Pyrogram is installed — both provide the
@@ -87,17 +87,8 @@ real Hydrogram vs the bundled `python/hydrogram` shim.
 
 ## Running bots
 
-**Offline demo (no credentials, no network)** — the fake native replays a
-scripted Telegram session through the *entire* stack:
-
-```sh
-OXIGRAM_FAKE_NATIVE=examples/fake_session.jsonl python examples/echo_bot.py
-```
-
-Every outbound call is printed as JSON as it "leaves" the client.
-
-**For real** (get `api_id`/`api_hash` at [my.telegram.org](https://my.telegram.org)
-and a token from [@BotFather](https://t.me/BotFather)):
+Get `api_id`/`api_hash` at [my.telegram.org](https://my.telegram.org) and a
+token from [@BotFather](https://t.me/BotFather), then:
 
 ```sh
 export TELEGRAM_API_ID=12345
@@ -108,6 +99,22 @@ python examples/notes_bot.py      # groups, propagation, edit/delete, raw handle
 python examples/echo_bot_oxigram.py  # same bot with native oxigram imports
 ```
 
+## Testing
+
+Anything that touches MTProto is tested against Telegram's own servers.
+
+```sh
+pytest                                    # unit tests (no network) + live tests
+TELEGRAM_API_ID=… TELEGRAM_API_HASH=… TELEGRAM_BOT_TOKEN=… pytest \
+    tests/test_live_telegram.py -v        # live sign-in/get_me + send/edit/delete
+```
+
+The live module skips itself unless `TELEGRAM_API_ID`,
+`TELEGRAM_API_HASH` and `TELEGRAM_BOT_TOKEN` are set; the send/edit/delete
+round-trip additionally needs `TELEGRAM_TEST_CHAT_ID` (a chat the bot may
+write to). `examples/echo_test.py` is the same idea as a runnable bot with
+verbose logging.
+
 ## Layout
 
 ```
@@ -116,8 +123,8 @@ src/                    Rust core (PyO3 module oxigram._oxigram)
 python/oxigram/         pure-Python compatibility layer
 python/pyrogram/        drop-in import shim (re-exports oxigram)
 python/hydrogram/        drop-in import shim for Hydrogram bots
-examples/               bots + offline session script
-tests/                  pytest suite (filters, dispatcher, types, full-stack)
+examples/               example bots (run against real Telegram)
+tests/                  pytest suite (unit + live-Telegram)
 ```
 
 ## Session conversion (Pyrogram → oxigram)
@@ -160,7 +167,8 @@ The repo keeps five gates green; all commands run from the project root with
 `.venv` active:
 
 ```sh
-pytest                                   # test suite (166 tests)
+pytest                                   # test suite (119 tests; live ones need
+                                         # Telegram credentials, see Testing above)
 cargo clippy -- -D warnings              # Rust lints
 cargo fmt --check                        # Rust formatting
 ruff check python examples tests         # Python lints (config in pyproject.toml)

@@ -4,12 +4,9 @@ This file is written *exactly* as a Pyrogram bot: it imports ``pyrogram``,
 uses ``Client``, ``filters``, ``filters.command`` and ``Message.reply_text``.
 The ``pyrogram`` package it resolves to is oxigram's shim.
 
-Run for real (needs credentials from https://my.telegram.org and @BotFather):
+Run (needs credentials from https://my.telegram.org and @BotFather):
     export TELEGRAM_API_ID=... TELEGRAM_API_HASH=... TELEGRAM_BOT_TOKEN=...
     python examples/echo_bot.py
-
-Run offline against the scripted session (no credentials, no network):
-    OXIGRAM_FAKE_NATIVE=examples/fake_session.jsonl python examples/echo_bot.py
 """
 
 from __future__ import annotations

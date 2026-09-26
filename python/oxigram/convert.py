@@ -229,11 +229,6 @@ def convert(
 
     if native is None:
         native = bridge.load_native()
-    if not hasattr(native, "build_session"):
-        raise ConvertError(
-            "the offline fake native cannot convert sessions; "
-            "unset OXIGRAM_FAKE_NATIVE and rebuild with `maturin develop`"
-        )
 
     self_payload = {
         "id": data["user_id"],
