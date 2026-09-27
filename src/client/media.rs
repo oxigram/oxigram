@@ -20,7 +20,7 @@ use crate::client::bridge::{
     config_err, err_payload, invocation_payload, native_task_panic, to_py_err, CoreResult, PeerRefs,
 };
 use crate::client::messaging::{
-    generate_random_id, input_reply_to, parse_text, patch_short_sent_chat,
+    entities_from_json, generate_random_id, input_reply_to, parse_text, patch_short_sent_chat,
     raw_reply_markup_from_json, resolve_mention_entities,
 };
 use crate::client::peers::{ingest_updates, peer_to_ref, resolve_peer_obj};
@@ -157,6 +157,7 @@ pub(crate) async fn uploaded_thumb(
 /// One of Pyrogram's four media input kinds, in its resolution order: a
 /// path that exists on disk is uploaded, an HTTP(S) URL is fetched by
 /// Telegram, any other string is a file_id, and bytes are uploaded as-is.
+#[derive(Clone)]
 pub(crate) enum MediaInput {
     File(String),
     Url(String),
@@ -279,10 +280,20 @@ pub(crate) async fn send_media_and_echo(
 #[derive(Clone, Copy)]
 pub(crate) enum MediaKind {
     Document,
-    Video { supports_streaming: bool },
+    Video {
+        supports_streaming: bool,
+    },
     Audio,
     Voice,
     Animation,
+    /// A sticker — Pyrogram's `send_sticker` uploads it as a plain document
+    /// with just a filename attribute (Telegram marks it a sticker from the
+    /// mime type); its file ids pack with the STICKER type.
+    Sticker,
+    /// A round video note — the `round_message` video attribute with
+    /// `length` as both sides, and no filename attribute (Pyrogram's
+    /// `send_video_note` attaches none).
+    VideoNote,
 }
 
 impl MediaKind {
@@ -299,7 +310,7 @@ impl MediaKind {
     ) -> Vec<tl::enums::DocumentAttribute> {
         let mut attributes = Vec::new();
         match self {
-            MediaKind::Document => {}
+            MediaKind::Document | MediaKind::Sticker => {}
             MediaKind::Video { .. } | MediaKind::Animation => {
                 // send_animation hardcodes supports_streaming=true.
                 let streaming = match self {
@@ -332,10 +343,28 @@ impl MediaKind {
                     },
                 ));
             }
+            MediaKind::VideoNote => {
+                // `round_message` is what makes the wire treat it as a video
+                // note; `length` is the square side, both dimensions.
+                attributes.push(tl::enums::DocumentAttribute::Video(
+                    tl::types::DocumentAttributeVideo {
+                        round_message: true,
+                        // Pyrogram's send_video_note leaves streaming unset.
+                        supports_streaming: false,
+                        nosound: false,
+                        duration,
+                        w: width,
+                        h: height,
+                        preload_prefix_size: None,
+                        video_start_ts: None,
+                        video_codec: None,
+                    },
+                ));
+            }
         }
-        // Voice notes carry no filename attribute — Pyrogram's
-        // `send_voice` never adds one.
-        if !matches!(self, MediaKind::Voice) {
+        // Voice notes and video notes carry no filename attribute —
+        // Pyrogram's senders never add one.
+        if !matches!(self, MediaKind::Voice | MediaKind::VideoNote) {
             attributes.push(tl::enums::DocumentAttribute::Filename(
                 tl::types::DocumentAttributeFilename {
                     file_name: file_name.unwrap_or_default().to_string(),
@@ -355,6 +384,8 @@ impl MediaKind {
             MediaKind::Audio => crate::convert::MEDIA_KIND_AUDIO,
             MediaKind::Voice => crate::convert::MEDIA_KIND_VOICE,
             MediaKind::Animation => crate::convert::MEDIA_KIND_ANIMATION,
+            MediaKind::Sticker => crate::convert::MEDIA_KIND_STICKER,
+            MediaKind::VideoNote => crate::convert::MEDIA_KIND_VIDEO_NOTE,
         }
     }
 
@@ -362,8 +393,10 @@ impl MediaKind {
     fn mime_fallback(self) -> &'static str {
         match self {
             MediaKind::Document => "application/zip",
-            MediaKind::Video { .. } | MediaKind::Animation => "video/mp4",
+            MediaKind::Video { .. } | MediaKind::Animation | MediaKind::VideoNote => "video/mp4",
             MediaKind::Audio | MediaKind::Voice => "audio/mpeg",
+            // Pyrogram's send_sticker defaults webp when the name has no hint.
+            MediaKind::Sticker => "image/webp",
         }
     }
 }
@@ -383,6 +416,7 @@ impl PyClient {
         file_name: Option<String>,
         caption: &str,
         parse_mode: &str,
+        entities_json: Option<String>,
         spoiler: bool,
         ttl_seconds: Option<i32>,
         duration: f64,
@@ -406,6 +440,9 @@ impl PyClient {
             Some(value) => Some(MediaInput::classify(&value, "thumb")?),
             None => None,
         };
+        // The caption's entity list (the Python layer's Pyrogram-dialect
+        // parser) overrides the parse mode, like every other send.
+        let entities = entities_from_json(entities_json.as_deref())?;
 
         let client = self.client.clone();
         let session = Arc::clone(&self.session);
@@ -522,7 +559,7 @@ impl PyClient {
                     media,
                     &caption,
                     &parse_mode,
-                    None,
+                    entities,
                     disable_notification,
                     reply_to_message_id,
                     reply_markup,

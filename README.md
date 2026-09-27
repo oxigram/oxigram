@@ -43,6 +43,16 @@ executes in a compiled Rust core instead of pure-Python asyncio code.
   thumbs and `force_document`; typed objects with Bot API-compatible
   `file_id`s; streaming `download_media` / `get_file` on grammers'
   DC-migrating iterator
+- **The send tier**: `send_sticker` (path, bytes, URL or `file_id`),
+  `send_video_note` (round video, with `thumb`/`duration`/`length`),
+  `send_location`, `send_venue`, `send_contact`, `send_dice`,
+  `send_media_group` (albums of the `InputMedia*` family, 2–10 members,
+  per-member captions), `send_cached_media` (any `file_id`, the kind is
+  the one it decodes to), `send_chat_action` (the `ChatAction` enum),
+  `send_game` (bot short names) and `send_reaction` (send or retract) —
+  each with its typed object (`Location`, `Venue`, `Contact`, `Dice`,
+  `Game`) and Pyrogram's bound `Message.reply_*` shortcuts; media
+  captions now honor `caption_entities` on every send, like Pyrogram
 - **Polls**: regular and quiz, anonymous or public, layer-227 wire shapes
   flattened to Pyrogram's; `Message.poll` rides sends, edits and updates
 - **Parse modes**: Pyrogram's exact combined Markdown+HTML dialect
@@ -77,7 +87,7 @@ the same implementation under Hydrogram's import paths (plus Hydrogram's
 unmodified.
 
 Not implemented yet: callback-query message stubs beyond chat/id, the full
-inline result set, sticker sending, poll vote updates, sync `with app:`.
+inline result set, poll vote updates, sync `with app:`.
 
 ## Build & install
 

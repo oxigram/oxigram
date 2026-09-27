@@ -505,6 +505,47 @@ pub fn unpack_photo_file_id(file_id: &str) -> Result<(i64, i64, Vec<u8>), Value>
     ))
 }
 
+/// The `file_id` payload of `send_cached_media` — Pyrogram's
+/// `get_input_media_from_file_id(file_id)` with no expected type: the
+/// decoded identity fields plus which of the two re-send families (photo or
+/// document) the id belongs to.
+#[derive(Debug)]
+pub struct SendableFileId {
+    pub file_type: i32,
+    pub is_photo: bool,
+    pub id: i64,
+    pub access_hash: i64,
+    pub file_reference: Vec<u8>,
+}
+
+/// Decode any re-sendable `file_id` for the generic cached-media send:
+/// photo-family ids answer an `InputPhoto`, document-family ids an
+/// `InputDocument` (Pyrogram's `PHOTO_TYPES` / `DOCUMENT_TYPES` split —
+/// every type is one or the other). The download-only kinds — thumbnails
+/// and chat photos — and undecodable values are refused with Pyrogram's
+/// exact error payloads.
+pub fn unpack_sendable_file_id(file_id: &str) -> Result<SendableFileId, Value> {
+    let decoded = unpack_raw_file_id(file_id)?;
+
+    // Pyrogram's `FileType.THUMBNAIL` / `FileType.CHAT_PHOTO`: "This file id
+    // can only be used for download".
+    if matches!(decoded.file_type, FILE_TYPE_THUMBNAIL | 1) {
+        return Err(err_payload(
+            "invalid_file_id",
+            format!("This file id can only be used for download: {file_id}"),
+        ));
+    }
+
+    let is_photo = is_photo_file_type(decoded.file_type);
+    Ok(SendableFileId {
+        file_type: decoded.file_type,
+        is_photo,
+        id: decoded.id,
+        access_hash: decoded.access_hash,
+        file_reference: decoded.file_reference,
+    })
+}
+
 /// A parsed file_id's full download identity — everything
 /// `upload.getFile` needs to locate the bytes: the type (to pick the input
 /// location kind), the `(id, access_hash, file_reference)` triple, and the
@@ -762,5 +803,61 @@ mod tests {
 
         // Garbage still rejected.
         assert!(unpack_download_file_id("!!!!").is_err());
+    }
+
+    /// The generic cached-media decoder splits the families the way
+    /// Pyrogram's `get_input_media_from_file_id` does: photo ids answer the
+    /// photo family, document ids the document family — whatever their
+    /// concrete type — and the download-only kinds are refused with
+    /// Pyrogram's exact message.
+    #[test]
+    fn unpack_sendable_file_id_splits_the_families() {
+        let photo = pack_photo_file_id(11, -12, 2, b"ref", "w");
+        let decoded = unpack_sendable_file_id(&photo).expect("decodable");
+        assert!(decoded.is_photo);
+        assert_eq!(decoded.file_type, FILE_TYPE_PHOTO);
+        assert_eq!((decoded.id, decoded.access_hash), (11, -12));
+
+        let sticker = pack_document_file_id(FILE_TYPE_STICKER, 42, -43, 4, b"ref");
+        let decoded = unpack_sendable_file_id(&sticker).expect("decodable");
+        assert!(!decoded.is_photo);
+        assert_eq!(decoded.file_type, FILE_TYPE_STICKER);
+        assert_eq!((decoded.id, decoded.access_hash), (42, -43));
+
+        // A thumbnail id: Pyrogram's download-only refusal.
+        let thumb = pack_thumbnail_file_id(
+            FILE_TYPE_THUMBNAIL,
+            FILE_TYPE_THUMBNAIL,
+            7,
+            8,
+            2,
+            b"ref",
+            "m",
+        );
+        let err = unpack_sendable_file_id(&thumb).unwrap_err();
+        assert_eq!(
+            err.get("message").and_then(|m| m.as_str()),
+            Some(format!("This file id can only be used for download: {thumb}").as_str())
+        );
+
+        // A chat photo id (type 1, the other download-only kind), built by
+        // hand the same way the unpack tests build foreign types.
+        let mut buf: Vec<u8> = Vec::new();
+        buf.extend_from_slice(&(1i32 | FILE_REFERENCE_FLAG).to_le_bytes());
+        buf.extend_from_slice(&1i32.to_le_bytes());
+        tl_write_bytes(b"ref", &mut buf);
+        buf.extend_from_slice(&7i64.to_le_bytes());
+        buf.extend_from_slice(&8i64.to_le_bytes());
+        buf.push(FILE_ID_MINOR);
+        buf.push(FILE_ID_MAJOR);
+        let chat_photo = b64_urlsafe_encode(&rle_encode(&buf));
+        let err = unpack_sendable_file_id(&chat_photo).unwrap_err();
+        assert_eq!(
+            err.get("message").and_then(|m| m.as_str()),
+            Some(format!("This file id can only be used for download: {chat_photo}").as_str())
+        );
+
+        // Garbage is the undecodable-file-id payload.
+        assert!(unpack_sendable_file_id("!!!!").is_err());
     }
 }

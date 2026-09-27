@@ -40,12 +40,23 @@ mod resolve_username;
 mod restrict_chat_member;
 mod send_animation;
 mod send_audio;
+mod send_cached_media;
+mod send_chat_action;
 mod send_code;
+mod send_contact;
+mod send_dice;
 mod send_document;
+mod send_game;
+mod send_location;
+mod send_media_group;
 mod send_message;
 mod send_photo;
 mod send_poll;
+mod send_reaction;
+mod send_sticker;
+mod send_venue;
 mod send_video;
+mod send_video_note;
 mod send_voice;
 mod sign_in_bot;
 mod sign_in_user;
@@ -101,7 +112,8 @@ use crate::convert::{
     user_json, value_to_pyobject,
 };
 use crate::file_id::{
-    unpack_document_file_id, unpack_photo_file_id, FILE_TYPE_ANIMATION, FILE_TYPE_AUDIO,
-    FILE_TYPE_DOCUMENT, FILE_TYPE_PHOTO, FILE_TYPE_VIDEO, FILE_TYPE_VOICE,
+    unpack_document_file_id, unpack_photo_file_id, unpack_sendable_file_id, FILE_TYPE_ANIMATION,
+    FILE_TYPE_AUDIO, FILE_TYPE_DOCUMENT, FILE_TYPE_PHOTO, FILE_TYPE_STICKER, FILE_TYPE_VIDEO,
+    FILE_TYPE_VIDEO_NOTE, FILE_TYPE_VOICE,
 };
 use crate::runtime::runtime;

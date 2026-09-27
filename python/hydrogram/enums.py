@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from oxigram.enums import (
     AutoName,
+    ChatAction,
     ChatMembersFilter,
     ChatMemberStatus,
     ChatType,
@@ -13,6 +14,7 @@ from oxigram.enums import (
 
 __all__ = [
     "AutoName",
+    "ChatAction",
     "ChatMemberStatus",
     "ChatMembersFilter",
     "ChatType",

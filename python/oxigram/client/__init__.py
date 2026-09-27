@@ -54,12 +54,23 @@ from .methods.restrict_chat_member import restrict_chat_member
 from .methods.run import _run_idle, run
 from .methods.send_animation import send_animation
 from .methods.send_audio import send_audio
+from .methods.send_cached_media import send_cached_media
+from .methods.send_chat_action import send_chat_action
 from .methods.send_code import send_code
+from .methods.send_contact import send_contact
+from .methods.send_dice import send_dice
 from .methods.send_document import send_document
+from .methods.send_game import send_game
+from .methods.send_location import send_location
+from .methods.send_media_group import send_media_group
 from .methods.send_message import send_message
 from .methods.send_photo import send_photo
 from .methods.send_poll import send_poll
+from .methods.send_reaction import send_reaction
+from .methods.send_sticker import send_sticker
+from .methods.send_venue import send_venue
 from .methods.send_video import send_video
+from .methods.send_video_note import send_video_note
 from .methods.send_voice import send_voice
 from .methods.sign_in import sign_in
 from .methods.start import start
@@ -108,6 +119,17 @@ class Client(ClientBase):
     send_audio = send_audio
     send_voice = send_voice
     send_animation = send_animation
+    send_sticker = send_sticker
+    send_video_note = send_video_note
+    send_location = send_location
+    send_venue = send_venue
+    send_contact = send_contact
+    send_dice = send_dice
+    send_media_group = send_media_group
+    send_cached_media = send_cached_media
+    send_chat_action = send_chat_action
+    send_game = send_game
+    send_reaction = send_reaction
     send_poll = send_poll
     edit_message_text = edit_message_text
     edit_message_caption = edit_message_caption

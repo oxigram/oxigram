@@ -1,7 +1,10 @@
 from .callback import CallbackQuery
 from .chat import Chat, ChatPermissions, ChatPrivileges
 from .chat_member import ChatMember
+from .contact import Contact
 from .dialog import Dialog
+from .dice import Dice
+from .game import Game
 from .inline import InlineQuery, InlineQueryResultArticle, InputTextMessageContent
 from .inline_keyboard import InlineKeyboardButton, InlineKeyboardMarkup
 from .input_media import (
@@ -12,6 +15,7 @@ from .input_media import (
     InputMediaPhoto,
     InputMediaVideo,
 )
+from .location import Location
 from .media import (
     Animation,
     Audio,
@@ -29,6 +33,7 @@ from .poll import Poll, PollOption
 from .sent_code import SentCode, TermsOfService
 from .update import Update
 from .user import User
+from .venue import Venue
 
 __all__ = [
     "Animation",
@@ -38,8 +43,11 @@ __all__ = [
     "ChatMember",
     "ChatPermissions",
     "ChatPrivileges",
+    "Contact",
     "Dialog",
+    "Dice",
     "Document",
+    "Game",
     "InlineKeyboardButton",
     "InlineKeyboardMarkup",
     "InlineQuery",
@@ -51,6 +59,7 @@ __all__ = [
     "InputMediaPhoto",
     "InputMediaVideo",
     "InputTextMessageContent",
+    "Location",
     "Message",
     "MessageEntity",
     "Photo",
@@ -62,6 +71,7 @@ __all__ = [
     "Thumbnail",
     "Update",
     "User",
+    "Venue",
     "Video",
     "VideoNote",
     "Voice",

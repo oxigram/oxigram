@@ -8,7 +8,7 @@ impl PyClient {
     /// Pyrogram's four input kinds; `force_document` stops Telegram from
     /// re-rendering it as something else (photos sent as documents).
     /// Returns the sent message JSON (schema `message`).
-    #[pyo3(signature = (chat_id, document, thumb = None, file_name = None, caption = "", parse_mode = "markdown", force_document = false, disable_notification = false, reply_to_message_id = None, reply_markup_json = None))]
+    #[pyo3(signature = (chat_id, document, thumb = None, file_name = None, caption = "", parse_mode = "markdown", entities_json = None, force_document = false, disable_notification = false, reply_to_message_id = None, reply_markup_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_document(
         &self,
@@ -18,6 +18,7 @@ impl PyClient {
         file_name: Option<String>,
         caption: &str,
         parse_mode: &str,
+        entities_json: Option<String>,
         force_document: bool,
         disable_notification: bool,
         reply_to_message_id: Option<i32>,
@@ -30,6 +31,7 @@ impl PyClient {
             file_name,
             caption,
             parse_mode,
+            entities_json,
             false, // spoiler
             None,  // ttl
             0.0,   // duration

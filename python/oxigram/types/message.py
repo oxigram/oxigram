@@ -9,13 +9,18 @@ from typing import TYPE_CHECKING, Any
 from ..enums import ChatType, MessageMediaType
 from ..errors import ContinuePropagation, MessageIdsEmpty, StopPropagation
 from .chat import Chat
+from .contact import Contact
+from .dice import Dice
+from .game import Game
 from .inline_keyboard import InlineKeyboardMarkup
+from .location import Location
 from .media import MEDIA_KIND_TYPES
 from .message_entity import MessageEntity
 from .photo import Photo
 from .poll import Poll
 from .update import Update
 from .user import User
+from .venue import Venue
 
 if TYPE_CHECKING:
     from ..client import Client
@@ -64,6 +69,11 @@ class Message(Update):
         self.sticker: Any | None = None
         self.video_note: Any | None = None
         self.poll: Poll | None = None
+        self.location: Location | None = None
+        self.venue: Venue | None = None
+        self.contact: Contact | None = None
+        self.dice: Dice | None = None
+        self.game: Game | None = None
         self.reply_markup: Any | None = None
         self.entities: Any | None = None
         self.caption_entities: Any | None = None
@@ -130,6 +140,13 @@ class Message(Update):
             setattr(self, kind, media_cls(**data[kind]) if data.get(kind) else None)
         # Polls are their own media tier, not a document kind.
         self.poll = Poll._from_dict(data.get("poll"))
+        # The geo/contact tier: whichever kind the core classified fills its
+        # field (the others stay None, like Pyrogram's per-kind attributes).
+        self.location = Location._from_dict(data.get("location"))
+        self.venue = Venue._from_dict(data.get("venue"))
+        self.contact = Contact._from_dict(data.get("contact"))
+        self.dice = Dice._from_dict(data.get("dice"))
+        self.game = Game._from_dict(data.get("game"))
         self.has_media_spoiler = bool(data.get("has_media_spoiler"))
         # Entities route like text/caption: caption entities on media
         # messages, text entities otherwise (Pyrogram's split).
@@ -528,6 +545,208 @@ class Message(Update):
             reply_markup=reply_markup,
         )
 
+    async def reply_sticker(
+        self,
+        sticker: Any,
+        quote: bool | None = None,
+        disable_notification: bool | None = None,
+        reply_to_message_id: int | None = None,
+        reply_markup: Any | None = None,
+    ) -> Message:
+        """Send a sticker in this message's chat (see
+        :meth:`Client.send_sticker`)."""
+        if reply_to_message_id is None:
+            reply_to_message_id = self._quote_reply_id(quote)
+
+        return await self.client.send_sticker(
+            chat_id=self._bound_chat_id(),
+            sticker=sticker,
+            disable_notification=disable_notification,
+            reply_to_message_id=reply_to_message_id,
+            reply_markup=reply_markup,
+        )
+
+    async def reply_video_note(
+        self,
+        video_note: Any,
+        quote: bool | None = None,
+        duration: int = 0,
+        length: int = 1,
+        thumb: Any | None = None,
+        disable_notification: bool | None = None,
+        reply_to_message_id: int | None = None,
+        reply_markup: Any | None = None,
+    ) -> Message:
+        """Send a video note in this message's chat (see
+        :meth:`Client.send_video_note`)."""
+        if reply_to_message_id is None:
+            reply_to_message_id = self._quote_reply_id(quote)
+
+        return await self.client.send_video_note(
+            chat_id=self._bound_chat_id(),
+            video_note=video_note,
+            duration=duration,
+            length=length,
+            thumb=thumb,
+            disable_notification=disable_notification,
+            reply_to_message_id=reply_to_message_id,
+            reply_markup=reply_markup,
+        )
+
+    async def reply_location(
+        self,
+        latitude: float,
+        longitude: float,
+        quote: bool | None = None,
+        disable_notification: bool | None = None,
+        reply_to_message_id: int | None = None,
+        reply_markup: Any | None = None,
+    ) -> Message:
+        """Send a location in this message's chat (see
+        :meth:`Client.send_location`)."""
+        if reply_to_message_id is None:
+            reply_to_message_id = self._quote_reply_id(quote)
+
+        return await self.client.send_location(
+            chat_id=self._bound_chat_id(),
+            latitude=latitude,
+            longitude=longitude,
+            disable_notification=disable_notification,
+            reply_to_message_id=reply_to_message_id,
+            reply_markup=reply_markup,
+        )
+
+    async def reply_venue(
+        self,
+        latitude: float,
+        longitude: float,
+        title: str,
+        address: str,
+        quote: bool | None = None,
+        foursquare_id: str | None = None,
+        foursquare_type: str | None = None,
+        disable_notification: bool | None = None,
+        reply_to_message_id: int | None = None,
+        reply_markup: Any | None = None,
+    ) -> Message:
+        """Send a venue in this message's chat (see :meth:`Client.send_venue`)."""
+        if reply_to_message_id is None:
+            reply_to_message_id = self._quote_reply_id(quote)
+
+        return await self.client.send_venue(
+            chat_id=self._bound_chat_id(),
+            latitude=latitude,
+            longitude=longitude,
+            title=title,
+            address=address,
+            foursquare_id=foursquare_id,
+            foursquare_type=foursquare_type,
+            disable_notification=disable_notification,
+            reply_to_message_id=reply_to_message_id,
+            reply_markup=reply_markup,
+        )
+
+    async def reply_contact(
+        self,
+        phone_number: str,
+        first_name: str,
+        quote: bool | None = None,
+        last_name: str | None = None,
+        vcard: str | None = None,
+        disable_notification: bool | None = None,
+        reply_to_message_id: int | None = None,
+        reply_markup: Any | None = None,
+    ) -> Message:
+        """Send a phone contact in this message's chat (see
+        :meth:`Client.send_contact`)."""
+        if reply_to_message_id is None:
+            reply_to_message_id = self._quote_reply_id(quote)
+
+        return await self.client.send_contact(
+            chat_id=self._bound_chat_id(),
+            phone_number=phone_number,
+            first_name=first_name,
+            last_name=last_name,
+            vcard=vcard,
+            disable_notification=disable_notification,
+            reply_to_message_id=reply_to_message_id,
+            reply_markup=reply_markup,
+        )
+
+    async def reply_media_group(
+        self,
+        media: list[Any],
+        quote: bool | None = None,
+        disable_notification: bool | None = None,
+        reply_to_message_id: int | None = None,
+    ) -> list[Message]:
+        """Send a media group in this message's chat (see
+        :meth:`Client.send_media_group`)."""
+        if reply_to_message_id is None:
+            reply_to_message_id = self._quote_reply_id(quote)
+
+        return await self.client.send_media_group(
+            chat_id=self._bound_chat_id(),
+            media=media,
+            disable_notification=disable_notification,
+            reply_to_message_id=reply_to_message_id,
+        )
+
+    async def reply_cached_media(
+        self,
+        file_id: str,
+        quote: bool | None = None,
+        caption: str = "",
+        parse_mode: Any | None = None,
+        caption_entities: Any | None = None,
+        disable_notification: bool | None = None,
+        reply_to_message_id: int | None = None,
+        reply_markup: Any | None = None,
+    ) -> Message:
+        """Send any media stored on Telegram's servers in this message's
+        chat (see :meth:`Client.send_cached_media`)."""
+        if reply_to_message_id is None:
+            reply_to_message_id = self._quote_reply_id(quote)
+
+        return await self.client.send_cached_media(
+            chat_id=self._bound_chat_id(),
+            file_id=file_id,
+            caption=caption,
+            parse_mode=parse_mode,
+            caption_entities=caption_entities,
+            disable_notification=disable_notification,
+            reply_to_message_id=reply_to_message_id,
+            reply_markup=reply_markup,
+        )
+
+    async def reply_chat_action(self, action: Any) -> bool:
+        """Tell the other party something is happening on our side (see
+        :meth:`Client.send_chat_action`)."""
+        return await self.client.send_chat_action(
+            chat_id=self._bound_chat_id(),
+            action=action,
+        )
+
+    async def reply_game(
+        self,
+        game_short_name: str,
+        quote: bool | None = None,
+        disable_notification: bool | None = None,
+        reply_to_message_id: int | None = None,
+        reply_markup: Any | None = None,
+    ) -> Message:
+        """Send a game in this message's chat (see :meth:`Client.send_game`)."""
+        if reply_to_message_id is None:
+            reply_to_message_id = self._quote_reply_id(quote)
+
+        return await self.client.send_game(
+            chat_id=self._bound_chat_id(),
+            game_short_name=game_short_name,
+            disable_notification=disable_notification,
+            reply_to_message_id=reply_to_message_id,
+            reply_markup=reply_markup,
+        )
+
     async def download(
         self,
         file_name: str = "",
@@ -662,6 +881,11 @@ class Message(Update):
             "sticker",
             "video_note",
             "poll",
+            "location",
+            "venue",
+            "contact",
+            "dice",
+            "game",
         ):
             value = getattr(self, kind)
             if value is not None:

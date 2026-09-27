@@ -118,6 +118,62 @@ class PollType(AutoName):
     "Regular poll"
 
 
+class ChatAction(AutoName):
+    """Chat action enumeration used in :meth:`Client.send_chat_action`.
+
+    The values are the lowercase member names — the string the native core
+    maps onto the wire's ``SendMessageAction`` constructors.
+    """
+
+    TYPING = auto()
+    "Typing text message"
+
+    UPLOAD_PHOTO = auto()
+    "Uploading photo"
+
+    RECORD_VIDEO = auto()
+    "Recording video"
+
+    UPLOAD_VIDEO = auto()
+    "Uploading video"
+
+    RECORD_AUDIO = auto()
+    "Recording audio"
+
+    UPLOAD_AUDIO = auto()
+    "Uploading audio"
+
+    UPLOAD_DOCUMENT = auto()
+    "Uploading document"
+
+    FIND_LOCATION = auto()
+    "Finding location"
+
+    RECORD_VIDEO_NOTE = auto()
+    "Recording video note"
+
+    UPLOAD_VIDEO_NOTE = auto()
+    "Uploading video note"
+
+    PLAYING = auto()
+    "Playing game"
+
+    CHOOSE_CONTACT = auto()
+    "Choosing contact"
+
+    SPEAKING = auto()
+    "Speaking in group call"
+
+    IMPORT_HISTORY = auto()
+    "Importing history"
+
+    CHOOSE_STICKER = auto()
+    "Choosing sticker"
+
+    CANCEL = auto()
+    "Cancel ongoing chat action"
+
+
 class SentCodeType(AutoName):
     """How the login code was delivered (``SentCode.type``)."""
 
@@ -159,6 +215,7 @@ class MessageEntityType(AutoName):
 
 __all__ = [
     "AutoName",
+    "ChatAction",
     "ChatMemberStatus",
     "ChatMembersFilter",
     "ChatType",

@@ -5,7 +5,7 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Send a video. Returns the sent message JSON (schema `message`).
-    #[pyo3(signature = (chat_id, video, caption = "", parse_mode = "markdown", has_spoiler = false, ttl_seconds = None, duration = 0.0, width = 0, height = 0, thumb = None, file_name = None, supports_streaming = true, disable_notification = false, reply_to_message_id = None, reply_markup_json = None))]
+    #[pyo3(signature = (chat_id, video, caption = "", parse_mode = "markdown", entities_json = None, has_spoiler = false, ttl_seconds = None, duration = 0.0, width = 0, height = 0, thumb = None, file_name = None, supports_streaming = true, disable_notification = false, reply_to_message_id = None, reply_markup_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_video(
         &self,
@@ -13,6 +13,7 @@ impl PyClient {
         video: Py<PyAny>,
         caption: &str,
         parse_mode: &str,
+        entities_json: Option<String>,
         has_spoiler: bool,
         ttl_seconds: Option<i32>,
         duration: f64,
@@ -32,6 +33,7 @@ impl PyClient {
             file_name,
             caption,
             parse_mode,
+            entities_json,
             has_spoiler,
             ttl_seconds,
             duration,

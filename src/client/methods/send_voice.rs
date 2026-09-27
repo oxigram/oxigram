@@ -5,7 +5,7 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Send a voice note. Returns the sent message JSON (schema `message`).
-    #[pyo3(signature = (chat_id, voice, caption = "", parse_mode = "markdown", duration = 0, disable_notification = false, reply_to_message_id = None, reply_markup_json = None))]
+    #[pyo3(signature = (chat_id, voice, caption = "", parse_mode = "markdown", entities_json = None, duration = 0, disable_notification = false, reply_to_message_id = None, reply_markup_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_voice(
         &self,
@@ -13,6 +13,7 @@ impl PyClient {
         voice: Py<PyAny>,
         caption: &str,
         parse_mode: &str,
+        entities_json: Option<String>,
         duration: i32,
         disable_notification: bool,
         reply_to_message_id: Option<i32>,
@@ -25,6 +26,7 @@ impl PyClient {
             None, // and no filename attribute either
             caption,
             parse_mode,
+            entities_json,
             false,
             None,
             f64::from(duration),

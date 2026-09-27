@@ -38,6 +38,16 @@ pub const MEDIA_KIND_VIDEO_NOTE: &str = "video_note";
 /// `MessageMediaType.POLL` (`"poll"`).
 pub const MEDIA_KIND_POLL: &str = "poll";
 
+/// The schema values of `Message.media` for the geo/contact tier —
+/// Pyrogram's `MessageMediaType` values (the live sibling `GeoLive` stays
+/// unparsed, exactly like Pyrogram's `Message._parse`, which has no branch
+/// for it).
+pub const MEDIA_KIND_LOCATION: &str = "location";
+pub const MEDIA_KIND_VENUE: &str = "venue";
+pub const MEDIA_KIND_CONTACT: &str = "contact";
+pub const MEDIA_KIND_DICE: &str = "dice";
+pub const MEDIA_KIND_GAME: &str = "game";
+
 /// The schema values of `Poll.type` — Pyrogram's `PollType`.
 pub const POLL_TYPE_QUIZ: &str = "quiz";
 pub const POLL_TYPE_REGULAR: &str = "regular";
@@ -375,6 +385,11 @@ pub fn media_object_fields(
         MEDIA_KIND_STICKER,
         MEDIA_KIND_VIDEO_NOTE,
         MEDIA_KIND_POLL,
+        MEDIA_KIND_LOCATION,
+        MEDIA_KIND_VENUE,
+        MEDIA_KIND_CONTACT,
+        MEDIA_KIND_DICE,
+        MEDIA_KIND_GAME,
     ] {
         fields.insert(kind.into(), Value::Null);
     }
@@ -393,6 +408,23 @@ pub fn media_object_fields(
         ),
         Some(tl::enums::MessageMedia::Poll(p)) => {
             (json!(MEDIA_KIND_POLL), poll_media_json(p), false)
+        }
+        Some(tl::enums::MessageMedia::Geo(g)) => (
+            json!(MEDIA_KIND_LOCATION),
+            location_media_json(&g.geo),
+            false,
+        ),
+        Some(tl::enums::MessageMedia::Venue(v)) => {
+            (json!(MEDIA_KIND_VENUE), venue_media_json(v), false)
+        }
+        Some(tl::enums::MessageMedia::Contact(c)) => {
+            (json!(MEDIA_KIND_CONTACT), contact_media_json(c), false)
+        }
+        Some(tl::enums::MessageMedia::Dice(d)) => {
+            (json!(MEDIA_KIND_DICE), dice_media_json(d), false)
+        }
+        Some(tl::enums::MessageMedia::Game(g)) => {
+            (json!(MEDIA_KIND_GAME), game_media_json(g), false)
         }
         Some(tl::enums::MessageMedia::Document(d)) => match document_media_json(d) {
             Some((kind, value)) => (json!(kind), value, d.spoiler),
@@ -501,16 +533,13 @@ pub fn entities_value(entities: Option<&[tl::enums::MessageEntity]>) -> Value {
         Value::Array(list)
     }
 }
-/// A `messageMediaPhoto` as schema `photo` — Pyrogram's `Photo`: the packed
-/// `file_id` / `file_unique_id` (the Bot API / TDLib wire format, see
+/// A raw TL photo as the schema `Photo` Pyrogram's `Photo._parse` builds: the
+/// packed `file_id` / `file_unique_id` (the Bot API / TDLib wire format, see
 /// `file_id.rs`), the largest size's dimensions, and every thumbnail with
-/// its own re-usable `file_id`. `None` when the photo object itself is
-/// empty — the message is still photo media, Pyrogram just has no `Photo`
-/// for it either.
-pub fn photo_media_json(media: &tl::types::MessageMediaPhoto) -> Option<Value> {
-    let tl::enums::Photo::Photo(photo) = media.photo.as_ref()? else {
-        return None;
-    };
+/// its own re-usable `file_id`. `None` when no size carries dimensions —
+/// Pyrogram has no `Photo` for that either. Shared by the message-photo
+/// tier and the game tier (a game's photo is the same raw photo shape).
+pub fn photo_json_from_photo(photo: &tl::types::Photo, ttl_seconds: Option<i32>) -> Option<Value> {
     let size_char = |r#type: &str| r#type.chars().next().unwrap_or('x');
 
     // Pyrogram's `main` size: the real sizes (progressive ones count at
@@ -572,10 +601,120 @@ pub fn photo_media_json(media: &tl::types::MessageMediaPhoto) -> Option<Value> {
         "height": main.2,
         "file_size": main.3,
         "date": photo.date,
-        "ttl_seconds": media.ttl_seconds,
+        "ttl_seconds": ttl_seconds,
         "has_stickers": photo.has_stickers,
         "thumbs": (!thumbs.is_empty()).then_some(thumbs),
     })))
+}
+
+/// A `messageMediaPhoto` as schema `photo` — the shared photo builder over
+/// the message media's photo (the ttl rides the media, not the photo).
+/// `None` when the photo object itself is empty — the message is still photo
+/// media, Pyrogram just has no `Photo` for it either.
+pub fn photo_media_json(media: &tl::types::MessageMediaPhoto) -> Option<Value> {
+    let tl::enums::Photo::Photo(photo) = media.photo.as_ref()? else {
+        return None;
+    };
+    photo_json_from_photo(photo, media.ttl_seconds)
+}
+
+/// A `messageMediaGeo` as schema `location` — Pyrogram's `Location._parse`
+/// fields: the plain coordinates, or `None` when the geo point is empty
+/// (the message is still location media, Pyrogram's parse returns `None`
+/// there too).
+pub fn location_media_json(geo: &tl::enums::GeoPoint) -> Value {
+    match geo {
+        tl::enums::GeoPoint::Point(point) => versioned(json!({
+            "longitude": point.long,
+            "latitude": point.lat,
+        })),
+        tl::enums::GeoPoint::Empty => Value::Null,
+    }
+}
+
+/// A `messageMediaVenue` as schema `venue` — exactly the fields Pyrogram's
+/// `Venue._parse` sets: the nested `Location` (empty when the point is),
+/// and the foursquare identifiers the way Pyrogram collapses them (an
+/// empty `venue_id` becomes `None`; `venue_type` rides verbatim).
+pub fn venue_media_json(media: &tl::types::MessageMediaVenue) -> Value {
+    versioned(json!({
+        "location": location_media_json(&media.geo),
+        "title": media.title,
+        "address": media.address,
+        "foursquare_id": (!media.venue_id.is_empty()).then(|| media.venue_id.clone()),
+        "foursquare_type": media.venue_type,
+    }))
+}
+
+/// A `messageMediaContact` as schema `contact` — exactly the fields
+/// Pyrogram's `Contact._parse` sets (the empty string and the zero user id
+/// both collapse to `None`).
+pub fn contact_media_json(media: &tl::types::MessageMediaContact) -> Value {
+    versioned(json!({
+        "phone_number": media.phone_number,
+        "first_name": media.first_name,
+        "last_name": (!media.last_name.is_empty()).then(|| media.last_name.clone()),
+        "user_id": (media.user_id != 0).then_some(media.user_id),
+        "vcard": (!media.vcard.is_empty()).then(|| media.vcard.clone()),
+    }))
+}
+
+/// A `messageMediaDice` as schema `dice` — the emoticon and its rolled
+/// value, Pyrogram's `Dice._parse` fields.
+pub fn dice_media_json(media: &tl::types::MessageMediaDice) -> Value {
+    versioned(json!({
+        "emoji": media.emoticon,
+        "value": media.value,
+    }))
+}
+
+/// The game's animation document as schema `animation` — Pyrogram's
+/// `Game._parse` builds it straight from the document (the game's own MP4):
+/// duration and dimensions from the video attribute when it carries one,
+/// zeros otherwise, and the packed ANIMATION `file_id` like every animation.
+fn game_animation_json(doc: &tl::types::Document) -> Value {
+    let (duration, w, h) = doc
+        .attributes
+        .iter()
+        .find_map(|attribute| match attribute {
+            tl::enums::DocumentAttribute::Video(v) => Some((v.duration, v.w, v.h)),
+            _ => None,
+        })
+        .unwrap_or((0.0, 0, 0));
+    let parts = document_parts(doc);
+    let mut map = document_common_json(&parts, FILE_TYPE_ANIMATION);
+    map.insert("duration".into(), json!(duration as i64));
+    map.insert("width".into(), json!(w));
+    map.insert("height".into(), json!(h));
+    let mut value = Value::Object(map);
+    if let Value::Object(map) = &mut value {
+        map.insert("v".into(), json!(SCHEMA_VERSION));
+    }
+    value
+}
+
+/// A `messageMediaGame` as schema `game` — exactly the fields Pyrogram's
+/// `Game._parse` sets: the game's identity and texts, its cover photo as
+/// the same `Photo` the message-photo tier builds, and its animation
+/// document as an `Animation` when the game carries one.
+pub fn game_media_json(media: &tl::types::MessageMediaGame) -> Value {
+    let tl::enums::Game::Game(game) = &media.game;
+    let photo = match &game.photo {
+        tl::enums::Photo::Photo(photo) => photo_json_from_photo(photo, None),
+        tl::enums::Photo::Empty(_) => None,
+    };
+    let animation = match &game.document {
+        Some(tl::enums::Document::Document(doc)) => Some(game_animation_json(doc)),
+        _ => None,
+    };
+    versioned(json!({
+        "id": game.id,
+        "title": game.title,
+        "short_name": game.short_name,
+        "description": game.description,
+        "photo": photo,
+        "animation": animation,
+    }))
 }
 
 /// A `messageMediaPoll` as schema `poll` — exactly the fields Pyrogram's
@@ -2842,6 +2981,253 @@ mod tests {
         assert_eq!(value.pointer("/caption"), Some(&json!("v3")));
         assert_eq!(value.pointer("/media"), Some(&json!("photo")));
         assert_eq!(value.pointer("/photo"), Some(&Value::Null));
+    }
+
+    /// The geo/contact tier routes exactly like Pyrogram's `Message._parse`:
+    /// a location carries its coordinates (an empty geo point keeps the kind
+    /// but no object), a venue nests the location, a contact collapses the
+    /// empty optionals, and a dice carries the emoticon and its value. The
+    /// wire text becomes the caption of every one of them.
+    #[test]
+    fn geo_contact_dice_media_route_like_pyrogram() {
+        let point = tl::enums::GeoPoint::Point(tl::types::GeoPoint {
+            long: -46.65,
+            lat: -23.55,
+            access_hash: 0,
+            accuracy_radius: None,
+        });
+        let mut message = tl_message(
+            5,
+            "meet me there",
+            tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 }),
+            None,
+            true,
+        );
+
+        let media = tl::enums::MessageMedia::Geo(tl::types::MessageMediaGeo { geo: point.clone() });
+        let tl::enums::Message::Message(m) = &mut message else {
+            unreachable!()
+        };
+        m.media = Some(media);
+        let value = raw_message_json(&message, &[], &[]);
+        assert_eq!(value.pointer("/media"), Some(&json!("location")));
+        assert_eq!(value.pointer("/text"), Some(&Value::Null));
+        assert_eq!(value.pointer("/caption"), Some(&json!("meet me there")));
+        assert_eq!(value.pointer("/location/longitude"), Some(&json!(-46.65)));
+        assert_eq!(value.pointer("/location/latitude"), Some(&json!(-23.55)));
+
+        // An empty point: still location media, no typed object.
+        let media = tl::enums::MessageMedia::Geo(tl::types::MessageMediaGeo {
+            geo: tl::enums::GeoPoint::Empty,
+        });
+        let tl::enums::Message::Message(m) = &mut message else {
+            unreachable!()
+        };
+        m.media = Some(media);
+        let value = raw_message_json(&message, &[], &[]);
+        assert_eq!(value.pointer("/media"), Some(&json!("location")));
+        assert_eq!(value.pointer("/location"), Some(&Value::Null));
+
+        let media = tl::enums::MessageMedia::Venue(tl::types::MessageMediaVenue {
+            geo: point,
+            title: "Parks".to_string(),
+            address: "Downtown".to_string(),
+            provider: "foursquare".to_string(),
+            venue_id: "4bf58dd8d48988d1e094173d".to_string(),
+            venue_type: "arts_entertainment/default".to_string(),
+        });
+        let tl::enums::Message::Message(m) = &mut message else {
+            unreachable!()
+        };
+        m.media = Some(media);
+        let value = raw_message_json(&message, &[], &[]);
+        assert_eq!(value.pointer("/media"), Some(&json!("venue")));
+        assert_eq!(value.pointer("/venue/title"), Some(&json!("Parks")));
+        assert_eq!(value.pointer("/venue/address"), Some(&json!("Downtown")));
+        assert_eq!(
+            value
+                .pointer("/venue/foursquare_id")
+                .and_then(Value::as_str),
+            Some("4bf58dd8d48988d1e094173d")
+        );
+        assert_eq!(
+            value.pointer("/venue/foursquare_type"),
+            Some(&json!("arts_entertainment/default"))
+        );
+        assert_eq!(
+            value.pointer("/venue/location/latitude"),
+            Some(&json!(-23.55))
+        );
+
+        // An empty foursquare id collapses to null, the type rides verbatim.
+        let media = tl::enums::MessageMedia::Venue(tl::types::MessageMediaVenue {
+            geo: tl::enums::GeoPoint::Empty,
+            title: "Somewhere".to_string(),
+            address: "Nowhere".to_string(),
+            provider: "foursquare".to_string(),
+            venue_id: String::new(),
+            venue_type: String::new(),
+        });
+        let tl::enums::Message::Message(m) = &mut message else {
+            unreachable!()
+        };
+        m.media = Some(media);
+        let value = raw_message_json(&message, &[], &[]);
+        assert_eq!(value.pointer("/venue/foursquare_id"), Some(&Value::Null));
+        assert_eq!(value.pointer("/venue/foursquare_type"), Some(&json!("")));
+
+        let media = tl::enums::MessageMedia::Contact(tl::types::MessageMediaContact {
+            phone_number: "+1-123-456-7890".to_string(),
+            first_name: "Name".to_string(),
+            last_name: String::new(),
+            vcard: String::new(),
+            user_id: 42,
+        });
+        let tl::enums::Message::Message(m) = &mut message else {
+            unreachable!()
+        };
+        m.media = Some(media);
+        let value = raw_message_json(&message, &[], &[]);
+        assert_eq!(value.pointer("/media"), Some(&json!("contact")));
+        assert_eq!(
+            value.pointer("/contact/phone_number"),
+            Some(&json!("+1-123-456-7890"))
+        );
+        assert_eq!(value.pointer("/contact/first_name"), Some(&json!("Name")));
+        assert_eq!(value.pointer("/contact/last_name"), Some(&Value::Null));
+        assert_eq!(value.pointer("/contact/vcard"), Some(&Value::Null));
+        assert_eq!(value.pointer("/contact/user_id"), Some(&json!(42)));
+
+        // The zero user id of an unregistered contact collapses to null.
+        let media = tl::enums::MessageMedia::Contact(tl::types::MessageMediaContact {
+            phone_number: "+1-123-456-7890".to_string(),
+            first_name: "Name".to_string(),
+            last_name: "McName".to_string(),
+            vcard: "BEGIN:VCARD\nEND:VCARD".to_string(),
+            user_id: 0,
+        });
+        let tl::enums::Message::Message(m) = &mut message else {
+            unreachable!()
+        };
+        m.media = Some(media);
+        let value = raw_message_json(&message, &[], &[]);
+        assert_eq!(value.pointer("/contact/user_id"), Some(&Value::Null));
+        assert_eq!(value.pointer("/contact/last_name"), Some(&json!("McName")));
+
+        let media = tl::enums::MessageMedia::Dice(tl::types::MessageMediaDice {
+            value: 4,
+            emoticon: "🎲".to_string(),
+            game_outcome: None,
+        });
+        let tl::enums::Message::Message(m) = &mut message else {
+            unreachable!()
+        };
+        m.media = Some(media);
+        let value = raw_message_json(&message, &[], &[]);
+        assert_eq!(value.pointer("/media"), Some(&json!("dice")));
+        assert_eq!(value.pointer("/dice/emoji"), Some(&json!("🎲")));
+        assert_eq!(value.pointer("/dice/value"), Some(&json!(4)));
+        // the per-kind nulls keep the message field set uniform
+        assert_eq!(value.pointer("/location"), Some(&Value::Null));
+    }
+
+    /// A `messageMediaGame` as schema `game` — Pyrogram's `Game._parse`
+    /// fields: the identity and texts, the cover photo as the same `Photo`
+    /// the message-photo tier builds, and the game's MP4 as an `Animation`
+    /// when the game carries one.
+    #[test]
+    fn game_media_json_builds_the_pyrogram_game() {
+        let photo = match tl_photo_media().photo {
+            Some(tl::enums::Photo::Photo(p)) => p,
+            _ => unreachable!("the test photo carries one"),
+        };
+        let document = tl::types::Document {
+            id: 5253894098511084693,
+            access_hash: -7539493366264245473,
+            file_reference: b"reference".to_vec(),
+            date: 60,
+            mime_type: "video/mp4".to_string(),
+            size: 4200,
+            thumbs: None,
+            video_thumbs: None,
+            dc_id: 2,
+            attributes: vec![
+                video_attribute(),
+                tl::enums::DocumentAttribute::Filename(tl::types::DocumentAttributeFilename {
+                    file_name: "game.mp4".to_string(),
+                }),
+            ],
+        };
+        let media = tl::types::MessageMediaGame {
+            game: tl::enums::Game::Game(tl::types::Game {
+                id: 77,
+                access_hash: 78,
+                short_name: "mygame".to_string(),
+                title: "The Game".to_string(),
+                description: "play it".to_string(),
+                photo: tl::enums::Photo::Photo(photo),
+                document: Some(tl::enums::Document::Document(document)),
+            }),
+        };
+
+        let mut message = tl_message(
+            5,
+            "",
+            tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 }),
+            None,
+            true,
+        );
+        let tl::enums::Message::Message(m) = &mut message else {
+            unreachable!()
+        };
+        m.media = Some(tl::enums::MessageMedia::Game(media));
+        let value = raw_message_json(&message, &[], &[]);
+        assert_eq!(value.pointer("/media"), Some(&json!("game")));
+        assert_eq!(value.pointer("/game/id"), Some(&json!(77)));
+        assert_eq!(value.pointer("/game/title"), Some(&json!("The Game")));
+        assert_eq!(value.pointer("/game/short_name"), Some(&json!("mygame")));
+        assert_eq!(value.pointer("/game/description"), Some(&json!("play it")));
+        // the cover photo: the same packed file_id the message-photo tier
+        // builds over the same raw photo
+        assert_eq!(
+            value.pointer("/game/photo/file_id").and_then(Value::as_str),
+            Some("AgACAgIAAwlyZWZlcmVuY2UAApU8RqXYlOlIH9NntbpWXpcACAEAAwIAA3gABx4E")
+        );
+        assert_eq!(value.pointer("/game/photo/width"), Some(&json!(1280)));
+        // the game's MP4: an Animation with the video attribute's dimensions
+        assert_eq!(value.pointer("/game/animation/duration"), Some(&json!(61)));
+        assert_eq!(value.pointer("/game/animation/width"), Some(&json!(1280)));
+        assert_eq!(value.pointer("/game/animation/height"), Some(&json!(720)));
+        assert_eq!(
+            value.pointer("/game/animation/file_name"),
+            Some(&json!("game.mp4"))
+        );
+        assert_eq!(
+            value
+                .pointer("/game/animation/file_id")
+                .and_then(Value::as_str),
+            Some("CgACAgIAAwlyZWZlcmVuY2UAApU8RqXYlOlIH9NntbpWXpceBA")
+        );
+
+        // A game without the animation document keeps it null.
+        let media = tl::types::MessageMediaGame {
+            game: tl::enums::Game::Game(tl::types::Game {
+                id: 77,
+                access_hash: 78,
+                short_name: "mygame".to_string(),
+                title: "The Game".to_string(),
+                description: "play it".to_string(),
+                photo: tl::enums::Photo::Empty(tl::types::PhotoEmpty { id: 5 }),
+                document: None,
+            }),
+        };
+        let tl::enums::Message::Message(m) = &mut message else {
+            unreachable!()
+        };
+        m.media = Some(tl::enums::MessageMedia::Game(media));
+        let value = raw_message_json(&message, &[], &[]);
+        assert_eq!(value.pointer("/game/photo"), Some(&Value::Null));
+        assert_eq!(value.pointer("/game/animation"), Some(&Value::Null));
     }
 
     fn tl_dialog(peer: tl::enums::Peer, unread: i32) -> tl::types::Dialog {

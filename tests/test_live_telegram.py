@@ -320,6 +320,101 @@ def test_send_document_family_roundtrip(tmp_path):
 
 
 @pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
+def test_send_tier_roundtrip(tmp_path):
+    """The send tier end to end: location, venue, contact, dice, video
+    note, chat actions, media groups, cached media and reactions — each
+    sent, received with its typed object and re-sent where the wire allows
+    it. (Stickers need a real .webp asset and games a BotFather game, so
+    their mock-marshaled paths stay unit-tested.)"""
+    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+
+    async def main():
+        from oxigram import errors
+        from oxigram.enums import ChatAction
+
+        app = make_client(tmp_path)
+        async with app:
+            ids = []
+
+            # chat actions: the "typing…" indicator and its cancellation
+            assert await app.send_chat_action(chat_id, ChatAction.TYPING) is True
+            assert await app.send_chat_action(chat_id, ChatAction.CANCEL) is True
+            assert await app.send_chat_action(chat_id, "upload_photo") is True
+
+            location = await app.send_location(chat_id, -23.55, -46.65)
+            assert location.media == MessageMediaType.LOCATION
+            assert abs(location.location.latitude + 23.55) < 0.01
+            assert abs(location.location.longitude + 46.65) < 0.01
+            ids.append(location.id)
+
+            venue = await app.send_venue(chat_id, -23.55, -46.65, "Venue title", "Venue address")
+            assert venue.media == MessageMediaType.VENUE
+            assert venue.venue.title == "Venue title"
+            assert venue.venue.address == "Venue address"
+            assert abs(venue.venue.location.latitude + 23.55) < 0.01
+            ids.append(venue.id)
+
+            contact = await app.send_contact(chat_id, "+1-123-456-7890", "Name", last_name="McName")
+            assert contact.media == MessageMediaType.CONTACT
+            assert contact.contact.phone_number == "+1-123-456-7890"
+            assert contact.contact.first_name == "Name"
+            assert contact.contact.last_name == "McName"
+            ids.append(contact.id)
+
+            dice = await app.send_dice(chat_id, "🎯")
+            assert dice.media == MessageMediaType.DICE
+            assert dice.dice.emoji == "🎯"
+            assert 1 <= dice.dice.value <= 6
+            ids.append(dice.id)
+
+            video_note_path = tmp_path / "live_test_note.mp4"
+            video_note_path.write_bytes(png_bytes())
+            video_note = await app.send_video_note(
+                chat_id, str(video_note_path), duration=1, length=64
+            )
+            assert video_note.media == MessageMediaType.VIDEO_NOTE
+            assert video_note.video_note is not None
+            ids.append(video_note.id)
+
+            photo1 = tmp_path / "album1.png"
+            photo2 = tmp_path / "album2.png"
+            photo1.write_bytes(png_bytes())
+            photo2.write_bytes(png_bytes(32, 32))
+            album = await app.send_media_group(
+                chat_id,
+                [
+                    InputMediaPhoto(str(photo1)),
+                    InputMediaPhoto(str(photo2), caption="album **caption**"),
+                ],
+            )
+            assert len(album) == 2
+            assert all(isinstance(message, type(album[0])) for message in album)
+            assert all(message.media == MessageMediaType.PHOTO for message in album)
+            assert all(isinstance(message.photo, Photo) for message in album)
+            assert album[1].caption == "album caption"
+            ids.extend(message.id for message in album)
+
+            # the generic cached-media send over a real photo file_id
+            cached = await app.send_cached_media(chat_id, album[0].photo.file_id, caption="cached")
+            assert cached.media == MessageMediaType.PHOTO
+            assert isinstance(cached.photo, Photo)
+            assert cached.caption == "cached"
+            ids.append(cached.id)
+
+            # reactions are permission-gated per chat; when the chat allows
+            # them, the send must succeed and the retract must follow
+            try:
+                assert await app.send_reaction(chat_id, dice.id, "👍") is True
+                assert await app.send_reaction(chat_id, dice.id) is True
+            except errors.RPCError:
+                pass
+
+            assert await app.delete_messages(chat_id, ids) is True
+
+    asyncio.run(main())
+
+
+@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
 def test_send_poll_roundtrip(tmp_path):
     """The poll tier end to end: a regular poll and a quiz, each returned
     with its typed object and the Pyrogram field mapping, plus the bound

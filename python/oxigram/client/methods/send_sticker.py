@@ -1,0 +1,46 @@
+"""`Client.send_sticker` — send a static .webp or animated .tgs sticker."""
+
+from __future__ import annotations
+
+import json
+from typing import TYPE_CHECKING, Any
+
+from ...types import Message
+from ._inputs import _normalize_media_input
+
+if TYPE_CHECKING:
+    from .. import Client
+
+
+async def send_sticker(
+    self: Client,
+    chat_id: int | str,
+    sticker: Any,
+    disable_notification: bool | None = None,
+    reply_to_message_id: int | None = None,
+    schedule_date: Any | None = None,
+    protect_content: bool | None = None,
+    reply_markup: Any | None = None,
+    progress: Any | None = None,
+    progress_args: tuple = (),
+) -> Message:
+    """Send a sticker. Returns the sent Message.
+
+    ``sticker`` accepts what Pyrogram does: a local file path
+    (``str`` / ``Path``), an HTTP(S) URL (Telegram fetches a .webp from
+    the Internet), a sticker ``file_id`` (e.g. ``message.sticker.file_id``),
+    or the raw bytes / a binary file object (its ``.name``, if any, names
+    the upload).
+    """
+    sticker, file_name = _normalize_media_input(sticker, None, "sticker")
+    resolved = await self._resolve_chat_id(chat_id)
+    payload = await self._call(
+        self._require_client().send_sticker,
+        resolved,
+        sticker,
+        file_name,
+        bool(disable_notification),
+        reply_to_message_id,
+        self._reply_markup_json(reply_markup),
+    )
+    return await Message._parse(self, json.loads(payload))
