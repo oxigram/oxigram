@@ -1,0 +1,52 @@
+# AGENTS.md
+
+## What this is
+
+Pyrogram drop-in Telegram client: a native Rust core (`src/`, PyO3 + grammers, built as `oxigram._oxigram`), a pure-Python compat layer (`python/oxigram/`), and import shims (`python/pyrogram/`, `python/hydrogram/`) that re-export it so existing Pyrogram/Hydrogram bots run unchanged. `README.md` documents the feature surface and known divergences from Pyrogram.
+
+## Setup gotchas
+
+- Real Pyrogram/Hydrogram must be uninstalled (`pip uninstall pyrogram`) — the shim provides the same package name and only one can win the import.
+- Rust changes are invisible to Python until `maturin develop` rebuilds and reinstalls the extension.
+- Python floor is 3.9 (`requires-python`, ruff `target-version`) even though the dev venv is 3.14. Every module keeps `from __future__ import annotations` — ruff's pyupgrade rewrites depend on it.
+
+## Conventions an agent would miss
+
+- **One method per file on both sides of the bridge.** Native `PyClient` methods: one `#[pymethods]` file each in `src/client/methods/`, registered in that directory's `mod.rs`. Python `Client` methods: one file each in `python/oxigram/client/methods/`. Match the pattern; don't lump methods into existing files.
+- `python/oxigram/_oxigram.pyi` is **generated, never hand-edited**: regenerate with `maturin develop --generate-stubs` after any native-surface change. Stub generation only works in the default dev profile — the release profile strips the introspection fragments. Ruff already excludes the file.
+- pyo3's `extension-module` feature is deliberately **not** enabled in `Cargo.toml` — maturin sets `PYO3_BUILD_EXTENSION_MODULE` instead, which is what keeps `cargo test` linking libpython. Don't add it.
+- Errors cross the bridge as JSON payloads; `python/oxigram/errors.py` maps them onto the Pyrogram error hierarchy. Updates arrive as ready dicts (`"v": 1` envelopes — see `tests/conftest.py:envelope()`).
+- `python/pyrogram/` and `python/hydrogram/` are re-export glue by design; pyright ignores their `types`/`errors` files. Implementation work goes in `python/oxigram/`.
+- **Cargo.lock pin**: `glass_pumpkin` must stay at `2.0.0-rc0` (later pre-releases break the grammers-crypto build). If the lockfile is regenerated: `cargo update -p glass_pumpkin --precise 2.0.0-rc0`.
+
+## Commit messages
+
+Conventional Commits, scope optional: `type(scope): summary` or `type: summary`.
+
+```
+feat: add Client.send_sticker
+fix(shims): correct the hydrogram error re-exports
+```
+
+Types in use: `feat`, `fix`, `docs`, `refactor`, `test` (plus `chore`/`build` for tooling).
+
+## Verification gates
+
+All from the project root with `.venv` active; keep all of them green:
+
+```sh
+pytest                                   # unit (no network) + live tests
+cargo test                               # Rust unit tests + golden corpora
+cargo clippy -- -D warnings
+cargo fmt --check
+ruff check python examples tests
+ruff format --check python examples tests
+mypy python/oxigram examples/            # exact paths matter — no mypy config file, shims/tests are not in scope
+pyright                                  # config in pyrightconfig.json
+```
+
+## Testing quirks
+
+- `pytest` silently skips live tests without creds; they are not failing. `tests/test_live_telegram.py` needs `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, `TELEGRAM_BOT_TOKEN`; the send/media/download/raw round-trips additionally need `TELEGRAM_TEST_CHAT_ID` (a chat the bot may write to). Live tests hit Telegram's real servers.
+- Golden corpora pin Pyrogram 2.0.106 behavior: `tests/parse_command.jsonl` is run by **both** `cargo test` (Rust parsing, `src/command.rs`) and `tests/test_native_parse.py` — keep both sides passing it. `tests/parse_mode_corpus.json` pins the parse-mode dialect byte-for-byte; it was generated with real Pyrogram, don't regenerate casually.
+- `examples/` are runnable bots against live Telegram (same env vars), not test fixtures.
