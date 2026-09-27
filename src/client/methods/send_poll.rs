@@ -84,12 +84,10 @@ impl PyClient {
                     hide_results_until_close: false,
                     creator: false,
                     subscribers_only: false,
-                    question: tl::enums::TextWithEntities::Entities(
-                        tl::types::TextWithEntities {
-                            text: question,
-                            entities: Vec::new(),
-                        },
-                    ),
+                    question: tl::enums::TextWithEntities::Entities(tl::types::TextWithEntities {
+                        text: question,
+                        entities: Vec::new(),
+                    }),
                     answers: options
                         .iter()
                         .enumerate()
