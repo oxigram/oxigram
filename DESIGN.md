@@ -616,7 +616,9 @@ the tests pass is what users see.
   (byte-exact TL serializer/deserializer — flags, vectors, bare types, generic
   slots; unknown constructors become placeholders instead of errors);
   `Client.invoke(obj)` sends any raw function through the byte-level wire
-  channel*.
+  channel, and `Client.resolve_peer(peer_id)` maps any peer id (marked int,
+  @username, "me") to its raw InputPeer — Pyrogram's advanced method,
+  cache-first against the core's peer cache*.
 - **M4 — ecosystem**: abi3 wheels + CI matrix, docs site, `oxigram daemon` (out-of-process core
   serving multiple language bindings over the same JSON schema), type stubs ✅ *partially
   delivered: the native module ships `_oxigram.pyi`, auto-generated from pyo3's

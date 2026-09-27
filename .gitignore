@@ -5,6 +5,7 @@ __pycache__/
 *.oxigram.session*
 dist/
 .pytest_cache/
+.dmypy.json
 python/**/*.so
 *.so
 tests/data/
