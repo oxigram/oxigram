@@ -65,4 +65,4 @@ async def send_photo(
         self._reply_markup_json(reply_markup),
         entities_json,
     )
-    return Message._from_dict(self, json.loads(payload))
+    return await Message._parse(self, json.loads(payload))

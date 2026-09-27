@@ -6,7 +6,8 @@
 
 **Status:** M1–M3 delivered (bot/user login incl. 2FA, updates, filters/handlers/plugins,
 send/reply/edit/delete, the photo + document media tiers with upload/download,
-the Pyrogram parse-mode dialect, the raw-TL escape hatch, session conversion).
+the Pyrogram parse-mode dialect, the raw-TL escape hatch, session conversion,
+reply-message resolution (`Message.reply_to_message` + `Client.get_messages`)).
 **Target stack (pinned at PoC time):** grammers-client 0.10.0 · pyo3 0.29 · tokio 1 · maturin · Python 3.9+
 
 ---
@@ -182,7 +183,7 @@ The native layer stamps every envelope with `"v": 1` so wheel/core can evolve in
 // message  (the media kinds are typed objects; every kind key below is
 //         present, null unless it is the classified kind)
 {"v":1,"id":42,"text":"hi","caption":null,"date":1690000000,"outgoing":false,
- "service":false,"chat":{…},"from_user":{…},"sender_chat":null,
+ "service":false,"empty":false,"chat":{…},"from_user":{…},"sender_chat":null,
  "reply_to_message_id":null,"media":"video","photo":null,
  "video":{"file_id":"BAACAgIAAx…","file_unique_id":"AgAD…","file_name":"clip.mp4",
           "mime_type":"video/mp4","file_size":4200,"date":1690000000,
@@ -226,6 +227,13 @@ golden vectors; decoding it back yields the `(id, access hash, file
 reference)` a `send_photo(file_id=…)` needs, so re-sending is stateless
 exactly like Pyrogram's `get_input_media_from_file_id`.
 
+`empty` is stamped only on the `messageEmpty` answers id lookups return for
+deleted messages (Pyrogram's `Message.empty`). Reply resolution itself is
+*not* a wire field: like Pyrogram, the schema carries only
+`reply_to_message_id`, and the Python layer's `Message._parse` expands the
+reply (§4.3) — cache-first, then one `get_messages` fetch with the
+replying message's own id (`InputMessageReplyTo`).
+
 Only `NewMessage` and `MessageEdited` are normalized into friendly envelopes. Everything else
 from grammers' `Update` enum arrives as `{"type":"raw"}` and is passed to `RawUpdateHandler`
 subscribers only.
@@ -247,6 +255,7 @@ All methods are **blocking**, GIL-released, and safe to call from any thread.
 | `start_updates(catch_up)` | — | builds grammers `UpdateStream` from the pool receiver |
 | `next_update()` | → **dict** or `None` | the direct-dict hot path: schema v1 as Python objects; `None` = stopped; cancellable by `stop()` |
 | `get_me()` | → user JSON | cached after sign-in |
+| `get_messages(chat_id, message_ids, reply_to_message_ids)` | → message JSON array | the id-lookup primitive of Pyrogram's `get_messages`: raw `messages.getMessages` (private chats + basic groups share one account-global id sequence, no peer needed) / `channels.getMessages` (supergroups/channels number per channel); `InputMessageID` vs `InputMessageReplyTo` ids — the latter fetches *the message those ids reply to*, which is how `Message.reply_to_message` resolves; `replies` chaining lives in the Python layer |
 | `send_message(chat_id, text, parse_mode, reply_to_id, link_preview, reply_markup_json, entities_json)` | → message JSON | parse_mode: `"markdown"\|"html"\|"none"`; `entities_json` (the dialect parser's output) overrides it |
 | `send_photo(chat_id, photo, file_name, caption, parse_mode, has_spoiler, ttl_seconds, disable_notification, reply_to_id, reply_markup_json, entities_json)` | → message JSON | `photo` is a local path, bytes, an HTTP(S) URL or a photo `file_id`; `entities_json` as above |
 | `send_document(chat_id, document, thumb, file_name, caption, parse_mode, entities_json, force_document, …)` | → message JSON | the document family: `force_file` only on path uploads (Pyrogram's quirk) |
@@ -375,6 +384,21 @@ These are the behaviors bot code can *observe*; each is implemented to match Pyr
 
 ### 4.3 `Message` bound methods
 
+- `Message._parse` is Pyrogram's update/send entry point, `replies=1`
+  semantics included: a reply header resolves to `reply_to_message` —
+  from the client's `message_cache` (a 10000-entry FIFO, Pyrogram's) when
+  the message was seen before, otherwise one `get_messages` fetch passing
+  the *replying* message's own id (Telegram's `InputMessageReplyTo`, the
+  Bot API's server-side `reply_to_message` done client-side). The reply is
+  never expanded further; a vanished reply (`MESSAGE_IDS_EMPTY`) stays
+  `None`; service and empty messages are neither expanded nor cached.
+  Updates (dispatcher), sent messages and edits all parse through it, so
+  `reply_to_message` is available wherever Pyrogram has it.
+- `Client.get_messages(chat_id, message_ids=…, reply_to_message_ids=…,
+  replies=1)` — Pyrogram's method on both ends: single id → one Message
+  (`empty=True` for deleted), iterable → list, `reply_to_message_ids`
+  fetches what those ids reply to, `replies=0/-1` skip/follow the chain;
+  the reply fetch is batched per level like `utils.parse_messages`.
 - `reply_text(text, quote=None, …)` with Pyrogram's default: **quote=False in private chats,
   True otherwise**; `reply` is an alias of `reply_text` (verified against 2.0.106 — it has no
   separate `respond`/`answer`).
@@ -458,7 +482,7 @@ src/
     admin.rs     the ban/restrict/promote rights builders
     auth.rs      user-login completion helpers
     updates.rs   the StreamGuard + stream-slot helpers
-    methods/     one file per #[pymethods] method (39 files, each
+    methods/     one file per #[pymethods] method (40 files, each
                  `use super::*` + a single-method impl block — pyo3's
                  `multiple-pymethods` collects them via inventory; the
                  shared import surface lives in methods/mod.rs)
@@ -640,7 +664,14 @@ the tests pass is what users see.
   `Client.invoke(obj)` sends any raw function through the byte-level wire
   channel, and `Client.resolve_peer(peer_id)` maps any peer id (marked int,
   @username, "me") to its raw InputPeer — Pyrogram's advanced method,
-  cache-first against the core's peer cache*.
+  cache-first against the core's peer cache*, ~~`message.reply_to_message`~~ ✅ *delivered:
+  the update, send and edit paths all resolve reply headers into
+  `reply_to_message` (Pyrogram's `Message._parse` `replies=1` semantics —
+  the client's `message_cache` first, then the native
+  `get_messages`/`InputMessageReplyTo` fetch), the full
+  `Client.get_messages` (`message_ids` / `reply_to_message_ids` /
+  `replies` chaining, batched like `utils.parse_messages`), and deleted
+  messages parse with Pyrogram's `Message.empty` flag*.
 - **M4 — ecosystem**: abi3 wheels + CI matrix, docs site, `oxigram daemon` (out-of-process core
   serving multiple language bindings over the same JSON schema), type stubs ✅ *partially
   delivered: the native module ships `_oxigram.pyi`, auto-generated from pyo3's

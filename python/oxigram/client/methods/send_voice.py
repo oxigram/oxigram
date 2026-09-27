@@ -46,4 +46,4 @@ async def send_voice(
         reply_to_message_id,
         self._reply_markup_json(reply_markup),
     )
-    return Message._from_dict(self, json.loads(payload))
+    return await Message._parse(self, json.loads(payload))

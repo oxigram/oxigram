@@ -116,6 +116,21 @@ class PyClient:
         Raw `users.getUsers` with `inputUserSelf` — the same request
         grammers' `get_me` makes — with the full wire user kept.
         """
+    async def get_messages(self, /, chat_id: int, message_ids: Sequence[int] |None = None, reply_to_message_ids: Sequence[int] |None = None) -> str:
+        """
+        Fetch messages by id as a JSON array of `message`: `message_ids`
+        fetches the messages themselves, `reply_to_message_ids` the
+        messages those ids reply to (Pyrogram's `get_messages` contract —
+        the `replies` chaining lives in the Python layer, like Pyrogram's).
+        
+        Raw `messages.getMessages` / `channels.getMessages` — the same
+        split by peer kind Pyrogram makes: private chats and basic groups
+        share the account's global id sequence, so `messages.getMessages`
+        needs no peer, while supergroups and channels number their
+        messages per channel and take the `InputChannel`. The reply's peer
+        lists are ingested (session + metadata caches) and every message
+        is built from the raw wire (`messages.Messages` envelope).
+        """
     async def get_password_hint(self, /) -> str |None:
         """
         The hint of the pending 2FA password, if any.

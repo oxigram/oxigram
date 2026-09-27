@@ -869,6 +869,32 @@ fn raw_sender_json(
     }
 }
 
+/// The message / user / chat lists of a `messages.getMessages` /
+/// `channels.getMessages` reply — the `messages.Messages` envelope the
+/// `get_messages` id lookups answer with. Pure form, unit-testable.
+pub fn messages_envelope_parts(
+    res: &tl::enums::messages::Messages,
+) -> (
+    Vec<tl::enums::Message>,
+    Vec<tl::enums::User>,
+    Vec<tl::enums::Chat>,
+) {
+    match res {
+        tl::enums::messages::Messages::Messages(m) => {
+            (m.messages.clone(), m.users.clone(), m.chats.clone())
+        }
+        tl::enums::messages::Messages::Slice(m) => {
+            (m.messages.clone(), m.users.clone(), m.chats.clone())
+        }
+        tl::enums::messages::Messages::ChannelMessages(m) => {
+            (m.messages.clone(), m.users.clone(), m.chats.clone())
+        }
+        // Only hash-addressed requests can answer "not modified" — id
+        // lookups never do; treat it as no messages.
+        tl::enums::messages::Messages::NotModified(_) => (Vec::new(), Vec::new(), Vec::new()),
+    }
+}
+
 /// A raw TL message as schema `message`; `users` and `chats` come from the
 /// same reply envelope (edit replies carry the edited message plus its
 /// peers). Mirrors `message_json` exactly: `text` vs `caption`, marked ids,
@@ -919,6 +945,9 @@ pub fn raw_message_json(
         tl::enums::Message::Empty(m) => {
             let mut value = versioned(json!({
                 "id": m.id,
+                // Pyrogram's `Message.empty`: the id is valid but the
+                // message is gone (deleted) — everything else is unknown.
+                "empty": true,
                 "text": None::<String>,
                 "caption": None::<String>,
                 "date": Value::Null,
@@ -1688,6 +1717,74 @@ mod tests {
         assert_eq!(with_media.pointer("/text"), Some(&Value::Null));
         assert_eq!(with_media.pointer("/caption"), Some(&json!("a photo")));
         assert_eq!(with_media.pointer("/media"), Some(&json!(true)));
+    }
+
+    /// A deleted message answers the id lookups as `messageEmpty`: the id
+    /// with Pyrogram's `empty` flag and nothing else (what a vanished
+    /// reply-to surfaces as).
+    #[test]
+    fn raw_message_json_marks_deleted_messages_empty() {
+        let value = raw_message_json(
+            &tl::enums::Message::Empty(tl::types::MessageEmpty {
+                peer_id: None,
+                id: 9,
+            }),
+            &[],
+            &[],
+        );
+        assert_eq!(value.pointer("/id"), Some(&json!(9)));
+        assert_eq!(value.pointer("/empty"), Some(&json!(true)));
+        assert_eq!(value.pointer("/text"), Some(&Value::Null));
+        assert_eq!(value.pointer("/chat"), Some(&Value::Null));
+    }
+
+    /// The `messages.getMessages` / `channels.getMessages` envelope: every
+    /// variant that can answer an id lookup carries the messages plus the
+    /// peer lists the converter needs to type them.
+    #[test]
+    fn messages_envelope_parts_extracts_the_lists() {
+        let message = tl_message(
+            5,
+            "hello",
+            tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 }),
+            Some(tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 })),
+            false,
+        );
+        let res = tl::enums::messages::Messages::Messages(tl::types::messages::Messages {
+            messages: vec![message.clone()],
+            topics: Vec::new(),
+            chats: Vec::new(),
+            users: vec![raw_user(None)],
+        });
+        let (messages, users, chats) = messages_envelope_parts(&res);
+        assert_eq!(messages.len(), 1);
+        assert_eq!(users.len(), 1);
+        assert!(chats.is_empty());
+        // the messages convert with the envelope's peers, like every
+        // other raw path
+        let value = raw_message_json(&messages[0], &users, &chats);
+        assert_eq!(value.pointer("/id"), Some(&json!(5)));
+        assert_eq!(value.pointer("/chat/id"), Some(&json!(42)));
+
+        let slice = tl::enums::messages::Messages::Slice(tl::types::messages::MessagesSlice {
+            inexact: false,
+            count: 1,
+            next_rate: None,
+            offset_id_offset: None,
+            search_flood: None,
+            messages: vec![message],
+            topics: Vec::new(),
+            chats: Vec::new(),
+            users: Vec::new(),
+        });
+        assert_eq!(messages_envelope_parts(&slice).0.len(), 1);
+
+        let not_modified =
+            tl::enums::messages::Messages::NotModified(tl::types::messages::MessagesNotModified {
+                count: 0,
+            });
+        let (messages, users, chats) = messages_envelope_parts(&not_modified);
+        assert!(messages.is_empty() && users.is_empty() && chats.is_empty());
     }
 
     fn new_message_envelope(

@@ -35,6 +35,17 @@ Implemented and working (verified live against Telegram's servers):
 - New/edited message updates (grammers `UpdateStream`, gap resolution, catch-up)
 - `Client`: `start/stop/run/idle`, async context manager, `get_me`, `send_message`,
   `edit_message_text`, `delete_messages`, `set_parse_mode`, handler decorators
+- **Reply resolution, Pyrogram's `replies=1` semantics**: `Message.reply_to_message`
+  is populated on updates, sends and edits — served from the client's message
+  cache (10000 entries, Pyrogram's FIFO) when the message was seen before,
+  otherwise fetched over the wire (`messages.getMessages` for private chats
+  and basic groups, `channels.getMessages` for supergroups/channels; the
+  `InputMessageReplyTo` lookup answers with the replied-to message). A
+  vanished reply stays `None` (`MESSAGE_IDS_EMPTY` suppressed), the reply is
+  never expanded further, and deleted messages parse with `Message.empty`
+  — plus the full `Client.get_messages(chat_id, message_ids, reply_to_message_ids,
+  replies)`: single id → one Message, iterable → list, `replies=0/-1` skip or
+  follow the chain, reply fetches batched per level like `utils.parse_messages`
 - **The media tiers, end to end (M2)**: `send_photo`, `send_document`,
   `send_video`, `send_audio`, `send_voice`, `send_animation` — each in all four
   Pyrogram input kinds (local path, bytes/`BinaryIO`, HTTP URL, `file_id` — so
@@ -90,7 +101,7 @@ Implemented and working (verified live against Telegram's servers):
   envelopes arrive as ready dicts (no JSON parse on the hot path)
 
 Not yet (see DESIGN.md §9 roadmap): callback-query message stubs beyond
-chat/id, the full inline result set, `messages.getHistory`-style reads,
+chat/id, the full inline result set, history reads (`messages.getHistory`),
 polls/sticker sending, sync `with app:`.
 
 A second shim ships next to `python/pyrogram`: **`python/hydrogram`**

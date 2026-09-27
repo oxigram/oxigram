@@ -32,6 +32,7 @@ from .methods.get_chat_members import get_chat_members
 from .methods.get_chat_members_count import get_chat_members_count
 from .methods.get_file import get_file
 from .methods.get_me import get_me
+from .methods.get_messages import get_messages
 from .methods.get_password_hint import get_password_hint
 from .methods.get_users import get_users
 from .methods.invoke import invoke
@@ -88,6 +89,7 @@ class Client(ClientBase):
 
     get_me = get_me
     get_users = get_users
+    get_messages = get_messages
     send_message = send_message
     send_photo = send_photo
     send_document = send_document

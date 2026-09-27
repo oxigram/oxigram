@@ -7,7 +7,7 @@ from io import BytesIO
 from typing import TYPE_CHECKING, Any
 
 from ..enums import ChatType, MessageMediaType
-from ..errors import ContinuePropagation, StopPropagation
+from ..errors import ContinuePropagation, MessageIdsEmpty, StopPropagation
 from .chat import Chat
 from .media import MEDIA_KIND_TYPES
 from .message_entity import MessageEntity
@@ -46,6 +46,7 @@ class Message(Update):
         self.date: datetime | None = None
         self.outgoing: bool = False
         self.service: bool = False
+        self.empty: bool = False
         self.chat: Chat | None = None
         self.from_user: User | None = None
         self.sender_chat: Chat | None = None
@@ -103,6 +104,7 @@ class Message(Update):
         self.date = datetime.fromtimestamp(data["date"]) if data.get("date") else None
         self.outgoing = bool(data.get("outgoing"))
         self.service = bool(data.get("service"))
+        self.empty = bool(data.get("empty"))
         self.chat = Chat._from_dict(data.get("chat"))
         if self.chat is not None and client is not None:
             self.chat._bind(client)
@@ -138,6 +140,56 @@ class Message(Update):
             self.text = None
         self.command = None
         self.matches = None
+        return self
+
+    @classmethod
+    async def _parse(cls, client: Client | None, data: dict[str, Any], replies: int = 1) -> Message:
+        """Build a Message from a schema dict, resolving its reply header.
+
+        This is Pyrogram's `Message._parse` contract: the message a reply
+        points at is served from the client's message cache when it was
+        seen before, and fetched over the wire otherwise — passing the
+        *replying* message's own id, the ``InputMessageReplyTo`` lookup
+        Telegram answers with the replied-to message (the Bot API's
+        server-side ``reply_to_message``, done client-side like Pyrogram).
+        The reply is never expanded further ("it will not contain further
+        reply_to_message fields even if it itself is a reply"), and a reply
+        that vanished is left unset — Telegram answers
+        ``MESSAGE_IDS_EMPTY`` there. ``replies=0`` skips the fetch (the
+        batch form `get_messages` parses with) but still caches the
+        message; service and empty messages are neither expanded nor
+        cached, exactly like Pyrogram.
+        """
+        self = cls._from_dict(client, data)
+        if self.empty or self.service:
+            return self
+        if (
+            replies > 0
+            and client is not None
+            and self.reply_to_message_id is not None
+            and self.reply_to_message is None
+            and self.chat is not None
+            and self.chat.id is not None
+            and self.id is not None
+        ):
+            cached = client.message_cache[(self.chat.id, self.reply_to_message_id)]
+            if cached is not None:
+                self.reply_to_message = cached
+            else:
+                with contextlib.suppress(MessageIdsEmpty):
+                    self.reply_to_message = await client.get_messages(
+                        self.chat.id, reply_to_message_ids=self.id, replies=0
+                    )
+        # Every regular parsed message is cached (Pyrogram skips polls
+        # only, which oxigram does not parse) so later replies resolve
+        # without a fetch.
+        if (
+            client is not None
+            and self.chat is not None
+            and self.chat.id is not None
+            and self.id is not None
+        ):
+            client.message_cache[(self.chat.id, self.id)] = self
         return self
 
     # -- properties -----------------------------------------------------------
@@ -489,6 +541,10 @@ class Message(Update):
             "service": self.service,
             "reply_to_message_id": self.reply_to_message_id,
         }
+        if self.empty:
+            out["empty"] = True
+        if self.reply_to_message is not None:
+            out["reply_to_message"] = _obj_json(self.reply_to_message)
         if self.sender_chat is not None:
             out["sender_chat"] = _obj_json(self.sender_chat)
         if self.media is not None:

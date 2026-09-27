@@ -80,6 +80,26 @@ _IGNORED_KWARGS = _KNOWN_KWARGS - {
 }
 
 
+class Cache:
+    """A bounded cache with FIFO eviction — Pyrogram's `client.message_cache`
+    shape: insertion-ordered, evicts the oldest half once full."""
+
+    def __init__(self, capacity: int) -> None:
+        self.capacity = capacity
+        self.store: dict[tuple[int, int], Any] = {}
+
+    def __getitem__(self, key: tuple[int, int]) -> Any:
+        return self.store.get(key, None)
+
+    def __setitem__(self, key: tuple[int, int], value: Any) -> None:
+        if key in self.store:
+            del self.store[key]
+        self.store[key] = value
+        if len(self.store) > self.capacity:
+            for _ in range(self.capacity // 2 + 1):
+                del self.store[next(iter(self.store))]
+
+
 class ClientBase:
     """The state and plumbing shared by every `Client` method."""
 
@@ -119,6 +139,10 @@ class ClientBase:
 
         self.loop: asyncio.AbstractEventLoop | None = None
         self.me: User | None = None
+        # Parsed messages by (chat id, message id) — the reply resolution
+        # (`Message._parse`) reads it before fetching over the wire, like
+        # Pyrogram's `client.message_cache`.
+        self.message_cache: Cache = Cache(10000)
         self._native: Any = None
         self._client: _PyClient | None = None
 

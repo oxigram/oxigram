@@ -112,6 +112,55 @@ def test_send_edit_delete_roundtrip(tmp_path):
 
 
 @pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
+def test_reply_message_roundtrip(tmp_path):
+    """`Message.reply_to_message` end to end: a sent reply carries the
+    replied-to message (Pyrogram's `replies=1` send path), `get_messages`
+    fetches by id and by reply, and a deleted message parses as empty."""
+    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+
+    async def main():
+        app = make_client(tmp_path, "live_reply_test")
+        async with app:
+            original = await app.send_message(chat_id, "oxigram reply source")
+            reply = await app.send_message(
+                chat_id, "oxigram reply", reply_to_message_id=original.id
+            )
+
+            # the sent reply resolves its reply over the wire (or from the
+            # message cache, since `original` was just parsed)
+            assert reply.reply_to_message_id == original.id
+            assert reply.reply_to_message is not None
+            assert reply.reply_to_message.id == original.id
+            assert reply.reply_to_message.text == "oxigram reply source"
+
+            # the id lookup
+            fetched = await app.get_messages(chat_id, original.id)
+            assert fetched.id == original.id
+            assert fetched.text == "oxigram reply source"
+
+            # the reply lookup: pass the replying id, get the reply target
+            target = await app.get_messages(chat_id, reply_to_message_ids=reply.id)
+            assert target.id == original.id
+
+            # the list form with its batched reply resolution
+            pair = await app.get_messages(chat_id, [original.id, reply.id])
+            assert [m.id for m in pair] == [original.id, reply.id]
+            assert pair[1].reply_to_message is not None
+            assert pair[1].reply_to_message.id == original.id
+
+            # a deleted message comes back with Pyrogram's empty flag
+            assert await app.delete_messages(chat_id, [original.id]) is True
+            deleted = await app.get_messages(chat_id, original.id)
+            assert deleted is not None
+            assert deleted.empty is True
+            assert deleted.text is None
+
+            assert await app.delete_messages(chat_id, [reply.id]) is True
+
+    asyncio.run(main())
+
+
+@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
 def test_send_photo_roundtrip(tmp_path):
     """The photo tier end to end: upload by path, reply, resend by file_id."""
     chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT

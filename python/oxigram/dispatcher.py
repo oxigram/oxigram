@@ -104,7 +104,7 @@ class Dispatcher:
     async def _process(self, raw: dict) -> None:
         client = self.client
 
-        parsed_update, handler_type = self._parse(client, raw)
+        parsed_update, handler_type = await self._parse(client, raw)
 
         for group in self.groups.values():
             for handler in group:
@@ -141,13 +141,17 @@ class Dispatcher:
                 break
 
     @staticmethod
-    def _parse(client: Client, raw: dict) -> tuple[Any, type | None]:
-        """(parsed update, handler class) or (None, None) for unhandled types."""
+    async def _parse(client: Client, raw: dict) -> tuple[Any, type | None]:
+        """(parsed update, handler class) or (None, None) for unhandled types.
+
+        Messages go through `Message._parse` — Pyrogram's `replies=1`
+        update path — so reply headers resolve to `reply_to_message` (the
+        client's message cache first, the wire on a miss)."""
         update_type = raw.get("type")
         if update_type == "new_message":
-            return Message._from_dict(client, raw["message"]), MessageHandler
+            return await Message._parse(client, raw["message"]), MessageHandler
         if update_type == "edited_message":
-            return Message._from_dict(client, raw["message"]), EditedMessageHandler
+            return await Message._parse(client, raw["message"]), EditedMessageHandler
         if update_type == "callback_query":
             return CallbackQuery._from_dict(client, raw["callback_query"]), CallbackQueryHandler
         if update_type == "inline_query":
