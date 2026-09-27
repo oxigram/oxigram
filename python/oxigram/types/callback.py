@@ -109,5 +109,62 @@ class CallbackQuery:
             reply_markup=reply_markup,
         )
 
+    async def edit_message_caption(
+        self,
+        caption: str,
+        parse_mode: Any | None = None,
+        reply_markup: Any | None = None,
+    ) -> Message:
+        """Edit the caption of the media message that carried the pressed
+        button.
+
+        Returns the edited Message, like Pyrogram.
+        """
+        message = self.message
+        if message.chat is None or message.chat.id is None or message.id is None:
+            raise ValueError("this callback query did not come from a message")
+        return await self.client.edit_message_caption(
+            chat_id=message.chat.id,
+            message_id=message.id,
+            caption=caption,
+            parse_mode=parse_mode,
+            reply_markup=reply_markup,
+        )
+
+    async def edit_message_media(
+        self,
+        media: Any,
+        reply_markup: Any | None = None,
+    ) -> Message:
+        """Replace the media of the message that carried the pressed button
+        (an :class:`~oxigram.types.InputMedia` descriptor).
+
+        Returns the edited Message, like Pyrogram.
+        """
+        message = self.message
+        if message.chat is None or message.chat.id is None or message.id is None:
+            raise ValueError("this callback query did not come from a message")
+        return await self.client.edit_message_media(
+            chat_id=message.chat.id,
+            message_id=message.id,
+            media=media,
+            reply_markup=reply_markup,
+        )
+
+    async def edit_message_reply_markup(self, reply_markup: Any | None = None) -> Message:
+        """Edit only the inline keyboard of the message that carried the
+        pressed button.
+
+        Returns the edited Message, like Pyrogram.
+        """
+        message = self.message
+        if message.chat is None or message.chat.id is None or message.id is None:
+            raise ValueError("this callback query did not come from a message")
+        return await self.client.edit_message_reply_markup(
+            chat_id=message.chat.id,
+            message_id=message.id,
+            reply_markup=reply_markup,
+        )
+
     def __repr__(self) -> str:
         return f"CallbackQuery(id={self.id!r}, data={self.data!r})"

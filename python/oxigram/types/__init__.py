@@ -4,6 +4,14 @@ from .chat_member import ChatMember
 from .dialog import Dialog
 from .inline import InlineQuery, InlineQueryResultArticle, InputTextMessageContent
 from .inline_keyboard import InlineKeyboardButton, InlineKeyboardMarkup
+from .input_media import (
+    InputMedia,
+    InputMediaAnimation,
+    InputMediaAudio,
+    InputMediaDocument,
+    InputMediaPhoto,
+    InputMediaVideo,
+)
 from .media import (
     Animation,
     Audio,
@@ -36,6 +44,12 @@ __all__ = [
     "InlineKeyboardMarkup",
     "InlineQuery",
     "InlineQueryResultArticle",
+    "InputMedia",
+    "InputMediaAnimation",
+    "InputMediaAudio",
+    "InputMediaDocument",
+    "InputMediaPhoto",
+    "InputMediaVideo",
     "InputTextMessageContent",
     "Message",
     "MessageEntity",

@@ -75,6 +75,34 @@ class PyClient:
         `bytes` (Pyrogram's `in_memory=True`). Chunked/streaming downloads
         go through `download_chunk`.
         """
+    async def edit_message_media(self, /, chat_id: int, message_id: int, media: Any, media_json: str, thumb: Any |None = None, caption: str |None = None, parse_mode: str = "markdown", entities_json: str |None = None, reply_markup_json: str |None = None) -> str:
+        """
+        Replace a message's media (Pyrogram's `edit_message_media`); returns
+        the edited message JSON (schema `message`), new media included.
+        
+        `media` is one of Pyrogram's four input kinds — a local file path,
+        raw bytes, an HTTP(S) URL (fetched by Telegram) or an existing
+        `file_id` — resolved in exactly Pyrogram's order (existing file,
+        then URL, then file_id). `media_json` carries the `InputMedia*`
+        descriptor: the kind and its per-kind fields (dimensions, duration,
+        `has_spoiler`, performer/title, the upload `file_name`).
+        
+        A `caption` of `None` keeps the original caption — the wire's way
+        of leaving the message text unset (Pyrogram's own contract: only
+        an explicit caption is written, `""` included, which clears it).
+        Local files and bytes follow Pyrogram's edit flow: they upload
+        through `messages.uploadMedia` and the echoed id is what the raw
+        `messages.editMessage` references.
+        """
+    async def edit_message_reply_markup(self, /, chat_id: int, message_id: int, reply_markup_json: str |None = None) -> str:
+        """
+        Edit only the reply markup of a message; returns the edited message
+        JSON (schema `message`).
+        
+        A bare raw `messages.editMessage` — text, caption and media all
+        unset, exactly Pyrogram's call — so the server swaps nothing but
+        the keyboard.
+        """
     async def edit_message_text(self, /, chat_id: int, message_id: int, text: str, parse_mode: str = "markdown", link_preview: bool = True, reply_markup_json: str |None = None, entities_json: str |None = None) -> str:
         """
         Edit the text of an existing message; returns the edited message JSON

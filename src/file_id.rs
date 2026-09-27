@@ -11,7 +11,7 @@ use serde_json::Value;
 use crate::client::bridge::err_payload;
 
 // Pyrogram's `FileType` values, shared with TDLib's `FileType`.
-const FILE_TYPE_PHOTO: i32 = 2;
+pub(crate) const FILE_TYPE_PHOTO: i32 = 2;
 
 // The document family — every non-photo file id uses the same packed layout,
 // distinguished only by this type byte (Pyrogram's `DOCUMENT_TYPES`).

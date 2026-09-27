@@ -23,7 +23,12 @@ import zlib
 import pytest
 from oxigram import Client
 from oxigram.enums import MessageMediaType
-from oxigram.types import Photo
+from oxigram.types import (
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    InputMediaPhoto,
+    Photo,
+)
 
 API_ID = os.environ.get("TELEGRAM_API_ID")
 API_HASH = os.environ.get("TELEGRAM_API_HASH")
@@ -194,6 +199,67 @@ def test_send_photo_roundtrip(tmp_path):
                 await app.send_photo(chat_id, "not-a-file-id")
 
             assert await app.delete_messages(chat_id, [sent.id, replied.id, resent.id]) is True
+
+    asyncio.run(main())
+
+
+@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
+def test_edit_media_roundtrip(tmp_path):
+    """The edit tier end to end: caption edits, markup-only edits, and
+    media replacement — by upload and by the packed file_id (Pyrogram's
+    `edit_message_media` flow)."""
+    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+
+    async def main():
+        photo_path = tmp_path / "edit_source.png"
+        photo_path.write_bytes(png_bytes())
+
+        app = make_client(tmp_path, "live_edit_test")
+        async with app:
+            sent = await app.send_photo(chat_id, str(photo_path), caption="original caption")
+            assert sent.caption == "original caption"
+
+            # caption edit — the text-edit path under the hood
+            edited = await app.edit_message_caption(chat_id, sent.id, "new **caption**")
+            assert edited.id == sent.id
+            assert edited.caption == "new caption"
+            assert isinstance(edited.photo, Photo)
+            assert edited.caption_entities[0].type == "bold"
+
+            # markup-only edit — the keyboard rides along on the echo
+            markup = InlineKeyboardMarkup([[InlineKeyboardButton("go", callback_data="go")]])
+            marked = await app.edit_message_reply_markup(chat_id, sent.id, markup)
+            assert isinstance(marked.reply_markup, InlineKeyboardMarkup)
+            assert marked.caption == "new caption"  # nothing else moved
+            assert isinstance(marked.photo, Photo)
+
+            # media replacement by upload; caption=None keeps the caption
+            replaced = await app.edit_message_media(
+                chat_id, sent.id, InputMediaPhoto(png_bytes(), caption=None)
+            )
+            assert replaced.caption == "new caption"
+            assert isinstance(replaced.photo, Photo)
+            assert replaced.photo.file_id
+
+            # media replacement by file_id; the default caption clears it
+            other = await app.send_photo(chat_id, png_bytes())
+            by_id = await app.edit_message_media(
+                chat_id, sent.id, InputMediaPhoto(other.photo.file_id, caption="by file id")
+            )
+            assert by_id.caption == "by file id"
+            assert isinstance(by_id.photo, Photo)
+
+            # the bound Message shortcuts
+            bound = await by_id.edit_caption("bound caption")
+            assert bound.caption == "bound caption"
+            cleared = await bound.edit_reply_markup()
+            assert cleared.reply_markup is None
+
+            # invalid file ids are Pyrogram's ValueError, here too
+            with pytest.raises(ValueError):
+                await app.edit_message_media(chat_id, sent.id, InputMediaPhoto("not-a-file-id"))
+
+            assert await app.delete_messages(chat_id, [sent.id, other.id]) is True
 
     asyncio.run(main())
 

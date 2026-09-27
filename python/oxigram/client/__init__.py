@@ -26,6 +26,9 @@ from .methods.ban_chat_member import ban_chat_member
 from .methods.check_password import check_password
 from .methods.delete_messages import delete_messages
 from .methods.download_media import download_media
+from .methods.edit_message_caption import edit_message_caption
+from .methods.edit_message_media import edit_message_media
+from .methods.edit_message_reply_markup import edit_message_reply_markup
 from .methods.edit_message_text import edit_message_text
 from .methods.get_chat import get_chat
 from .methods.get_chat_history import get_chat_history
@@ -107,6 +110,9 @@ class Client(ClientBase):
     send_animation = send_animation
     send_poll = send_poll
     edit_message_text = edit_message_text
+    edit_message_caption = edit_message_caption
+    edit_message_media = edit_message_media
+    edit_message_reply_markup = edit_message_reply_markup
     delete_messages = delete_messages
 
     # -- callbacks and inline queries -------------------------------------------

@@ -27,10 +27,13 @@ executes in a compiled Rust core instead of pure-Python asyncio code.
   bot token), sqlite sessions (`{name}.oxigram.session`); Pyrogram's login
   errors (`SessionPasswordNeeded`, `PHONE_CODE_INVALID`, …) raise their
   Pyrogram classes
-- **Messaging**: `send_message`, `edit_message_text`, `delete_messages`,
+- **Messaging**: `send_message`, `edit_message_text`,
+  `edit_message_caption`, `edit_message_media` (the `InputMedia*` family:
+  upload, URL or `file_id`), `edit_message_reply_markup`, `delete_messages`,
   Pyrogram's reply semantics (`Message.reply_to_message` served from the
   10000-entry message cache or fetched over the wire), full
-  `get_messages(..., replies=...)` with chain following
+  `get_messages(..., replies=...)` with chain following; an inline
+  keyboard now echoes back on every parsed message (`Message.reply_markup`)
 - **History & dialogs**: `get_chat_history` / `get_dialogs` as Pyrogram's
   generators (paging, `offset`/`offset_id`/`offset_date`, `limit`) with
   the `Dialog` type (chat, top message, unread counters) and the

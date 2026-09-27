@@ -71,7 +71,51 @@ class MockNative:
     async def get_messages(self, *args):
         return await self._record("get_messages", *args)
 
+    async def edit_message_text(self, *args):
+        return await self._record("edit_message_text", *args)
+
+    async def edit_message_media(self, *args):
+        return await self._record("edit_message_media", *args)
+
+    async def edit_message_reply_markup(self, *args):
+        return await self._record("edit_message_reply_markup", *args)
+
     # canned replies ------------------------------------------------------
+
+    def _edited_message(self, caption="new caption", markup=None):
+        """A media message the way an edit echo emits one — caption on a
+        photo, and (optionally) the inline keyboard riding along."""
+        message = {
+            "v": 1,
+            "id": 5,
+            "text": None,
+            "caption": caption,
+            "date": 1,
+            "outgoing": True,
+            "service": False,
+            "chat": {"v": 1, "id": 111, "type": "private"},
+            "from_user": None,
+            "sender_chat": None,
+            "reply_to_message_id": None,
+            "media": "photo",
+            "photo": {"file_id": "F", "file_unique_id": "U", "width": 2, "height": 2, "date": 1},
+            "entities": None,
+            "reply_markup": None,
+        }
+        if markup is not None:
+            message["reply_markup"] = markup
+        return json.dumps(message)
+
+    def _edit_message_text(self, *args):
+        return self._edited_message()
+
+    _edit_message_media = _edit_message_text
+
+    def _edit_message_reply_markup(self, *args):
+        return self._edited_message(
+            caption="kept caption",
+            markup={"v": 1, "inline_keyboard": [[{"text": "A", "callback_data": "a"}]]},
+        )
 
     def _send_document(self, *args):
         return json.dumps(
@@ -709,5 +753,249 @@ def test_resolve_peer_requires_a_started_client():
     async def main():
         with pytest.raises(ConnectionError):
             await app.resolve_peer(42)
+
+    asyncio.run(main())
+
+
+# -- edits (text path, media replacement, markup-only) ----------------------------
+
+
+def test_edit_message_caption_delegates_to_the_text_path():
+    """Pyrogram's `edit_message_caption` is a plain delegation to
+    `edit_message_text` — the caption travels the text path, entities and
+    keyboard included."""
+    app, native = _client()
+    app = _started(app)
+
+    async def main():
+        message = await app.edit_message_caption(
+            111,
+            5,
+            "cap **two**",
+            reply_markup=[[("A", "a")]],
+        )
+        assert isinstance(message, types.Message)
+        assert message.caption == "new caption"  # from the canned reply
+        assert message.photo.file_id == "F"
+
+        name, chat_id, message_id, text, parse_mode, preview, markup_json, entities_json = (
+            native.calls[0]
+        )
+        assert name == "edit_message_text"
+        assert (chat_id, message_id) == (111, 5)
+        assert text == "cap two"  # the Pyrogram dialect ran, like every text
+        assert parse_mode == "markdown"  # the client default
+        assert preview is True
+        assert json.loads(markup_json) == [[{"text": "A", "callback_data": "a"}]]
+        assert json.loads(entities_json) == [{"type": "bold", "offset": 4, "length": 3}]
+
+    asyncio.run(main())
+
+
+def test_edit_message_media_marshal():
+    app, native = _client()
+    app = _started(app)
+
+    async def main():
+        media = types.InputMediaVideo(
+            b"bytes",
+            thumb=b"thumb",
+            caption="v **cap**",
+            width=1280,
+            height=720,
+            duration=61,
+            supports_streaming=False,
+            has_spoiler=True,
+        )
+        message = await app.edit_message_media(
+            111,
+            5,
+            media,
+            reply_markup=[[("A", "a")]],
+        )
+        assert isinstance(message, types.Message)
+        assert message.caption == "new caption"  # from the canned reply
+
+        (
+            name,
+            chat_id,
+            message_id,
+            value,
+            media_json,
+            thumb,
+            caption,
+            parse_mode,
+            entities_json,
+            markup_json,
+        ) = native.calls[0]
+        assert name == "edit_message_media"
+        assert (chat_id, message_id) == (111, 5)
+        assert value == b"bytes"
+        assert json.loads(media_json) == {
+            "kind": "video",
+            "has_spoiler": True,
+            "width": 1280,
+            "height": 720,
+            "duration": 61,
+            "supports_streaming": False,
+        }
+        assert thumb == b"thumb"
+        assert caption == "v cap"  # the Pyrogram dialect ran
+        assert parse_mode == "markdown"  # the client default (media had none)
+        assert json.loads(entities_json) == [{"type": "bold", "offset": 2, "length": 3}]
+        assert json.loads(markup_json) == [[{"text": "A", "callback_data": "a"}]]
+
+    asyncio.run(main())
+
+
+def test_edit_message_media_keeps_the_caption_when_none():
+    """A caption of None leaves the message text unset on the wire —
+    Pyrogram's contract: only an explicit caption is written."""
+    app, native = _client()
+    app = _started(app)
+
+    async def main():
+        media = types.InputMediaPhoto("https://example.com/p.png", caption=None)
+        await app.edit_message_media(111, 5, media)
+
+        name, _chat, _id, value, media_json, thumb, caption, _mode, entities_json, markup = (
+            native.calls[0]
+        )
+        assert name == "edit_message_media"
+        assert value == "https://example.com/p.png"
+        assert json.loads(media_json) == {"kind": "photo", "has_spoiler": False}
+        assert thumb is None  # photos carry no thumb attribute
+        assert caption is None
+        assert entities_json is None
+        assert markup is None
+
+    asyncio.run(main())
+
+
+def test_edit_message_media_reads_file_objects():
+    """A binary file object is read into bytes, its ``.name`` naming the
+    upload (the same normalization every send method applies)."""
+    app, native = _client()
+    app = _started(app)
+
+    async def main():
+        import io
+
+        buf = io.BytesIO(b"data")
+        buf.name = "clip.mp4"
+        await app.edit_message_media(111, 5, types.InputMediaVideo(buf))
+
+        _name, _chat, _id, value, media_json, *_ = native.calls[0]
+        assert value == b"data"
+        assert json.loads(media_json)["file_name"] == "clip.mp4"
+
+    asyncio.run(main())
+
+
+def test_edit_message_reply_markup_marshal():
+    app, native = _client()
+    app = _started(app)
+
+    async def main():
+        message = await app.edit_message_reply_markup(
+            111,
+            5,
+            types.InlineKeyboardMarkup([[types.InlineKeyboardButton("A", callback_data="a")]]),
+        )
+        assert native.calls[0] == (
+            "edit_message_reply_markup",
+            111,
+            5,
+            json.dumps([[{"text": "A", "callback_data": "a"}]]),
+        )
+
+        # the echo's keyboard parses back into the markup type
+        assert isinstance(message.reply_markup, types.InlineKeyboardMarkup)
+        button = message.reply_markup.inline_keyboard[0][0]
+        assert isinstance(button, types.InlineKeyboardButton)
+        assert (button.text, button.callback_data) == ("A", "a")
+        # the caption stayed untouched (the markup-only edit touches nothing else)
+        assert message.caption == "kept caption"
+
+        # no markup argument clears the keyboard
+        await app.edit_message_reply_markup(111, 5)
+        assert native.calls[1] == ("edit_message_reply_markup", 111, 5, None)
+
+    asyncio.run(main())
+
+
+def test_message_bound_edit_methods():
+    app, native = _client()
+    app = _started(app)
+
+    async def main():
+        message = types.Message._from_dict(
+            app,
+            {
+                "v": 1,
+                "id": 9,
+                "text": "hi",
+                "caption": None,
+                "chat": {"v": 1, "id": -100123, "type": "supergroup"},
+                "media": False,
+            },
+        )
+        await message.edit_caption("new cap", caption_entities=[])
+        assert native.calls[0][0] == "edit_message_text"
+        assert native.calls[0][1:3] == (-100123, 9)
+
+        await message.edit_media(types.InputMediaPhoto("FID"))
+        assert native.calls[1][0] == "edit_message_media"
+        assert native.calls[1][1:3] == (-100123, 9)
+
+        await message.edit_reply_markup()
+        assert native.calls[2] == ("edit_message_reply_markup", -100123, 9, None)
+
+    asyncio.run(main())
+
+
+def test_callback_query_bound_edits():
+    """The three `CallbackQuery.edit_message_*` shortcuts target the stub
+    message's chat and id, like Pyrogram's bound methods."""
+    app, native = _client()
+    app = _started(app)
+
+    async def main():
+        cq = types.CallbackQuery._from_dict(
+            app,
+            {
+                "v": 1,
+                "id": 77,
+                "from_user": {"v": 1, "id": 222, "is_bot": False, "first_name": "A"},
+                "chat": {"v": 1, "id": -100123, "type": "supergroup"},
+                "message_id": 5,
+                "data": "pick",
+            },
+        )
+        await cq.edit_message_caption("c")
+        assert native.calls[0][0] == "edit_message_text"
+        assert native.calls[0][1:3] == (-100123, 5)
+
+        await cq.edit_message_media(types.InputMediaPhoto("FID"))
+        assert native.calls[1][0] == "edit_message_media"
+        assert native.calls[1][1:3] == (-100123, 5)
+
+        await cq.edit_message_reply_markup()
+        assert native.calls[2] == ("edit_message_reply_markup", -100123, 5, None)
+
+        # an inline-mode callback carries no message to edit
+        inline = types.CallbackQuery._from_dict(
+            app,
+            {
+                "v": 1,
+                "id": 78,
+                "from_user": {"v": 1, "id": 222, "is_bot": False, "first_name": "A"},
+                "chat": None,
+                "message_id": None,
+                "data": "pick",
+            },
+        )
+        with pytest.raises(ValueError, match="did not come from a message"):
+            await inline.edit_message_caption("c")
 
     asyncio.run(main())

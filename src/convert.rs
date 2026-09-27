@@ -411,6 +411,41 @@ pub fn media_object_fields(
     fields
 }
 
+/// An inline keyboard as schema `reply_markup` — the same rows dialect
+/// `InlineKeyboardMarkup._to_native_json` produces on the way in, so the
+/// Python layer round-trips it into an `InlineKeyboardMarkup` again. The
+/// reply-keyboard family has no Pyrogram-dialect type on the Python side
+/// yet (a documented gap), so those buttons — and no markup at all —
+/// stay `None`.
+fn reply_markup_json(markup: Option<&tl::enums::ReplyMarkup>) -> Value {
+    let Some(tl::enums::ReplyMarkup::ReplyInlineMarkup(markup)) = markup else {
+        return Value::Null;
+    };
+    let rows: Vec<Value> = markup
+        .rows
+        .iter()
+        .map(|row| match row {
+            tl::enums::KeyboardButtonRow::Row(row) => row
+                .buttons
+                .iter()
+                .map(|button| match button {
+                    tl::enums::KeyboardButton::Callback(button) => json!({
+                        "text": button.text,
+                        "callback_data": String::from_utf8_lossy(&button.data).into_owned(),
+                    }),
+                    tl::enums::KeyboardButton::Url(button) => json!({
+                        "text": button.text,
+                        "url": button.url,
+                    }),
+                    // Button kinds with no Pyrogram-dialect serialization yet
+                    _ => Value::Null,
+                })
+                .collect(),
+        })
+        .collect();
+    versioned(json!({ "inline_keyboard": rows }))
+}
+
 /// A raw TL entity list as schema `entities` (Pyrogram's
 /// `MessageEntityType` values), or `None` when the message has none.
 pub fn entities_value(entities: Option<&[tl::enums::MessageEntity]>) -> Value {
@@ -642,6 +677,12 @@ pub fn message_json(message: &Message) -> Value {
         None => (None, None),
     };
 
+    // The inline keyboard rides along, when the message carries one.
+    let reply_markup = match &message.raw {
+        tl::enums::Message::Message(m) => m.reply_markup.as_ref(),
+        _ => None,
+    };
+
     let mut value = versioned(json!({
         "id": message.id(),
         "text": text,
@@ -654,6 +695,7 @@ pub fn message_json(message: &Message) -> Value {
         "sender_chat": sender_chat,
         "reply_to_message_id": message.reply_to_message_id(),
         "entities": entities_value(raw_entities),
+        "reply_markup": reply_markup_json(reply_markup),
     }));
     if let Value::Object(map) = &mut value {
         map.extend(media_fields);
@@ -996,6 +1038,7 @@ pub fn raw_message_json(
                 false,
                 media_fields,
                 entities_value(m.entities.as_deref()),
+                m.reply_markup.as_ref(),
                 m.from_id.as_ref(),
                 &m.peer_id,
                 m.reply_to.as_ref().and_then(|reply| match reply {
@@ -1014,6 +1057,7 @@ pub fn raw_message_json(
             true,
             media_object_fields(None),
             Value::Null,
+            None,
             m.from_id.as_ref(),
             &m.peer_id,
             None,
@@ -1104,6 +1148,7 @@ fn raw_message_parts(
     service: bool,
     media_fields: serde_json::Map<String, Value>,
     entities: Value,
+    reply_markup: Option<&tl::enums::ReplyMarkup>,
     from_id: Option<&tl::enums::Peer>,
     peer_id: &tl::enums::Peer,
     reply_to_message_id: Option<i32>,
@@ -1137,6 +1182,7 @@ fn raw_message_parts(
         "sender_chat": sender_chat,
         "reply_to_message_id": reply_to_message_id,
         "entities": entities,
+        "reply_markup": reply_markup_json(reply_markup),
     }));
     if let Value::Object(map) = &mut value {
         map.extend(media_fields);
@@ -1199,6 +1245,7 @@ pub fn edited_message_json(
         "sender_chat": Value::Null,
         "reply_to_message_id": Value::Null,
         "entities": Value::Null,
+        "reply_markup": Value::Null,
     }));
     if let Value::Object(map) = &mut value {
         map.extend(media_object_fields(None));
@@ -1845,6 +1892,66 @@ mod tests {
         assert_eq!(with_media.pointer("/text"), Some(&Value::Null));
         assert_eq!(with_media.pointer("/caption"), Some(&json!("a photo")));
         assert_eq!(with_media.pointer("/media"), Some(&json!(true)));
+    }
+
+    /// A message's inline keyboard rides along as the rows dialect the
+    /// Python layer serializes keyboards into — callback and url buttons
+    /// only, the kinds with a Pyrogram-dialect type; no markup stays
+    /// `None`, and so does any other markup family.
+    #[test]
+    fn raw_message_json_carries_the_inline_keyboard() {
+        let mut message = tl_message(
+            5,
+            "hi",
+            tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 }),
+            None,
+            true,
+        );
+        let tl::enums::Message::Message(m) = &mut message else {
+            unreachable!()
+        };
+        m.reply_markup = Some(tl::enums::ReplyMarkup::ReplyInlineMarkup(
+            tl::types::ReplyInlineMarkup {
+                rows: vec![tl::enums::KeyboardButtonRow::Row(
+                    tl::types::KeyboardButtonRow {
+                        buttons: vec![
+                            tl::enums::KeyboardButton::Callback(
+                                tl::types::KeyboardButtonCallback {
+                                    requires_password: false,
+                                    style: None,
+                                    text: "A".to_string(),
+                                    data: b"a".to_vec(),
+                                },
+                            ),
+                            tl::enums::KeyboardButton::Url(tl::types::KeyboardButtonUrl {
+                                style: None,
+                                text: "B".to_string(),
+                                url: "https://x".to_string(),
+                            }),
+                        ],
+                    },
+                )],
+            },
+        ));
+        let value = raw_message_json(&message, &[], &[]);
+        assert_eq!(
+            value.pointer("/reply_markup/inline_keyboard"),
+            Some(&json!([
+                [{"text": "A", "callback_data": "a"}, {"text": "B", "url": "https://x"}]
+            ]))
+        );
+
+        let plain = tl_message(
+            6,
+            "hi",
+            tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 }),
+            None,
+            true,
+        );
+        assert_eq!(
+            raw_message_json(&plain, &[], &[]).pointer("/reply_markup"),
+            Some(&Value::Null)
+        );
     }
 
     /// A deleted message answers the id lookups as `messageEmpty`: the id

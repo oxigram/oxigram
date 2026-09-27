@@ -14,6 +14,8 @@ mod check_password;
 mod delete_messages;
 mod download_chunk;
 mod download_media;
+mod edit_message_media;
+mod edit_message_reply_markup;
 mod edit_message_text;
 mod get_chat;
 mod get_chat_history;
@@ -80,7 +82,9 @@ use crate::client::bridge::{
     peer_id_invalid, rpc_payload_name, to_py_err, CoreResult, PeerRefs,
 };
 use crate::client::downloads::{download_location, DownloadOutcome};
-use crate::client::media::{send_media_and_echo, uploaded_photo, MediaInput, MediaKind};
+use crate::client::media::{
+    send_media_and_echo, uploaded_document, uploaded_photo, uploaded_thumb, MediaInput, MediaKind,
+};
 use crate::client::messaging::{
     entities_from_json, generate_random_id, input_reply_to, parse_text, patch_short_sent_chat,
     raw_reply_markup_from_json, resolve_mention_entities,
@@ -98,6 +102,6 @@ use crate::convert::{
 };
 use crate::file_id::{
     unpack_document_file_id, unpack_photo_file_id, FILE_TYPE_ANIMATION, FILE_TYPE_AUDIO,
-    FILE_TYPE_DOCUMENT, FILE_TYPE_VIDEO, FILE_TYPE_VOICE,
+    FILE_TYPE_DOCUMENT, FILE_TYPE_PHOTO, FILE_TYPE_VIDEO, FILE_TYPE_VOICE,
 };
 use crate::runtime::runtime;

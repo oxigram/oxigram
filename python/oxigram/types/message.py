@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 from ..enums import ChatType, MessageMediaType
 from ..errors import ContinuePropagation, MessageIdsEmpty, StopPropagation
 from .chat import Chat
+from .inline_keyboard import InlineKeyboardMarkup
 from .media import MEDIA_KIND_TYPES
 from .message_entity import MessageEntity
 from .photo import Photo
@@ -137,6 +138,9 @@ class Message(Update):
             self.caption_entities = entities
         else:
             self.entities = entities
+        # The inline keyboard rides along when the message carries one
+        # (the rows dialect the native core echoes edits in).
+        self.reply_markup = InlineKeyboardMarkup._from_dict(data.get("reply_markup"))
         # Same routing rule as the Rust converter: a media message's raw text
         # is its caption (defense in depth for hand-built dicts).
         if self.media and self.text and self.caption is None:
@@ -565,6 +569,50 @@ class Message(Update):
         )
 
     edit = edit_text
+
+    async def edit_caption(
+        self,
+        caption: str,
+        parse_mode: Any | None = None,
+        caption_entities: Any | None = None,
+        reply_markup: Any | None = None,
+    ) -> Message:
+        """Edit this media message's caption.
+
+        Returns the edited Message, like Pyrogram.
+        """
+        return await self.client.edit_message_caption(
+            chat_id=self._bound_chat_id(),
+            message_id=self._bound_message_id(),
+            caption=caption,
+            parse_mode=parse_mode,
+            caption_entities=caption_entities,
+            reply_markup=reply_markup,
+        )
+
+    async def edit_media(self, media: Any, reply_markup: Any | None = None) -> Message:
+        """Replace this message's media (an :class:`~oxigram.types.InputMedia`
+        descriptor).
+
+        Returns the edited Message, like Pyrogram.
+        """
+        return await self.client.edit_message_media(
+            chat_id=self._bound_chat_id(),
+            message_id=self._bound_message_id(),
+            media=media,
+            reply_markup=reply_markup,
+        )
+
+    async def edit_reply_markup(self, reply_markup: Any | None = None) -> Message:
+        """Edit only this message's inline keyboard.
+
+        Returns the edited Message, like Pyrogram.
+        """
+        return await self.client.edit_message_reply_markup(
+            chat_id=self._bound_chat_id(),
+            message_id=self._bound_message_id(),
+            reply_markup=reply_markup,
+        )
 
     async def delete(self, revoke: bool = True) -> bool:
         return await self.client.delete_messages(

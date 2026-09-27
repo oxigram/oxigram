@@ -70,7 +70,7 @@ pub(crate) async fn uploaded_photo(
 /// differ). `mime_type` is guessed the way Pyrogram's senders do (from the
 /// file name, with the method's own default as the fallback).
 #[allow(clippy::too_many_arguments)]
-async fn uploaded_document(
+pub(crate) async fn uploaded_document(
     client: &Client,
     data: Vec<u8>,
     name: String,
@@ -117,7 +117,7 @@ async fn uploaded_document(
 
 /// Upload a thumbnail (path or bytes — Pyrogram accepts the same file kinds
 /// for thumbs as for the media itself).
-async fn uploaded_thumb(
+pub(crate) async fn uploaded_thumb(
     client: &Client,
     input: MediaInput,
 ) -> Result<Option<tl::enums::InputFile>, Value> {
