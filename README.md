@@ -31,6 +31,10 @@ executes in a compiled Rust core instead of pure-Python asyncio code.
   Pyrogram's reply semantics (`Message.reply_to_message` served from the
   10000-entry message cache or fetched over the wire), full
   `get_messages(..., replies=...)` with chain following
+- **History & dialogs**: `get_chat_history` / `get_dialogs` as Pyrogram's
+  generators (paging, `offset`/`offset_id`/`offset_date`, `limit`) with
+  the `Dialog` type (chat, top message, unread counters) and the
+  `get_chat_history_count` / `get_dialogs_count` figures
 - **Media end to end**: `send_photo/document/video/audio/voice/animation` in
   all four Pyrogram input kinds (path, bytes, HTTP URL, `file_id`), with
   thumbs and `force_document`; typed objects with Bot API-compatible
@@ -70,8 +74,7 @@ the same implementation under Hydrogram's import paths (plus Hydrogram's
 unmodified.
 
 Not implemented yet: callback-query message stubs beyond chat/id, the full
-inline result set, history reads (`messages.getHistory`), sticker sending,
-poll vote updates, sync `with app:`.
+inline result set, sticker sending, poll vote updates, sync `with app:`.
 
 ## Build & install
 

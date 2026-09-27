@@ -1,6 +1,7 @@
 from .callback import CallbackQuery
 from .chat import Chat, ChatPermissions, ChatPrivileges
 from .chat_member import ChatMember
+from .dialog import Dialog
 from .inline import InlineQuery, InlineQueryResultArticle, InputTextMessageContent
 from .inline_keyboard import InlineKeyboardButton, InlineKeyboardMarkup
 from .media import (
@@ -29,6 +30,7 @@ __all__ = [
     "ChatMember",
     "ChatPermissions",
     "ChatPrivileges",
+    "Dialog",
     "Document",
     "InlineKeyboardButton",
     "InlineKeyboardMarkup",

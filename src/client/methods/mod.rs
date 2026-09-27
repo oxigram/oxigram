@@ -16,9 +16,13 @@ mod download_chunk;
 mod download_media;
 mod edit_message_text;
 mod get_chat;
+mod get_chat_history;
+mod get_chat_history_count;
 mod get_chat_member;
 mod get_chat_members;
 mod get_chat_members_count;
+mod get_dialogs;
+mod get_dialogs_count;
 mod get_me;
 mod get_messages;
 mod get_password_hint;
@@ -88,8 +92,9 @@ use crate::client::peers::{
 use crate::client::updates::StreamGuard;
 use crate::client::PyClient;
 use crate::convert::{
-    channel_member_json, chat_member_json, edited_message_json, messages_envelope_parts, peer_json,
-    raw_message_json, sent_message_json, update_json, user_json, value_to_pyobject,
+    channel_member_json, chat_member_json, dialog_json, edited_message_json,
+    messages_envelope_parts, peer_json, raw_message_json, sent_message_json, update_json,
+    user_json, value_to_pyobject,
 };
 use crate::file_id::{
     unpack_document_file_id, unpack_photo_file_id, FILE_TYPE_ANIMATION, FILE_TYPE_AUDIO,

@@ -1045,6 +1045,56 @@ pub fn raw_message_json(
     }
 }
 
+/// A raw `Peer`'s marked (Bot API) id — Pyrogram's `utils.get_peer_id`
+/// shape (users plain, groups negative, channels `-100`-prefixed), the key
+/// the dialog list pairs dialogs with their top messages by.
+fn raw_peer_marked_id(peer: &tl::enums::Peer) -> i64 {
+    match peer {
+        tl::enums::Peer::User(p) => marked_user_id(p.user_id),
+        tl::enums::Peer::Chat(p) => marked_chat_id(p.chat_id),
+        tl::enums::Peer::Channel(p) => marked_channel_id(p.channel_id),
+    }
+}
+
+/// A raw message's peer, the None of `messageEmpty` (exactly the entries
+/// Pyrogram's `get_dialogs` skips when keying top messages).
+fn message_peer_id(message: &tl::enums::Message) -> Option<&tl::enums::Peer> {
+    match message {
+        tl::enums::Message::Message(m) => Some(&m.peer_id),
+        tl::enums::Message::Service(m) => Some(&m.peer_id),
+        tl::enums::Message::Empty(_) => None,
+    }
+}
+
+/// A raw TL dialog as schema `dialog` — Pyrogram's `Dialog._parse`
+/// mapping: the conversation from the reply's peer lists (`Chat._parse_dialog`),
+/// the top message looked up by the dialog's peer (marked id, `messageEmpty`
+/// skipped → `null`, like Pyrogram's `messages.get(...)` miss) and the
+/// unread/pinned counters riding the dialog itself.
+pub fn dialog_json(
+    dialog: &tl::types::Dialog,
+    messages: &[tl::enums::Message],
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
+    let chat_id = raw_peer_marked_id(&dialog.peer);
+    let top_message = messages
+        .iter()
+        .find(|message| {
+            message_peer_id(message).is_some_and(|peer| raw_peer_marked_id(peer) == chat_id)
+        })
+        .map(|message| raw_message_json(message, users, chats))
+        .unwrap_or(Value::Null);
+    versioned(json!({
+        "chat": raw_peer_chat_json(&dialog.peer, users, chats),
+        "top_message": top_message,
+        "unread_messages_count": dialog.unread_count,
+        "unread_mentions_count": dialog.unread_mentions_count,
+        "unread_mark": dialog.unread_mark,
+        "is_pinned": dialog.pinned,
+    }))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn raw_message_parts(
     id: i32,
@@ -2685,5 +2735,107 @@ mod tests {
         assert_eq!(value.pointer("/caption"), Some(&json!("v3")));
         assert_eq!(value.pointer("/media"), Some(&json!("photo")));
         assert_eq!(value.pointer("/photo"), Some(&Value::Null));
+    }
+
+    fn tl_dialog(peer: tl::enums::Peer, unread: i32) -> tl::types::Dialog {
+        tl::types::Dialog {
+            pinned: false,
+            unread_mark: true,
+            view_forum_as_messages: false,
+            peer,
+            top_message: 0,
+            read_inbox_max_id: 0,
+            read_outbox_max_id: 0,
+            unread_count: unread,
+            unread_mentions_count: 2,
+            unread_reactions_count: 0,
+            unread_poll_votes_count: 0,
+            notify_settings: tl::enums::PeerNotifySettings::Settings(
+                tl::types::PeerNotifySettings {
+                    show_previews: None,
+                    silent: None,
+                    mute_until: None,
+                    ios_sound: None,
+                    android_sound: None,
+                    other_sound: None,
+                    stories_muted: None,
+                    stories_hide_sender: None,
+                    stories_ios_sound: None,
+                    stories_android_sound: None,
+                    stories_other_sound: None,
+                },
+            ),
+            pts: None,
+            draft: None,
+            folder_id: None,
+            ttl_period: None,
+        }
+    }
+
+    /// Pyrogram's `Dialog._parse` mapping: the conversation from the
+    /// reply's peer lists (typed, marked id) paired with its top message
+    /// — keyed by the dialog's peer, `messageEmpty` skipped — and the
+    /// unread counters riding the dialog itself.
+    #[test]
+    fn dialog_json_pairs_the_top_message_by_peer() {
+        let peer = tl::enums::Peer::Channel(tl::types::PeerChannel { channel_id: 7 });
+        let value = dialog_json(
+            &tl_dialog(peer, 12),
+            &[
+                tl_message(
+                    9,
+                    "top of a private chat",
+                    tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 }),
+                    None,
+                    false,
+                ),
+                tl::enums::Message::Empty(tl::types::MessageEmpty {
+                    peer_id: None,
+                    id: 8,
+                }),
+                tl_message(
+                    5,
+                    "top of the channel",
+                    tl::enums::Peer::Channel(tl::types::PeerChannel { channel_id: 7 }),
+                    None,
+                    true,
+                ),
+            ],
+            &[raw_user(None)],
+            &[tl_channel(7, "Team", true)],
+        );
+        assert_eq!(value.pointer("/chat/id"), Some(&json!(-1000000000007i64)));
+        assert_eq!(value.pointer("/chat/type"), Some(&json!("supergroup")));
+        assert_eq!(value.pointer("/top_message/id"), Some(&json!(5)));
+        assert_eq!(
+            value.pointer("/top_message/text"),
+            Some(&json!("top of the channel"))
+        );
+        assert_eq!(value.pointer("/unread_messages_count"), Some(&json!(12)));
+        assert_eq!(value.pointer("/unread_mentions_count"), Some(&json!(2)));
+        assert_eq!(value.pointer("/unread_mark"), Some(&json!(true)));
+        assert_eq!(value.pointer("/is_pinned"), Some(&json!(false)));
+    }
+
+    /// A dialog whose top message the envelope does not carry — `messageEmpty`
+    /// only, or no message at all — parses with a `null` top message, like
+    /// Pyrogram's `messages.get(...)` miss.
+    #[test]
+    fn dialog_json_top_message_is_null_when_the_envelope_lacks_it() {
+        let peer = tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 });
+        let with_empty = dialog_json(
+            &tl_dialog(peer.clone(), 1),
+            &[tl::enums::Message::Empty(tl::types::MessageEmpty {
+                peer_id: None,
+                id: 8,
+            })],
+            &[raw_user(None)],
+            &[],
+        );
+        assert_eq!(with_empty.pointer("/top_message"), Some(&Value::Null));
+        assert_eq!(with_empty.pointer("/chat/type"), Some(&json!("private")));
+
+        let with_none = dialog_json(&tl_dialog(peer, 1), &[], &[raw_user(None)], &[]);
+        assert_eq!(with_none.pointer("/top_message"), Some(&Value::Null));
     }
 }

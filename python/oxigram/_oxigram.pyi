@@ -101,6 +101,27 @@ class PyClient:
         (session + metadata caches) and the chat object kept from the wire
         instead of being reconstructed, like every other method here.
         """
+    async def get_chat_history(self, /, chat_id: int, limit: int = 100, offset: int = 0, offset_id: int = 0, offset_date: int = 0) -> str:
+        """
+        One page of a chat's history as a JSON array of `message`, newest
+        first — the window `messages.getHistory` serves. The generator that
+        pages through a whole history (advancing `offset_id` to each
+        page's last message) lives in the Python layer, exactly Pyrogram's
+        `get_chat_history`.
+        
+        `offset` is the wire's `add_offset` (negative values become useful
+        once `offset_id`/`offset_date` pick a starting point) and
+        `offset_date` a unix timestamp.
+        """
+    async def get_chat_history_count(self, /, chat_id: int) -> int:
+        """
+        The number of messages a chat holds — Pyrogram's
+        `get_chat_history_count` figure: a one-message `messages.getHistory`
+        window. Private chats and basic groups answer `messages.messages`
+        (no count field — the wire limitation Pyrogram documents: the page
+        length is all the server says there), supergroups and channels
+        answer `channelMessages` with the real total.
+        """
     async def get_chat_member(self, /, chat_id: int, user_id: int) -> str:
         """
         One chat member as `chat_member` JSON (status, user, privileges).
@@ -124,6 +145,26 @@ class PyClient:
         regardless of the page size) / `messages.getFullChat` for basic
         groups — the same figures grammers' `iter_participants().total()`
         reports, fetched with a one-item page instead of two hundred.
+        """
+    async def get_dialogs(self, /, offset_date: int = 0, offset_id: int = 0, offset_peer_id: int |None = None, limit: int = 100) -> str:
+        """
+        One page of the account's dialog list as a JSON array of `dialog`,
+        newest first — the window `messages.getDialogs` serves. The
+        generator that pages through the whole list (advancing the offsets
+        to the last dialog's top message) lives in the Python layer,
+        exactly Pyrogram's `get_dialogs`.
+        
+        `offset_peer_id` is the marked chat id of the peer the window
+        starts at; `None` is the wire's `inputPeerEmpty` (the very
+        beginning of the list).
+        """
+    async def get_dialogs_count(self, /, pinned_only: bool = False) -> int:
+        """
+        The number of dialogs the account has — Pyrogram's
+        `get_dialogs_count` figure: a one-dialog `messages.getDialogs`
+        window (`messages.dialogs` carries no count, so the page length is
+        all it says), or `messages.getPinnedDialogs`'s dialog list length
+        when `pinned_only` is set.
         """
     async def get_me(self, /) -> str:
         """

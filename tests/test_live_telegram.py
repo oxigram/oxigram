@@ -485,3 +485,72 @@ def test_resolve_peer(tmp_path):
             assert await app.delete_messages(chat_id, [message_id]) is True
 
     asyncio.run(main())
+
+
+@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
+def test_get_chat_history_roundtrip(tmp_path):
+    """`get_chat_history` end to end: the generator walks the messages just
+    sent newest first, and `get_chat_history_count` answers."""
+    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+
+    async def main():
+        app = make_client(tmp_path, name="live_history")
+        async with app:
+            sent = [await app.send_message(chat_id, f"oxigram history {i}") for i in (1, 2, 3)]
+
+            # the generator, newest first: the three messages just sent
+            seen = [m async for m in app.get_chat_history(chat_id, limit=3)]
+            assert [m.id for m in seen] == [s.id for s in reversed(sent)]
+            assert [m.text for m in seen] == [
+                "oxigram history 3",
+                "oxigram history 2",
+                "oxigram history 1",
+            ]
+
+            # a limit below the window size stops the generator early
+            short = [m async for m in app.get_chat_history(chat_id, limit=2)]
+            assert [m.id for m in short] == [sent[-1].id, sent[-2].id]
+
+            # private chats and basic groups answer without a total count
+            # (the wire limitation), supergroups and channels with the real
+            # one — both are Pyrogram's figure
+            count = await app.get_chat_history_count(chat_id)
+            assert isinstance(count, int) and count >= 1
+
+            assert await app.delete_messages(chat_id, [s.id for s in sent]) is True
+
+    asyncio.run(main())
+
+
+@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
+def test_get_dialogs_roundtrip(tmp_path):
+    """`get_dialogs` end to end: the dialogs page out with parsed chats and
+    top messages, the dialog of the chat just written to is at the top,
+    and the counts answer."""
+    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+
+    async def main():
+        app = make_client(tmp_path, name="live_dialogs")
+        async with app:
+            newest = await app.send_message(chat_id, "oxigram dialog top")
+
+            # our chat has the newest top message, so it is in the first
+            # dialogs the generator serves
+            dialogs = [d async for d in app.get_dialogs(limit=10)]
+            assert dialogs
+            our = next((d for d in dialogs if d.chat.id == newest.chat.id), None)
+            assert our is not None
+            assert our.top_message is not None
+            assert our.top_message.id == newest.id
+            assert our.top_message.text == "oxigram dialog top"
+            assert our.unread_messages_count >= 0
+
+            # Pyrogram's figure: a one-dialog window (the wire carries no
+            # count in `messages.dialogs`), or the pinned list's length
+            count = await app.get_dialogs_count()
+            assert isinstance(count, int) and count >= 1
+            assert isinstance(await app.get_dialogs_count(pinned_only=True), int)
+
+            await app.delete_messages(chat_id, [newest.id])
+
+    asyncio.run(main())

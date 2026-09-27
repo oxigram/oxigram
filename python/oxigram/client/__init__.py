@@ -28,9 +28,13 @@ from .methods.delete_messages import delete_messages
 from .methods.download_media import download_media
 from .methods.edit_message_text import edit_message_text
 from .methods.get_chat import get_chat
+from .methods.get_chat_history import get_chat_history
+from .methods.get_chat_history_count import get_chat_history_count
 from .methods.get_chat_member import get_chat_member
 from .methods.get_chat_members import get_chat_members
 from .methods.get_chat_members_count import get_chat_members_count
+from .methods.get_dialogs import get_dialogs
+from .methods.get_dialogs_count import get_dialogs_count
 from .methods.get_file import get_file
 from .methods.get_me import get_me
 from .methods.get_messages import get_messages
@@ -92,6 +96,8 @@ class Client(ClientBase):
     get_me = get_me
     get_users = get_users
     get_messages = get_messages
+    get_chat_history = get_chat_history
+    get_chat_history_count = get_chat_history_count
     send_message = send_message
     send_photo = send_photo
     send_document = send_document
@@ -130,6 +136,8 @@ class Client(ClientBase):
     # -- chat administration ------------------------------------------------------
 
     get_chat = get_chat
+    get_dialogs = get_dialogs
+    get_dialogs_count = get_dialogs_count
     get_chat_member = get_chat_member
     get_chat_members_count = get_chat_members_count
     get_chat_members = get_chat_members
