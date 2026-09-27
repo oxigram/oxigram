@@ -85,6 +85,22 @@ class PyClient:
         carries the edited message, is not discarded on the way (grammers'
         convenience method returns nothing).
         """
+    async def get_chat(self, /, chat_id: int) -> str:
+        """
+        Up-to-date chat information as `chat` JSON — the `peer_json` base
+        fields plus the full-chat ones of Pyrogram's `get_chat`: `bio` for
+        users; `description`, `members_count`, `invite_link`,
+        `has_protected_content`, `sticker_set_name`, `can_set_sticker_set`
+        and `linked_chat` for groups/channels; and `pinned_message_id` (the
+        Python layer fetches the message itself, exactly Pyrogram's second
+        `get_messages` call).
+        
+        Raw `users.getFullUser` / `messages.getFullChat` /
+        `channels.getFullChannel` — the same per-peer-kind dispatch
+        Pyrogram's `get_chat` makes — with the reply's peer lists ingested
+        (session + metadata caches) and the chat object kept from the wire
+        instead of being reconstructed, like every other method here.
+        """
     async def get_chat_member(self, /, chat_id: int, user_id: int) -> str:
         """
         One chat member as `chat_member` JSON (status, user, privileges).

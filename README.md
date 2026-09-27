@@ -48,7 +48,8 @@ executes in a compiled Rust core instead of pure-Python asyncio code.
   catch-up), callback and inline queries (incl. `answer_*`), inline keyboards
   on send/edit, handler groups, `StopPropagation`/`ContinuePropagation` —
   Pyrogram's exact dispatcher semantics
-- **Chat administration**: `get_chat_member[s[_count]]`,
+- **Chats**: `get_chat` (full metadata — bio/description, member count,
+  invite link, linked chat, pinned message), `get_chat_member[s[_count]]`,
   `ban/unban/restrict/promote_chat_member`, `pin/unpin_chat_message(s)`
 - **Plugin system**: `plugins={"root": ..., "exclude": [...]}` plus the
   class-level `@Client.on_*` decorators

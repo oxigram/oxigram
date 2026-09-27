@@ -15,6 +15,7 @@ mod delete_messages;
 mod download_chunk;
 mod download_media;
 mod edit_message_text;
+mod get_chat;
 mod get_chat_member;
 mod get_chat_members;
 mod get_chat_members_count;

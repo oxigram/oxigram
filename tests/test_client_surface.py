@@ -65,6 +65,12 @@ class MockNative:
     async def resolve_username(self, *args):
         return await self._record("resolve_username", *args)
 
+    async def get_chat(self, *args):
+        return await self._record("get_chat", *args)
+
+    async def get_messages(self, *args):
+        return await self._record("get_messages", *args)
+
     # canned replies ------------------------------------------------------
 
     def _send_document(self, *args):
@@ -173,6 +179,60 @@ class MockNative:
     def _resolve_username(self, username):
         # every username in these tests belongs to user 42
         return json.dumps({"v": 1, "id": 42, "type": "bot", "username": username})
+
+    def _get_chat(self, chat_id):
+        # a supergroup's full chat, the way the native core emits one
+        return json.dumps(
+            {
+                "v": 1,
+                "id": -100123,
+                "type": "supergroup",
+                "title": "Test Group",
+                "username": "test_group",
+                "first_name": None,
+                "last_name": None,
+                "dc_id": 4,
+                "bio": None,
+                "description": "the description",
+                "members_count": 7,
+                "invite_link": "https://t.me/+abc",
+                "has_protected_content": True,
+                "sticker_set_name": None,
+                "can_set_sticker_set": None,
+                "linked_chat": {
+                    "v": 1,
+                    "id": -100456,
+                    "type": "channel",
+                    "title": "Linked Channel",
+                    "username": "test_channel",
+                    "first_name": None,
+                    "last_name": None,
+                },
+                "pinned_message_id": 9,
+            }
+        )
+
+    def _get_messages(self, chat_id, message_ids=None, reply_to_message_ids=None):
+        ids = message_ids or reply_to_message_ids or []
+        return json.dumps(
+            [
+                {
+                    "v": 1,
+                    "id": message_id,
+                    "text": "pinned!",
+                    "caption": None,
+                    "date": 1,
+                    "outgoing": False,
+                    "service": False,
+                    "chat": None,
+                    "from_user": None,
+                    "sender_chat": None,
+                    "reply_to_message_id": None,
+                    "media": False,
+                }
+                for message_id in ids
+            ]
+        )
 
     async def get_password_hint(self, *args):  # noqa: F811 — not reached
         return "hint"
@@ -445,6 +505,98 @@ def test_message_bound_reply_video():
         assert call[8] == 5.0  # duration
         # quote=True in a supergroup: replies to the triggering message
         assert call[-2] == 9 or 9 in call
+
+    asyncio.run(main())
+
+
+# -- get_chat ---------------------------------------------------------------------
+
+
+def test_get_chat_parses_full_metadata():
+    app, native = _client()
+    app = _started(app)
+
+    async def main():
+        from oxigram.enums import ChatType
+
+        chat = await app.get_chat(-100123)
+        assert isinstance(chat, types.Chat)
+        assert chat.id == -100123
+        assert chat.type == ChatType.SUPERGROUP
+        assert chat.title == "Test Group"
+        assert chat.username == "test_group"
+        assert chat.dc_id == 4
+        assert chat.description == "the description"
+        assert chat.members_count == 7
+        assert chat.invite_link == "https://t.me/+abc"
+        assert chat.has_protected_content is True
+        assert chat.bio is None
+        assert chat.sticker_set_name is None
+
+        # the linked discussion chat parses as a Chat of its own
+        assert chat.linked_chat is not None
+        assert isinstance(chat.linked_chat, types.Chat)
+        assert chat.linked_chat.id == -100456
+        assert chat.linked_chat.type == ChatType.CHANNEL
+
+        # the pinned message is fetched over the wire, like Pyrogram's
+        # second get_messages call, using the id the full chat carried
+        assert isinstance(chat.pinned_message, types.Message)
+        assert chat.pinned_message.id == 9
+        assert chat.pinned_message.text == "pinned!"
+        assert native.calls == [
+            ("get_chat", -100123),
+            ("get_messages", -100123, [9], None),
+        ]
+
+        # bound to the client: the bound admin methods work
+        assert chat._bound_client() is app
+        assert chat.linked_chat._bound_client() is app
+
+    asyncio.run(main())
+
+
+def test_get_chat_private_bio_and_username_resolution():
+    app, native = _client()
+    app = _started(app)
+
+    async def main():
+        native._get_chat = lambda chat_id: json.dumps(
+            {
+                "v": 1,
+                "id": 42,
+                "type": "private",
+                "title": None,
+                "username": "alice",
+                "first_name": "Alice",
+                "last_name": None,
+                "dc_id": None,
+                "bio": "the bio",
+                "description": None,
+                "members_count": None,
+                "invite_link": None,
+                "has_protected_content": None,
+                "sticker_set_name": None,
+                "can_set_sticker_set": None,
+                "linked_chat": None,
+                "pinned_message_id": None,
+            }
+        )
+
+        # a @username resolves first (the canned username map says user 42);
+        # the marked id is what the core receives
+        chat = await app.get_chat("@alice")
+        assert chat.first_name == "Alice"
+        assert chat.bio == "the bio"
+        assert chat.description is None
+        assert chat.members_count is None
+        assert chat.linked_chat is None
+        # no pinned message id: no second round trip
+        assert chat.pinned_message is None
+        assert native.calls == [
+            ("resolve_username", "alice"),
+            ("get_chat", 42),
+        ]
 
     asyncio.run(main())
 

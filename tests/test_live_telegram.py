@@ -297,6 +297,45 @@ def test_send_poll_roundtrip(tmp_path):
 
 
 @pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
+def test_get_chat(tmp_path):
+    """`get_chat` end to end: the full-chat metadata of the test chat —
+    whichever peer-kind path it exercises (private user, basic group,
+    supergroup or channel) — with the pinned message fetched like
+    Pyrogram's second get_messages call."""
+    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+
+    async def main():
+        from oxigram.enums import ChatType
+        from oxigram.types import Message
+
+        app = make_client(tmp_path, "live_get_chat")
+        async with app:
+            chat = await app.get_chat(chat_id)
+            assert chat.id is not None
+            assert chat.type is not None
+
+            if chat.type in (ChatType.PRIVATE, ChatType.BOT):
+                # "current name of the user for one-on-one conversations"
+                assert chat.first_name
+                assert chat.bio is None or isinstance(chat.bio, str)
+            else:
+                assert chat.title
+                # the full-chat member count (None when Telegram hides it)
+                assert chat.members_count is None or chat.members_count >= 1
+                assert chat.description is None or isinstance(chat.description, str)
+                assert chat.invite_link is None or chat.invite_link.startswith("https://t.me/")
+                if chat.linked_chat is not None:
+                    assert chat.linked_chat.id is not None
+
+            assert chat.pinned_message is None or isinstance(chat.pinned_message, Message)
+
+            # bound to the client, so the bound methods work on it
+            assert chat._bound_client() is app
+
+    asyncio.run(main())
+
+
+@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
 def test_download_media(tmp_path):
     """Send, download to disk and to memory, and stream chunk by chunk."""
     chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT

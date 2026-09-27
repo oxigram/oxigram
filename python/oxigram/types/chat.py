@@ -9,6 +9,7 @@ if TYPE_CHECKING:
 
     from ..client import Client
     from .chat_member import ChatMember
+    from .message import Message
 
 
 class Chat:
@@ -16,6 +17,9 @@ class Chat:
 
     Instances coming from updates are bound to the receiving client, so
     Pyrogram's bound methods (``get_member``, ``ban_member``, …) work.
+    The full-chat fields (``bio``, ``description``, ``members_count``,
+    ``invite_link``, …) are only set by :meth:`~pyrogram.Client.get_chat`,
+    exactly the Pyrogram contract.
     """
 
     def __init__(
@@ -27,6 +31,15 @@ class Chat:
         first_name: str | None = None,
         last_name: str | None = None,
         dc_id: int | None = None,
+        bio: str | None = None,
+        description: str | None = None,
+        members_count: int | None = None,
+        invite_link: str | None = None,
+        has_protected_content: bool | None = None,
+        sticker_set_name: str | None = None,
+        can_set_sticker_set: bool | None = None,
+        linked_chat: Chat | dict[str, Any] | None = None,
+        pinned_message: Message | None = None,
         **_extra: Any,
     ) -> None:
         self.id = id
@@ -36,6 +49,18 @@ class Chat:
         self.first_name = first_name
         self.last_name = last_name
         self.dc_id = dc_id
+        self.bio = bio
+        self.description = description
+        self.members_count = members_count
+        self.invite_link = invite_link
+        self.has_protected_content = has_protected_content
+        self.sticker_set_name = sticker_set_name
+        self.can_set_sticker_set = can_set_sticker_set
+        # the core's JSON carries the linked chat as its nested dict
+        self.linked_chat: Chat | None = (
+            Chat._from_dict(linked_chat) if isinstance(linked_chat, dict) else linked_chat
+        )
+        self.pinned_message: Message | None = pinned_message
         self._client: Client | None = None
 
     @classmethod

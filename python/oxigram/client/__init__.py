@@ -27,6 +27,7 @@ from .methods.check_password import check_password
 from .methods.delete_messages import delete_messages
 from .methods.download_media import download_media
 from .methods.edit_message_text import edit_message_text
+from .methods.get_chat import get_chat
 from .methods.get_chat_member import get_chat_member
 from .methods.get_chat_members import get_chat_members
 from .methods.get_chat_members_count import get_chat_members_count
@@ -128,6 +129,7 @@ class Client(ClientBase):
 
     # -- chat administration ------------------------------------------------------
 
+    get_chat = get_chat
     get_chat_member = get_chat_member
     get_chat_members_count = get_chat_members_count
     get_chat_members = get_chat_members
