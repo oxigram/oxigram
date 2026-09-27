@@ -38,6 +38,9 @@ class MockNative:
     async def send_animation(self, *args):
         return await self._record("send_animation", *args)
 
+    async def send_poll(self, *args):
+        return await self._record("send_poll", *args)
+
     async def download_media(self, *args):
         return await self._record("download_media", *args)
 
@@ -87,6 +90,46 @@ class MockNative:
     _send_video = _send_document
     _send_voice = _send_document
     _send_animation = _send_document
+
+    def _send_poll(self, *args):
+        # a poll message the way the native core emits one
+        return json.dumps(
+            {
+                "v": 1,
+                "id": 5,
+                "text": None,
+                "caption": None,
+                "date": 1,
+                "outgoing": True,
+                "service": False,
+                "chat": None,
+                "from_user": None,
+                "sender_chat": None,
+                "reply_to_message_id": None,
+                "media": "poll",
+                "poll": {
+                    "v": 1,
+                    "id": "123",
+                    "question": "Q?",
+                    "options": [
+                        {"text": "Yes", "voter_count": 0, "data": "AA"},
+                        {"text": "No", "voter_count": 0, "data": "AQ"},
+                    ],
+                    "total_voter_count": 0,
+                    "is_closed": False,
+                    "is_anonymous": True,
+                    "type": "regular",
+                    "allows_multiple_answers": False,
+                    "chosen_option_id": None,
+                    "correct_option_id": None,
+                    "explanation": None,
+                    "explanation_entities": None,
+                    "open_period": None,
+                    "close_date": None,
+                },
+                "entities": None,
+            }
+        )
 
     def _download_media(self, file_id, path=None):
         if path is None:
@@ -199,6 +242,98 @@ def test_send_video_marshal():
         assert call[8] == 61.0  # duration
         assert (call[9], call[10]) == (1280, 720)
         assert call[13] is False  # supports_streaming
+
+    asyncio.run(main())
+
+
+def test_send_poll_marshal():
+    app, native = _client()
+    app = _started(app)
+
+    async def main():
+        from datetime import datetime
+
+        from oxigram.enums import PollType
+
+        message = await app.send_poll(
+            111,
+            "Is this a poll question?",
+            ["Yes", "No", "Maybe"],
+            type=PollType.QUIZ,
+            correct_option_id=1,
+            explanation="**Nope**",
+            open_period=300,
+            close_date=datetime.fromtimestamp(1750000000),
+        )
+        assert isinstance(message, types.Message)
+        assert message.media == "poll"
+        assert isinstance(message.poll, types.Poll)
+        assert message.poll.question == "Q?"  # from the canned reply
+        assert [option.text for option in message.poll.options] == ["Yes", "No"]
+
+        (
+            name,
+            chat_id,
+            question,
+            options_json,
+            is_anonymous,
+            quiz,
+            _allows_multiple_answers,
+            correct_option_id,
+            solution,
+            solution_entities,
+            open_period,
+            close_date,
+            *_rest,
+        ) = native.calls[0]
+        assert name == "send_poll"
+        assert chat_id == 111
+        assert question == "Is this a poll question?"
+        assert json.loads(options_json) == ["Yes", "No", "Maybe"]
+        assert is_anonymous is True
+        assert quiz is True
+        assert correct_option_id == 1
+        # the explanation parsed with the Pyrogram dialect, like every text
+        assert solution == "Nope"
+        assert json.loads(solution_entities) == [{"type": "bold", "offset": 0, "length": 4}]
+        assert open_period == 300
+        assert close_date == 1750000000
+
+    asyncio.run(main())
+
+
+def test_send_poll_regular_defaults():
+    app, native = _client()
+    app = _started(app)
+
+    async def main():
+        # any iterable of options works, and the type accepts the raw
+        # string value (Pyrogram's enums compare by value)
+        await app.send_poll(111, "Q?", ("a", "b"), type="regular")
+        (
+            _name,
+            _chat_id,
+            _question,
+            options_json,
+            is_anonymous,
+            quiz,
+            allows_multiple_answers,
+            correct_option_id,
+            solution,
+            solution_entities,
+            open_period,
+            close_date,
+            *_rest,
+        ) = native.calls[0]
+        assert json.loads(options_json) == ["a", "b"]
+        assert is_anonymous is True  # Pyrogram's anonymous default
+        assert quiz is False
+        assert allows_multiple_answers is False
+        assert correct_option_id is None
+        assert solution is None  # no explanation: the wire flag stays unset
+        assert solution_entities is None
+        assert open_period is None
+        assert close_date is None
 
     asyncio.run(main())
 

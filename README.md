@@ -54,6 +54,13 @@ Implemented and working (verified live against Telegram's servers):
   `Animation`, `Document`, `Sticker`, `VideoNote`, all with Bot API-compatible
   `file_id`s), `Message.reply_*` for every kind, the media-kind filters, and
   `Message.media` as the proper `MessageMediaType` per kind
+- **Polls**: `Client.send_poll` / `Message.reply_poll` — regular and quiz,
+  anonymous or public, `correct_option_id` + the parsed `explanation`,
+  `open_period`/`close_date` — with the layer-227 wire shapes flattened to
+  Pyrogram's (`TextWithEntities` questions/answers, `Vector<int>` correct
+  answers); the typed `Poll`/`PollOption` ride `Message.poll` on sends,
+  edits and incoming updates alike (option counts and lengths are
+  Telegram's to judge — the mapped RPC errors, like Pyrogram)
 - **Downloads (M2)**: `Client.download_media` / `Message.download` (to disk or
   into memory) and `Client.get_file` — a streaming chunk generator — on top of
   grammers' DC-migrating download iterator
@@ -89,20 +96,23 @@ Implemented and working (verified live against Telegram's servers):
   `UserNotParticipant`, `FloodWait`, …); unresolvable chat ids map to
   `PeerIdInvalid` instead of a connection error
 - `types`: `Message` (`reply_text`/`reply`/`reply_photo`/`reply_document`/
-  `reply_video`/`reply_audio`/`reply_voice`/`reply_animation`/`download`/
-  `edit_text`/`edit`/`delete`/`json`, quote-defaulting identical to Pyrogram),
-  `User` (incl. `language_code`, `mention`), `Chat` (with bound
+  `reply_video`/`reply_audio`/`reply_voice`/`reply_animation`/`reply_poll`/
+  `download`/`edit_text`/`edit`/`delete`/`json`, quote-defaulting identical
+  to Pyrogram), `User` (incl. `language_code`, `mention`), `Chat` (with bound
   member/admin methods), `ChatMember`, `ChatPrivileges`, `ChatPermissions`,
-  `CallbackQuery`, `InlineQuery`, `MessageEntity`, `SentCode`, `TermsOfService`
+  `CallbackQuery`, `InlineQuery`, `MessageEntity`, `Poll`, `PollOption`,
+  `SentCode`, `TermsOfService`
 - `enums`: `ParseMode`, `ChatType`, `ChatMemberStatus`, `ChatMembersFilter`,
-  `MessageEntityType`, `SentCodeType`; `errors`: the RPC error table above
+  `MessageEntityType`, `SentCodeType`, `PollType`; `errors`: the RPC error
+  table above
 - **The M3 coroutine bridge**: every native call is a pyo3 coroutine driving
   the tokio runtime — no executor thread per in-flight call — and update
   envelopes arrive as ready dicts (no JSON parse on the hot path)
 
 Not yet (see DESIGN.md §9 roadmap): callback-query message stubs beyond
 chat/id, the full inline result set, history reads (`messages.getHistory`),
-polls/sticker sending, sync `with app:`.
+sticker sending, poll vote updates (`PollHandler`/`on_poll` — the
+`updateMessagePoll` stream), sync `with app:`.
 
 A second shim ships next to `python/pyrogram`: **`python/hydrogram`**
 exposes the same implementation under Hydrogram's import paths (plus

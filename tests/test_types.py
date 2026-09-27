@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import asyncio
 
-from oxigram.enums import ChatType, MessageMediaType, ParseMode
-from oxigram.types import Chat, Message, Photo, Thumbnail
+from oxigram.enums import ChatType, MessageMediaType, ParseMode, PollType
+from oxigram.types import Chat, Message, Photo, Poll, PollOption, Thumbnail
 
 
 def test_message_from_dict_text():
@@ -149,6 +149,10 @@ class RecordingClient:
 
     async def send_photo(self, chat_id, photo, **kwargs):
         self.calls.append({"chat_id": chat_id, "photo": photo, **kwargs})
+        return None
+
+    async def send_poll(self, chat_id, question, options, **kwargs):
+        self.calls.append({"chat_id": chat_id, "question": question, "options": options, **kwargs})
         return None
 
     async def delete_messages(self, chat_id, message_ids, revoke=True):
@@ -341,3 +345,163 @@ def test_reply_photo_quote_defaults():
     asyncio.run(_msg(client).reply_photo("/tmp/pic.jpg", caption="hi"))
     assert client.calls[-1]["photo"] == "/tmp/pic.jpg"
     assert client.calls[-1]["caption"] == "hi"
+
+
+# -- poll media tier -----------------------------------------------------------
+
+
+def _poll_schema_dict():
+    """A schema `poll` dict the way the native core emits one."""
+    return {
+        "v": 1,
+        "id": "123456789",
+        "question": "Is this a poll question?",
+        "options": [
+            {"text": "Yes", "voter_count": 3, "data": "AA"},
+            {"text": "Maybe", "voter_count": 2, "data": "AQ"},
+            {"text": "No", "voter_count": 0, "data": "Ag"},
+        ],
+        "total_voter_count": 5,
+        "is_closed": False,
+        "is_anonymous": True,
+        "type": "regular",
+        "allows_multiple_answers": True,
+        "chosen_option_id": 1,
+        "correct_option_id": None,
+        "explanation": None,
+        "explanation_entities": None,
+        "open_period": 300,
+        "close_date": 200,
+    }
+
+
+def _poll_message_dict(**overrides):
+    """A schema poll `message` dict (media contract: `poll` + kind)."""
+    message = {
+        "v": 1,
+        "id": 9,
+        "text": None,
+        "caption": None,
+        "date": 1750000000,
+        "outgoing": True,
+        "service": False,
+        "chat": {
+            "v": 1,
+            "id": 111,
+            "type": "private",
+            "title": None,
+            "username": None,
+            "first_name": "Alice",
+            "last_name": None,
+        },
+        "from_user": None,
+        "sender_chat": None,
+        "reply_to_message_id": None,
+        "media": "poll",
+        "poll": _poll_schema_dict(),
+    }
+    message.update(overrides)
+    return message
+
+
+def test_message_poll_media():
+    m = Message._from_dict(None, _poll_message_dict())
+    # Pyrogram's media typing: the enum member, comparable by value.
+    assert m.media == MessageMediaType.POLL
+    assert m.media == "poll"
+    # A poll message is a media message with no text and no caption.
+    assert m.text is None
+    assert m.caption is None
+
+    poll = m.poll
+    assert isinstance(poll, Poll)
+    assert poll.id == "123456789"  # the Bot API's string shape
+    assert poll.question == "Is this a poll question?"
+    assert poll.is_anonymous is True
+    assert poll.type == PollType.REGULAR
+    assert poll.type == "regular"
+    assert poll.allows_multiple_answers is True
+    assert poll.chosen_option_id == 1
+    assert poll.correct_option_id is None
+    assert poll.total_voter_count == 5
+    assert poll.open_period == 300
+    assert poll.close_date is not None
+
+    assert isinstance(poll.options, list)
+    option = poll.options[0]
+    assert isinstance(option, PollOption)
+    assert option.text == "Yes"
+    assert option.voter_count == 3
+    assert option.data == b"\x00"  # the numbered option bytes, b64-decoded
+    assert poll.options[1].data == b"\x01"
+
+    # Pyrogram's json() shape keeps the schema fields.
+    assert m.json()["poll"]["id"] == "123456789"
+    assert poll.json()["options"][0]["data"] == "AA"
+    assert poll.json()["type"] == "regular"
+
+
+def test_message_quiz_explanation_entities():
+    poll = _poll_schema_dict()
+    poll.update(
+        {
+            "type": "quiz",
+            "is_anonymous": False,
+            "chosen_option_id": None,
+            "correct_option_id": 1,
+            "explanation": "Nope",
+            "explanation_entities": [{"type": "bold", "offset": 0, "length": 4}],
+        }
+    )
+    m = Message._from_dict(None, _poll_message_dict(poll=poll))
+
+    quiz = m.poll
+    assert quiz.type == PollType.QUIZ
+    assert quiz.is_anonymous is False  # the public-voters inversion
+    assert quiz.correct_option_id == 1
+    assert quiz.explanation == "Nope"
+    assert [e.type for e in quiz.explanation_entities] == ["bold"]
+
+
+class _CacheProbeClient:
+    """The message-cache surface `Message._parse` touches."""
+
+    def __init__(self):
+        self.message_cache = {}
+
+
+def test_parse_does_not_cache_poll_messages():
+    """Pyrogram's `# Do not cache poll messages` rule: a poll is stateful,
+    so every lookup refetches it and the votes stay fresh. Text messages
+    cache as usual."""
+    client = _CacheProbeClient()
+
+    async def main():
+        poll = await Message._parse(client, _poll_message_dict())
+        assert (111, poll.id) not in client.message_cache
+
+        text = await Message._parse(
+            client,
+            _poll_message_dict(id=10, text="hi", poll=None, media=False, caption=None),
+        )
+        assert client.message_cache[(111, 10)] is text
+
+    asyncio.run(main())
+
+
+def test_reply_poll_quote_defaults():
+    client = RecordingClient()
+
+    # private chat: quote defaults to False
+    asyncio.run(_msg(client).reply_poll("Q?", ["Yes", "No"]))
+    assert client.calls[-1]["reply_to_message_id"] is None
+
+    # group: quote defaults to True
+    asyncio.run(_msg(client, "supergroup").reply_poll("Q?", ["Yes", "No"]))
+    assert client.calls[-1]["reply_to_message_id"] == 7
+
+    # the question, the options and the flags ride along
+    asyncio.run(_msg(client).reply_poll("Q?", ["Yes", "No"], is_anonymous=False))
+    assert client.calls[-1]["question"] == "Q?"
+    assert client.calls[-1]["options"] == ["Yes", "No"]
+    assert client.calls[-1]["is_anonymous"] is False

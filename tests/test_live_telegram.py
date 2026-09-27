@@ -254,6 +254,49 @@ def test_send_document_family_roundtrip(tmp_path):
 
 
 @pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
+def test_send_poll_roundtrip(tmp_path):
+    """The poll tier end to end: a regular poll and a quiz, each returned
+    with its typed object and the Pyrogram field mapping, plus the bound
+    method."""
+    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+
+    async def main():
+        from oxigram.enums import PollType
+
+        app = make_client(tmp_path, "live_poll_test")
+        async with app:
+            poll = await app.send_poll(chat_id, "oxigram live poll?", ["Yes", "No", "Maybe"])
+            assert poll.media == MessageMediaType.POLL
+            assert poll.poll is not None
+            assert poll.poll.question == "oxigram live poll?"
+            assert [option.text for option in poll.poll.options] == ["Yes", "No", "Maybe"]
+            assert poll.poll.total_voter_count == 0
+            assert poll.poll.is_anonymous is True  # the public-voters inversion
+            assert poll.poll.type == PollType.REGULAR
+            assert poll.text is None  # a media message
+
+            quiz = await app.send_poll(
+                chat_id,
+                "oxigram live quiz?",
+                ["Right", "Wrong"],
+                type=PollType.QUIZ,
+                correct_option_id=0,
+                explanation="Because it is",
+            )
+            assert quiz.poll.type == PollType.QUIZ
+            assert quiz.poll.explanation == "Because it is"
+
+            # the bound method, replying to the poll we just sent
+            replied = await poll.reply_poll("oxigram live poll 2?", ["A", "B"], quote=True)
+            assert replied.reply_to_message_id == poll.id
+            assert replied.poll is not None
+
+            assert await app.delete_messages(chat_id, [poll.id, quiz.id, replied.id]) is True
+
+    asyncio.run(main())
+
+
+@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
 def test_download_media(tmp_path):
     """Send, download to disk and to memory, and stream chunk by chunk."""
     chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT

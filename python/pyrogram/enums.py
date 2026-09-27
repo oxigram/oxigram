@@ -8,6 +8,7 @@ from oxigram.enums import (
     MessageEntityType,
     MessageMediaType,
     ParseMode,
+    PollType,
 )
 
 __all__ = [
@@ -18,4 +19,5 @@ __all__ = [
     "MessageEntityType",
     "MessageMediaType",
     "ParseMode",
+    "PollType",
 ]

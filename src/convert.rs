@@ -34,6 +34,14 @@ pub const MEDIA_KIND_DOCUMENT: &str = "document";
 pub const MEDIA_KIND_STICKER: &str = "sticker";
 pub const MEDIA_KIND_VIDEO_NOTE: &str = "video_note";
 
+/// The schema value of `Message.media` for polls — Pyrogram's
+/// `MessageMediaType.POLL` (`"poll"`).
+pub const MEDIA_KIND_POLL: &str = "poll";
+
+/// The schema values of `Poll.type` — Pyrogram's `PollType`.
+pub const POLL_TYPE_QUIZ: &str = "quiz";
+pub const POLL_TYPE_REGULAR: &str = "regular";
+
 /// Pyrogram `ChatMemberStatus` values.
 pub const MEMBER_STATUS_CREATOR: &str = "creator";
 pub const MEMBER_STATUS_ADMIN: &str = "administrator";
@@ -366,6 +374,7 @@ pub fn media_object_fields(
         MEDIA_KIND_DOCUMENT,
         MEDIA_KIND_STICKER,
         MEDIA_KIND_VIDEO_NOTE,
+        MEDIA_KIND_POLL,
     ] {
         fields.insert(kind.into(), Value::Null);
     }
@@ -381,6 +390,11 @@ pub fn media_object_fields(
                 .and_then(|_| photo_media_json(p))
                 .unwrap_or(Value::Null),
             p.spoiler,
+        ),
+        Some(tl::enums::MessageMedia::Poll(p)) => (
+            json!(MEDIA_KIND_POLL),
+            poll_media_json(p),
+            false,
         ),
         Some(tl::enums::MessageMedia::Document(d)) => match document_media_json(d) {
             Some((kind, value)) => (json!(kind), value, d.spoiler),
@@ -529,6 +543,76 @@ pub fn photo_media_json(media: &tl::types::MessageMediaPhoto) -> Option<Value> {
         "has_stickers": photo.has_stickers,
         "thumbs": (!thumbs.is_empty()).then_some(thumbs),
     })))
+}
+
+/// A `messageMediaPoll` as schema `poll` — exactly the fields Pyrogram's
+/// `Poll._parse` sets. The layer-227 shapes are flattened to Pyrogram's:
+/// the question and the answer texts are `TextWithEntities` here but plain
+/// strings in Pyrogram (whose `Poll` type has no entity fields for them),
+/// and the vote state rides in the media's `PollResults`.
+pub fn poll_media_json(media: &tl::types::MessageMediaPoll) -> Value {
+    let poll = match &media.poll {
+        tl::enums::Poll::Poll(poll) => poll,
+    };
+    let question = match &poll.question {
+        tl::enums::TextWithEntities::Entities(text) => text.text.clone(),
+    };
+    let results = match &media.results {
+        tl::enums::PollResults::Results(results) => results,
+    };
+
+    // The per-option vote state, aligned by index exactly like Pyrogram's
+    // `results[i]`; options without a reported result count zero votes.
+    let empty = Vec::new();
+    let option_results = results.results.as_deref().unwrap_or(&empty);
+
+    let mut options = Vec::with_capacity(poll.answers.len());
+    let mut chosen_option_id = Value::Null;
+    let mut correct_option_id = Value::Null;
+    for (i, raw_answer) in poll.answers.iter().enumerate() {
+        // A received poll only carries concrete answers — `InputPollAnswer`
+        // is a send-side shape and never rides inside `messageMediaPoll`.
+        let tl::enums::PollAnswer::Answer(answer) = raw_answer else {
+            continue;
+        };
+        let text = match &answer.text {
+            tl::enums::TextWithEntities::Entities(text) => text.text.clone(),
+        };
+        let mut voter_count = 0;
+        if let Some(result) = option_results.get(i) {
+            let tl::enums::PollAnswerVoters::Voters(result) = result;
+            voter_count = result.voters.unwrap_or(0);
+            if result.chosen {
+                chosen_option_id = json!(i);
+            }
+            if result.correct {
+                correct_option_id = json!(i);
+            }
+        }
+        options.push(json!({
+            "text": text,
+            "voter_count": voter_count,
+            "data": crate::file_id::b64_urlsafe_encode(&answer.option),
+        }));
+    }
+
+    versioned(json!({
+        // Pyrogram strings the id — the Bot API's shape.
+        "id": poll.id.to_string(),
+        "question": question,
+        "options": options,
+        "total_voter_count": results.total_voters.unwrap_or(0),
+        "is_closed": poll.closed,
+        "is_anonymous": !poll.public_voters,
+        "type": if poll.quiz { POLL_TYPE_QUIZ } else { POLL_TYPE_REGULAR },
+        "allows_multiple_answers": poll.multiple_choice,
+        "chosen_option_id": chosen_option_id,
+        "correct_option_id": correct_option_id,
+        "explanation": results.solution,
+        "explanation_entities": entities_value(results.solution_entities.as_deref()),
+        "open_period": poll.close_period,
+        "close_date": poll.close_date,
+    }))
 }
 
 /// A message as schema `message`.
@@ -2092,6 +2176,184 @@ mod tests {
         assert_eq!(value.pointer("/photo"), Some(&Value::Null));
         assert_eq!(value.pointer("/caption"), Some(&json!("a caption")));
         assert_eq!(value.pointer("/text"), Some(&Value::Null));
+    }
+
+    // -- poll media tier ------------------------------------------------------
+
+    /// A raw `messageMediaPoll` with three numbered answers.
+    fn tl_poll_media(quiz: bool) -> tl::types::MessageMediaPoll {
+        let answer = |i: u8, text: &str| {
+            tl::enums::PollAnswer::Answer(tl::types::PollAnswer {
+                text: tl::enums::TextWithEntities::Entities(tl::types::TextWithEntities {
+                    text: text.to_string(),
+                    entities: Vec::new(),
+                }),
+                option: vec![i],
+                media: None,
+                added_by: None,
+                date: None,
+            })
+        };
+        tl::types::MessageMediaPoll {
+            poll: tl::enums::Poll::Poll(tl::types::Poll {
+                id: 123456789,
+                closed: false,
+                public_voters: false,
+                multiple_choice: !quiz,
+                quiz,
+                open_answers: false,
+                revoting_disabled: false,
+                shuffle_answers: false,
+                hide_results_until_close: false,
+                creator: false,
+                subscribers_only: false,
+                question: tl::enums::TextWithEntities::Entities(tl::types::TextWithEntities {
+                    text: "Is this a poll question?".to_string(),
+                    entities: Vec::new(),
+                }),
+                answers: vec![
+                    answer(0, "Yes"),
+                    answer(1, "Maybe"),
+                    answer(2, "No"),
+                ],
+                close_period: Some(300),
+                close_date: Some(200),
+                countries_iso2: None,
+                hash: 0,
+            }),
+            results: tl::enums::PollResults::Results(Box::new(tl::types::PollResults {
+                min: false,
+                has_unread_votes: false,
+                can_view_stats: false,
+                results: None,
+                total_voters: Some(0),
+                recent_voters: None,
+                solution: if quiz { Some("Nope".to_string()) } else { None },
+                solution_entities: if quiz {
+                    Some(vec![tl::enums::MessageEntity::Bold(tl::types::MessageEntityBold {
+                        offset: 0,
+                        length: 4,
+                    })])
+                } else {
+                    None
+                },
+                solution_media: None,
+            })),
+            attached_media: None,
+        }
+    }
+
+    /// The schema poll mirrors Pyrogram's `Poll._parse` for the fresh send
+    /// echo: the id stringed, the anonymous flag inverted into
+    /// `public_voters`, no votes reported yet.
+    #[test]
+    fn poll_media_json_builds_the_pyrogram_poll() {
+        let value = poll_media_json(&tl_poll_media(false));
+        assert_eq!(value.pointer("/id"), Some(&json!("123456789")));
+        assert_eq!(
+            value.pointer("/question"),
+            Some(&json!("Is this a poll question?"))
+        );
+        assert_eq!(value.pointer("/is_anonymous"), Some(&json!(true)));
+        assert_eq!(value.pointer("/type"), Some(&json!("regular")));
+        assert_eq!(value.pointer("/allows_multiple_answers"), Some(&json!(true)));
+        assert_eq!(value.pointer("/total_voter_count"), Some(&json!(0)));
+        assert_eq!(value.pointer("/is_closed"), Some(&json!(false)));
+        assert_eq!(value.pointer("/open_period"), Some(&json!(300)));
+        assert_eq!(value.pointer("/close_date"), Some(&json!(200)));
+        assert_eq!(value.pointer("/chosen_option_id"), Some(&Value::Null));
+        assert_eq!(value.pointer("/correct_option_id"), Some(&Value::Null));
+
+        let options = value
+            .pointer("/options")
+            .and_then(Value::as_array)
+            .expect("options");
+        assert_eq!(options.len(), 3);
+        assert_eq!(options[0].pointer("/text"), Some(&json!("Yes")));
+        assert_eq!(options[0].pointer("/voter_count"), Some(&json!(0)));
+        // The numbered option bytes, URL-safe base64 without padding.
+        assert_eq!(options[0].pointer("/data"), Some(&json!("AA")));
+        assert_eq!(options[1].pointer("/data"), Some(&json!("AQ")));
+        assert_eq!(options[2].pointer("/data"), Some(&json!("Ag")));
+
+        // A regular poll carries no explanation.
+        assert_eq!(value.pointer("/explanation"), Some(&Value::Null));
+        assert_eq!(
+            value.pointer("/explanation_entities"),
+            Some(&Value::Null)
+        );
+    }
+
+    /// The vote state rides in the media's `PollResults`: per-option counts
+    /// aligned by index, the chosen and the correct answer both reported
+    /// as 0-based ids, and the quiz explanation with its entities.
+    #[test]
+    fn poll_media_json_reports_votes_and_the_quiz_fields() {
+        let mut media = tl_poll_media(true);
+        let tl::enums::PollResults::Results(results) = &mut media.results else {
+            unreachable!()
+        };
+        results.results = Some(vec![
+            tl::enums::PollAnswerVoters::Voters(tl::types::PollAnswerVoters {
+                chosen: false,
+                correct: false,
+                option: vec![0],
+                voters: Some(3),
+                recent_voters: None,
+            }),
+            tl::enums::PollAnswerVoters::Voters(tl::types::PollAnswerVoters {
+                chosen: true,
+                correct: true,
+                option: vec![1],
+                voters: Some(2),
+                recent_voters: None,
+            }),
+        ]);
+        results.total_voters = Some(5);
+
+        let value = poll_media_json(&media);
+        assert_eq!(value.pointer("/type"), Some(&json!("quiz")));
+        assert_eq!(value.pointer("/total_voter_count"), Some(&json!(5)));
+        assert_eq!(value.pointer("/chosen_option_id"), Some(&json!(1)));
+        assert_eq!(value.pointer("/correct_option_id"), Some(&json!(1)));
+        let options = value
+            .pointer("/options")
+            .and_then(Value::as_array)
+            .expect("options");
+        assert_eq!(options[0].pointer("/voter_count"), Some(&json!(3)));
+        assert_eq!(options[1].pointer("/voter_count"), Some(&json!(2)));
+        // An option with no reported result counts zero votes.
+        assert_eq!(options[2].pointer("/voter_count"), Some(&json!(0)));
+
+        assert_eq!(value.pointer("/explanation"), Some(&json!("Nope")));
+        assert_eq!(
+            value.pointer("/explanation_entities/0/type"),
+            Some(&json!("bold"))
+        );
+    }
+
+    /// A poll message follows the media contract: the kind is `poll`, the
+    /// object sits in `poll`, and the empty wire text stays no caption.
+    #[test]
+    fn raw_message_json_routes_poll_media() {
+        let mut message = tl_message(
+            5,
+            "",
+            tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 }),
+            None,
+            true,
+        );
+        let tl::enums::Message::Message(m) = &mut message else {
+            unreachable!()
+        };
+        m.media = Some(tl::enums::MessageMedia::Poll(Box::new(tl_poll_media(false))));
+        let value = raw_message_json(&message, &[], &[]);
+        assert_eq!(value.pointer("/media"), Some(&json!("poll")));
+        assert_eq!(value.pointer("/poll/question"), Some(&json!("Is this a poll question?")));
+        assert_eq!(value.pointer("/text"), Some(&Value::Null));
+        assert_eq!(value.pointer("/caption"), Some(&Value::Null));
+        // The per-kind nulls keep the message field set uniform.
+        assert_eq!(value.pointer("/photo"), Some(&Value::Null));
     }
 
     // -- document media tier --------------------------------------------------

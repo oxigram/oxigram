@@ -108,6 +108,16 @@ class MessageMediaType(AutoName):
     "Game media"
 
 
+class PollType(AutoName):
+    """Poll type enumeration used in :obj:`~oxigram.types.Poll`."""
+
+    QUIZ = auto()
+    "Quiz poll"
+
+    REGULAR = auto()
+    "Regular poll"
+
+
 class SentCodeType(AutoName):
     """How the login code was delivered (``SentCode.type``)."""
 
@@ -155,4 +165,5 @@ __all__ = [
     "MessageEntityType",
     "MessageMediaType",
     "ParseMode",
+    "PollType",
 ]

@@ -37,6 +37,7 @@ mod send_code;
 mod send_document;
 mod send_message;
 mod send_photo;
+mod send_poll;
 mod send_video;
 mod send_voice;
 mod sign_in_bot;

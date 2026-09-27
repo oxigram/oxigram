@@ -50,6 +50,7 @@ from .methods.send_code import send_code
 from .methods.send_document import send_document
 from .methods.send_message import send_message
 from .methods.send_photo import send_photo
+from .methods.send_poll import send_poll
 from .methods.send_video import send_video
 from .methods.send_voice import send_voice
 from .methods.sign_in import sign_in
@@ -97,6 +98,7 @@ class Client(ClientBase):
     send_audio = send_audio
     send_voice = send_voice
     send_animation = send_animation
+    send_poll = send_poll
     edit_message_text = edit_message_text
     delete_messages = delete_messages
 

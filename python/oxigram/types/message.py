@@ -12,6 +12,7 @@ from .chat import Chat
 from .media import MEDIA_KIND_TYPES
 from .message_entity import MessageEntity
 from .photo import Photo
+from .poll import Poll
 from .update import Update
 from .user import User
 
@@ -61,6 +62,7 @@ class Message(Update):
         self.document: Any | None = None
         self.sticker: Any | None = None
         self.video_note: Any | None = None
+        self.poll: Poll | None = None
         self.reply_markup: Any | None = None
         self.entities: Any | None = None
         self.caption_entities: Any | None = None
@@ -125,6 +127,8 @@ class Message(Update):
         # field (the others stay None, like Pyrogram's per-kind attributes).
         for kind, media_cls in MEDIA_KIND_TYPES.items():
             setattr(self, kind, media_cls(**data[kind]) if data.get(kind) else None)
+        # Polls are their own media tier, not a document kind.
+        self.poll = Poll._from_dict(data.get("poll"))
         self.has_media_spoiler = bool(data.get("has_media_spoiler"))
         # Entities route like text/caption: caption entities on media
         # messages, text entities otherwise (Pyrogram's split).
@@ -180,14 +184,15 @@ class Message(Update):
                     self.reply_to_message = await client.get_messages(
                         self.chat.id, reply_to_message_ids=self.id, replies=0
                     )
-        # Every regular parsed message is cached (Pyrogram skips polls
-        # only, which oxigram does not parse) so later replies resolve
-        # without a fetch.
+        # Every regular parsed message is cached (Pyrogram skips poll
+        # messages only — they are stateful and re-fetching keeps the
+        # votes fresh) so later replies resolve without a fetch.
         if (
             client is not None
             and self.chat is not None
             and self.chat.id is not None
             and self.id is not None
+            and not self.poll
         ):
             client.message_cache[(self.chat.id, self.id)] = self
         return self
@@ -469,6 +474,56 @@ class Message(Update):
             reply_markup=reply_markup,
         )
 
+    async def reply_poll(
+        self,
+        question: str,
+        options: list[str],
+        is_anonymous: bool = True,
+        type: Any | None = None,
+        allows_multiple_answers: bool | None = None,
+        correct_option_id: int | None = None,
+        explanation: str | None = None,
+        explanation_parse_mode: Any | None = None,
+        explanation_entities: Any | None = None,
+        open_period: int | None = None,
+        close_date: Any | None = None,
+        is_closed: bool | None = None,
+        quote: bool | None = None,
+        disable_notification: bool | None = None,
+        protect_content: bool | None = None,
+        reply_to_message_id: int | None = None,
+        schedule_date: Any | None = None,
+        reply_markup: Any | None = None,
+    ) -> Message:
+        """Send a poll in this message's chat (see :meth:`Client.send_poll`).
+
+        Like Pyrogram: ``quote`` defaults to False in private chats and True
+        everywhere else.
+        """
+        if reply_to_message_id is None:
+            reply_to_message_id = self._quote_reply_id(quote)
+
+        return await self.client.send_poll(
+            chat_id=self._bound_chat_id(),
+            question=question,
+            options=options,
+            is_anonymous=is_anonymous,
+            type=type,
+            allows_multiple_answers=allows_multiple_answers,
+            correct_option_id=correct_option_id,
+            explanation=explanation,
+            explanation_parse_mode=explanation_parse_mode,
+            explanation_entities=explanation_entities,
+            open_period=open_period,
+            close_date=close_date,
+            is_closed=is_closed,
+            disable_notification=disable_notification,
+            protect_content=protect_content,
+            reply_to_message_id=reply_to_message_id,
+            schedule_date=schedule_date,
+            reply_markup=reply_markup,
+        )
+
     async def download(
         self,
         file_name: str = "",
@@ -558,6 +613,7 @@ class Message(Update):
             "document",
             "sticker",
             "video_note",
+            "poll",
         ):
             value = getattr(self, kind)
             if value is not None:

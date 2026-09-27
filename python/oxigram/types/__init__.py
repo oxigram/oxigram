@@ -16,6 +16,7 @@ from .media import (
 from .message import Message
 from .message_entity import MessageEntity
 from .photo import Photo
+from .poll import Poll, PollOption
 from .sent_code import SentCode, TermsOfService
 from .update import Update
 from .user import User
@@ -37,6 +38,8 @@ __all__ = [
     "Message",
     "MessageEntity",
     "Photo",
+    "Poll",
+    "PollOption",
     "SentCode",
     "Sticker",
     "TermsOfService",

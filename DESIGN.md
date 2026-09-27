@@ -6,7 +6,8 @@
 
 **Status:** M1–M3 delivered (bot/user login incl. 2FA, updates, filters/handlers/plugins,
 send/reply/edit/delete, the photo + document media tiers with upload/download,
-the Pyrogram parse-mode dialect, the raw-TL escape hatch, session conversion,
+the poll tier (`Client.send_poll` + the typed `Poll`), the Pyrogram parse-mode
+dialect, the raw-TL escape hatch, session conversion,
 reply-message resolution (`Message.reply_to_message` + `Client.get_messages`)).
 **Target stack (pinned at PoC time):** grammers-client 0.10.0 · pyo3 0.29 · tokio 1 · maturin · Python 3.9+
 
@@ -180,6 +181,16 @@ The native layer stamps every envelope with `"v": 1` so wheel/core can evolve in
  "thumbs":[{"v":1,"file_id":"AgACAgIAA…","file_unique_id":"AgAD…",
             "width":320,"height":180,"file_size":1200}]}
 
+// poll  (its own media tier — MessageMediaPoll; Pyrogram's `Poll._parse`
+//       fields, the layer-227 TextWithEntities shapes flattened to strings,
+//       the option payload bytes b64-encoded like the voice waveform)
+{"v":1,"id":"123456789","question":"Is this a poll question?",
+ "options":[{"text":"Yes","voter_count":3,"data":"AA"},
+            {"text":"Maybe","voter_count":2,"data":"AQ"}],
+ "total_voter_count":5,"is_closed":false,"is_anonymous":true,"type":"regular",
+ "allows_multiple_answers":true,"chosen_option_id":1,"correct_option_id":null,
+ "explanation":null,"explanation_entities":null,"open_period":300,"close_date":null}
+
 // message  (the media kinds are typed objects; every kind key below is
 //         present, null unless it is the classified kind)
 {"v":1,"id":42,"text":"hi","caption":null,"date":1690000000,"outgoing":false,
@@ -190,7 +201,7 @@ The native layer stamps every envelope with `"v": 1` so wheel/core can evolve in
           "duration":61,"width":1280,"height":720,"supports_streaming":true,
           "ttl_seconds":null,"thumbs":[…]},
  "audio":null,"voice":null,"animation":null,"document":null,"sticker":null,
- "video_note":null,"has_media_spoiler":false,
+ "video_note":null,"poll":null,"has_media_spoiler":false,
  "entities":[{"type":"bold","offset":0,"length":4}]}
 
 // update envelope  (type: new_message|edited_message|callback_query|inline_query|raw)
@@ -212,6 +223,7 @@ Field mapping (grammers 0.10 → schema → Pyrogram type):
 | `Message::reply_to_message_id()` | `reply_to_message_id` | `Message.reply_to_message_id` |
 | `Message::media()` Some | `media` (bool stub; `"photo"` for the photo tier) | `Message.media` |
 | `Message::photo()` Some | `photo` (+ `media:"photo"`) | `Message.photo` / `MessageMediaType.PHOTO` |
+| `MessageMediaPoll` | `poll` (+ `media:"poll"`) | `Message.poll` / `MessageMediaType.POLL` |
 | `Peer::id().bot_api_dialog_id()` | chat/user `id` | marked IDs (see §3) |
 | `Peer::name()`/`title()`/`username()` | chat fields | `Chat.title` / `.username` / `.first_name` |
 | `User::is_bot()`/`first_name()`/… | user fields | `User.is_bot` / `.first_name` / … |
@@ -263,6 +275,7 @@ All methods are **blocking**, GIL-released, and safe to call from any thread.
 | `send_audio(…, duration, performer, title, thumb, file_name, …)` | → message JSON | `DocumentAttributeAudio` (voice unset) + filename |
 | `send_voice(…, duration, …)` | → message JSON | `DocumentAttributeAudio(voice=true)`, no filename attribute |
 | `send_animation(…, unsave, has_spoiler, duration, width, height, thumb, file_name, …)` | → message JSON | Video+Filename+**Animated** (Pyrogram's order); `unsave` posts `messages.saveGif` |
+| `send_poll(chat_id, question, options_json, is_anonymous, quiz, allows_multiple_answers, correct_option_id, solution, solution_entities_json, open_period, close_date, is_closed, disable_notification, reply_to_id, reply_markup_json)` | → message JSON | `messages.sendMedia` with `InputMediaPoll` — no upload path; Pyrogram's flag mapping (`is_anonymous` → `public_voters` inverted, `correct_option_id` → `Vector<int>`, `open_period` → `close_period`), layer-227 `TextWithEntities` questions/answers built with empty entities, the explanation's entity list via the same `entities_json` bridge; option counts/lengths are Telegram's to judge (`POLL_OPTIONS_INVALID` & friends surface mapped) |
 | `download_media(file_id, file_path?)` | → `str` path or `bytes` | grammers' streaming iterator (DC migration, concurrent big files) |
 | `download_chunk(file_id, chunk_offset, chunk_size)` | → `bytes` | one 4–512 KiB chunk — `Client.get_file`'s generator |
 | `edit_message_text(chat_id, message_id, text, parse_mode, link_preview, reply_markup_json, entities_json)` | → message JSON | raw `messages.editMessage`; the reply's `updateEditMessage` carries the edited message |
@@ -556,8 +569,8 @@ python/oxigram/
   handlers/       Handler, MessageHandler, EditedMessageHandler, RawUpdateHandler
   types/          Message (bound methods), User, Chat, Photo, the document
                   family (Video/Audio/Voice/Animation/Document/Sticker/
-                  VideoNote), MessageEntity, SentCode — constructed from
-                  schema dicts
+                  VideoNote), Poll/PollOption, MessageEntity, SentCode —
+                  constructed from schema dicts
   enums.py        ParseMode, ChatType, MessageMediaType, … (pyrogram values
                   via AutoName-style str enum)
   errors.py       RPCError family
@@ -594,7 +607,7 @@ Design rules for the layer:
 
 | Layer | How | What |
 |---|---|---|
-| Rust converters | `cargo test` | schema golden JSON (user/chat/message/envelope), marked-ID math, the document media tier, entities |
+| Rust converters | `cargo test` | schema golden JSON (user/chat/message/envelope), marked-ID math, the document media tier, the poll tier, entities |
 | File ids | `cargo test` | golden vectors computed by running real Pyrogram 2.0.106 (`FileId.encode`): photos, thumbs, every document kind, the empty-reference trailer quirk |
 | Command parsing | `cargo test` + pytest, shared corpus | `tests/parse_command.jsonl`: quoting, escapes, `@bot` suffixes, prefixes, case — the real native core must agree with Pyrogram 2.0.106 |
 | Parse modes | pytest, golden corpus | `tests/parse_mode_corpus.json`: 45 cases generated by running real Pyrogram's parser — the dialect is byte-identical (text, entities, UTF-16 offsets) |
@@ -603,7 +616,7 @@ Design rules for the layer:
 | Python dispatcher | pytest | group ordering, first-match-wins, Continue/StopPropagation, worker stop semantics |
 | Types & bound methods | pytest | quote defaulting, text/caption routing, media-tier fields, entities routing, propagation methods |
 | Client surface | pytest (mock native) | argument marshaling of the sends, download naming, auth-flow mapping, the coroutine-bridge `_call` |
-| **Full stack, live** | pytest `tests/test_live_telegram.py`, real api_id/hash/token | sign-in, `get_me`, send/edit/delete round-trips, the document family, downloads (disk/memory/streaming), parse-mode entities on the wire, raw `invoke` — against Telegram's own servers; skipped without credentials |
+| **Full stack, live** | pytest `tests/test_live_telegram.py`, real api_id/hash/token | sign-in, `get_me`, send/edit/delete round-trips, the document family, polls (regular + quiz), downloads (disk/memory/streaming), parse-mode entities on the wire, raw `invoke` — against Telegram's own servers; skipped without credentials |
 | Full stack, manual | `examples/echo_test.py`, real credentials | long-running smoke bot with verbose logging |
 | Conformance corpus | record/replay | same bot run against pyrogram and oxigram, comparing outbound requests |
 
@@ -671,7 +684,14 @@ the tests pass is what users see.
   `get_messages`/`InputMessageReplyTo` fetch), the full
   `Client.get_messages` (`message_ids` / `reply_to_message_ids` /
   `replies` chaining, batched like `utils.parse_messages`), and deleted
-  messages parse with Pyrogram's `Message.empty` flag*.
+  messages parse with Pyrogram's `Message.empty` flag*, ~~polls~~ ✅ *delivered:
+  `Client.send_poll` / `Message.reply_poll` (regular + quiz, anonymous/public
+  voters, `correct_option_id` + the parsed explanation, `open_period` /
+  `close_date`) and the typed `Poll`/`PollOption` riding `Message.poll` on
+  sends, id lookups and incoming updates alike — the layer-227 wire shapes
+  flattened to Pyrogram's (`TextWithEntities` questions/answers, `Vector<int>`
+  correct answers), Pyrogram's poll-message cache skip included
+  (`UpdateMessagePoll` vote updates / `PollHandler` remain deferred)*.
 - **M4 — ecosystem**: abi3 wheels + CI matrix, docs site, `oxigram daemon` (out-of-process core
   serving multiple language bindings over the same JSON schema), type stubs ✅ *partially
   delivered: the native module ships `_oxigram.pyi`, auto-generated from pyo3's

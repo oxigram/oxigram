@@ -270,6 +270,28 @@ class PyClient:
         reply envelope's peer lists are ingested and the message JSON is
         built from what the wire echoed.
         """
+    async def send_poll(self, /, chat_id: int, question: str, options_json: str, is_anonymous: bool = True, quiz: bool = False, allows_multiple_answers: bool = False, correct_option_id: int |None = None, solution: str |None = None, solution_entities_json: str |None = None, open_period: int |None = None, close_date: int |None = None, is_closed: bool = False, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+        """
+        Send a native poll — `messages.sendMedia` with an `inputMediaPoll`,
+        the Pyrogram-compatible argument mapping (Pyrogram's senders pass
+        the flags verbatim; Telegram itself rejects bad option counts and
+        lengths, which surfaces as the mapped RPC error).
+        
+        - `options_json` is the JSON list of answer texts (`["Yes", "No"]`),
+          the wire's `Vector<PollAnswer>` (each text a layer-227
+          `TextWithEntities`, plain strings in Pyrogram's layer).
+        - `is_anonymous` inverts into `public_voters`, exactly Pyrogram's
+          `public_voters=not is_anonymous`.
+        - `correct_option_id` is the 0-based option index — layer 227 takes
+          it as `Vector<int>` (Pyrogram's layer sent the option bytes).
+        - `solution`/`solution_entities_json` carry the quiz explanation,
+          `open_period` maps to the wire's `close_period`, and a `close_date`
+          is a unix timestamp.
+        
+        Returns the sent message JSON (schema `message`), poll media
+        included — via the shared media send core, so the echo's peer lists
+        are ingested and the message is built from what the wire echoed.
+        """
     async def send_video(self, /, chat_id: int, video: Any, caption: str = "", parse_mode: str = "markdown", has_spoiler: bool = False, ttl_seconds: int |None = None, duration: float = 0.0, width: int = 0, height: int = 0, thumb: Any |None = None, file_name: str |None = None, supports_streaming: bool = True, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
         Send a video. Returns the sent message JSON (schema `message`).
