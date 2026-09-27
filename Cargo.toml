@@ -22,9 +22,17 @@ grammers-tl-parser = "1"
 grammers-tl-types = "0.10"
 mime_guess = "2"
 pyo3 = { version = "0.29", features = [
-    "extension-module",
+    # NOTE: no `extension-module` feature — pyo3 0.29 deprecated it in favor
+    # of the `PYO3_BUILD_EXTENSION_MODULE` env var, which maturin (>= 1.9.4)
+    # sets when building the wheel. Without the feature, `cargo test` links
+    # libpython and the Rust unit tests run; the shipped .so still skips it
+    # (manylinux-compliant) because maturin sets the env var.
     "experimental-async",
     "experimental-inspect",
+    # lets the #[pymethods] blocks live one-per-file in src/client/methods/
+    # (pyo3 collects them via `inventory`; native targets only, which is
+    # all oxigram ships)
+    "multiple-pymethods",
 ] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync"] }

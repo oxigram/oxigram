@@ -446,8 +446,22 @@ src/
                maturin generate-stubs); exception types; version consts;
                tl_schema (the bundled TL schemas as JSON)
   runtime.rs   static tokio Runtime (multi-thread, lazily init'd OnceLock)
-  client.rs    PyClient: session+SenderPool wiring, peer cache, the async
-               (coroutine-bridge) methods, media sends/downloads, auth
+  client/      the PyClient surface — one file per pymethod:
+    mod.rs       the #[pyclass] struct (state) + module wiring
+    bridge.rs    the JSON error payloads crossing the Python boundary
+    peers.rs     peer resolution/ingestion, the ref + full-peer caches
+    messaging.rs send-path helpers (markup, random ids, entities, parse
+                 modes, the short-sent chat patch)
+    media.rs     the media tiers (uploads, MediaKind attributes, the
+                 shared sendMedia core + send_document_family)
+    downloads.rs packed file_id → raw download locations
+    admin.rs     the ban/restrict/promote rights builders
+    auth.rs      user-login completion helpers
+    updates.rs   the StreamGuard + stream-slot helpers
+    methods/     one file per #[pymethods] method (39 files, each
+                 `use super::*` + a single-method impl block — pyo3's
+                 `multiple-pymethods` collects them via inventory; the
+                 shared import surface lives in methods/mod.rs)
   convert.rs   pure fns: grammers types → serde_json::Value (unit-testable),
                the document media tier, entities, the direct-dict materializer
   command.rs   pure fns: Pyrogram command parsing (unit-testable; golden
@@ -500,8 +514,16 @@ telegram ─MTProto→ SenderPoolRunner ─UpdatesLike→ UpdateStream (gap reso
 python/oxigram/
   __init__.py     Client, idle, Parser, StopPropagation, ContinuePropagation, __version__
   bridge.py       native module loader (the compiled Rust extension)
-  client.py       Client (lifecycle, dispatcher wiring, high-level methods —
-                  media sends, downloads, auth, raw invoke)
+  client/        the Client, assembled one file per method:
+    __init__.py    class Client(ClientBase) — the method assignments,
+                   the hybrid on_* decorators, the async context manager
+    base.py        ClientBase: the constructor, the native-call bridge,
+                   parse-mode helpers, chat-id resolution, handler
+                   registry (+ the module-level idle/ainput/random_id)
+    decorators.py  the hybrid on_* decorators' machinery
+    methods/       one file per method — a plain function whose `self`
+                   is annotated `Client` (plus `_inputs.py`, the media
+                   argument normalizers the document senders share)
   dispatcher.py   Dispatcher + worker tasks (pyrogram semantics, §4.1)
   filters.py      Filter algebra + built-ins (§4.2)
   parser.py       the Pyrogram 2.0.106 parse-mode dialect (M2 conformance)
@@ -644,10 +666,13 @@ oxigram/
 ├── README.md            build/run/usage quickstart
 ├── Cargo.toml           oxigram-core (cdylib → _oxigram)
 ├── pyproject.toml       maturin config, python-source="python"
-├── src/                 Rust core (lib.rs, runtime.rs, client.rs, convert.rs,
-│                        command.rs, file_id.rs, migration.rs)
+├── src/                 Rust core (lib.rs, runtime.rs, convert.rs, command.rs,
+│                        file_id.rs, migration.rs; client/ — the PyClient
+│                        surface, one file per pymethod under client/methods/)
 ├── src/tl/              the vendored grammers schemas (api.tl, mtproto.tl)
-├── python/oxigram/      pure-Python compat layer (+ bridge, parser, raw)
+├── python/oxigram/     pure-Python compat layer (+ bridge, parser, raw);
+│                        client/ assembles the Client one method per file
+│                        (methods/) over the ClientBase core (base.py)
 ├── python/pyrogram/     drop-in shim package (raw included)
 ├── python/hydrogram/    the Hydrogram-shaped shim
 ├── examples/

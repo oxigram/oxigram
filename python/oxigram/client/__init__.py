@@ -1,0 +1,148 @@
+"""The Pyrogram-compatible high-level client (DESIGN.md §4.4).
+
+`Client` is assembled here: `base.ClientBase` contributes the shared state
+and plumbing, and every API method is attached from `methods/` — one file
+per method, in its own module, kept a thin leaf by the `self: Client`
+annotation (see the `methods` package docstring).
+"""
+
+from __future__ import annotations
+
+import contextlib
+from typing import Any
+
+from ..handlers import (
+    CallbackQueryHandler,
+    EditedMessageHandler,
+    InlineQueryHandler,
+    MessageHandler,
+)
+from .base import WORKERS, ClientBase, ainput, idle, random_id
+from .decorators import _HybridDecorator
+from .methods.answer_callback_query import answer_callback_query
+from .methods.answer_inline_query import answer_inline_query
+from .methods.authorize import _authorize
+from .methods.ban_chat_member import ban_chat_member
+from .methods.check_password import check_password
+from .methods.delete_messages import delete_messages
+from .methods.download_media import download_media
+from .methods.edit_message_text import edit_message_text
+from .methods.get_chat_member import get_chat_member
+from .methods.get_chat_members import get_chat_members
+from .methods.get_chat_members_count import get_chat_members_count
+from .methods.get_file import get_file
+from .methods.get_me import get_me
+from .methods.get_password_hint import get_password_hint
+from .methods.get_users import get_users
+from .methods.invoke import invoke
+from .methods.iter_chat_members import iter_chat_members
+from .methods.load_plugins import load_plugins
+from .methods.log_out import log_out
+from .methods.pin_chat_message import pin_chat_message
+from .methods.promote_chat_member import promote_chat_member
+from .methods.resolve_peer import resolve_peer
+from .methods.restrict_chat_member import restrict_chat_member
+from .methods.run import _run_idle, run
+from .methods.send_animation import send_animation
+from .methods.send_audio import send_audio
+from .methods.send_code import send_code
+from .methods.send_document import send_document
+from .methods.send_message import send_message
+from .methods.send_photo import send_photo
+from .methods.send_video import send_video
+from .methods.send_voice import send_voice
+from .methods.sign_in import sign_in
+from .methods.start import start
+from .methods.stop import _do_stop, _hard_stop, stop
+from .methods.unban_chat_member import unban_chat_member
+from .methods.unpin_all_chat_messages import unpin_all_chat_messages
+from .methods.unpin_chat_message import unpin_chat_message
+
+__all__ = ["WORKERS", "Client", "ainput", "idle", "random_id"]
+
+
+class Client(ClientBase):
+    """A Telegram MTProto client, drop-in compatible with a Pyrogram bot."""
+
+    # -- lifecycle --------------------------------------------------------
+
+    start = start
+    stop = stop
+    _do_stop = _do_stop
+    _hard_stop = _hard_stop
+    run = run
+    _run_idle = _run_idle
+
+    async def __aenter__(self) -> Client:
+        return await self.start()
+
+    async def __aexit__(self, *args: Any) -> None:
+        with contextlib.suppress(ConnectionError):
+            await self.stop()
+
+    # -- plugins ------------------------------------------------------------
+
+    load_plugins = load_plugins
+
+    # -- users & messaging ------------------------------------------------------
+
+    get_me = get_me
+    get_users = get_users
+    send_message = send_message
+    send_photo = send_photo
+    send_document = send_document
+    send_video = send_video
+    send_audio = send_audio
+    send_voice = send_voice
+    send_animation = send_animation
+    edit_message_text = edit_message_text
+    delete_messages = delete_messages
+
+    # -- callbacks and inline queries -------------------------------------------
+
+    answer_callback_query = answer_callback_query
+    answer_inline_query = answer_inline_query
+
+    # -- media download --------------------------------------------------------
+
+    download_media = download_media
+    get_file = get_file
+
+    # -- user accounts (M3) ------------------------------------------------------
+
+    send_code = send_code
+    sign_in = sign_in
+    check_password = check_password
+    get_password_hint = get_password_hint
+    log_out = log_out
+    _authorize = _authorize
+
+    # -- raw TL escape hatch (M3) --------------------------------------------------
+
+    resolve_peer = resolve_peer
+    invoke = invoke
+
+    # -- chat administration ------------------------------------------------------
+
+    get_chat_member = get_chat_member
+    get_chat_members_count = get_chat_members_count
+    get_chat_members = get_chat_members
+    iter_chat_members = iter_chat_members
+    ban_chat_member = ban_chat_member
+    unban_chat_member = unban_chat_member
+    restrict_chat_member = restrict_chat_member
+    promote_chat_member = promote_chat_member
+    pin_chat_message = pin_chat_message
+    unpin_chat_message = unpin_chat_message
+    unpin_all_chat_messages = unpin_all_chat_messages
+
+    # The on_* decorators are "hybrid", like Pyrogram's: on an instance they
+    # register the handler right away; on the class (``@Client.on_message``
+    # inside a plugin module) they stash it on the function for
+    # :meth:`load_plugins` to pick up. Both paths share the exact same
+    # ``(filters, group)`` signature — see ``_HybridDecorator``.
+
+    on_message = _HybridDecorator(MessageHandler)
+    on_edited_message = _HybridDecorator(EditedMessageHandler)
+    on_callback_query = _HybridDecorator(CallbackQueryHandler)
+    on_inline_query = _HybridDecorator(InlineQueryHandler)

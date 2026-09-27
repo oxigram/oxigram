@@ -1,0 +1,92 @@
+//! Error payloads crossing the Rust→Python boundary (DESIGN.md §2.3).
+//!
+//! Every native fault — RPC errors from Telegram, transport faults, bridge
+//! and config mistakes — becomes one JSON payload
+//! `{"kind", "message", "code", "name", "value"}`; `to_py_err` wraps it in
+//! the `OxigramError` the Python layer maps onto the Pyrogram error
+//! hierarchy (`oxigram/errors.py`).
+
+use grammers_client::InvocationError;
+use grammers_session::types::PeerRef;
+use pyo3::prelude::*;
+use serde_json::{json, Value};
+
+use crate::OxigramError;
+
+/// (marked chat id, peer ref) pairs collected from calls to extend the cache.
+pub(crate) type PeerRefs = Vec<(i64, PeerRef)>;
+
+/// Native work result with the JSON error payload channel (`to_py_err` maps it).
+pub(crate) type CoreResult<T> = Result<T, Value>;
+
+/// Map a spawned-task panic (or runtime shutdown) onto the core error channel.
+pub(crate) fn native_task_panic(error: tokio::task::JoinError) -> PyErr {
+    to_py_err(err_payload(
+        "other",
+        format!("the native task failed: {error}"),
+    ))
+}
+
+// ---------------------------------------------------------------------------
+// Error payloads
+
+pub(crate) fn err_payload(kind: &str, message: impl Into<String>) -> Value {
+    json!({"kind": kind, "message": message.into()})
+}
+
+pub(crate) fn rpc_payload(rpc: &grammers_client::sender::RpcError) -> Value {
+    json!({
+        "kind": "rpc",
+        "message": format!("Telegram says: [{} {}]", rpc.code, rpc.name),
+        "code": rpc.code,
+        "name": rpc.name.to_string(),
+        "value": rpc.value,
+    })
+}
+
+pub(crate) fn invocation_payload(error: &InvocationError) -> Value {
+    match error {
+        InvocationError::Rpc(rpc) => rpc_payload(rpc),
+        InvocationError::Dropped => err_payload("dropped", "connection was closed"),
+        InvocationError::Io(e) => err_payload("io", e.to_string()),
+        InvocationError::Transport(e) => err_payload("transport", e.to_string()),
+        InvocationError::Deserialize(e) => err_payload("deserialize", e.to_string()),
+        InvocationError::Session(e) => err_payload("session", e.to_string()),
+        InvocationError::InvalidDc => err_payload("invalid_dc", "unknown datacenter"),
+        _ => err_payload("other", error.to_string()),
+    }
+}
+
+pub(crate) fn to_py_err(payload: Value) -> PyErr {
+    PyErr::new::<OxigramError, String>(payload.to_string())
+}
+
+pub(crate) fn config_err(message: impl Into<String>) -> PyErr {
+    to_py_err(err_payload("config", message))
+}
+
+/// Telegram's PEER_ID_INVALID, raised when an id cannot be resolved to a peer
+/// (never seen, deleted account, wrong prefix…).
+pub(crate) fn peer_id_invalid() -> Value {
+    rpc_payload_name(400, "PEER_ID_INVALID", None)
+}
+
+/// An RPC error payload built from parts (rather than a grammers `RpcError`).
+pub(crate) fn rpc_payload_name(code: i32, name: &str, value: Option<Value>) -> Value {
+    let mut payload = json!({
+        "kind": "rpc",
+        "message": format!("Telegram says: [{code} {name}]"),
+        "code": code,
+        "name": name,
+    });
+    if let Some(value) = value {
+        payload["value"] = value;
+    }
+    payload
+}
+
+/// Map a raw error name/value pair onto the JSON error payload the Python
+/// layer raises as `RPCError` (`config_err` for the raw-invoke path).
+pub(crate) fn config_err_raw(message: impl Into<String>) -> Value {
+    err_payload("config", message)
+}

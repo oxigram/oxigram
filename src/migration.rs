@@ -15,7 +15,7 @@ use grammers_session::Session;
 use pyo3::prelude::*;
 use serde_json::{json, Value};
 
-use crate::client::{err_payload, to_py_err};
+use crate::client::bridge::{err_payload, to_py_err};
 use crate::runtime::runtime;
 
 /// Production DC addresses (public Telegram constants, the same list grammers

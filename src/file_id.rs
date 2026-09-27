@@ -8,7 +8,7 @@
 
 use serde_json::Value;
 
-use crate::client::err_payload;
+use crate::client::bridge::err_payload;
 
 // Pyrogram's `FileType` values, shared with TDLib's `FileType`.
 const FILE_TYPE_PHOTO: i32 = 2;

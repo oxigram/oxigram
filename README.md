@@ -149,8 +149,12 @@ is the same idea as a runnable bot with verbose logging.
 
 ```
 DESIGN.md               end-to-end design document
-src/                    Rust core (PyO3 module oxigram._oxigram)
-python/oxigram/         pure-Python compatibility layer
+src/                    Rust core (PyO3 module oxigram._oxigram); the
+                        PyClient surface lives in src/client/ — one file
+                        per #[pymethods] method under src/client/methods/
+python/oxigram/         pure-Python compatibility layer; the Client is
+                        assembled one method per file in
+                        python/oxigram/client/methods/
 python/pyrogram/        drop-in import shim (re-exports oxigram)
 python/hydrogram/        drop-in import shim for Hydrogram bots
 examples/               example bots (run against real Telegram)
