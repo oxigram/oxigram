@@ -1,6 +1,14 @@
 {
   "include": ["python", "examples"],
   "exclude": ["**/__pycache__"],
+  "ignore": [
+    // The import shims are wildcard re-export glue by design (their tests
+    // pin the exported surface); type-check the implementation, not the glue.
+    "python/pyrogram/types.py",
+    "python/pyrogram/errors.py",
+    "python/hydrogram/types.py",
+    "python/hydrogram/errors/exceptions.py"
+  ],
   "venvPath": ".",
   "venv": ".venv",
   "typeCheckingMode": "basic"

@@ -27,9 +27,17 @@ __all__ = [
     "NotAcceptable",
     "NotFound",
     "OxigramError",
+    "PasswordHashInvalid",
     "PeerIdInvalid",
+    "PhoneCodeEmpty",
+    "PhoneCodeExpired",
+    "PhoneCodeInvalid",
+    "PhoneNumberBanned",
+    "PhoneNumberInvalid",
+    "PhoneNumberUnoccupied",
     "RPCError",
     "SeeOther",
+    "SessionPasswordNeeded",
     "SlowmodeWait",
     "StopPropagation",
     "StopTransmission",
@@ -251,6 +259,35 @@ class AuthKeyUnregistered(Unauthorized):
 
 class SessionPasswordNeeded(Unauthorized):
     NAME = "SESSION_PASSWORD_NEEDED"
+    "The two-step verification is enabled and a password is required"
+
+
+class PhoneCodeInvalid(BadRequest):
+    NAME = "PHONE_CODE_INVALID"
+
+
+class PhoneCodeExpired(BadRequest):
+    NAME = "PHONE_CODE_EXPIRED"
+
+
+class PhoneCodeEmpty(BadRequest):
+    NAME = "PHONE_CODE_EMPTY"
+
+
+class PhoneNumberInvalid(BadRequest):
+    NAME = "PHONE_NUMBER_INVALID"
+
+
+class PhoneNumberUnoccupied(BadRequest):
+    NAME = "PHONE_NUMBER_UNOCCUPIED"
+
+
+class PhoneNumberBanned(BadRequest):
+    NAME = "PHONE_NUMBER_BANNED"
+
+
+class PasswordHashInvalid(BadRequest):
+    NAME = "PASSWORD_HASH_INVALID"
 
 
 class OxigramError(Exception):
@@ -292,6 +329,14 @@ _NAMED_ERRORS: dict[str, type[RPCError]] = {
     "AUTH_BYTES_INVALID": AuthBytesInvalid,
     "AUTH_KEY_UNREGISTERED": AuthKeyUnregistered,
     "SESSION_PASSWORD_NEEDED": SessionPasswordNeeded,
+    # auth flow
+    "PHONE_CODE_INVALID": PhoneCodeInvalid,
+    "PHONE_CODE_EXPIRED": PhoneCodeExpired,
+    "PHONE_CODE_EMPTY": PhoneCodeEmpty,
+    "PHONE_NUMBER_INVALID": PhoneNumberInvalid,
+    "PHONE_NUMBER_UNOCCUPIED": PhoneNumberUnoccupied,
+    "PHONE_NUMBER_BANNED": PhoneNumberBanned,
+    "PASSWORD_HASH_INVALID": PasswordHashInvalid,
 }
 
 _CODE_FAMILIES: dict[int, type[RPCError]] = {

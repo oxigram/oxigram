@@ -26,16 +26,16 @@ class PyClient:
         """
         Open the session file, start the connection pool and connect to Telegram.
         """
-    def answer_callback_query(self, /, query_id: int, text: str |None = None, show_alert: bool = False, url: str |None = None, cache_time: int = 0) -> None:
+    async def answer_callback_query(self, /, query_id: int, text: str |None = None, show_alert: bool = False, url: str |None = None, cache_time: int = 0) -> None:
         """
         Answer an inline callback button press.
         """
-    def answer_inline_query(self, /, query_id: int, results_json: str, cache_time: int = 5, is_personal: bool = False, next_offset: str |None = None, switch_pm_text: str |None = None, switch_pm_param: str |None = None) -> None:
+    async def answer_inline_query(self, /, query_id: int, results_json: str, cache_time: int = 5, is_personal: bool = False, next_offset: str |None = None, switch_pm_text: str |None = None, switch_pm_param: str |None = None) -> None:
         """
         Answer an inline query with a list of article results (JSON):
         `[{"title", "description"?, "message_text", "parse_mode"?}]`.
         """
-    def ban_chat_member(self, /, chat_id: int, user_id: int, until_date: int |None = None) -> None:
+    async def ban_chat_member(self, /, chat_id: int, user_id: int, until_date: int |None = None) -> None:
         """
         Ban (and kick) a member. `until_date` is a unix timestamp, if any.
         
@@ -43,14 +43,39 @@ class PyClient:
         `edit_banned_raw` — same wire calls as grammers' builder, with the
         reply's peers kept.
         """
-    def delete_messages(self, /, chat_id: int, message_ids: Sequence[int]) -> int:
+    async def check_password(self, /, password: str) -> str:
+        """
+        Answer the 2FA password — grammers' `check_password` on a token
+        built from a fresh raw `account.getPassword` (its SRP math is the
+        one piece of 2FA worth keeping under one roof; the reply's user
+        rides `complete_login` inside). A wrong password raises
+        `PASSWORD_HASH_INVALID`, matching Pyrogram's `BadRequest`.
+        """
+    async def delete_messages(self, /, chat_id: int, message_ids: Sequence[int]) -> int:
         """
         Delete messages; returns the number actually deleted.
         
         Raw `messages.deleteMessages` / `channels.deleteMessages` — the same
         calls grammers makes, but without the convenience layer in between.
         """
-    def edit_message_text(self, /, chat_id: int, message_id: int, text: str, parse_mode: str = "markdown", link_preview: bool = True, reply_markup_json: str |None = None) -> str:
+    async def download_chunk(self, /, file_id: str, chunk_offset: int = 0, chunk_size: int = 524288) -> Any:
+        """
+        One chunk of a file_id's media, for streaming downloads
+        (`Client.get_file` in the Python layer — Pyrogram's `get_file`
+        generator counterpart). `chunk_offset` counts 512 KiB chunks back
+        from the start (the size MTProto wants); `chunk_size` is clamped to
+        the same 4 KiB..512 KiB bounds.
+        """
+    async def download_media(self, /, file_id: str, file_path: str |None = None) -> Any:
+        """
+        Download the media a file_id points at (Pyrogram's
+        `download_media` surface): with `file_path` the bytes are streamed
+        to that file (grammers' concurrent writer for big files) and the
+        path is returned as a `str`; without it the bytes come back as
+        `bytes` (Pyrogram's `in_memory=True`). Chunked/streaming downloads
+        go through `download_chunk`.
+        """
+    async def edit_message_text(self, /, chat_id: int, message_id: int, text: str, parse_mode: str = "markdown", link_preview: bool = True, reply_markup_json: str |None = None, entities_json: str |None = None) -> str:
         """
         Edit the text of an existing message; returns the edited message JSON
         (schema `message`).
@@ -60,7 +85,7 @@ class PyClient:
         carries the edited message, is not discarded on the way (grammers'
         convenience method returns nothing).
         """
-    def get_chat_member(self, /, chat_id: int, user_id: int) -> str:
+    async def get_chat_member(self, /, chat_id: int, user_id: int) -> str:
         """
         One chat member as `chat_member` JSON (status, user, privileges).
         
@@ -70,12 +95,12 @@ class PyClient:
         participants and the user objects the wire returns are kept instead
         of being reduced to a permissions summary.
         """
-    def get_chat_members(self, /, chat_id: int, filter: str |None = None, offset: int = 0, limit: int = 200) -> str:
+    async def get_chat_members(self, /, chat_id: int, filter: str |None = None, offset: int = 0, limit: int = 200) -> str:
         """
         One page of chat members as `{total, members}` JSON. `filter` is a
         pyrogram `ChatMembersFilter` value.
         """
-    def get_chat_members_count(self, /, chat_id: int) -> int:
+    async def get_chat_members_count(self, /, chat_id: int) -> int:
         """
         Number of members in a chat.
         
@@ -84,18 +109,22 @@ class PyClient:
         groups — the same figures grammers' `iter_participants().total()`
         reports, fetched with a one-item page instead of two hundred.
         """
-    def get_me(self, /) -> str:
+    async def get_me(self, /) -> str:
         """
         User JSON for the logged-in account.
         
         Raw `users.getUsers` with `inputUserSelf` — the same request
         grammers' `get_me` makes — with the full wire user kept.
         """
-    def get_users(self, /, user_ids: Sequence[int]) -> str:
+    async def get_password_hint(self, /) -> str |None:
+        """
+        The hint of the pending 2FA password, if any.
+        """
+    async def get_users(self, /, user_ids: Sequence[int]) -> str:
         """
         Fetch one or more users by marked id; returns a JSON array of `user`.
         """
-    def is_authorized(self, /) -> bool:
+    async def is_authorized(self, /) -> bool:
         """
         True if the session's auth key has a signed-in account bound.
         
@@ -104,16 +133,25 @@ class PyClient:
         stream owns that state and seeds it from `bot_sign_in` — so there is
         no wire data to keep here.
         """
-    def next_update(self, /) -> str |None:
+    async def next_update(self, /) -> Any |None:
         """
         Block until the next update arrives.
-        Returns its JSON envelope, or None once `stop()` has been called.
+        
+        Returns its schema envelope as a **dict** — the M3 direct-dict hot
+        path: the exact schema v1 the JSON strings carry, built straight as
+        Python objects instead of serialize-then-parse (the boundary stays
+        JSON text for every cold path, so a future daemon-mode core can
+        serve both from one converter). Returns `None` once `stop()` has
+        been called. A Python-side cancellation of the awaiting coroutine
+        drops the spawned task's awaiter; the task itself still ends
+        promptly (the `stop()` oneshot or the next update) and the
+        `StreamGuard` returns the stream either way.
         """
-    def pin_chat_message(self, /, chat_id: int, message_id: int, both_sides: bool = False, silent: bool = False) -> None:
+    async def pin_chat_message(self, /, chat_id: int, message_id: int, both_sides: bool = False, silent: bool = False) -> None:
         """
         Pin a message in a chat.
         """
-    def promote_chat_member(self, /, chat_id: int, user_id: int, privileges_json: str) -> None:
+    async def promote_chat_member(self, /, chat_id: int, user_id: int, privileges_json: str) -> None:
         """
         Promote or demote a member. `privileges_json` is a pyrogram
         `ChatPrivileges` object (all false == demote).
@@ -122,7 +160,15 @@ class PyClient:
         `edit_admin_raw` — same wire calls as grammers' builder, with the
         reply's peers kept.
         """
-    def resolve_username(self, /, username: str) -> str |None:
+    async def raw_invoke(self, /, request: Sequence[int]) -> tuple[int, bytes]:
+        """
+        The raw-TL escape hatch (M3): invoke a pre-serialized request
+        (constructor id + params, exactly the bytes `pyrogram.raw` objects
+        write) on the session's home DC and return the response's
+        constructor id and body. No retry policy, no schema — whatever the
+        wire says, verbatim.
+        """
+    async def resolve_username(self, /, username: str) -> str |None:
         """
         Resolve a @username (without the @) into a chat JSON, caching its ref.
         
@@ -130,7 +176,7 @@ class PyClient:
         *and* its users/chats lists — all of them are ingested, like
         grammers' method does, but with the wire response in hand.
         """
-    def restrict_chat_member(self, /, chat_id: int, user_id: int, permissions_json: str, until_date: int |None = None) -> None:
+    async def restrict_chat_member(self, /, chat_id: int, user_id: int, permissions_json: str, until_date: int |None = None) -> None:
         """
         Restrict a member. `permissions_json` is a pyrogram `ChatPermissions`
         object (true == allowed).
@@ -138,7 +184,34 @@ class PyClient:
         Raw `channels.editBanned` via `edit_banned_raw` — the flags grammers'
         builder sets, inverted the same way ("not allowed" == banned flag on).
         """
-    def send_message(self, /, chat_id: int, text: str, parse_mode: str = "markdown", reply_to_message_id: int |None = None, link_preview: bool = True, reply_markup_json: str |None = None) -> str:
+    async def send_animation(self, /, chat_id: int, animation: Any, caption: str = "", unsave: bool = False, parse_mode: str = "markdown", has_spoiler: bool = False, duration: float = 0.0, width: int = 0, height: int = 0, thumb: Any |None = None, file_name: str |None = None, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+        """
+        Send an animation (GIF). Returns the sent message JSON (schema `message`).
+        """
+    async def send_audio(self, /, chat_id: int, audio: Any, caption: str = "", parse_mode: str = "markdown", duration: int = 0, performer: str |None = None, title: str |None = None, thumb: Any |None = None, file_name: str |None = None, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+        """
+        Send an audio file. Returns the sent message JSON (schema `message`).
+        """
+    async def send_code(self, /, phone_number: str) -> str:
+        """
+        Request the login code for a user account — raw `auth.sendCode`, the
+        classic phone flow Pyrogram 2.0.106 uses (no QR/login-token flow).
+        Returns a `sent_code` JSON: `{"phone_code_hash", "type", "timeout"}`.
+        
+        The 303 `PHONE_MIGRATE_X` migration (reconnect on the phone's home
+        DC, export auth, retry) is replicated from grammers' own
+        `request_login_code` — its `LoginToken` keeps the code hash
+        crate-private, and Pyrogram's `sign_in(phone, hash, code)` surface
+        needs the hash in the open.
+        """
+    async def send_document(self, /, chat_id: int, document: Any, thumb: Any |None = None, file_name: str |None = None, caption: str = "", parse_mode: str = "markdown", force_document: bool = False, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+        """
+        Send a document (a file, sent as-is). `document` follows
+        Pyrogram's four input kinds; `force_document` stops Telegram from
+        re-rendering it as something else (photos sent as documents).
+        Returns the sent message JSON (schema `message`).
+        """
+    async def send_message(self, /, chat_id: int, text: str, parse_mode: str = "markdown", reply_to_message_id: int |None = None, link_preview: bool = True, reply_markup_json: str |None = None, entities_json: str |None = None) -> str:
         """
         Send a text message; `parse_mode` is "markdown" | "html" | "none";
         `reply_markup_json` is the serialized inline keyboard, if any.
@@ -150,7 +223,7 @@ class PyClient:
         from what the wire echoed instead of grammers' reconstructed
         `Message`.
         """
-    def send_photo(self, /, chat_id: int, photo: Any, file_name: str |None = None, caption: str = "", parse_mode: str = "markdown", has_spoiler: bool = False, ttl_seconds: int |None = None, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_photo(self, /, chat_id: int, photo: Any, file_name: str |None = None, caption: str = "", parse_mode: str = "markdown", has_spoiler: bool = False, ttl_seconds: int |None = None, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None, entities_json: str |None = None) -> str:
         """
         Send a photo; `photo` is one of Pyrogram's four input kinds — a
         local file path, raw bytes (uploaded under `file_name`), an HTTP(S)
@@ -165,7 +238,15 @@ class PyClient:
         reply envelope's peer lists are ingested and the message JSON is
         built from what the wire echoed.
         """
-    def sign_in_bot(self, /, token: str) -> str |None:
+    async def send_video(self, /, chat_id: int, video: Any, caption: str = "", parse_mode: str = "markdown", has_spoiler: bool = False, ttl_seconds: int |None = None, duration: float = 0.0, width: int = 0, height: int = 0, thumb: Any |None = None, file_name: str |None = None, supports_streaming: bool = True, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+        """
+        Send a video. Returns the sent message JSON (schema `message`).
+        """
+    async def send_voice(self, /, chat_id: int, voice: Any, caption: str = "", parse_mode: str = "markdown", duration: int = 0, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+        """
+        Send a voice note. Returns the sent message JSON (schema `message`).
+        """
+    async def sign_in_bot(self, /, token: str) -> str |None:
         """
         Sign in as a bot. Returns the bot user JSON, or None if already signed in.
         
@@ -175,7 +256,22 @@ class PyClient:
         of `bot_sign_in` — the wire reply (`auth.Authorization`) carries
         nothing beyond the user it already hands back.
         """
-    def start_updates(self, /, catch_up: bool) -> None:
+    async def sign_in_user(self, /, phone_number: str, phone_code_hash: str, phone_code: str) -> str:
+        """
+        Submit the login code — raw `auth.signIn`. Returns a JSON envelope:
+        `{"status": "signed_in", "user": {…}}` on success,
+        `{"status": "sign_up_required", "terms": {…}|null}` when the account
+        does not exist yet (Pyrogram returns the `TermsOfService` or
+        `False` for exactly this case). A 2FA-protected account raises the
+        `SESSION_PASSWORD_NEEDED` RPC error — answer it with
+        `check_password`.
+        """
+    async def sign_out(self, /) -> None:
+        """
+        Log out of the current account (raw `auth.logOut`); the session file
+        is removed by the Python layer, like Pyrogram's `log_out`.
+        """
+    async def start_updates(self, /, catch_up: bool) -> None:
         """
         Begin pumping updates. `catch_up` also processes updates received while offline.
         
@@ -184,24 +280,24 @@ class PyClient:
         peer lists into the session on the way — nothing it receives is
         dropped before `next_update` sees it.
         """
-    def stop(self, /, updates_only: bool = False) -> None:
+    async def stop(self, /, updates_only: bool = False) -> None:
         """
         Cancel any in-flight `next_update`, sync update state, close connections.
         `updates_only` leaves the sender pool alive so in-flight handler calls
         (e.g. replies) can still complete while the dispatcher drains.
         """
-    def unban_chat_member(self, /, chat_id: int, user_id: int) -> None:
+    async def unban_chat_member(self, /, chat_id: int, user_id: int) -> None:
         """
         Unban a member (restore default permissions).
         
         The raw all-allowed `channels.editBanned` — "everything restored by
         default == unban" — with the reply's peers kept.
         """
-    def unpin_all_chat_messages(self, /, chat_id: int) -> None:
+    async def unpin_all_chat_messages(self, /, chat_id: int) -> None:
         """
         Unpin every message in a chat.
         """
-    def unpin_chat_message(self, /, chat_id: int, message_id: int) -> None:
+    async def unpin_chat_message(self, /, chat_id: int, message_id: int) -> None:
         """
         Unpin one message.
         """
@@ -235,4 +331,16 @@ def parse_command(text: str, prefixes: Sequence[str], commands: Sequence[str], u
     
     Returns `(command, args)` on a match — the *registered* command as
     iterated, not as typed — or `None` when nothing matches.
+    """
+
+def tl_schema() -> str:
+    """
+    The whole bundled TL schema (grammers' `tl/api.tl`, layer `LAYER`) as
+    one JSON document — the raw-TL escape hatch's backbone (M3). The
+    Python layer builds its `raw` types from it: every constructor with
+    its id, namespace, parameters (types and flag slots) and
+    type-of/constructor-of category, exactly what serializing and
+    deserializing raw objects needs.
+    
+    The parse happens once and is cached for the process lifetime.
     """

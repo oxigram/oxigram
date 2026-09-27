@@ -1,18 +1,25 @@
 //! `PyClient` — the PyO3 surface of the oxigram core (DESIGN.md §2.3).
 //!
-//! Threading contract:
-//! * every method is blocking and may be called from any thread;
-//! * the GIL is detached (`py.detach`) for the entire duration of the call;
-//! * results cross the boundary as JSON text or primitives only;
-//! * errors surface as `OxigramError` carrying a JSON payload which the Python
-//!   layer maps onto the Pyrogram error hierarchy (`oxigram/errors.py`).
+//! Threading contract (the M3 coroutine bridge):
+//! * every RPC method is an `async fn` — pyo3 wraps it into a native
+//!   coroutine, and awaiting it never blocks a thread: the method spawns
+//!   its future onto the shared tokio runtime (`Handle::spawn`) and awaits
+//!   the `JoinHandle`, so in-flight calls cost no executor threads and
+//!   the GIL is free between polls;
+//! * results cross the boundary as JSON text, primitives, or (for the
+//!   update hot path) dicts built straight from the schema tree — never
+//!   Python objects shaped below the schema;
+//! * errors surface as `OxigramError` carrying a JSON payload which the
+//!   Python layer maps onto the Pyrogram error hierarchy
+//!   (`oxigram/errors.py`).
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use grammers_client::client::{Client, UpdateStream, UpdatesConfiguration};
+use grammers_client::client::{Client, PasswordToken, UpdateStream, UpdatesConfiguration};
+use grammers_client::media::Downloadable;
 use grammers_client::message::{InputMessage, Message};
 use grammers_client::parsers::{parse_html_message, parse_markdown_message};
 use grammers_client::peer::{Peer, User};
@@ -20,21 +27,26 @@ use grammers_client::sender::{SenderPool, SenderPoolFatHandle};
 use grammers_client::update::{Article, Update};
 use grammers_client::InvocationError;
 use grammers_session::storages::SqliteSession;
-use grammers_session::types::{PeerId, PeerInfo, PeerKind, PeerRef};
+use grammers_session::types::{PeerId, PeerInfo, PeerKind, PeerRef, UpdateState, UpdatesState};
 use grammers_session::updates::UpdatesLike;
-// `SqliteSession`'s trait methods (`peer`, `cache_peer`) — the same calls
-// grammers' high-level methods make against the session.
+// `SqliteSession`'s trait methods (`peer`, `cache_peer`, `home_dc_id`,
+// `set_home_dc_id`, `set_update_state`) — the same calls grammers' high-level
+// methods make against the session.
 use grammers_session::Session as _;
 use grammers_tl_types as tl;
 use pyo3::prelude::*;
+use pyo3::types::{PyAny, PyBytes, PyString};
 use serde_json::{json, Value};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::convert::{
     channel_member_json, chat_json_stub, chat_member_json, edited_message_json, peer_json,
-    sent_message_json, update_json, user_json,
+    sent_message_json, update_json, user_json, value_to_pyobject,
 };
-use crate::file_id::unpack_photo_file_id;
+use crate::file_id::{
+    unpack_document_file_id, unpack_download_file_id, unpack_photo_file_id, FILE_TYPE_ANIMATION,
+    FILE_TYPE_AUDIO, FILE_TYPE_DOCUMENT, FILE_TYPE_VIDEO, FILE_TYPE_VOICE,
+};
 use crate::runtime::runtime;
 use crate::OxigramError;
 
@@ -43,6 +55,14 @@ type PeerRefs = Vec<(i64, PeerRef)>;
 
 /// Native work result with the JSON error payload channel (`to_py_err` maps it).
 type CoreResult<T> = Result<T, Value>;
+
+/// Map a spawned-task panic (or runtime shutdown) onto the core error channel.
+fn native_task_panic(error: tokio::task::JoinError) -> PyErr {
+    to_py_err(err_payload(
+        "other",
+        format!("the native task failed: {error}"),
+    ))
+}
 
 // ---------------------------------------------------------------------------
 // Error payloads
@@ -334,6 +354,344 @@ async fn uploaded_photo(
             video: None,
         },
     ))
+}
+
+/// The `inputMediaUploadedDocument` for a to-be-uploaded document — the same
+/// upload mechanics as photos (a video, audio file, voice note, animation or
+/// plain document are all documents on the wire; only the attributes
+/// differ). `mime_type` is guessed the way Pyrogram's senders do (from the
+/// file name, with the method's own default as the fallback).
+#[allow(clippy::too_many_arguments)]
+async fn uploaded_document(
+    client: &Client,
+    data: Vec<u8>,
+    name: String,
+    mime_fallback: &str,
+    force_file: bool,
+    spoiler: bool,
+    ttl_seconds: Option<i32>,
+    thumb: Option<tl::enums::InputFile>,
+    attributes: Vec<tl::enums::DocumentAttribute>,
+) -> Result<tl::enums::InputMedia, Value> {
+    let mime_type = mime_guess::from_path(&name)
+        .first()
+        .map(|mime| mime.essence_str().to_string())
+        .unwrap_or_else(|| mime_fallback.to_string());
+
+    let size = data.len();
+    let mut stream = data.as_slice();
+    let uploaded = client
+        .upload_stream(&mut stream, size, name)
+        .await
+        .map_err(|e| {
+            e.get_ref()
+                .and_then(|inner| inner.downcast_ref::<InvocationError>())
+                .map(invocation_payload)
+                .unwrap_or_else(|| err_payload("io", e.to_string()))
+        })?;
+
+    Ok(tl::enums::InputMedia::UploadedDocument(
+        tl::types::InputMediaUploadedDocument {
+            nosound_video: false,
+            force_file,
+            spoiler,
+            file: uploaded.raw,
+            thumb,
+            mime_type,
+            attributes,
+            stickers: None,
+            video_cover: None,
+            video_timestamp: None,
+            ttl_seconds,
+        },
+    ))
+}
+
+/// Upload a thumbnail (path or bytes — Pyrogram accepts the same file kinds
+/// for thumbs as for the media itself).
+async fn uploaded_thumb(
+    client: &Client,
+    input: MediaInput,
+) -> Result<Option<tl::enums::InputFile>, Value> {
+    let (data, name) = match input {
+        MediaInput::File(path) => {
+            let path = std::path::PathBuf::from(path);
+            let data = std::fs::read(&path).map_err(|e| {
+                err_payload(
+                    "io",
+                    format!("failed to read thumb {}: {e}", path.display()),
+                )
+            })?;
+            let name = path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "thumb.jpg".to_string());
+            (data, name)
+        }
+        MediaInput::Bytes(data) => (data, "thumb.jpg".to_string()),
+        // Telegram fetches URL/file-id thumbs itself — not an upload path.
+        _ => return Ok(None),
+    };
+    let size = data.len();
+    let mut stream = data.as_slice();
+    let uploaded = client
+        .upload_stream(&mut stream, size, name)
+        .await
+        .map_err(|e| {
+            e.get_ref()
+                .and_then(|inner| inner.downcast_ref::<InvocationError>())
+                .map(invocation_payload)
+                .unwrap_or_else(|| err_payload("io", e.to_string()))
+        })?;
+    Ok(Some(uploaded.raw))
+}
+
+/// One of Pyrogram's four media input kinds, in its resolution order: a
+/// path that exists on disk is uploaded, an HTTP(S) URL is fetched by
+/// Telegram, any other string is a file_id, and bytes are uploaded as-is.
+enum MediaInput {
+    File(String),
+    Url(String),
+    FileId(String),
+    Bytes(Vec<u8>),
+}
+
+impl MediaInput {
+    /// Classify a Python value (`str` / `bytes`) into the four kinds.
+    fn classify(value: &Py<PyAny>, what: &str) -> PyResult<Self> {
+        Python::attach(|py| {
+            let bound = value.bind(py);
+            if let Ok(text) = bound.extract::<String>() {
+                if std::path::Path::new(&text).is_file() {
+                    Ok(Self::File(text))
+                } else if text.starts_with("http://") || text.starts_with("https://") {
+                    Ok(Self::Url(text))
+                } else {
+                    Ok(Self::FileId(text))
+                }
+            } else if let Ok(data) = bound.extract::<Vec<u8>>() {
+                Ok(Self::Bytes(data))
+            } else {
+                Err(config_err(format!(
+                    "{what} must be a local path, raw bytes, an HTTP(S) URL or a file_id"
+                )))
+            }
+        })
+    }
+}
+
+/// The entity list the Python layer's parser produced (see
+/// `oxigram/parser.py`), as raw TL entities — the stateless re-send of
+/// Pyrogram's `entities=` argument (parse mode ignored when it is set).
+/// `text_mention` entities carry a bare user id the wire cannot use, so
+/// they are bound to the session's access hash exactly like the parsed
+/// mention-name entities below.
+fn entities_from_json(
+    entities_json: Option<&str>,
+) -> PyResult<Option<Vec<tl::enums::MessageEntity>>> {
+    let Some(text) = entities_json else {
+        return Ok(None);
+    };
+    let list: Vec<Value> =
+        serde_json::from_str(text).map_err(|e| config_err(format!("invalid entities: {e}")))?;
+
+    let mut entities = Vec::with_capacity(list.len());
+    for entity in list {
+        let ty = entity
+            .get("type")
+            .and_then(Value::as_str)
+            .ok_or_else(|| config_err("every entity needs a type"))?;
+        let offset = entity.get("offset").and_then(Value::as_i64).unwrap_or(0) as i32;
+        let length = entity.get("length").and_then(Value::as_i64).unwrap_or(0) as i32;
+        let field = |name: &str| {
+            entity
+                .get(name)
+                .and_then(Value::as_str)
+                .map(|value| value.to_string())
+        };
+        let entity = match ty {
+            "bold" => {
+                tl::enums::MessageEntity::Bold(tl::types::MessageEntityBold { offset, length })
+            }
+            "italic" => {
+                tl::enums::MessageEntity::Italic(tl::types::MessageEntityItalic { offset, length })
+            }
+            "underline" => tl::enums::MessageEntity::Underline(tl::types::MessageEntityUnderline {
+                offset,
+                length,
+            }),
+            "strikethrough" => {
+                tl::enums::MessageEntity::Strike(tl::types::MessageEntityStrike { offset, length })
+            }
+            "spoiler" => tl::enums::MessageEntity::Spoiler(tl::types::MessageEntitySpoiler {
+                offset,
+                length,
+            }),
+            "code" => {
+                tl::enums::MessageEntity::Code(tl::types::MessageEntityCode { offset, length })
+            }
+            "pre" => tl::enums::MessageEntity::Pre(tl::types::MessageEntityPre {
+                offset,
+                length,
+                language: field("language").unwrap_or_default(),
+            }),
+            "blockquote" => {
+                tl::enums::MessageEntity::Blockquote(tl::types::MessageEntityBlockquote {
+                    offset,
+                    length,
+                    collapsed: false,
+                })
+            }
+            "text_link" => tl::enums::MessageEntity::TextUrl(tl::types::MessageEntityTextUrl {
+                offset,
+                length,
+                url: field("url").unwrap_or_default(),
+            }),
+            "text_mention" => {
+                tl::enums::MessageEntity::MentionName(tl::types::MessageEntityMentionName {
+                    offset,
+                    length,
+                    user_id: entity
+                        .get("user_id")
+                        .and_then(Value::as_i64)
+                        .unwrap_or_default(),
+                })
+            }
+            "custom_emoji" => {
+                tl::enums::MessageEntity::CustomEmoji(tl::types::MessageEntityCustomEmoji {
+                    offset,
+                    length,
+                    document_id: entity
+                        .get("custom_emoji_id")
+                        .and_then(Value::as_i64)
+                        .unwrap_or_default(),
+                })
+            }
+            _ => return Err(config_err(format!("unsupported entity type {ty:?}"))),
+        };
+        entities.push(entity);
+    }
+    Ok((!entities.is_empty()).then_some(entities))
+}
+
+/// Send a media through the raw `messages.sendMedia` and build the echo —
+/// the shared core of every media send (`send_photo` and the document
+/// family alike): peers ingested, message built from the echo, the
+/// private-send short echo patched with the cached chat.
+#[allow(clippy::too_many_arguments)]
+async fn send_media_and_echo(
+    client: &Client,
+    session: &SqliteSession,
+    peers_full: &Mutex<HashMap<i64, Peer>>,
+    cached: Option<PeerRef>,
+    chat_id: i64,
+    media: tl::enums::InputMedia,
+    caption: &str,
+    parse_mode: &str,
+    entities: Option<Vec<tl::enums::MessageEntity>>,
+    disable_notification: bool,
+    reply_to_message_id: Option<i32>,
+    reply_markup: Option<tl::enums::ReplyMarkup>,
+    media_kind: &'static str,
+) -> Result<(Value, PeerRefs), Value> {
+    let peer_ref = match cached {
+        Some(peer_ref) => peer_ref,
+        None => {
+            // Never-seen peer: resolving the full object once yields the ref
+            // to send with *and* caches the chat metadata the short-sent
+            // patch below may need (the ingest inside the resolve did it) —
+            // no second fetch.
+            let peer = resolve_peer_obj(client, session, peers_full, chat_id).await?;
+            peer_to_ref(&peer, chat_id).await?
+        }
+    };
+
+    // Same caption parsing as `send_message` runs on its text, unless the
+    // caller already parsed the caption (the Python layer's Pyrogram-dialect
+    // parser, M2) and sent the entity list.
+    let (caption, entities) = match entities {
+        Some(entities) => (caption.to_string(), entities),
+        None => parse_text(parse_mode, caption),
+    };
+    let entities = resolve_mention_entities(session, entities).await;
+
+    let random_id = generate_random_id();
+    let updates = client
+        .invoke(&tl::functions::messages::SendMedia {
+            silent: disable_notification,
+            background: false,
+            clear_draft: false,
+            noforwards: false,
+            update_stickersets_order: false,
+            invert_media: false,
+            allow_paid_floodskip: false,
+            peer: peer_ref.into(),
+            reply_to: reply_to_message_id.map(input_reply_to),
+            media,
+            message: caption.clone(),
+            random_id,
+            reply_markup,
+            entities,
+            schedule_date: None,
+            schedule_repeat_period: None,
+            send_as: None,
+            quick_reply_shortcut: None,
+            effect: None,
+            allow_paid_stars: None,
+            suggested_post: None,
+        })
+        .await
+        .map_err(|e| invocation_payload(&e))?;
+
+    // Everything the reply carried: peers ingested, message built from the
+    // echo (short-sent private sends carry no peer list — the patch fills
+    // the chat).
+    let refs = ingest_updates(client, session, peers_full, &updates).await;
+    let mut message_value = sent_message_json(
+        &updates,
+        chat_id,
+        &caption,
+        reply_to_message_id,
+        random_id,
+        Some(media_kind),
+    );
+    patch_short_sent_chat(client, session, peers_full, chat_id, &mut message_value).await;
+
+    Ok((message_value, refs))
+}
+
+/// A file_id's download location as a grammers `Downloadable` — the stateless
+/// way `download_media(file_id)` reaches the bytes, exactly the detour
+/// Pyrogram's downloader takes through `FileId.decode`.
+struct FileIdDownloadable(tl::enums::InputFileLocation);
+
+impl Downloadable for FileIdDownloadable {
+    fn to_raw_input_location(&self) -> Option<tl::enums::InputFileLocation> {
+        Some(self.0.clone())
+    }
+}
+
+/// Build the download location a file_id points at.
+fn download_location(file_id: &str) -> Result<FileIdDownloadable, Value> {
+    let decoded = unpack_download_file_id(file_id)?;
+    let location = if crate::file_id::is_photo_file_type(decoded.file_type) {
+        tl::enums::InputFileLocation::InputPhotoFileLocation(tl::types::InputPhotoFileLocation {
+            id: decoded.id,
+            access_hash: decoded.access_hash,
+            file_reference: decoded.file_reference,
+            thumb_size: decoded.thumb_size,
+        })
+    } else {
+        tl::enums::InputFileLocation::InputDocumentFileLocation(
+            tl::types::InputDocumentFileLocation {
+                id: decoded.id,
+                access_hash: decoded.access_hash,
+                file_reference: decoded.file_reference,
+                thumb_size: decoded.thumb_size,
+            },
+        )
+    };
+    Ok(FileIdDownloadable(location))
 }
 
 /// Fix up mention-name entities the same way grammers' high-level
@@ -633,11 +991,210 @@ async fn resolve_ref(
     .await
 }
 
+/// Finish a user login the way grammers' `complete_login` does (§9, M3 — the
+/// user-auth counterpart of what `bot_sign_in` does internally): seed the
+/// update state from `updates.getState`, cache the signed-in self user into
+/// the session with `is_self`, and return it.
+async fn complete_user_login(
+    client: &Client,
+    session: &SqliteSession,
+    peers_full: &Mutex<HashMap<i64, Peer>>,
+    user: tl::enums::User,
+) -> Result<(Value, PeerRefs), Value> {
+    let update_state = client
+        .invoke(&tl::functions::updates::GetState {})
+        .await
+        .ok();
+    let _ = update_state;
+
+    let user = User::from_raw(client, user);
+    let refs = ingest_peers(session, peers_full, &[Peer::User(user.clone())]).await;
+
+    // The self peer is what "me" / "self" resolves to, and it needs the
+    // session-cached `is_self` marker grammers' login sets (a plain
+    // `cache_peer` through `ingest_peers` misses it).
+    if let Ok(Some(peer_ref)) = user.to_ref().await {
+        let info = PeerInfo::User {
+            id: user.id().bare_id_unchecked(),
+            auth: Some(peer_ref.auth),
+            bot: Some(user.is_bot()),
+            is_self: Some(true),
+        };
+        let _ = session.cache_peer(&info).await;
+    }
+
+    if let Some(tl::enums::updates::State::State(state)) = update_state {
+        let _ = session
+            .set_update_state(UpdateState::All(UpdatesState {
+                pts: state.pts,
+                qts: state.qts,
+                date: state.date,
+                seq: state.seq,
+                channels: Vec::new(),
+            }))
+            .await;
+    }
+
+    Ok((user_json(&user), refs))
+}
+
+/// Holds the update stream while a `next_update` future runs, and returns
+/// it to its slot on *every* exit — normal completion, `stop()`'s cancel
+/// oneshot, or the spawned task being dropped (a Python-side cancellation
+/// of the await; the stream must never be lost with it).
+struct StreamGuard {
+    slot: Arc<Mutex<Option<UpdateStream>>>,
+    stream: Option<UpdateStream>,
+}
+
+impl StreamGuard {
+    fn new(slot: Arc<Mutex<Option<UpdateStream>>>, stream: UpdateStream) -> Self {
+        Self {
+            slot,
+            stream: Some(stream),
+        }
+    }
+}
+
+impl Drop for StreamGuard {
+    fn drop(&mut self) {
+        if let Some(stream) = self.stream.take() {
+            *self.slot.lock().unwrap() = Some(stream);
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // PyClient
 
+/// Map a raw error name/value pair onto the JSON error payload the Python
+/// layer raises as `RPCError` (`config_err` for the raw-invoke path).
+fn config_err_raw(message: impl Into<String>) -> Value {
+    err_payload("config", message)
+}
+
+/// The `DownloadOutcome` of `download_media`: a path written to disk, or
+/// the bytes themselves.
+enum DownloadOutcome {
+    Path(String),
+    Bytes(Vec<u8>),
+}
+
+/// A `auth.SentCodeType` as its Bot-API-style name (Pyrogram's
+/// `SentCodeType` values).
+fn sent_code_type(ty: &tl::enums::auth::SentCodeType) -> &'static str {
+    match ty {
+        tl::enums::auth::SentCodeType::App(_) => "app",
+        tl::enums::auth::SentCodeType::Sms(_) => "sms",
+        tl::enums::auth::SentCodeType::Call(_) => "call",
+        tl::enums::auth::SentCodeType::FlashCall(_) => "flash_call",
+        tl::enums::auth::SentCodeType::MissedCall(_) => "missed_call",
+        tl::enums::auth::SentCodeType::EmailCode(_) => "email_code",
+        tl::enums::auth::SentCodeType::SetUpEmailRequired(_) => "email_setup_required",
+        tl::enums::auth::SentCodeType::FragmentSms(_) => "fragment_sms",
+        tl::enums::auth::SentCodeType::FirebaseSms(_) => "firebase_sms",
+        tl::enums::auth::SentCodeType::SmsWord(_) => "sms_word",
+        tl::enums::auth::SentCodeType::SmsPhrase(_) => "sms_phrase",
+    }
+}
+
+/// The document family a send method targets — it picks the wire
+/// attributes and the media kind of the echo.
+#[derive(Clone, Copy)]
+enum MediaKind {
+    Document,
+    Video { supports_streaming: bool },
+    Audio,
+    Voice,
+    Animation,
+}
+
+impl MediaKind {
+    /// The wire attributes Pyrogram's senders attach, in its order
+    /// (`send_animation` puts Animated last).
+    fn attributes(
+        self,
+        duration: f64,
+        width: i32,
+        height: i32,
+        performer: Option<String>,
+        title: Option<String>,
+        file_name: Option<&str>,
+    ) -> Vec<tl::enums::DocumentAttribute> {
+        let mut attributes = Vec::new();
+        match self {
+            MediaKind::Document => {}
+            MediaKind::Video { .. } | MediaKind::Animation => {
+                // send_animation hardcodes supports_streaming=true.
+                let streaming = match self {
+                    MediaKind::Animation => true,
+                    MediaKind::Video { supports_streaming } => supports_streaming,
+                    _ => false,
+                };
+                attributes.push(tl::enums::DocumentAttribute::Video(
+                    tl::types::DocumentAttributeVideo {
+                        round_message: false,
+                        supports_streaming: streaming,
+                        nosound: false,
+                        duration,
+                        w: width,
+                        h: height,
+                        preload_prefix_size: None,
+                        video_start_ts: None,
+                        video_codec: None,
+                    },
+                ));
+            }
+            MediaKind::Audio | MediaKind::Voice => {
+                attributes.push(tl::enums::DocumentAttribute::Audio(
+                    tl::types::DocumentAttributeAudio {
+                        voice: matches!(self, MediaKind::Voice),
+                        duration: duration as i32,
+                        title,
+                        performer,
+                        waveform: None,
+                    },
+                ));
+            }
+        }
+        // Voice notes carry no filename attribute — Pyrogram's
+        // `send_voice` never adds one.
+        if !matches!(self, MediaKind::Voice) {
+            attributes.push(tl::enums::DocumentAttribute::Filename(
+                tl::types::DocumentAttributeFilename {
+                    file_name: file_name.unwrap_or_default().to_string(),
+                },
+            ));
+        }
+        if matches!(self, MediaKind::Animation) {
+            attributes.push(tl::enums::DocumentAttribute::Animated);
+        }
+        attributes
+    }
+
+    fn kind_string(self) -> &'static str {
+        match self {
+            MediaKind::Document => crate::convert::MEDIA_KIND_DOCUMENT,
+            MediaKind::Video { .. } => crate::convert::MEDIA_KIND_VIDEO,
+            MediaKind::Audio => crate::convert::MEDIA_KIND_AUDIO,
+            MediaKind::Voice => crate::convert::MEDIA_KIND_VOICE,
+            MediaKind::Animation => crate::convert::MEDIA_KIND_ANIMATION,
+        }
+    }
+
+    /// Pyrogram's mime fallback when the file name carries no hint.
+    fn mime_fallback(self) -> &'static str {
+        match self {
+            MediaKind::Document => "application/zip",
+            MediaKind::Video { .. } | MediaKind::Animation => "video/mp4",
+            MediaKind::Audio | MediaKind::Voice => "audio/mpeg",
+        }
+    }
+}
+
 #[pyclass]
 pub struct PyClient {
+    api_id: i32,
     api_hash: String,
     client: Client,
     /// The sqlite session behind the pool — raw invocations need it to
@@ -656,13 +1213,14 @@ pub struct PyClient {
     peers_full: Arc<Mutex<HashMap<i64, Peer>>>,
     /// update receiver from the sender pool, consumed by `start_updates`.
     updates_rx: Mutex<Option<mpsc::UnboundedReceiver<UpdatesLike>>>,
-    /// the grammers update stream once pumping has started.
-    stream: Mutex<Option<UpdateStream>>,
+    /// the grammers update stream once pumping has started. Shared with the
+    /// spawned `next_update` tasks, which return it through a `StreamGuard`
+    /// on every exit path.
+    stream: Arc<Mutex<Option<UpdateStream>>>,
     /// per-call cancellation sender while `next_update` is in flight.
     cancel_slot: Mutex<Option<oneshot::Sender<()>>>,
     stopped: AtomicBool,
 }
-
 impl PyClient {
     fn cached(&self, chat_id: i64) -> Option<PeerRef> {
         self.peers.lock().unwrap().get(&chat_id).copied()
@@ -675,7 +1233,7 @@ impl PyClient {
         }
     }
 
-    fn take_stream(&self, context: &str) -> Result<UpdateStream, PyErr> {
+    fn take_stream(&self, context: &str) -> PyResult<UpdateStream> {
         self.stream
             .lock()
             .unwrap()
@@ -685,6 +1243,177 @@ impl PyClient {
 
     fn put_stream(&self, stream: UpdateStream) {
         *self.stream.lock().unwrap() = Some(stream);
+    }
+}
+
+impl PyClient {
+    /// The shared core of the five document-family senders (M2's media
+    /// tier): classify the input, upload path/bytes through
+    /// `upload_stream`, or hand Telegram the URL / packed file_id; attach
+    /// the kind's attributes (Pyrogram's exact per-method sets); send
+    /// through the common `send_media_and_echo`.
+    #[allow(clippy::too_many_arguments)]
+    async fn send_document_family(
+        &self,
+        chat_id: i64,
+        media: Py<PyAny>,
+        thumb: Option<Py<PyAny>>,
+        file_name: Option<String>,
+        caption: &str,
+        parse_mode: &str,
+        spoiler: bool,
+        ttl_seconds: Option<i32>,
+        duration: f64,
+        width: i32,
+        height: i32,
+        voice: bool,
+        performer: Option<String>,
+        title: Option<String>,
+        force_file: bool,
+        expected_file_type: i32,
+        kind: MediaKind,
+        disable_notification: bool,
+        reply_to_message_id: Option<i32>,
+        reply_markup_json: Option<String>,
+    ) -> PyResult<String> {
+        let caption = caption.to_string();
+        let parse_mode = parse_mode.to_string();
+        let what = kind.kind_string();
+        let input = MediaInput::classify(&media, what)?;
+        let thumb_input = match thumb {
+            Some(value) => Some(MediaInput::classify(&value, "thumb")?),
+            None => None,
+        };
+
+        let client = self.client.clone();
+        let session = Arc::clone(&self.session);
+        let cached = self.cached(chat_id);
+        let reply_markup = raw_reply_markup_from_json(reply_markup_json.as_deref());
+        let peers_full = Arc::clone(&self.peers_full);
+        // The kind the caller named decides the attributes, no matter what
+        // the media actually is (Pyrogram's senders are equally literal).
+        let kind = if voice { MediaKind::Voice } else { kind };
+
+        let handle = runtime().handle().clone();
+        let result: CoreResult<(Value, PeerRefs)> = handle
+            .spawn(async move {
+                let thumb_file = match thumb_input {
+                    Some(input) => uploaded_thumb(&client, input).await?,
+                    None => None,
+                };
+
+                let media = match input {
+                    MediaInput::File(path) => {
+                        let path = std::path::PathBuf::from(path);
+                        let data = std::fs::read(&path).map_err(|e| {
+                            err_payload(
+                                "io",
+                                format!("failed to read {what} {}: {e}", path.display()),
+                            )
+                        })?;
+                        let name = path
+                            .file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_default();
+                        let attributes = kind.attributes(
+                            duration,
+                            width,
+                            height,
+                            performer,
+                            title,
+                            Some(file_name.as_deref().unwrap_or(&name)),
+                        );
+                        uploaded_document(
+                            &client,
+                            data,
+                            file_name.unwrap_or(name),
+                            kind.mime_fallback(),
+                            force_file,
+                            spoiler,
+                            ttl_seconds,
+                            thumb_file,
+                            attributes,
+                        )
+                        .await?
+                    }
+                    MediaInput::Bytes(data) => {
+                        let name = file_name.clone().unwrap_or_else(|| "file.bin".to_string());
+                        let attributes = kind.attributes(
+                            duration,
+                            width,
+                            height,
+                            performer,
+                            title,
+                            file_name.as_deref(),
+                        );
+                        uploaded_document(
+                            &client,
+                            data,
+                            name,
+                            kind.mime_fallback(),
+                            force_file,
+                            spoiler,
+                            ttl_seconds,
+                            thumb_file,
+                            attributes,
+                        )
+                        .await?
+                    }
+                    // Telegram fetches the file itself; the echo carries
+                    // whatever it produced.
+                    MediaInput::Url(url) => tl::enums::InputMedia::DocumentExternal(
+                        tl::types::InputMediaDocumentExternal {
+                            spoiler,
+                            url,
+                            ttl_seconds,
+                            video_cover: None,
+                            video_timestamp: None,
+                        },
+                    ),
+                    // The stateless re-send: the packed file_id carries the
+                    // document's identity — checked against the type this
+                    // method accepts, exactly Pyrogram's error.
+                    MediaInput::FileId(file_id) => {
+                        let (id, access_hash, file_reference) =
+                            unpack_document_file_id(&file_id, expected_file_type)?;
+                        tl::enums::InputMedia::Document(tl::types::InputMediaDocument {
+                            spoiler,
+                            id: tl::enums::InputDocument::Document(tl::types::InputDocument {
+                                id,
+                                access_hash,
+                                file_reference,
+                            }),
+                            video_cover: None,
+                            video_timestamp: None,
+                            ttl_seconds,
+                            query: None,
+                        })
+                    }
+                };
+
+                send_media_and_echo(
+                    &client,
+                    &session,
+                    &peers_full,
+                    cached,
+                    chat_id,
+                    media,
+                    &caption,
+                    &parse_mode,
+                    None,
+                    disable_notification,
+                    reply_to_message_id,
+                    reply_markup,
+                    kind.kind_string(),
+                )
+                .await
+            })
+            .await
+            .map_err(native_task_panic)?;
+
+        let (message, refs) = result.map_err(to_py_err)?;
+        self.cache_extend(refs);
+        Ok(message.to_string())
     }
 }
 
@@ -722,6 +1451,7 @@ impl PyClient {
         })?;
 
         Ok(Self {
+            api_id,
             api_hash,
             client,
             session,
@@ -729,7 +1459,7 @@ impl PyClient {
             peers: Mutex::new(HashMap::new()),
             peers_full: Arc::new(Mutex::new(HashMap::new())),
             updates_rx: Mutex::new(Some(updates_rx)),
-            stream: Mutex::new(None),
+            stream: Arc::new(Mutex::new(None)),
             cancel_slot: Mutex::new(None),
             stopped: AtomicBool::new(false),
         })
@@ -741,16 +1471,18 @@ impl PyClient {
     /// reply (`updates.State`) is *intentionally* discarded — the update
     /// stream owns that state and seeds it from `bot_sign_in` — so there is
     /// no wire data to keep here.
-    fn is_authorized(&self, py: Python<'_>) -> PyResult<bool> {
+    async fn is_authorized(&self) -> PyResult<bool> {
         let client = self.client.clone();
-        let result: Result<bool, Value> = py.detach(|| {
-            runtime().block_on(async {
+        let handle = runtime().handle().clone();
+        let result: Result<bool, Value> = handle
+            .spawn(async move {
                 client
                     .is_authorized()
                     .await
                     .map_err(|e| invocation_payload(&e))
             })
-        });
+            .await
+            .map_err(native_task_panic)?;
         result.map_err(to_py_err)
     }
 
@@ -761,13 +1493,14 @@ impl PyClient {
     /// session with `is_self`, seeding the update state) is the whole point
     /// of `bot_sign_in` — the wire reply (`auth.Authorization`) carries
     /// nothing beyond the user it already hands back.
-    fn sign_in_bot(&self, py: Python<'_>, token: String) -> PyResult<Option<String>> {
+    async fn sign_in_bot(&self, token: String) -> PyResult<Option<String>> {
         let client = self.client.clone();
         let session = Arc::clone(&self.session);
         let api_hash = self.api_hash.clone();
         let peers_full = Arc::clone(&self.peers_full);
-        let result: CoreResult<Option<(Value, PeerRefs)>> = py.detach(move || {
-            runtime().block_on(async move {
+        let handle = runtime().handle().clone();
+        let result: CoreResult<Option<(Value, PeerRefs)>> = handle
+            .spawn(async move {
                 if !client
                     .is_authorized()
                     .await
@@ -785,7 +1518,8 @@ impl PyClient {
                     Ok(None)
                 }
             })
-        });
+            .await
+            .map_err(native_task_panic)?;
 
         match result.map_err(to_py_err)? {
             Some((me, refs)) => {
@@ -802,7 +1536,7 @@ impl PyClient {
     /// (gap resolution, ordering, pts state) and it ingests every update's
     /// peer lists into the session on the way — nothing it receives is
     /// dropped before `next_update` sees it.
-    fn start_updates(&self, py: Python<'_>, catch_up: bool) -> PyResult<()> {
+    async fn start_updates(&self, catch_up: bool) -> PyResult<()> {
         let client = self.client.clone();
         let updates_rx = self
             .updates_rx
@@ -811,8 +1545,9 @@ impl PyClient {
             .take()
             .ok_or_else(|| config_err("updates were already started for this client"))?;
 
-        let result: Result<UpdateStream, Value> = py.detach(move || {
-            runtime().block_on(async move {
+        let handle = runtime().handle().clone();
+        let result: Result<UpdateStream, Value> = handle
+            .spawn(async move {
                 client
                     .stream_updates(
                         updates_rx,
@@ -824,7 +1559,8 @@ impl PyClient {
                     .await
                     .map_err(|e| err_payload("session", e.to_string()))
             })
-        });
+            .await
+            .map_err(native_task_panic)?;
 
         let stream = result.map_err(to_py_err)?;
         *self.stream.lock().unwrap() = Some(stream);
@@ -832,9 +1568,18 @@ impl PyClient {
     }
 
     /// Block until the next update arrives.
-    /// Returns its JSON envelope, or None once `stop()` has been called.
-    fn next_update(&self, py: Python<'_>) -> PyResult<Option<String>> {
-        let mut stream = self.take_stream("start_updates() must be called before next_update()")?;
+    ///
+    /// Returns its schema envelope as a **dict** — the M3 direct-dict hot
+    /// path: the exact schema v1 the JSON strings carry, built straight as
+    /// Python objects instead of serialize-then-parse (the boundary stays
+    /// JSON text for every cold path, so a future daemon-mode core can
+    /// serve both from one converter). Returns `None` once `stop()` has
+    /// been called. A Python-side cancellation of the awaiting coroutine
+    /// drops the spawned task's awaiter; the task itself still ends
+    /// promptly (the `stop()` oneshot or the next update) and the
+    /// `StreamGuard` returns the stream either way.
+    async fn next_update(&self) -> PyResult<Option<Py<PyAny>>> {
+        let stream = self.take_stream("start_updates() must be called before next_update()")?;
         let (tx, rx) = oneshot::channel();
 
         {
@@ -846,9 +1591,22 @@ impl PyClient {
             *slot = Some(tx);
         }
 
+        // The guard owns the stream for the duration of the call and returns
+        // it to the slot on every exit path — including a drop mid-flight.
+        let guard = StreamGuard::new(Arc::clone(&self.stream), stream);
         let peers_full = Arc::clone(&self.peers_full);
-        let result: CoreResult<(Option<Value>, PeerRefs)> = py.detach(|| {
-            runtime().block_on(async {
+
+        let handle = runtime().handle().clone();
+        let result: CoreResult<(Option<Value>, PeerRefs)> = handle
+            .spawn(async move {
+                let mut guard = guard;
+                // Borrow the stream out of the guard (never move it): the
+                // guard keeps owning it, so a drop at any await point still
+                // returns it to the slot.
+                let stream = guard
+                    .stream
+                    .as_mut()
+                    .expect("the guard carries the stream");
                 tokio::select! {
                     _ = rx => Ok((None, Vec::new())),
                     outcome = async {
@@ -875,24 +1633,25 @@ impl PyClient {
                     } => outcome,
                 }
             })
-        });
+            .await
+            .map_err(native_task_panic)?;
 
-        self.put_stream(stream);
         let (value, refs) = result.map_err(to_py_err)?;
         self.cache_extend(refs);
-        Ok(value.map(|v| v.to_string()))
+        Ok(value.map(|v| Python::attach(|py| value_to_pyobject(py, &v))))
     }
 
     /// User JSON for the logged-in account.
     ///
     /// Raw `users.getUsers` with `inputUserSelf` — the same request
     /// grammers' `get_me` makes — with the full wire user kept.
-    fn get_me(&self, py: Python<'_>) -> PyResult<String> {
+    async fn get_me(&self) -> PyResult<String> {
         let client = self.client.clone();
         let session = Arc::clone(&self.session);
         let peers_full = Arc::clone(&self.peers_full);
-        let result: CoreResult<(Value, PeerRefs)> = py.detach(move || {
-            runtime().block_on(async {
+        let handle = runtime().handle().clone();
+        let result: CoreResult<(Value, PeerRefs)> = handle
+            .spawn(async move {
                 let users = client
                     .invoke(&tl::functions::users::GetUsers {
                         id: vec![tl::enums::InputUser::UserSelf],
@@ -910,7 +1669,8 @@ impl PyClient {
                 let refs = ingest_peers(&session, &peers_full, &[Peer::User(user.clone())]).await;
                 Ok((user_json(&user), refs))
             })
-        });
+            .await
+            .map_err(native_task_panic)?;
 
         let (me, refs) = result.map_err(to_py_err)?;
         self.cache_extend(refs);
@@ -926,26 +1686,32 @@ impl PyClient {
     /// ingested (session + metadata caches) and the message JSON is built
     /// from what the wire echoed instead of grammers' reconstructed
     /// `Message`.
-    #[pyo3(signature = (chat_id, text, parse_mode = "markdown", reply_to_message_id = None, link_preview = true, reply_markup_json = None))]
+    #[pyo3(signature = (chat_id, text, parse_mode = "markdown", reply_to_message_id = None, link_preview = true, reply_markup_json = None, entities_json = None))]
     #[allow(clippy::too_many_arguments)]
-    fn send_message(
+    async fn send_message(
         &self,
-        py: Python<'_>,
         chat_id: i64,
         text: String,
         parse_mode: &str,
         reply_to_message_id: Option<i32>,
         link_preview: bool,
         reply_markup_json: Option<String>,
+        entities_json: Option<String>,
     ) -> PyResult<String> {
+        // Pyrogram contract: an `entities` list overrides the parse mode —
+        // the text is used verbatim (the Python layer's Pyrogram-dialect
+        // parser produces this list; M2 parse-mode conformance).
+        let entities = entities_from_json(entities_json.as_deref())?;
         let client = self.client.clone();
         let session = Arc::clone(&self.session);
         let cached = self.cached(chat_id);
         let reply_markup = raw_reply_markup_from_json(reply_markup_json.as_deref());
         let peers_full = Arc::clone(&self.peers_full);
+        let parse_mode = parse_mode.to_string();
 
-        let result: CoreResult<(Value, PeerRefs)> = py.detach(move || {
-            runtime().block_on(async move {
+        let handle = runtime().handle().clone();
+        let result: CoreResult<(Value, PeerRefs)> = handle
+            .spawn(async move {
                 let peer_ref = match cached {
                     Some(peer_ref) => peer_ref,
                     None => {
@@ -960,9 +1726,13 @@ impl PyClient {
                     }
                 };
 
-                // Same parsing `InputMessage::markdown`/`html` would apply;
-                // plain text needs no entities (grammers passes `None` too).
-                let (text, entities) = parse_text(parse_mode, &text);
+                // The parser's entity list, or the parse mode the caller
+                // asked for when there is none (plain text needs `None` —
+                // grammers passes `None` too).
+                let (text, entities) = match entities {
+                    Some(entities) => (text, entities),
+                    None => parse_text(&parse_mode, &text),
+                };
                 let entities = resolve_mention_entities(&session, entities).await;
 
                 let random_id = generate_random_id();
@@ -1004,7 +1774,7 @@ impl PyClient {
                     &text,
                     reply_to_message_id,
                     random_id,
-                    false,
+                    None,
                 );
 
                 // Private-chat sends come back as `updateShortSentMessage`,
@@ -1015,7 +1785,8 @@ impl PyClient {
 
                 Ok((message_value, refs))
             })
-        });
+            .await
+            .map_err(native_task_panic)?;
 
         let (message, refs) = result.map_err(to_py_err)?;
         self.cache_extend(refs);
@@ -1034,13 +1805,12 @@ impl PyClient {
     /// dropped); the send itself is a raw `messages.sendMedia`, so the
     /// reply envelope's peer lists are ingested and the message JSON is
     /// built from what the wire echoed.
-    #[pyo3(signature = (chat_id, photo, file_name = None, caption = "", parse_mode = "markdown", has_spoiler = false, ttl_seconds = None, disable_notification = false, reply_to_message_id = None, reply_markup_json = None))]
+    #[pyo3(signature = (chat_id, photo, file_name = None, caption = "", parse_mode = "markdown", has_spoiler = false, ttl_seconds = None, disable_notification = false, reply_to_message_id = None, reply_markup_json = None, entities_json = None))]
     #[allow(clippy::too_many_arguments)]
-    fn send_photo(
+    async fn send_photo(
         &self,
-        py: Python<'_>,
         chat_id: i64,
-        photo: &Bound<'_, PyAny>,
+        photo: Py<PyAny>,
         file_name: Option<String>,
         caption: &str,
         parse_mode: &str,
@@ -1049,34 +1819,16 @@ impl PyClient {
         disable_notification: bool,
         reply_to_message_id: Option<i32>,
         reply_markup_json: Option<String>,
+        entities_json: Option<String>,
     ) -> PyResult<String> {
         let caption = caption.to_string();
-        // Pyrogram's photo resolution, in its order: a path that exists on
-        // disk is uploaded (read inside the detach below), an HTTP(S) URL is
-        // fetched by Telegram, and any other string is a file_id; bytes are
-        // uploaded as-is.
-        enum PhotoInput {
-            File(String),
-            Url(String),
-            FileId(String),
-            Bytes(Vec<u8>),
-        }
-
-        let input = if let Ok(text) = photo.extract::<String>() {
-            if std::path::Path::new(&text).is_file() {
-                PhotoInput::File(text)
-            } else if text.starts_with("http://") || text.starts_with("https://") {
-                PhotoInput::Url(text)
-            } else {
-                PhotoInput::FileId(text)
-            }
-        } else if let Ok(data) = photo.extract::<Vec<u8>>() {
-            PhotoInput::Bytes(data)
-        } else {
-            return Err(config_err(
-                "photo must be a local path, raw bytes, an HTTP(S) URL or a photo file_id",
-            ));
-        };
+        let parse_mode = parse_mode.to_string();
+        // The caption's entity list (the Python layer's Pyrogram-dialect
+        // parser, M2) overrides the parse mode, like every other send.
+        let entities = entities_from_json(entities_json.as_deref())?;
+        // Pyrogram's photo resolution order, classified while the GIL is
+        // held (the coroutine's first poll).
+        let input = MediaInput::classify(&photo, "photo")?;
 
         let client = self.client.clone();
         let session = Arc::clone(&self.session);
@@ -1084,24 +1836,11 @@ impl PyClient {
         let reply_markup = raw_reply_markup_from_json(reply_markup_json.as_deref());
         let peers_full = Arc::clone(&self.peers_full);
 
-        let result: CoreResult<(Value, PeerRefs)> = py.detach(move || {
-            runtime().block_on(async move {
-                let peer_ref = match cached {
-                    Some(peer_ref) => peer_ref,
-                    None => {
-                        // Never-seen peer: resolving the full object once
-                        // yields the ref to send with *and* caches the chat
-                        // metadata the short-sent patch below may need (the
-                        // ingest inside the resolve did it) — no second
-                        // fetch.
-                        let peer =
-                            resolve_peer_obj(&client, &session, &peers_full, chat_id).await?;
-                        peer_to_ref(&peer, chat_id).await?
-                    }
-                };
-
+        let handle = runtime().handle().clone();
+        let result: CoreResult<(Value, PeerRefs)> = handle
+            .spawn(async move {
                 let media = match input {
-                    PhotoInput::File(path) => {
+                    MediaInput::File(path) => {
                         let path = std::path::PathBuf::from(path);
                         let data = std::fs::read(&path).map_err(|e| {
                             err_payload(
@@ -1117,13 +1856,13 @@ impl PyClient {
                             .unwrap_or_else(|| "photo.jpg".to_string());
                         uploaded_photo(&client, data, name, has_spoiler, ttl_seconds).await?
                     }
-                    PhotoInput::Bytes(data) => {
+                    MediaInput::Bytes(data) => {
                         let name = file_name.unwrap_or_else(|| "photo.jpg".to_string());
                         uploaded_photo(&client, data, name, has_spoiler, ttl_seconds).await?
                     }
                     // Telegram fetches the image itself; the echo carries the
                     // photo it produced.
-                    PhotoInput::Url(url) => {
+                    MediaInput::Url(url) => {
                         tl::enums::InputMedia::PhotoExternal(tl::types::InputMediaPhotoExternal {
                             spoiler: has_spoiler,
                             url,
@@ -1132,7 +1871,7 @@ impl PyClient {
                     }
                     // The stateless re-send: the packed file_id carries the
                     // photo's identity (id, access hash, reference).
-                    PhotoInput::FileId(file_id) => {
+                    MediaInput::FileId(file_id) => {
                         let (id, access_hash, file_reference) = unpack_photo_file_id(&file_id)?;
                         tl::enums::InputMedia::Photo(tl::types::InputMediaPhoto {
                             spoiler: has_spoiler,
@@ -1148,60 +1887,277 @@ impl PyClient {
                     }
                 };
 
-                // Same caption parsing as `send_message` runs on its text.
-                let (caption, entities) = parse_text(parse_mode, &caption);
-                let entities = resolve_mention_entities(&session, entities).await;
-
-                let random_id = generate_random_id();
-                let updates = client
-                    .invoke(&tl::functions::messages::SendMedia {
-                        silent: disable_notification,
-                        background: false,
-                        clear_draft: false,
-                        noforwards: false,
-                        update_stickersets_order: false,
-                        invert_media: false,
-                        allow_paid_floodskip: false,
-                        peer: peer_ref.into(),
-                        reply_to: reply_to_message_id.map(input_reply_to),
-                        media,
-                        message: caption.clone(),
-                        random_id,
-                        reply_markup,
-                        entities,
-                        schedule_date: None,
-                        schedule_repeat_period: None,
-                        send_as: None,
-                        quick_reply_shortcut: None,
-                        effect: None,
-                        allow_paid_stars: None,
-                        suggested_post: None,
-                    })
-                    .await
-                    .map_err(|e| invocation_payload(&e))?;
-
-                // Everything the reply carried: peers ingested, message
-                // built from the echo (short-sent private sends carry no
-                // peer list — the patch fills the chat).
-                let refs = ingest_updates(&client, &session, &peers_full, &updates).await;
-                let mut message_value = sent_message_json(
-                    &updates,
+                send_media_and_echo(
+                    &client,
+                    &session,
+                    &peers_full,
+                    cached,
                     chat_id,
+                    media,
                     &caption,
+                    &parse_mode,
+                    entities,
+                    disable_notification,
                     reply_to_message_id,
-                    random_id,
-                    true,
-                );
-                patch_short_sent_chat(&client, &session, &peers_full, chat_id, &mut message_value)
-                    .await;
-
-                Ok((message_value, refs))
+                    reply_markup,
+                    crate::convert::MEDIA_KIND_PHOTO,
+                )
+                .await
             })
-        });
+            .await
+            .map_err(native_task_panic)?;
 
         let (message, refs) = result.map_err(to_py_err)?;
         self.cache_extend(refs);
         Ok(message.to_string())
+    }
+
+    /// Send a document (a file, sent as-is). `document` follows
+    /// Pyrogram's four input kinds; `force_document` stops Telegram from
+    /// re-rendering it as something else (photos sent as documents).
+    /// Returns the sent message JSON (schema `message`).
+    #[pyo3(signature = (chat_id, document, thumb = None, file_name = None, caption = "", parse_mode = "markdown", force_document = false, disable_notification = false, reply_to_message_id = None, reply_markup_json = None))]
+    #[allow(clippy::too_many_arguments)]
+    async fn send_document(
+        &self,
+        chat_id: i64,
+        document: Py<PyAny>,
+        thumb: Option<Py<PyAny>>,
+        file_name: Option<String>,
+        caption: &str,
+        parse_mode: &str,
+        force_document: bool,
+        disable_notification: bool,
+        reply_to_message_id: Option<i32>,
+        reply_markup_json: Option<String>,
+    ) -> PyResult<String> {
+        self.send_document_family(
+            chat_id,
+            document,
+            thumb,
+            file_name,
+            caption,
+            parse_mode,
+            false, // spoiler
+            None,  // ttl
+            0.0,   // duration
+            0,     // width
+            0,     // height
+            false, // audio (voice)
+            None,  // performer
+            None,  // title
+            force_document,
+            FILE_TYPE_DOCUMENT,
+            MediaKind::Document,
+            disable_notification,
+            reply_to_message_id,
+            reply_markup_json,
+        )
+        .await
+    }
+
+    /// Send a video. Returns the sent message JSON (schema `message`).
+    #[pyo3(signature = (chat_id, video, caption = "", parse_mode = "markdown", has_spoiler = false, ttl_seconds = None, duration = 0.0, width = 0, height = 0, thumb = None, file_name = None, supports_streaming = true, disable_notification = false, reply_to_message_id = None, reply_markup_json = None))]
+    #[allow(clippy::too_many_arguments)]
+    async fn send_video(
+        &self,
+        chat_id: i64,
+        video: Py<PyAny>,
+        caption: &str,
+        parse_mode: &str,
+        has_spoiler: bool,
+        ttl_seconds: Option<i32>,
+        duration: f64,
+        width: i32,
+        height: i32,
+        thumb: Option<Py<PyAny>>,
+        file_name: Option<String>,
+        supports_streaming: bool,
+        disable_notification: bool,
+        reply_to_message_id: Option<i32>,
+        reply_markup_json: Option<String>,
+    ) -> PyResult<String> {
+        self.send_document_family(
+            chat_id,
+            video,
+            thumb,
+            file_name,
+            caption,
+            parse_mode,
+            has_spoiler,
+            ttl_seconds,
+            duration,
+            width,
+            height,
+            false, // audio
+            None,
+            None,
+            false, // force_file
+            FILE_TYPE_VIDEO,
+            MediaKind::Video { supports_streaming },
+            disable_notification,
+            reply_to_message_id,
+            reply_markup_json,
+        )
+        .await
+    }
+
+    /// Send an audio file. Returns the sent message JSON (schema `message`).
+    #[pyo3(signature = (chat_id, audio, caption = "", parse_mode = "markdown", duration = 0, performer = None, title = None, thumb = None, file_name = None, disable_notification = false, reply_to_message_id = None, reply_markup_json = None))]
+    #[allow(clippy::too_many_arguments)]
+    async fn send_audio(
+        &self,
+        chat_id: i64,
+        audio: Py<PyAny>,
+        caption: &str,
+        parse_mode: &str,
+        duration: i32,
+        performer: Option<String>,
+        title: Option<String>,
+        thumb: Option<Py<PyAny>>,
+        file_name: Option<String>,
+        disable_notification: bool,
+        reply_to_message_id: Option<i32>,
+        reply_markup_json: Option<String>,
+    ) -> PyResult<String> {
+        self.send_document_family(
+            chat_id,
+            audio,
+            thumb,
+            file_name,
+            caption,
+            parse_mode,
+            false,
+            None,
+            f64::from(duration),
+            0,
+            0,
+            false, // audio (not voice)
+            performer,
+            title,
+            false,
+            FILE_TYPE_AUDIO,
+            MediaKind::Audio,
+            disable_notification,
+            reply_to_message_id,
+            reply_markup_json,
+        )
+        .await
+    }
+
+    /// Send a voice note. Returns the sent message JSON (schema `message`).
+    #[pyo3(signature = (chat_id, voice, caption = "", parse_mode = "markdown", duration = 0, disable_notification = false, reply_to_message_id = None, reply_markup_json = None))]
+    #[allow(clippy::too_many_arguments)]
+    async fn send_voice(
+        &self,
+        chat_id: i64,
+        voice: Py<PyAny>,
+        caption: &str,
+        parse_mode: &str,
+        duration: i32,
+        disable_notification: bool,
+        reply_to_message_id: Option<i32>,
+        reply_markup_json: Option<String>,
+    ) -> PyResult<String> {
+        self.send_document_family(
+            chat_id,
+            voice,
+            None, // no thumb on voice notes (Pyrogram's send_voice has none)
+            None, // and no filename attribute either
+            caption,
+            parse_mode,
+            false,
+            None,
+            f64::from(duration),
+            0,
+            0,
+            true, // voice
+            None,
+            None,
+            false,
+            FILE_TYPE_VOICE,
+            MediaKind::Voice,
+            disable_notification,
+            reply_to_message_id,
+            reply_markup_json,
+        )
+        .await
+    }
+
+    /// Send an animation (GIF). Returns the sent message JSON (schema `message`).
+    #[pyo3(signature = (chat_id, animation, caption = "", unsave = false, parse_mode = "markdown", has_spoiler = false, duration = 0.0, width = 0, height = 0, thumb = None, file_name = None, disable_notification = false, reply_to_message_id = None, reply_markup_json = None))]
+    #[allow(clippy::too_many_arguments)]
+    async fn send_animation(
+        &self,
+        chat_id: i64,
+        animation: Py<PyAny>,
+        caption: &str,
+        unsave: bool,
+        parse_mode: &str,
+        has_spoiler: bool,
+        duration: f64,
+        width: i32,
+        height: i32,
+        thumb: Option<Py<PyAny>>,
+        file_name: Option<String>,
+        disable_notification: bool,
+        reply_to_message_id: Option<i32>,
+        reply_markup_json: Option<String>,
+    ) -> PyResult<String> {
+        let message = self
+            .send_document_family(
+                chat_id,
+                animation,
+                thumb,
+                file_name,
+                caption,
+                parse_mode,
+                has_spoiler,
+                None, // animations carry no ttl
+                duration,
+                width,
+                height,
+                false,
+                None,
+                None,
+                false,
+                FILE_TYPE_ANIMATION,
+                MediaKind::Animation,
+                disable_notification,
+                reply_to_message_id,
+                reply_markup_json,
+            )
+            .await?;
+
+        // Pyrogram's `unsave`: drop the GIF from the chat's saved ones.
+        if unsave {
+            let value: Value = serde_json::from_str(&message)
+                .map_err(|e| config_err(format!("internal: bad echo: {e}")))?;
+            if let Some(file_id) = value.pointer("/animation/file_id").and_then(Value::as_str) {
+                let Ok((id, access_hash, file_reference)) =
+                    unpack_document_file_id(file_id, FILE_TYPE_ANIMATION)
+                else {
+                    return Ok(message);
+                };
+                let client = self.client.clone();
+                let handle = runtime().handle().clone();
+                let _ = handle
+                    .spawn(async move {
+                        client
+                            .invoke(&tl::functions::messages::SaveGif {
+                                id: tl::enums::InputDocument::Document(tl::types::InputDocument {
+                                    id,
+                                    access_hash,
+                                    file_reference,
+                                }),
+                                unsave: true,
+                            })
+                            .await
+                    })
+                    .await;
+            }
+        }
+        Ok(message)
     }
 
     /// Edit the text of an existing message; returns the edited message JSON
@@ -1211,34 +2167,41 @@ impl PyClient {
     /// parsers `InputMessage::markdown`/`html` run — so the reply, which
     /// carries the edited message, is not discarded on the way (grammers'
     /// convenience method returns nothing).
-    #[pyo3(signature = (chat_id, message_id, text, parse_mode = "markdown", link_preview = true, reply_markup_json = None))]
+    #[pyo3(signature = (chat_id, message_id, text, parse_mode = "markdown", link_preview = true, reply_markup_json = None, entities_json = None))]
     #[allow(clippy::too_many_arguments)]
-    fn edit_message_text(
+    async fn edit_message_text(
         &self,
-        py: Python<'_>,
         chat_id: i64,
         message_id: i32,
         text: String,
         parse_mode: &str,
         link_preview: bool,
         reply_markup_json: Option<String>,
+        entities_json: Option<String>,
     ) -> PyResult<String> {
+        let entities = entities_from_json(entities_json.as_deref())?;
         let client = self.client.clone();
         let session = Arc::clone(&self.session);
         let peers_full = Arc::clone(&self.peers_full);
         let cached = self.cached(chat_id);
         let reply_markup = raw_reply_markup_from_json(reply_markup_json.as_deref());
+        let parse_mode = parse_mode.to_string();
 
-        let result: CoreResult<(Value, PeerRefs)> = py.detach(move || {
-            runtime().block_on(async move {
+        let handle = runtime().handle().clone();
+        let result: CoreResult<(Value, PeerRefs)> = handle
+            .spawn(async move {
                 let peer_ref = match cached {
                     Some(peer_ref) => peer_ref,
                     None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
                 };
 
-                // Same parsing `InputMessage::markdown`/`html` would apply;
-                // plain text needs no entities (grammers passes `None` too).
-                let (text, entities) = parse_text(parse_mode, &text);
+                // The parser's entity list, or the parse mode the caller
+                // asked for when there is none (plain text needs `None` —
+                // grammers passes `None` too).
+                let (text, entities) = match entities {
+                    Some(entities) => (text, entities),
+                    None => parse_text(&parse_mode, &text),
+                };
                 let entities = resolve_mention_entities(&session, entities).await;
 
                 let updates = client
@@ -1268,7 +2231,8 @@ impl PyClient {
                     refs,
                 ))
             })
-        });
+            .await
+            .map_err(native_task_panic)?;
 
         let (message, refs) = result.map_err(to_py_err)?;
         self.cache_extend(refs);
@@ -1280,19 +2244,15 @@ impl PyClient {
     /// Raw `messages.deleteMessages` / `channels.deleteMessages` — the same
     /// calls grammers makes, but without the convenience layer in between.
     #[pyo3(signature = (chat_id, message_ids))]
-    fn delete_messages(
-        &self,
-        py: Python<'_>,
-        chat_id: i64,
-        message_ids: Vec<i32>,
-    ) -> PyResult<usize> {
+    async fn delete_messages(&self, chat_id: i64, message_ids: Vec<i32>) -> PyResult<usize> {
         let client = self.client.clone();
         let session = Arc::clone(&self.session);
         let peers_full = Arc::clone(&self.peers_full);
         let cached = self.cached(chat_id);
 
-        let result: CoreResult<usize> = py.detach(move || {
-            runtime().block_on(async move {
+        let handle = runtime().handle().clone();
+        let result: CoreResult<usize> = handle
+            .spawn(async move {
                 let peer_ref = match cached {
                     Some(peer_ref) => peer_ref,
                     None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
@@ -1321,20 +2281,22 @@ impl PyClient {
                 let tl::enums::messages::AffectedMessages::Messages(affected) = affected;
                 Ok(affected.pts_count as usize)
             })
-        });
+            .await
+            .map_err(native_task_panic)?;
 
         result.map_err(to_py_err)
     }
 
     /// Fetch one or more users by marked id; returns a JSON array of `user`.
-    fn get_users(&self, py: Python<'_>, user_ids: Vec<i64>) -> PyResult<String> {
+    async fn get_users(&self, user_ids: Vec<i64>) -> PyResult<String> {
         let client = self.client.clone();
         let session = Arc::clone(&self.session);
         let peers_full = Arc::clone(&self.peers_full);
         let cached: Vec<Option<PeerRef>> = user_ids.iter().map(|id| self.cached(*id)).collect();
 
-        let result: CoreResult<Value> = py.detach(move || {
-            runtime().block_on(async move {
+        let handle = runtime().handle().clone();
+        let result: CoreResult<Value> = handle
+            .spawn(async move {
                 let mut users = Vec::with_capacity(user_ids.len());
                 for (id, cached) in user_ids.iter().zip(cached) {
                     let peer_ref = match cached {
@@ -1353,16 +2315,16 @@ impl PyClient {
                 }
                 Ok(Value::Array(users))
             })
-        });
+            .await
+            .map_err(native_task_panic)?;
 
         result.map_err(to_py_err).map(|v| v.to_string())
     }
 
     /// Answer an inline callback button press.
     #[pyo3(signature = (query_id, text = None, show_alert = false, url = None, cache_time = 0))]
-    fn answer_callback_query(
+    async fn answer_callback_query(
         &self,
-        py: Python<'_>,
         query_id: i64,
         text: Option<String>,
         show_alert: bool,
@@ -1371,8 +2333,9 @@ impl PyClient {
     ) -> PyResult<()> {
         let client = self.client.clone();
 
-        py.detach(move || {
-            runtime().block_on(async move {
+        let handle = runtime().handle().clone();
+        handle
+            .spawn(async move {
                 client
                     .invoke(&tl::functions::messages::SetBotCallbackAnswer {
                         alert: show_alert,
@@ -1385,8 +2348,9 @@ impl PyClient {
                     .map(|_| ())
                     .map_err(|e| invocation_payload(&e))
             })
-        })
-        .map_err(to_py_err)
+            .await
+            .map_err(native_task_panic)?
+            .map_err(to_py_err)
     }
 
     /// Answer an inline query with a list of article results (JSON):
@@ -1401,9 +2365,8 @@ impl PyClient {
         switch_pm_param = None
     ))]
     #[allow(clippy::too_many_arguments)]
-    fn answer_inline_query(
+    async fn answer_inline_query(
         &self,
-        py: Python<'_>,
         query_id: i64,
         results_json: String,
         cache_time: i64,
@@ -1414,8 +2377,9 @@ impl PyClient {
     ) -> PyResult<()> {
         let client = self.client.clone();
 
-        py.detach(move || {
-            runtime().block_on(async move {
+        let handle = runtime().handle().clone();
+        handle
+            .spawn(async move {
                 let items: Vec<Value> = serde_json::from_str(&results_json)
                     .map_err(|e| err_payload("config", format!("invalid inline results: {e}")))?;
 
@@ -1464,8 +2428,9 @@ impl PyClient {
                     .map(|_| ())
                     .map_err(|e| invocation_payload(&e))
             })
-        })
-        .map_err(to_py_err)
+            .await
+            .map_err(native_task_panic)?
+            .map_err(to_py_err)
     }
 
     /// One chat member as `chat_member` JSON (status, user, privileges).
@@ -1476,15 +2441,16 @@ impl PyClient {
     /// participants and the user objects the wire returns are kept instead
     /// of being reduced to a permissions summary.
     #[pyo3(signature = (chat_id, user_id))]
-    fn get_chat_member(&self, py: Python<'_>, chat_id: i64, user_id: i64) -> PyResult<String> {
+    async fn get_chat_member(&self, chat_id: i64, user_id: i64) -> PyResult<String> {
         let client = self.client.clone();
         let session = Arc::clone(&self.session);
         let peers_full = Arc::clone(&self.peers_full);
         let chat_cached = self.cached(chat_id);
         let user_cached = self.cached(user_id);
 
-        let result: CoreResult<Value> = py.detach(move || {
-            runtime().block_on(async move {
+        let handle = runtime().handle().clone();
+        let result: CoreResult<Value> = handle
+            .spawn(async move {
                 let chat_ref = match chat_cached {
                     Some(peer_ref) => peer_ref,
                     None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
@@ -1544,7 +2510,8 @@ impl PyClient {
                     Err(peer_id_invalid())
                 }
             })
-        });
+            .await
+            .map_err(native_task_panic)?;
 
         result.map_err(to_py_err).map(|v| v.to_string())
     }
@@ -1555,14 +2522,15 @@ impl PyClient {
     /// regardless of the page size) / `messages.getFullChat` for basic
     /// groups — the same figures grammers' `iter_participants().total()`
     /// reports, fetched with a one-item page instead of two hundred.
-    fn get_chat_members_count(&self, py: Python<'_>, chat_id: i64) -> PyResult<usize> {
+    async fn get_chat_members_count(&self, chat_id: i64) -> PyResult<usize> {
         let client = self.client.clone();
         let session = Arc::clone(&self.session);
         let peers_full = Arc::clone(&self.peers_full);
         let cached = self.cached(chat_id);
 
-        let result: Result<usize, Value> = py.detach(move || {
-            runtime().block_on(async move {
+        let handle = runtime().handle().clone();
+        let result: Result<usize, Value> = handle
+            .spawn(async move {
                 let peer_ref = match cached {
                     Some(peer_ref) => peer_ref,
                     None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
@@ -1624,7 +2592,8 @@ impl PyClient {
                     PeerKind::User => Ok(0),
                 }
             })
-        });
+            .await
+            .map_err(native_task_panic)?;
 
         result.map_err(to_py_err)
     }
@@ -1632,9 +2601,8 @@ impl PyClient {
     /// One page of chat members as `{total, members}` JSON. `filter` is a
     /// pyrogram `ChatMembersFilter` value.
     #[pyo3(signature = (chat_id, filter = None, offset = 0, limit = 200))]
-    fn get_chat_members(
+    async fn get_chat_members(
         &self,
-        py: Python<'_>,
         chat_id: i64,
         filter: Option<String>,
         offset: i32,
@@ -1645,8 +2613,9 @@ impl PyClient {
         let peers_full = Arc::clone(&self.peers_full);
         let cached = self.cached(chat_id);
 
-        let result: CoreResult<(Value, PeerRefs)> = py.detach(move || {
-            runtime().block_on(async move {
+        let handle = runtime().handle().clone();
+        let result: CoreResult<(Value, PeerRefs)> = handle
+            .spawn(async move {
                 let peer_ref = match cached {
                     Some(peer_ref) => peer_ref,
                     None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
@@ -1732,7 +2701,8 @@ impl PyClient {
                     .collect();
                 Ok((json!({"total": count, "members": members}), refs))
             })
-        });
+            .await
+            .map_err(native_task_panic)?;
 
         let (members, refs) = result.map_err(to_py_err)?;
         self.cache_extend(refs);
@@ -1745,9 +2715,8 @@ impl PyClient {
     /// `edit_banned_raw` — same wire calls as grammers' builder, with the
     /// reply's peers kept.
     #[pyo3(signature = (chat_id, user_id, until_date = None))]
-    fn ban_chat_member(
+    async fn ban_chat_member(
         &self,
-        py: Python<'_>,
         chat_id: i64,
         user_id: i64,
         until_date: Option<i32>,
@@ -1758,8 +2727,9 @@ impl PyClient {
         let chat_cached = self.cached(chat_id);
         let user_cached = self.cached(user_id);
 
-        let result: CoreResult<PeerRefs> = py.detach(move || {
-            runtime().block_on(async move {
+        let handle = runtime().handle().clone();
+        let result: CoreResult<PeerRefs> = handle
+            .spawn(async move {
                 let chat_ref = match chat_cached {
                     Some(peer_ref) => peer_ref,
                     None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
@@ -1783,7 +2753,8 @@ impl PyClient {
 
                 edit_banned_raw(&client, &session, &peers_full, chat_ref, user_ref, rights).await
             })
-        });
+            .await
+            .map_err(native_task_panic)?;
 
         self.cache_extend(result.map_err(to_py_err)?);
         Ok(())
@@ -1794,15 +2765,16 @@ impl PyClient {
     /// The raw all-allowed `channels.editBanned` — "everything restored by
     /// default == unban" — with the reply's peers kept.
     #[pyo3(signature = (chat_id, user_id))]
-    fn unban_chat_member(&self, py: Python<'_>, chat_id: i64, user_id: i64) -> PyResult<()> {
+    async fn unban_chat_member(&self, chat_id: i64, user_id: i64) -> PyResult<()> {
         let client = self.client.clone();
         let session = Arc::clone(&self.session);
         let peers_full = Arc::clone(&self.peers_full);
         let chat_cached = self.cached(chat_id);
         let user_cached = self.cached(user_id);
 
-        let result: CoreResult<PeerRefs> = py.detach(move || {
-            runtime().block_on(async move {
+        let handle = runtime().handle().clone();
+        let result: CoreResult<PeerRefs> = handle
+            .spawn(async move {
                 let chat_ref = match chat_cached {
                     Some(peer_ref) => peer_ref,
                     None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
@@ -1822,7 +2794,8 @@ impl PyClient {
                 )
                 .await
             })
-        });
+            .await
+            .map_err(native_task_panic)?;
 
         self.cache_extend(result.map_err(to_py_err)?);
         Ok(())
@@ -1834,9 +2807,8 @@ impl PyClient {
     /// Raw `channels.editBanned` via `edit_banned_raw` — the flags grammers'
     /// builder sets, inverted the same way ("not allowed" == banned flag on).
     #[pyo3(signature = (chat_id, user_id, permissions_json, until_date = None))]
-    fn restrict_chat_member(
+    async fn restrict_chat_member(
         &self,
-        py: Python<'_>,
         chat_id: i64,
         user_id: i64,
         permissions_json: String,
@@ -1848,8 +2820,9 @@ impl PyClient {
         let chat_cached = self.cached(chat_id);
         let user_cached = self.cached(user_id);
 
-        let result: CoreResult<PeerRefs> = py.detach(move || {
-            runtime().block_on(async move {
+        let handle = runtime().handle().clone();
+        let result: CoreResult<PeerRefs> = handle
+            .spawn(async move {
                 let chat_ref = match chat_cached {
                     Some(peer_ref) => peer_ref,
                     None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
@@ -1895,7 +2868,8 @@ impl PyClient {
 
                 edit_banned_raw(&client, &session, &peers_full, chat_ref, user_ref, rights).await
             })
-        });
+            .await
+            .map_err(native_task_panic)?;
 
         self.cache_extend(result.map_err(to_py_err)?);
         Ok(())
@@ -1908,9 +2882,8 @@ impl PyClient {
     /// `edit_admin_raw` — same wire calls as grammers' builder, with the
     /// reply's peers kept.
     #[pyo3(signature = (chat_id, user_id, privileges_json))]
-    fn promote_chat_member(
+    async fn promote_chat_member(
         &self,
-        py: Python<'_>,
         chat_id: i64,
         user_id: i64,
         privileges_json: String,
@@ -1921,8 +2894,9 @@ impl PyClient {
         let chat_cached = self.cached(chat_id);
         let user_cached = self.cached(user_id);
 
-        let result: CoreResult<PeerRefs> = py.detach(move || {
-            runtime().block_on(async move {
+        let handle = runtime().handle().clone();
+        let result: CoreResult<PeerRefs> = handle
+            .spawn(async move {
                 let chat_ref = match chat_cached {
                     Some(peer_ref) => peer_ref,
                     None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
@@ -1963,7 +2937,8 @@ impl PyClient {
 
                 edit_admin_raw(&client, &session, &peers_full, chat_ref, user_ref, rights).await
             })
-        });
+            .await
+            .map_err(native_task_panic)?;
 
         self.cache_extend(result.map_err(to_py_err)?);
         Ok(())
@@ -1971,9 +2946,8 @@ impl PyClient {
 
     /// Pin a message in a chat.
     #[pyo3(signature = (chat_id, message_id, both_sides = false, silent = false))]
-    fn pin_chat_message(
+    async fn pin_chat_message(
         &self,
-        py: Python<'_>,
         chat_id: i64,
         message_id: i32,
         both_sides: bool,
@@ -1984,8 +2958,9 @@ impl PyClient {
         let peers_full = Arc::clone(&self.peers_full);
         let cached = self.cached(chat_id);
 
-        let result: CoreResult<PeerRefs> = py.detach(move || {
-            runtime().block_on(async move {
+        let handle = runtime().handle().clone();
+        let result: CoreResult<PeerRefs> = handle
+            .spawn(async move {
                 let peer_ref = match cached {
                     Some(peer_ref) => peer_ref,
                     None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
@@ -2005,7 +2980,8 @@ impl PyClient {
                     .map_err(|e| invocation_payload(&e))?;
                 Ok(ingest_updates(&client, &session, &peers_full, &updates).await)
             })
-        });
+            .await
+            .map_err(native_task_panic)?;
 
         self.cache_extend(result.map_err(to_py_err)?);
         Ok(())
@@ -2013,14 +2989,15 @@ impl PyClient {
 
     /// Unpin one message.
     #[pyo3(signature = (chat_id, message_id))]
-    fn unpin_chat_message(&self, py: Python<'_>, chat_id: i64, message_id: i32) -> PyResult<()> {
+    async fn unpin_chat_message(&self, chat_id: i64, message_id: i32) -> PyResult<()> {
         let client = self.client.clone();
         let session = Arc::clone(&self.session);
         let peers_full = Arc::clone(&self.peers_full);
         let cached = self.cached(chat_id);
 
-        let result: CoreResult<PeerRefs> = py.detach(move || {
-            runtime().block_on(async move {
+        let handle = runtime().handle().clone();
+        let result: CoreResult<PeerRefs> = handle
+            .spawn(async move {
                 let peer_ref = match cached {
                     Some(peer_ref) => peer_ref,
                     None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
@@ -2037,21 +3014,23 @@ impl PyClient {
                     .map_err(|e| invocation_payload(&e))?;
                 Ok(ingest_updates(&client, &session, &peers_full, &updates).await)
             })
-        });
+            .await
+            .map_err(native_task_panic)?;
 
         self.cache_extend(result.map_err(to_py_err)?);
         Ok(())
     }
 
     /// Unpin every message in a chat.
-    fn unpin_all_chat_messages(&self, py: Python<'_>, chat_id: i64) -> PyResult<()> {
+    async fn unpin_all_chat_messages(&self, chat_id: i64) -> PyResult<()> {
         let client = self.client.clone();
         let session = Arc::clone(&self.session);
         let peers_full = Arc::clone(&self.peers_full);
         let cached = self.cached(chat_id);
 
-        let result: CoreResult<()> = py.detach(move || {
-            runtime().block_on(async move {
+        let handle = runtime().handle().clone();
+        let result: CoreResult<()> = handle
+            .spawn(async move {
                 let peer_ref = match cached {
                     Some(peer_ref) => peer_ref,
                     None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
@@ -2068,7 +3047,8 @@ impl PyClient {
                     .map(|_| ())
                     .map_err(|e| invocation_payload(&e))
             })
-        });
+            .await
+            .map_err(native_task_panic)?;
 
         result.map_err(to_py_err)
     }
@@ -2078,13 +3058,14 @@ impl PyClient {
     /// Raw `contacts.resolveUsername`: the `resolvedPeer` carries the peer
     /// *and* its users/chats lists — all of them are ingested, like
     /// grammers' method does, but with the wire response in hand.
-    fn resolve_username(&self, py: Python<'_>, username: String) -> PyResult<Option<String>> {
+    async fn resolve_username(&self, username: String) -> PyResult<Option<String>> {
         let client = self.client.clone();
         let session = Arc::clone(&self.session);
         let peers_full = Arc::clone(&self.peers_full);
 
-        let result: CoreResult<Option<(Value, PeerRefs)>> = py.detach(move || {
-            runtime().block_on(async move {
+        let handle = runtime().handle().clone();
+        let result: CoreResult<Option<(Value, PeerRefs)>> = handle
+            .spawn(async move {
                 let res = match client
                     .invoke(&tl::functions::contacts::ResolveUsername {
                         username: username.clone(),
@@ -2109,7 +3090,8 @@ impl PyClient {
                     .ok_or_else(|| err_payload("other", "resolved peer missing from response"))?;
                 Ok(Some((peer_json(&peer), refs)))
             })
-        });
+            .await
+            .map_err(native_task_panic)?;
 
         match result.map_err(to_py_err)? {
             Some((chat, refs)) => {
@@ -2120,24 +3102,386 @@ impl PyClient {
         }
     }
 
+    /// Download the media a file_id points at (Pyrogram's
+    /// `download_media` surface): with `file_path` the bytes are streamed
+    /// to that file (grammers' concurrent writer for big files) and the
+    /// path is returned as a `str`; without it the bytes come back as
+    /// `bytes` (Pyrogram's `in_memory=True`). Chunked/streaming downloads
+    /// go through `download_chunk`.
+    #[pyo3(signature = (file_id, file_path = None))]
+    async fn download_media(
+        &self,
+        file_id: String,
+        file_path: Option<String>,
+    ) -> PyResult<Py<PyAny>> {
+        let client = self.client.clone();
+        let handle = runtime().handle().clone();
+        let result: CoreResult<DownloadOutcome> = handle
+            .spawn(async move {
+                let downloadable = download_location(&file_id)?;
+                match file_path {
+                    Some(path) => {
+                        client
+                            .download_media(&downloadable, &path)
+                            .await
+                            .map_err(|e| invocation_payload(&e))?;
+                        Ok(DownloadOutcome::Path(path))
+                    }
+                    None => {
+                        let mut file = Vec::new();
+                        let mut download = client.iter_download(&downloadable);
+                        while let Some(chunk) =
+                            download.next().await.map_err(|e| invocation_payload(&e))?
+                        {
+                            file.extend(chunk);
+                        }
+                        Ok(DownloadOutcome::Bytes(file))
+                    }
+                }
+            })
+            .await
+            .map_err(native_task_panic)?;
+
+        match result {
+            Ok(DownloadOutcome::Path(path)) => Ok(Python::attach(|py| {
+                PyString::new(py, &path).into_any().unbind()
+            })),
+            Ok(DownloadOutcome::Bytes(data)) => Ok(Python::attach(|py| {
+                PyBytes::new(py, &data).into_any().unbind()
+            })),
+            Err(payload) => Err(to_py_err(payload)),
+        }
+    }
+
+    /// One chunk of a file_id's media, for streaming downloads
+    /// (`Client.get_file` in the Python layer — Pyrogram's `get_file`
+    /// generator counterpart). `chunk_offset` counts 512 KiB chunks back
+    /// from the start (the size MTProto wants); `chunk_size` is clamped to
+    /// the same 4 KiB..512 KiB bounds.
+    #[pyo3(signature = (file_id, chunk_offset = 0, chunk_size = 524288))]
+    async fn download_chunk(
+        &self,
+        file_id: String,
+        chunk_offset: i32,
+        chunk_size: i32,
+    ) -> PyResult<Py<PyAny>> {
+        const MIN_CHUNK: i32 = 4 * 1024;
+        const MAX_CHUNK: i32 = 512 * 1024;
+        let chunk_size = if chunk_size < MIN_CHUNK {
+            MIN_CHUNK
+        } else if chunk_size > MAX_CHUNK {
+            MAX_CHUNK
+        } else {
+            chunk_size - chunk_size % MIN_CHUNK
+        };
+
+        let client = self.client.clone();
+        let handle = runtime().handle().clone();
+        let result: CoreResult<Vec<u8>> = handle
+            .spawn(async move {
+                let downloadable = download_location(&file_id)?;
+                let mut chunk = Vec::new();
+                let mut download = client
+                    .iter_download(&downloadable)
+                    .chunk_size(chunk_size)
+                    .skip_chunks(chunk_offset);
+                while chunk.len() < chunk_size as usize {
+                    match download.next().await.map_err(|e| invocation_payload(&e))? {
+                        Some(part) => chunk.extend(part),
+                        None => break,
+                    }
+                }
+                Ok(chunk)
+            })
+            .await
+            .map_err(native_task_panic)?;
+
+        let bytes = result.map_err(to_py_err)?;
+        Ok(Python::attach(|py| {
+            PyBytes::new(py, &bytes).into_any().unbind()
+        }))
+    }
+
+    /// Request the login code for a user account — raw `auth.sendCode`, the
+    /// classic phone flow Pyrogram 2.0.106 uses (no QR/login-token flow).
+    /// Returns a `sent_code` JSON: `{"phone_code_hash", "type", "timeout"}`.
+    ///
+    /// The 303 `PHONE_MIGRATE_X` migration (reconnect on the phone's home
+    /// DC, export auth, retry) is replicated from grammers' own
+    /// `request_login_code` — its `LoginToken` keeps the code hash
+    /// crate-private, and Pyrogram's `sign_in(phone, hash, code)` surface
+    /// needs the hash in the open.
+    async fn send_code(&self, phone_number: String) -> PyResult<String> {
+        let client = self.client.clone();
+        let session = Arc::clone(&self.session);
+        let handle = self.handle.clone();
+        let api_hash = self.api_hash.clone();
+        let api_id = self.api_id;
+
+        let handle_rt = runtime().handle().clone();
+        let result: CoreResult<Value> = handle_rt
+            .spawn(async move {
+                let request = tl::functions::auth::SendCode {
+                    phone_number: phone_number.clone(),
+                    api_id,
+                    api_hash,
+                    settings: tl::types::CodeSettings {
+                        allow_flashcall: false,
+                        current_number: false,
+                        allow_app_hash: false,
+                        allow_missed_call: false,
+                        allow_firebase: false,
+                        logout_tokens: None,
+                        token: None,
+                        app_sandbox: None,
+                        unknown_number: false,
+                    }
+                    .into(),
+                };
+
+                let sent_code: tl::types::auth::SentCode = match client.invoke(&request).await {
+                    Ok(tl::enums::auth::SentCode::Code(code)) => code,
+                    Err(InvocationError::Rpc(err)) if err.code == 303 => {
+                        // The phone lives in another DC: reconnect there
+                        // (exporting the auth) and retry once — the same
+                        // dance grammers' login does.
+                        let old_dc_id = session
+                            .home_dc_id()
+                            .map_err(|e| err_payload("session", e.to_string()))?;
+                        let new_dc_id = err.value.unwrap_or_default() as i32;
+                        handle.disconnect_from_dc(old_dc_id);
+                        session
+                            .set_home_dc_id(new_dc_id)
+                            .await
+                            .map_err(|e| err_payload("session", e.to_string()))?;
+                        match client.invoke(&request).await {
+                            Ok(tl::enums::auth::SentCode::Code(code)) => code,
+                            Ok(_) => {
+                                return Err(err_payload(
+                                    "other",
+                                    "already logged in while requesting a code",
+                                ))
+                            }
+                            Err(e) => return Err(invocation_payload(&e)),
+                        }
+                    }
+                    Ok(_) => {
+                        return Err(err_payload(
+                            "other",
+                            "already logged in while requesting a code",
+                        ))
+                    }
+                    Err(e) => return Err(invocation_payload(&e)),
+                };
+
+                Ok(json!({
+                    "phone_code_hash": sent_code.phone_code_hash,
+                    "type": sent_code_type(&sent_code.r#type),
+                    "timeout": sent_code.timeout,
+                }))
+            })
+            .await
+            .map_err(native_task_panic)?;
+
+        result.map_err(to_py_err).map(|v| v.to_string())
+    }
+
+    /// Submit the login code — raw `auth.signIn`. Returns a JSON envelope:
+    /// `{"status": "signed_in", "user": {…}}` on success,
+    /// `{"status": "sign_up_required", "terms": {…}|null}` when the account
+    /// does not exist yet (Pyrogram returns the `TermsOfService` or
+    /// `False` for exactly this case). A 2FA-protected account raises the
+    /// `SESSION_PASSWORD_NEEDED` RPC error — answer it with
+    /// `check_password`.
+    async fn sign_in_user(
+        &self,
+        phone_number: String,
+        phone_code_hash: String,
+        phone_code: String,
+    ) -> PyResult<String> {
+        let client = self.client.clone();
+        let session = Arc::clone(&self.session);
+        let peers_full = Arc::clone(&self.peers_full);
+
+        let handle = runtime().handle().clone();
+        let result: CoreResult<Value> = handle
+            .spawn(async move {
+                match client
+                    .invoke(&tl::functions::auth::SignIn {
+                        phone_number,
+                        phone_code_hash,
+                        phone_code: Some(phone_code),
+                        email_verification: None,
+                    })
+                    .await
+                {
+                    Ok(tl::enums::auth::Authorization::Authorization(auth)) => {
+                        let (user, refs) =
+                            complete_user_login(&client, &session, &peers_full, auth.user).await?;
+                        let _ = refs;
+                        Ok(json!({"status": "signed_in", "user": user}))
+                    }
+                    Ok(tl::enums::auth::Authorization::SignUpRequired(signup)) => {
+                        // The terms ride along for the caller to accept;
+                        // their absence is Pyrogram's `False`.
+                        let terms = signup.terms_of_service.map(|terms| {
+                            let tl::enums::help::TermsOfService::Service(terms) = terms;
+                            let tl::enums::DataJson::Json(id) = terms.id;
+                            json!({"id": id.data, "text": terms.text})
+                        });
+                        Ok(json!({"status": "sign_up_required", "terms": terms}))
+                    }
+                    // 2FA: surface as the RPC error it is — the Python
+                    // layer maps it to `SessionPasswordNeeded`, and
+                    // `check_password` continues the flow.
+                    Err(e) => Err(invocation_payload(&e)),
+                }
+            })
+            .await
+            .map_err(native_task_panic)?;
+
+        result.map_err(to_py_err).map(|v| v.to_string())
+    }
+
+    /// Answer the 2FA password — grammers' `check_password` on a token
+    /// built from a fresh raw `account.getPassword` (its SRP math is the
+    /// one piece of 2FA worth keeping under one roof; the reply's user
+    /// rides `complete_login` inside). A wrong password raises
+    /// `PASSWORD_HASH_INVALID`, matching Pyrogram's `BadRequest`.
+    async fn check_password(&self, password: String) -> PyResult<String> {
+        let client = self.client.clone();
+        let session = Arc::clone(&self.session);
+        let peers_full = Arc::clone(&self.peers_full);
+
+        let handle = runtime().handle().clone();
+        let result: CoreResult<Value> = handle
+            .spawn(async move {
+                let info = client
+                    .invoke(&tl::functions::account::GetPassword {})
+                    .await
+                    .map_err(|e| invocation_payload(&e))?;
+                let token = PasswordToken::new(info.into());
+
+                match client.check_password(token, password.as_bytes()).await {
+                    Ok(user) => {
+                        let refs =
+                            ingest_peers(&session, &peers_full, &[Peer::User(user.clone())]).await;
+                        let _ = refs;
+                        Ok(user_json(&user))
+                    }
+                    Err(grammers_client::client::SignInError::InvalidPassword(_)) => {
+                        Err(rpc_payload_name(400, "PASSWORD_HASH_INVALID", None))
+                    }
+                    Err(grammers_client::client::SignInError::Other(e)) => {
+                        Err(invocation_payload(&e))
+                    }
+                    Err(_) => Err(err_payload("other", "password check failed")),
+                }
+            })
+            .await
+            .map_err(native_task_panic)?;
+
+        result.map_err(to_py_err).map(|v| v.to_string())
+    }
+
+    /// The hint of the pending 2FA password, if any.
+    async fn get_password_hint(&self) -> PyResult<Option<String>> {
+        let client = self.client.clone();
+        let handle = runtime().handle().clone();
+        handle
+            .spawn(async move {
+                let info: tl::types::account::Password = client
+                    .invoke(&tl::functions::account::GetPassword {})
+                    .await
+                    .map_err(|e| invocation_payload(&e))?
+                    .into();
+                Ok::<_, Value>(info.hint)
+            })
+            .await
+            .map_err(native_task_panic)?
+            .map_err(to_py_err)
+    }
+
+    /// Log out of the current account (raw `auth.logOut`); the session file
+    /// is removed by the Python layer, like Pyrogram's `log_out`.
+    async fn sign_out(&self) -> PyResult<()> {
+        let client = self.client.clone();
+        let handle = runtime().handle().clone();
+        handle
+            .spawn(async move {
+                client
+                    .sign_out()
+                    .await
+                    .map(|_| ())
+                    .map_err(|e| invocation_payload(&e))
+            })
+            .await
+            .map_err(native_task_panic)?
+            .map_err(to_py_err)
+    }
+
+    /// The raw-TL escape hatch (M3): invoke a pre-serialized request
+    /// (constructor id + params, exactly the bytes `pyrogram.raw` objects
+    /// write) on the session's home DC and return the response's
+    /// constructor id and body. No retry policy, no schema — whatever the
+    /// wire says, verbatim.
+    #[pyo3(signature = (request))]
+    async fn raw_invoke(&self, request: Vec<u8>) -> PyResult<(u32, Vec<u8>)> {
+        let session = Arc::clone(&self.session);
+        let handle = self.handle.clone();
+
+        let handle_rt = runtime().handle().clone();
+        let result: CoreResult<(u32, Vec<u8>)> = handle_rt
+            .spawn(async move {
+                if request.len() < 4 {
+                    return Err(config_err_raw(
+                        "raw request must start with its constructor id",
+                    ));
+                }
+                let dc_id = session
+                    .home_dc_id()
+                    .map_err(|e| err_payload("session", e.to_string()))?;
+                let response = handle
+                    .invoke_in_dc(dc_id, request)
+                    .await
+                    .map_err(|e| invocation_payload(&e))?;
+                if response.len() < 4 {
+                    return Err(err_payload(
+                        "other",
+                        "raw response carried no constructor id",
+                    ));
+                }
+                let id = u32::from_le_bytes(response[0..4].try_into().expect("checked length"));
+                Ok((id, response[4..].to_vec()))
+            })
+            .await
+            .map_err(native_task_panic)?;
+
+        result.map_err(to_py_err)
+    }
+
     /// Cancel any in-flight `next_update`, sync update state, close connections.
     /// `updates_only` leaves the sender pool alive so in-flight handler calls
     /// (e.g. replies) can still complete while the dispatcher drains.
     #[pyo3(signature = (updates_only = false))]
-    fn stop(&self, py: Python<'_>, updates_only: bool) -> PyResult<()> {
+    async fn stop(&self, updates_only: bool) -> PyResult<()> {
         self.stopped.store(true, Ordering::SeqCst);
         if let Some(tx) = self.cancel_slot.lock().unwrap().take() {
             let _ = tx.send(());
         }
 
+        // Sync the update state before quitting the pool — the persisted
+        // state is what a restart's catch-up replays from.
         let stream = self.stream.lock().unwrap().take();
-        py.detach(move || {
-            runtime().block_on(async move {
+        let handle = runtime().handle().clone();
+        handle
+            .spawn(async move {
                 if let Some(stream) = stream {
                     let _ = stream.sync_update_state().await;
                 }
             })
-        });
+            .await
+            .map_err(native_task_panic)?;
 
         // Ask the pool runner to finish; the session (sqlite) is already persisted.
         if !updates_only {

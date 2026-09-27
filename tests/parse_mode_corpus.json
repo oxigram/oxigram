@@ -1,0 +1,563 @@
+[
+ {
+  "name": "md-bold",
+  "mode": "MARKDOWN",
+  "input": "**bold** plain",
+  "text": "bold plain",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 4
+   }
+  ]
+ },
+ {
+  "name": "md-italic",
+  "mode": "MARKDOWN",
+  "input": "__italic__",
+  "text": "italic",
+  "entities": [
+   {
+    "type": "italic",
+    "offset": 0,
+    "length": 6
+   }
+  ]
+ },
+ {
+  "name": "md-underline",
+  "mode": "MARKDOWN",
+  "input": "--underline--",
+  "text": "underline",
+  "entities": [
+   {
+    "type": "underline",
+    "offset": 0,
+    "length": 9
+   }
+  ]
+ },
+ {
+  "name": "md-strike",
+  "mode": "MARKDOWN",
+  "input": "~~strike~~",
+  "text": "strike",
+  "entities": [
+   {
+    "type": "strikethrough",
+    "offset": 0,
+    "length": 6
+   }
+  ]
+ },
+ {
+  "name": "md-spoiler",
+  "mode": "MARKDOWN",
+  "input": "||spoiler||",
+  "text": "spoiler",
+  "entities": [
+   {
+    "type": "spoiler",
+    "offset": 0,
+    "length": 7
+   }
+  ]
+ },
+ {
+  "name": "md-code",
+  "mode": "MARKDOWN",
+  "input": "a `code` b",
+  "text": "a code b",
+  "entities": [
+   {
+    "type": "code",
+    "offset": 2,
+    "length": 4
+   }
+  ]
+ },
+ {
+  "name": "md-pre",
+  "mode": "MARKDOWN",
+  "input": "```\nplain pre\n```",
+  "text": "plain pre",
+  "entities": [
+   {
+    "type": "pre",
+    "offset": 0,
+    "length": 9,
+    "language": ""
+   }
+  ]
+ },
+ {
+  "name": "md-pre-lang",
+  "mode": "MARKDOWN",
+  "input": "```python\nprint(1)\n```",
+  "text": "print(1)",
+  "entities": [
+   {
+    "type": "pre",
+    "offset": 0,
+    "length": 8,
+    "language": "python"
+   }
+  ]
+ },
+ {
+  "name": "md-pre-lang-line",
+  "mode": "MARKDOWN",
+  "input": "```python x\nprint(1)\n```",
+  "text": "print(1)",
+  "entities": [
+   {
+    "type": "pre",
+    "offset": 0,
+    "length": 8,
+    "language": "python x"
+   }
+  ]
+ },
+ {
+  "name": "md-link",
+  "mode": "MARKDOWN",
+  "input": "[text](https://example.com)",
+  "text": "text",
+  "entities": [
+   {
+    "type": "text_link",
+    "offset": 0,
+    "length": 4,
+    "url": "https://example.com"
+   }
+  ]
+ },
+ {
+  "name": "md-nested",
+  "mode": "MARKDOWN",
+  "input": "**bold __italic__**",
+  "text": "bold italic",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 11
+   },
+   {
+    "type": "italic",
+    "offset": 5,
+    "length": 6
+   }
+  ]
+ },
+ {
+  "name": "md-nested-code",
+  "mode": "MARKDOWN",
+  "input": "**bold `code` bold**",
+  "text": "bold code bold",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 14
+   },
+   {
+    "type": "code",
+    "offset": 5,
+    "length": 4
+   }
+  ]
+ },
+ {
+  "name": "md-code-no-nest",
+  "mode": "MARKDOWN",
+  "input": "`**not bold**`",
+  "text": "**not bold**",
+  "entities": [
+   {
+    "type": "code",
+    "offset": 0,
+    "length": 12
+   }
+  ]
+ },
+ {
+  "name": "md-unmatched",
+  "mode": "MARKDOWN",
+  "input": "**unclosed and __also",
+  "text": "unclosed and also",
+  "entities": []
+ },
+ {
+  "name": "md-multi-pair",
+  "mode": "MARKDOWN",
+  "input": "**a** **b**",
+  "text": "a b",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 1
+   },
+   {
+    "type": "bold",
+    "offset": 2,
+    "length": 1
+   }
+  ]
+ },
+ {
+  "name": "md-no-escape",
+  "mode": "MARKDOWN",
+  "input": "\\*\\*not bold\\*\\*",
+  "text": "\\*\\*not bold\\*\\*",
+  "entities": []
+ },
+ {
+  "name": "md-emoji-offset",
+  "mode": "MARKDOWN",
+  "input": "👍👍 **bold**",
+  "text": "👍👍 bold",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 5,
+    "length": 4
+   }
+  ]
+ },
+ {
+  "name": "md-strict-html",
+  "mode": "MARKDOWN",
+  "input": "<b>not html</b> **bold**",
+  "text": "<b>not html</b> bold",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 16,
+    "length": 4
+   }
+  ]
+ },
+ {
+  "name": "md-combined-html",
+  "mode": "DEFAULT",
+  "input": "<b>html</b> and **md**",
+  "text": "html and md",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 4
+   },
+   {
+    "type": "bold",
+    "offset": 9,
+    "length": 2
+   }
+  ]
+ },
+ {
+  "name": "html-b",
+  "mode": "HTML",
+  "input": "<b>bold</b>",
+  "text": "bold",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 4
+   }
+  ]
+ },
+ {
+  "name": "html-strong",
+  "mode": "HTML",
+  "input": "<strong>bold</strong>",
+  "text": "bold",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 4
+   }
+  ]
+ },
+ {
+  "name": "html-i",
+  "mode": "HTML",
+  "input": "<i>it</i><em>also</em>",
+  "text": "italso",
+  "entities": [
+   {
+    "type": "italic",
+    "offset": 0,
+    "length": 2
+   },
+   {
+    "type": "italic",
+    "offset": 2,
+    "length": 4
+   }
+  ]
+ },
+ {
+  "name": "html-u",
+  "mode": "HTML",
+  "input": "<u>under</u>",
+  "text": "under",
+  "entities": [
+   {
+    "type": "underline",
+    "offset": 0,
+    "length": 5
+   }
+  ]
+ },
+ {
+  "name": "html-s",
+  "mode": "HTML",
+  "input": "<s>strike</s><del>del</del><strike>st</strike>",
+  "text": "strikedelst",
+  "entities": [
+   {
+    "type": "strikethrough",
+    "offset": 0,
+    "length": 6
+   },
+   {
+    "type": "strikethrough",
+    "offset": 6,
+    "length": 3
+   },
+   {
+    "type": "strikethrough",
+    "offset": 9,
+    "length": 2
+   }
+  ]
+ },
+ {
+  "name": "html-blockquote",
+  "mode": "HTML",
+  "input": "<blockquote>quote</blockquote>",
+  "text": "quote",
+  "entities": [
+   {
+    "type": "blockquote",
+    "offset": 0,
+    "length": 5
+   }
+  ]
+ },
+ {
+  "name": "html-code",
+  "mode": "HTML",
+  "input": "<code>x = 1</code>",
+  "text": "x = 1",
+  "entities": [
+   {
+    "type": "code",
+    "offset": 0,
+    "length": 5
+   }
+  ]
+ },
+ {
+  "name": "html-pre",
+  "mode": "HTML",
+  "input": "<pre>plain</pre>",
+  "text": "plain",
+  "entities": [
+   {
+    "type": "pre",
+    "offset": 0,
+    "length": 5,
+    "language": ""
+   }
+  ]
+ },
+ {
+  "name": "html-pre-lang",
+  "mode": "HTML",
+  "input": "<pre language=\"py\">code</pre>",
+  "text": "code",
+  "entities": [
+   {
+    "type": "pre",
+    "offset": 0,
+    "length": 4,
+    "language": "py"
+   }
+  ]
+ },
+ {
+  "name": "html-a",
+  "mode": "HTML",
+  "input": "<a href=\"https://e.com\">link</a>",
+  "text": "link",
+  "entities": [
+   {
+    "type": "text_link",
+    "offset": 0,
+    "length": 4,
+    "url": "https://e.com"
+   }
+  ]
+ },
+ {
+  "name": "html-mention",
+  "mode": "HTML",
+  "input": "<a href=\"tg://user?id=42\">mention</a>",
+  "text": "mention",
+  "entities": [
+   {
+    "type": "text_mention",
+    "offset": 0,
+    "length": 7,
+    "user_id": 42
+   }
+  ]
+ },
+ {
+  "name": "html-unknown-tag",
+  "mode": "HTML",
+  "input": "<spoiler>spoiler content</spoiler>",
+  "text": "spoiler content",
+  "entities": [
+   {
+    "type": "spoiler",
+    "offset": 0,
+    "length": 15
+   }
+  ]
+ },
+ {
+  "name": "html-nested",
+  "mode": "HTML",
+  "input": "<b>bold <i>italic</i></b>",
+  "text": "bold italic",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 11
+   },
+   {
+    "type": "italic",
+    "offset": 5,
+    "length": 6
+   }
+  ]
+ },
+ {
+  "name": "html-unclosed",
+  "mode": "HTML",
+  "input": "<b>unclosed",
+  "text": "unclosed",
+  "entities": []
+ },
+ {
+  "name": "html-unmatched-close",
+  "mode": "HTML",
+  "input": "text </b> more",
+  "text": "text  more",
+  "entities": []
+ },
+ {
+  "name": "html-entities",
+  "mode": "HTML",
+  "input": "text & more < 5",
+  "text": "text & more < 5",
+  "entities": []
+ },
+ {
+  "name": "html-double-unescape",
+  "mode": "HTML",
+  "input": "<",
+  "text": "<",
+  "entities": []
+ },
+ {
+  "name": "html-nbsp",
+  "mode": "HTML",
+  "input": "a&nbsp;b",
+  "text": "a b",
+  "entities": []
+ },
+ {
+  "name": "html-emoji",
+  "mode": "HTML",
+  "input": "👍👍 <b>bold</b>",
+  "text": "👍👍 bold",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 5,
+    "length": 4
+   }
+  ]
+ },
+ {
+  "name": "html-bad-tag-order",
+  "mode": "HTML",
+  "input": "<b>text</strong>",
+  "text": "text",
+  "entities": []
+ },
+ {
+  "name": "html-empty-entity",
+  "mode": "HTML",
+  "input": "<b></b>plain",
+  "text": "plain",
+  "entities": []
+ },
+ {
+  "name": "html-trim",
+  "mode": "HTML",
+  "input": "  <b> bold </b>  ",
+  "text": "bold",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 4
+   }
+  ]
+ },
+ {
+  "name": "disabled-plain",
+  "mode": "DISABLED",
+  "input": "**not parsed** <b>x</b>",
+  "text": "**not parsed** <b>x</b>",
+  "entities": []
+ },
+ {
+  "name": "empty-text",
+  "mode": "MARKDOWN",
+  "input": "",
+  "text": "",
+  "entities": []
+ },
+ {
+  "name": "outer-space",
+  "mode": "MARKDOWN",
+  "input": "  **bold**  ",
+  "text": "bold",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 4
+   }
+  ]
+ },
+ {
+  "name": "numeric",
+  "mode": "MARKDOWN",
+  "input": 12345,
+  "text": "12345",
+  "entities": []
+ }
+]

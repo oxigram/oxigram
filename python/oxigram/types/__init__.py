@@ -3,25 +3,47 @@ from .chat import Chat, ChatPermissions, ChatPrivileges
 from .chat_member import ChatMember
 from .inline import InlineQuery, InlineQueryResultArticle, InputTextMessageContent
 from .inline_keyboard import InlineKeyboardButton, InlineKeyboardMarkup
+from .media import (
+    Animation,
+    Audio,
+    Document,
+    Sticker,
+    Thumbnail,
+    Video,
+    VideoNote,
+    Voice,
+)
 from .message import Message
-from .photo import Photo, Thumbnail
+from .message_entity import MessageEntity
+from .photo import Photo
+from .sent_code import SentCode, TermsOfService
 from .update import Update
 from .user import User
 
 __all__ = [
+    "Animation",
+    "Audio",
     "CallbackQuery",
     "Chat",
     "ChatMember",
     "ChatPermissions",
     "ChatPrivileges",
+    "Document",
     "InlineKeyboardButton",
     "InlineKeyboardMarkup",
     "InlineQuery",
     "InlineQueryResultArticle",
     "InputTextMessageContent",
     "Message",
+    "MessageEntity",
     "Photo",
+    "SentCode",
+    "Sticker",
+    "TermsOfService",
     "Thumbnail",
     "Update",
     "User",
+    "Video",
+    "VideoNote",
+    "Voice",
 ]

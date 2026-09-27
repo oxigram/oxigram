@@ -108,6 +108,22 @@ class MessageMediaType(AutoName):
     "Game media"
 
 
+class SentCodeType(AutoName):
+    """How the login code was delivered (``SentCode.type``)."""
+
+    APP = auto()
+    SMS = auto()
+    CALL = auto()
+    FLASH_CALL = auto()
+    MISSED_CALL = auto()
+    EMAIL_CODE = auto()
+    EMAIL_SETUP_REQUIRED = auto()
+    FRAGMENT_SMS = auto()
+    FIREBASE_SMS = auto()
+    SMS_WORD = auto()
+    SMS_PHRASE = auto()
+
+
 class MessageEntityType(AutoName):
     """Kinds of `message entity <https://core.telegram.org/bots/api#messageentity>`_."""
 
@@ -127,6 +143,8 @@ class MessageEntityType(AutoName):
     PRE = auto()
     TEXT_LINK = auto()
     TEXT_MENTION = auto()
+    BLOCKQUOTE = auto()
+    CUSTOM_EMOJI = auto()
 
 
 __all__ = [

@@ -8,9 +8,14 @@ use grammers_client::peer::{Peer, User};
 use grammers_client::update::{CallbackQuery, InlineQuery, Update};
 use grammers_session::types::{PeerId, PeerKind};
 use grammers_tl_types as tl;
+use pyo3::prelude::*;
 use serde_json::{json, Value};
 
-use crate::file_id::{pack_document_unique_id, pack_photo_file_id};
+use crate::file_id::{
+    pack_document_file_id, pack_document_unique_id, pack_photo_file_id, pack_thumbnail_file_id,
+    FILE_TYPE_ANIMATION, FILE_TYPE_AUDIO, FILE_TYPE_DOCUMENT, FILE_TYPE_STICKER,
+    FILE_TYPE_THUMBNAIL, FILE_TYPE_VIDEO, FILE_TYPE_VIDEO_NOTE, FILE_TYPE_VOICE,
+};
 
 pub const SCHEMA_VERSION: i32 = 1;
 
@@ -18,6 +23,16 @@ pub const SCHEMA_VERSION: i32 = 1;
 /// Pyrogram's `MessageMediaType.PHOTO` (`"photo"`). Other media kinds stay
 /// `true` (Pyrogram's unknown-media flag) until their tiers land.
 pub const MEDIA_KIND_PHOTO: &str = "photo";
+
+/// The schema values of `Message.media` for the document media tier —
+/// Pyrogram's `MessageMediaType` values, one per parsed kind.
+pub const MEDIA_KIND_VIDEO: &str = "video";
+pub const MEDIA_KIND_VOICE: &str = "voice";
+pub const MEDIA_KIND_AUDIO: &str = "audio";
+pub const MEDIA_KIND_ANIMATION: &str = "animation";
+pub const MEDIA_KIND_DOCUMENT: &str = "document";
+pub const MEDIA_KIND_STICKER: &str = "sticker";
+pub const MEDIA_KIND_VIDEO_NOTE: &str = "video_note";
 
 /// Pyrogram `ChatMemberStatus` values.
 pub const MEMBER_STATUS_CREATOR: &str = "creator";
@@ -32,6 +47,54 @@ fn versioned(mut v: Value) -> Value {
         map.insert("v".into(), json!(SCHEMA_VERSION));
     }
     v
+}
+
+/// Materialize a schema `Value` tree as Python objects — the direct-dict hot
+/// path of `next_update` (DESIGN.md §9, M3): the same schema v1 envelopes
+/// the JSON strings carry, crossed as dicts instead of serialize-then-parse.
+pub fn value_to_pyobject(py: Python<'_>, value: &Value) -> Py<PyAny> {
+    use pyo3::conversion::IntoPyObject;
+
+    match value {
+        Value::Null => py.None().into_pyobject(py).unwrap().into_any().unbind(),
+        Value::Bool(b) => pyo3::types::PyBool::new(py, *b)
+            .to_owned()
+            .into_any()
+            .unbind(),
+        Value::Number(number) => {
+            if let Some(int) = number.as_i64() {
+                int.into_pyobject(py).unwrap().into_any().unbind()
+            } else if let Some(uint) = number.as_u64() {
+                uint.into_pyobject(py).unwrap().into_any().unbind()
+            } else {
+                number
+                    .as_f64()
+                    .unwrap_or_default()
+                    .into_pyobject(py)
+                    .unwrap()
+                    .into_any()
+                    .unbind()
+            }
+        }
+        Value::String(text) => text.into_pyobject(py).unwrap().into_any().unbind(),
+        Value::Array(items) => {
+            let entries: Vec<Py<PyAny>> = items
+                .iter()
+                .map(|item| value_to_pyobject(py, item))
+                .collect();
+            pyo3::types::PyList::new(py, entries)
+                .unwrap()
+                .into_any()
+                .unbind()
+        }
+        Value::Object(map) => {
+            let dict = pyo3::types::PyDict::new(py);
+            for (key, item) in map {
+                dict.set_item(key, value_to_pyobject(py, item)).unwrap();
+            }
+            dict.into_any().unbind()
+        }
+    }
 }
 
 /// A `Peer::User` as schema `user`.
@@ -87,6 +150,310 @@ pub fn peer_json(peer: &Peer) -> Value {
     }))
 }
 
+/// A message's raw TL media fields, split into the parts the per-kind
+/// builders read.
+struct DocumentParts<'a> {
+    doc: &'a tl::types::Document,
+    video: Option<&'a tl::types::DocumentAttributeVideo>,
+    audio: Option<&'a tl::types::DocumentAttributeAudio>,
+    sticker: Option<&'a tl::types::DocumentAttributeSticker>,
+    file_name: Option<&'a str>,
+}
+
+fn document_parts(doc: &tl::types::Document) -> DocumentParts<'_> {
+    let mut parts = DocumentParts {
+        doc,
+        video: None,
+        audio: None,
+        sticker: None,
+        file_name: None,
+    };
+    for attribute in &doc.attributes {
+        match attribute {
+            tl::enums::DocumentAttribute::Video(a) => parts.video = Some(a),
+            tl::enums::DocumentAttribute::Audio(a) => parts.audio = Some(a),
+            tl::enums::DocumentAttribute::Sticker(a) => parts.sticker = Some(a),
+            tl::enums::DocumentAttribute::Filename(a) => parts.file_name = Some(&a.file_name),
+            _ => {}
+        }
+    }
+    parts
+}
+
+/// A document's `thumbs` the way Pyrogram's `Thumbnail._parse` builds them:
+/// every plain size (no sorting or dropping — that is photo-only), each with
+/// its own packed `file_id` in the thumbnail format (type THUMBNAIL, the size
+/// letter riding inside).
+fn document_thumbs_json(parts: &DocumentParts<'_>) -> Value {
+    let Some(thumbs) = &parts.doc.thumbs else {
+        return Value::Null;
+    };
+    let unique_id = pack_document_unique_id(parts.doc.id);
+    let entries: Vec<Value> = thumbs
+        .iter()
+        .filter_map(|thumb| match thumb {
+            tl::enums::PhotoSize::Size(s) => Some(versioned(json!({
+                "file_id": pack_thumbnail_file_id(
+                    FILE_TYPE_THUMBNAIL,
+                    FILE_TYPE_THUMBNAIL,
+                    parts.doc.id,
+                    parts.doc.access_hash,
+                    parts.doc.dc_id,
+                    &parts.doc.file_reference,
+                    &s.r#type,
+                ),
+                "file_unique_id": unique_id,
+                "width": s.w,
+                "height": s.h,
+                "file_size": s.size,
+            }))),
+            _ => None,
+        })
+        .collect();
+    if entries.is_empty() {
+        Value::Null
+    } else {
+        Value::Array(entries)
+    }
+}
+
+/// The shared document identity fields (Pyrogram's document-derived types
+/// all start with these).
+fn document_common_json(
+    parts: &DocumentParts<'_>,
+    file_type: i32,
+) -> serde_json::Map<String, Value> {
+    let mut value = versioned(json!({
+        "file_id": pack_document_file_id(
+            file_type,
+            parts.doc.id,
+            parts.doc.access_hash,
+            parts.doc.dc_id,
+            &parts.doc.file_reference,
+        ),
+        "file_unique_id": pack_document_unique_id(parts.doc.id),
+        "file_name": parts.file_name,
+        "mime_type": parts.doc.mime_type,
+        "file_size": parts.doc.size,
+        "date": parts.doc.date,
+    }));
+    let Value::Object(map) = &mut value else {
+        unreachable!("built as an object");
+    };
+    std::mem::take(map)
+}
+
+/// A `messageMediaDocument` as its schema media tier — Pyrogram's exact
+/// classification (`Message._parse`'s attribute dispatch, in its order):
+/// an `Animated` attribute wins over everything (a GIF is an Animation even
+/// with Video attributes riding along), then Sticker, then Video (round
+/// video becomes a VideoNote), then Audio (voice notes are audio with
+/// `voice=true`), and a plain Document otherwise. `None` when the media
+/// carries no document object at all.
+pub fn document_media_json(
+    media: &tl::types::MessageMediaDocument,
+) -> Option<(&'static str, Value)> {
+    let tl::enums::Document::Document(doc) = media.document.as_ref()? else {
+        return None;
+    };
+    let parts = document_parts(doc);
+
+    let animated = doc
+        .attributes
+        .iter()
+        .any(|a| matches!(a, tl::enums::DocumentAttribute::Animated));
+
+    let (kind, mut value) = if animated {
+        // Animation: the Video attributes (if any) carry duration/size.
+        let (duration, w, h) = parts
+            .video
+            .map(|v| (v.duration, v.w, v.h))
+            .unwrap_or((0.0, 0, 0));
+        let mut map = document_common_json(&parts, FILE_TYPE_ANIMATION);
+        map.insert("duration".into(), json!(duration as i64));
+        map.insert("width".into(), json!(w));
+        map.insert("height".into(), json!(h));
+        (MEDIA_KIND_ANIMATION, Value::Object(map))
+    } else if let Some(sticker) = parts.sticker {
+        // Sticker: dimensions from the ImageSize attribute if present;
+        // animated/video by Telegram's mime conventions.
+        let (w, h) = doc
+            .attributes
+            .iter()
+            .find_map(|a| match a {
+                tl::enums::DocumentAttribute::ImageSize(s) => Some((s.w, s.h)),
+                _ => None,
+            })
+            .unwrap_or((0, 0));
+        let mut map = document_common_json(&parts, FILE_TYPE_STICKER);
+        map.insert("width".into(), json!(w));
+        map.insert("height".into(), json!(h));
+        map.insert(
+            "is_animated".into(),
+            json!(doc.mime_type == "application/x-tgsticker"),
+        );
+        map.insert("is_video".into(), json!(doc.mime_type == "video/webm"));
+        map.insert("emoji".into(), json!(sticker.alt));
+        (MEDIA_KIND_STICKER, Value::Object(map))
+    } else if let Some(video) = parts.video {
+        if video.round_message {
+            // VideoNote: `length` is the square side.
+            let mut map = document_common_json(&parts, FILE_TYPE_VIDEO_NOTE);
+            map.insert("duration".into(), json!(video.duration as i64));
+            map.insert("length".into(), json!(video.w));
+            map.insert("thumbs".into(), document_thumbs_json(&parts));
+            (MEDIA_KIND_VIDEO_NOTE, Value::Object(map))
+        } else {
+            let mut map = document_common_json(&parts, FILE_TYPE_VIDEO);
+            map.insert("duration".into(), json!(video.duration as i64));
+            map.insert("width".into(), json!(video.w));
+            map.insert("height".into(), json!(video.h));
+            map.insert("supports_streaming".into(), json!(video.supports_streaming));
+            map.insert("ttl_seconds".into(), json!(media.ttl_seconds));
+            map.insert("thumbs".into(), document_thumbs_json(&parts));
+            (MEDIA_KIND_VIDEO, Value::Object(map))
+        }
+    } else if let Some(audio) = parts.audio {
+        if audio.voice {
+            // Voice: no filename attribute in Pyrogram's Voice type.
+            let mut map = document_common_json(&parts, FILE_TYPE_VOICE);
+            map.insert("duration".into(), json!(audio.duration));
+            map.insert(
+                "waveform".into(),
+                json!(audio.waveform.as_ref().map(|w| b64_waveform(w))),
+            );
+            (MEDIA_KIND_VOICE, Value::Object(map))
+        } else {
+            let mut map = document_common_json(&parts, FILE_TYPE_AUDIO);
+            map.insert("duration".into(), json!(audio.duration));
+            map.insert("performer".into(), json!(audio.performer));
+            map.insert("title".into(), json!(audio.title));
+            (MEDIA_KIND_AUDIO, Value::Object(map))
+        }
+    } else {
+        let mut map = document_common_json(&parts, FILE_TYPE_DOCUMENT);
+        map.insert("thumbs".into(), document_thumbs_json(&parts));
+        (MEDIA_KIND_DOCUMENT, Value::Object(map))
+    };
+
+    if let Value::Object(map) = &mut value {
+        map.insert("v".into(), json!(SCHEMA_VERSION));
+    }
+    Some((kind, value))
+}
+
+/// A voice waveform, URL-safe base64 without padding (the Python layer
+/// decodes it back into Pyrogram's raw `bytes` attribute).
+fn b64_waveform(waveform: &[u8]) -> String {
+    crate::file_id::b64_urlsafe_encode(waveform)
+}
+
+/// The media fields of a schema `message` — the `media` kind flag, the
+/// per-kind media object (`photo`, `video`, `audio`, …) and
+/// `has_media_spoiler` — mirroring the fields Pyrogram's `Message._parse`
+/// sets. The `media` value is the kind string for parsed tiers and `true`
+/// for other media (Pyrogram's unknown-media flag).
+pub fn media_object_fields(
+    media: Option<&tl::enums::MessageMedia>,
+) -> serde_json::Map<String, Value> {
+    let mut fields = serde_json::Map::new();
+    for kind in [
+        MEDIA_KIND_PHOTO,
+        MEDIA_KIND_VIDEO,
+        MEDIA_KIND_AUDIO,
+        MEDIA_KIND_VOICE,
+        MEDIA_KIND_ANIMATION,
+        MEDIA_KIND_DOCUMENT,
+        MEDIA_KIND_STICKER,
+        MEDIA_KIND_VIDEO_NOTE,
+    ] {
+        fields.insert(kind.into(), Value::Null);
+    }
+
+    let (media_kind, media_value, spoiler): (Value, Value, bool) = match media {
+        // No media at all — `messageMediaEmpty` included, like Pyrogram
+        // (the text stays a text).
+        None | Some(tl::enums::MessageMedia::Empty) => (json!(false), Value::Null, false),
+        Some(tl::enums::MessageMedia::Photo(p)) => (
+            json!(MEDIA_KIND_PHOTO),
+            p.photo
+                .as_ref()
+                .and_then(|_| photo_media_json(p))
+                .unwrap_or(Value::Null),
+            p.spoiler,
+        ),
+        Some(tl::enums::MessageMedia::Document(d)) => match document_media_json(d) {
+            Some((kind, value)) => (json!(kind), value, d.spoiler),
+            // The document object itself is empty — the message is still
+            // document media, Pyrogram just has no typed object for it.
+            None => (json!(true), Value::Null, d.spoiler),
+        },
+        Some(_) => (json!(true), Value::Null, false),
+    };
+
+    fields.insert("media".into(), media_kind.clone());
+    if let (Value::String(kind), Value::Object(_)) = (&media_kind, &media_value) {
+        fields.insert(kind.as_str().to_string(), media_value);
+    }
+    fields.insert("has_media_spoiler".into(), json!(spoiler));
+    fields
+}
+
+/// A raw TL entity list as schema `entities` (Pyrogram's
+/// `MessageEntityType` values), or `None` when the message has none.
+pub fn entities_value(entities: Option<&[tl::enums::MessageEntity]>) -> Value {
+    let Some(entities) = entities else {
+        return Value::Null;
+    };
+    let list: Vec<Value> = entities
+        .iter()
+        .filter_map(|entity| {
+            let (ty, offset, length) = match entity {
+                tl::enums::MessageEntity::Mention(e) => ("mention", e.offset, e.length),
+                tl::enums::MessageEntity::Hashtag(e) => ("hashtag", e.offset, e.length),
+                tl::enums::MessageEntity::Cashtag(e) => ("cashtag", e.offset, e.length),
+                tl::enums::MessageEntity::BotCommand(e) => ("bot_command", e.offset, e.length),
+                tl::enums::MessageEntity::Url(e) => ("url", e.offset, e.length),
+                tl::enums::MessageEntity::Email(e) => ("email", e.offset, e.length),
+                tl::enums::MessageEntity::Phone(e) => ("phone_number", e.offset, e.length),
+                tl::enums::MessageEntity::Bold(e) => ("bold", e.offset, e.length),
+                tl::enums::MessageEntity::Italic(e) => ("italic", e.offset, e.length),
+                tl::enums::MessageEntity::Underline(e) => ("underline", e.offset, e.length),
+                tl::enums::MessageEntity::Strike(e) => ("strikethrough", e.offset, e.length),
+                tl::enums::MessageEntity::Spoiler(e) => ("spoiler", e.offset, e.length),
+                tl::enums::MessageEntity::Code(e) => ("code", e.offset, e.length),
+                tl::enums::MessageEntity::Pre(e) => ("pre", e.offset, e.length),
+                tl::enums::MessageEntity::TextUrl(e) => ("text_link", e.offset, e.length),
+                tl::enums::MessageEntity::MentionName(e) => ("text_mention", e.offset, e.length),
+                tl::enums::MessageEntity::Blockquote(e) => ("blockquote", e.offset, e.length),
+                tl::enums::MessageEntity::CustomEmoji(e) => ("custom_emoji", e.offset, e.length),
+                _ => return None,
+            };
+            let mut value = json!({"type": ty, "offset": offset, "length": length});
+            match entity {
+                tl::enums::MessageEntity::TextUrl(e) => {
+                    value["url"] = json!(e.url);
+                }
+                tl::enums::MessageEntity::Pre(e) => {
+                    value["language"] = json!(e.language);
+                }
+                tl::enums::MessageEntity::MentionName(e) => {
+                    value["user_id"] = json!(e.user_id);
+                }
+                tl::enums::MessageEntity::CustomEmoji(e) => {
+                    value["custom_emoji_id"] = json!(e.document_id);
+                }
+                _ => {}
+            }
+            Some(value)
+        })
+        .collect();
+    if list.is_empty() {
+        Value::Null
+    } else {
+        Value::Array(list)
+    }
+}
 /// A `messageMediaPhoto` as schema `photo` — Pyrogram's `Photo`: the packed
 /// `file_id` / `file_unique_id` (the Bot API / TDLib wire format, see
 /// `file_id.rs`), the largest size's dimensions, and every thumbnail with
@@ -167,21 +534,16 @@ pub fn photo_media_json(media: &tl::types::MessageMediaPhoto) -> Option<Value> {
 /// A message as schema `message`.
 pub fn message_json(message: &Message) -> Value {
     let service = message.action().is_some();
-    // A photo message keeps the `photo` media kind even when the photo object
-    // itself is empty — Pyrogram sets `Message.media` first, then tries to
-    // parse the photo out of it.
-    let photo = message.photo();
-    let (media, photo_value) = if let Some(photo) = &photo {
-        (
-            json!(MEDIA_KIND_PHOTO),
-            photo_media_json(&photo.raw).unwrap_or(Value::Null),
-        )
-    } else if message.media().is_some() {
-        (json!(true), Value::Null)
-    } else {
-        (json!(false), Value::Null)
+    // The media fields and entities straight off the raw message, so every
+    // media tier (photo and document family alike) shares one dispatch —
+    // Pyrogram sets `Message.media` first, then parses the typed object
+    // out of it.
+    let (raw_media, raw_entities) = match &message.raw {
+        tl::enums::Message::Message(m) => (m.media.as_ref(), m.entities.as_deref()),
+        _ => (None, None),
     };
-    let media = service.then_some(json!(false)).unwrap_or(media);
+    let media_fields = media_object_fields(raw_media);
+    let media = media_fields.get("media").cloned().unwrap_or(json!(false));
     let raw_text = message.text();
 
     // Pyrogram contract: `text` for plain text, `caption` for media captions,
@@ -202,7 +564,7 @@ pub fn message_json(message: &Message) -> Value {
         None => (None, None),
     };
 
-    versioned(json!({
+    let mut value = versioned(json!({
         "id": message.id(),
         "text": text,
         "caption": caption,
@@ -213,9 +575,12 @@ pub fn message_json(message: &Message) -> Value {
         "from_user": from_user,
         "sender_chat": sender_chat,
         "reply_to_message_id": message.reply_to_message_id(),
-        "media": media,
-        "photo": photo_value,
-    }))
+        "entities": entities_value(raw_entities),
+    }));
+    if let Value::Object(map) = &mut value {
+        map.extend(media_fields);
+    }
+    value
 }
 
 /// An `Update` as an envelope: `new_message` / `edited_message` / `callback_query`
@@ -515,27 +880,18 @@ pub fn raw_message_json(
 ) -> Value {
     match message {
         tl::enums::Message::Message(m) => {
-            // The media tier: photos carry a schema `photo` and the `photo`
-            // media kind; every other non-empty media stays a truthy flag
-            // until its tier lands.
-            let (media, photo) = match m.media.as_ref() {
-                Some(tl::enums::MessageMedia::Photo(p)) => (
-                    json!(MEDIA_KIND_PHOTO),
-                    photo_media_json(p).unwrap_or(Value::Null),
-                ),
-                Some(media) if !matches!(media, tl::enums::MessageMedia::Empty) => {
-                    (json!(true), Value::Null)
-                }
-                _ => (json!(false), Value::Null),
-            };
+            // The media tier: photos and the document family carry their
+            // typed objects and kind strings; every other non-empty media
+            // stays a truthy flag.
+            let media_fields = media_object_fields(m.media.as_ref());
             raw_message_parts(
                 m.id,
                 &m.message,
                 Some(m.date),
                 m.out,
                 false,
-                media,
-                photo,
+                media_fields,
+                entities_value(m.entities.as_deref()),
                 m.from_id.as_ref(),
                 &m.peer_id,
                 m.reply_to.as_ref().and_then(|reply| match reply {
@@ -552,7 +908,7 @@ pub fn raw_message_json(
             Some(m.date),
             m.out,
             true,
-            json!(false),
+            media_object_fields(None),
             Value::Null,
             m.from_id.as_ref(),
             &m.peer_id,
@@ -560,20 +916,25 @@ pub fn raw_message_json(
             users,
             chats,
         ),
-        tl::enums::Message::Empty(m) => versioned(json!({
-            "id": m.id,
-            "text": None::<String>,
-            "caption": None::<String>,
-            "date": Value::Null,
-            "outgoing": false,
-            "service": false,
-            "chat": Value::Null,
-            "from_user": Value::Null,
-            "sender_chat": Value::Null,
-            "reply_to_message_id": Value::Null,
-            "media": false,
-            "photo": Value::Null,
-        })),
+        tl::enums::Message::Empty(m) => {
+            let mut value = versioned(json!({
+                "id": m.id,
+                "text": None::<String>,
+                "caption": None::<String>,
+                "date": Value::Null,
+                "outgoing": false,
+                "service": false,
+                "chat": Value::Null,
+                "from_user": Value::Null,
+                "sender_chat": Value::Null,
+                "reply_to_message_id": Value::Null,
+                "entities": Value::Null,
+            }));
+            if let Value::Object(map) = &mut value {
+                map.extend(media_object_fields(None));
+            }
+            value
+        }
     }
 }
 
@@ -584,14 +945,16 @@ fn raw_message_parts(
     date: Option<i32>,
     outgoing: bool,
     service: bool,
-    media: Value,
-    photo: Value,
+    media_fields: serde_json::Map<String, Value>,
+    entities: Value,
     from_id: Option<&tl::enums::Peer>,
     peer_id: &tl::enums::Peer,
     reply_to_message_id: Option<i32>,
     users: &[tl::enums::User],
     chats: &[tl::enums::Chat],
 ) -> Value {
+    let media = media_fields.get("media").cloned().unwrap_or(json!(false));
+
     // Pyrogram contract: `text` for plain text, `caption` for media captions,
     // `None` for both when this is a service message.
     let nonempty = |text: &str| (!text.is_empty()).then(|| text.to_string());
@@ -605,7 +968,7 @@ fn raw_message_parts(
 
     let (from_user, sender_chat) = raw_sender_json(from_id, users, chats);
 
-    versioned(json!({
+    let mut value = versioned(json!({
         "id": id,
         "text": text,
         "caption": caption,
@@ -616,9 +979,12 @@ fn raw_message_parts(
         "from_user": from_user,
         "sender_chat": sender_chat,
         "reply_to_message_id": reply_to_message_id,
-        "media": media,
-        "photo": photo,
-    }))
+        "entities": entities,
+    }));
+    if let Value::Object(map) = &mut value {
+        map.extend(media_fields);
+    }
+    value
 }
 
 /// The edited message echoed by a `messages.editMessage` reply — Pyrogram's
@@ -655,7 +1021,7 @@ pub fn edited_message_json(
     }
 
     let text = (!text.is_empty()).then(|| text.to_string());
-    versioned(json!({
+    let mut value = versioned(json!({
         "id": message_id,
         "text": text,
         "caption": None::<String>,
@@ -675,29 +1041,32 @@ pub fn edited_message_json(
         "from_user": Value::Null,
         "sender_chat": Value::Null,
         "reply_to_message_id": Value::Null,
-        "media": false,
-        "photo": Value::Null,
-    }))
+        "entities": Value::Null,
+    }));
+    if let Value::Object(map) = &mut value {
+        map.extend(media_object_fields(None));
+    }
+    value
 }
 
 /// The message echoed by a `messages.sendMessage` / `messages.sendMedia`
 /// reply — the send-path mirror of `edited_message_json` and Pyrogram's
-/// return value for `send_message` / `send_photo`.
+/// return value for `send_message` / the media send methods.
 ///
 /// The envelope (`updateNewMessage` / `updateNewChannelMessage`, and
 /// `updateNewScheduledMessage` for scheduled sends) carries the sent message
 /// together with its peers; when several messages are echoed, the one bound
 /// to our `random_id` (via `updateMessageId`) is picked. If Telegram does
 /// not echo the message (never observed), a message built from the call
-/// arguments keeps the return contract — with `is_photo_media` picking the
-/// photo media kind and caption routing for media sends.
+/// arguments keeps the return contract — with `media_kind` picking the
+/// media kind and caption routing for media sends (`None` = a text send).
 pub fn sent_message_json(
     updates: &tl::enums::Updates,
     chat_id: i64,
     text: &str,
     reply_to_message_id: Option<i32>,
     random_id: i64,
-    is_photo_media: bool,
+    media_kind: Option<&str>,
 ) -> Value {
     if let tl::enums::Updates::UpdateShortSentMessage(short) = updates {
         return short_sent_message_json(short, text, reply_to_message_id);
@@ -756,12 +1125,13 @@ pub fn sent_message_json(
         .unwrap_or(0);
 
     let nonempty = |text: &str| (!text.is_empty()).then(|| text.to_string());
-    let (text, caption) = if is_photo_media {
+    let (text, caption) = if media_kind.is_some() {
         (None, nonempty(text))
     } else {
         (nonempty(text), None)
     };
-    versioned(json!({
+    let media_fields = media_object_fields(None);
+    let mut value = versioned(json!({
         "id": message_id,
         "text": text,
         "caption": caption,
@@ -781,9 +1151,14 @@ pub fn sent_message_json(
         "from_user": Value::Null,
         "sender_chat": Value::Null,
         "reply_to_message_id": reply_to_message_id,
-        "media": if is_photo_media { json!(MEDIA_KIND_PHOTO) } else { json!(false) },
-        "photo": Value::Null,
-    }))
+        "entities": Value::Null,
+    }));
+    if let Value::Object(map) = &mut value {
+        map.extend(media_fields);
+        // The call itself knows which kind of media this was.
+        map.insert("media".into(), json!(media_kind));
+    }
+    value
 }
 
 /// The `updateShortSentMessage` echo of a private-chat send as schema
@@ -797,16 +1172,8 @@ pub fn short_sent_message_json(
     reply_to_message_id: Option<i32>,
 ) -> Value {
     // Pyrogram contract: `text` for plain text, `caption` for media captions.
-    let (media, photo) = match short.media.as_ref() {
-        Some(tl::enums::MessageMedia::Photo(p)) => (
-            json!(MEDIA_KIND_PHOTO),
-            photo_media_json(p).unwrap_or(Value::Null),
-        ),
-        Some(media) if !matches!(media, tl::enums::MessageMedia::Empty) => {
-            (json!(true), Value::Null)
-        }
-        _ => (json!(false), Value::Null),
-    };
+    let media_fields = media_object_fields(short.media.as_ref());
+    let media = media_fields.get("media").cloned().unwrap_or(json!(false));
     let nonempty = |text: &str| (!text.is_empty()).then(|| text.to_string());
     let (text, caption) = if media != json!(false) {
         (None, nonempty(text))
@@ -814,7 +1181,7 @@ pub fn short_sent_message_json(
         (nonempty(text), None)
     };
 
-    versioned(json!({
+    let mut value = versioned(json!({
         "id": short.id,
         "text": text,
         "caption": caption,
@@ -825,9 +1192,12 @@ pub fn short_sent_message_json(
         "from_user": Value::Null,
         "sender_chat": Value::Null,
         "reply_to_message_id": reply_to_message_id,
-        "media": media,
-        "photo": photo,
-    }))
+        "entities": entities_value(short.entities.as_deref()),
+    }));
+    if let Value::Object(map) = &mut value {
+        map.extend(media_fields);
+    }
+    value
 }
 
 /// A raw channel participant (supergroup/channel) as schema `chat_member`.
@@ -1383,7 +1753,7 @@ mod tests {
             "hello",
             None,
             77,
-            false,
+            None,
         );
         assert_eq!(value.pointer("/id"), Some(&json!(5)));
         assert_eq!(value.pointer("/text"), Some(&json!("hello")));
@@ -1418,7 +1788,7 @@ mod tests {
             "second",
             None,
             22,
-            false,
+            None,
         );
         assert_eq!(value.pointer("/id"), Some(&json!(9)));
         assert_eq!(value.pointer("/text"), Some(&json!("second")));
@@ -1485,7 +1855,7 @@ mod tests {
             "hi",
             None,
             7,
-            false,
+            None,
         );
         assert_eq!(value.pointer("/id"), Some(&json!(12)));
         assert_eq!(value.pointer("/chat"), Some(&Value::Null));
@@ -1495,7 +1865,7 @@ mod tests {
     /// the return contract with what the call itself knows.
     #[test]
     fn sent_message_json_falls_back_to_the_call_arguments() {
-        let value = sent_message_json(&tl::enums::Updates::TooLong, -100123, "v3", None, 7, false);
+        let value = sent_message_json(&tl::enums::Updates::TooLong, -100123, "v3", None, 7, None);
         assert_eq!(value.pointer("/id"), Some(&json!(0)));
         assert_eq!(value.pointer("/text"), Some(&json!("v3")));
         assert_eq!(value.pointer("/outgoing"), Some(&json!(true)));
@@ -1627,6 +1997,274 @@ mod tests {
         assert_eq!(value.pointer("/text"), Some(&Value::Null));
     }
 
+    // -- document media tier --------------------------------------------------
+
+    /// A raw TL document with the given attributes.
+    fn tl_document(attributes: Vec<tl::enums::DocumentAttribute>) -> tl::enums::MessageMedia {
+        tl::enums::MessageMedia::Document(tl::types::MessageMediaDocument {
+            nopremium: false,
+            spoiler: false,
+            video: false,
+            round: false,
+            voice: false,
+            document: Some(tl::enums::Document::Document(tl::types::Document {
+                id: 5253894098511084693,
+                access_hash: -7539493366264245473,
+                file_reference: b"reference".to_vec(),
+                date: 60,
+                mime_type: "video/mp4".to_string(),
+                size: 4200,
+                thumbs: None,
+                video_thumbs: None,
+                dc_id: 2,
+                attributes,
+            })),
+            alt_documents: None,
+            video_cover: None,
+            video_timestamp: None,
+            ttl_seconds: None,
+        })
+    }
+
+    fn video_attribute() -> tl::enums::DocumentAttribute {
+        tl::enums::DocumentAttribute::Video(tl::types::DocumentAttributeVideo {
+            round_message: false,
+            supports_streaming: true,
+            nosound: false,
+            duration: 61.0,
+            w: 1280,
+            h: 720,
+            preload_prefix_size: None,
+            video_start_ts: None,
+            video_codec: None,
+        })
+    }
+
+    /// Videos classify by their Video attribute (round video becomes a
+    /// VideoNote), with the packed VIDEO file_id Pyrogram's `Video` would
+    /// expose and the wire's dimensions/duration.
+    #[test]
+    fn document_media_json_classifies_videos() {
+        let media = tl_document(vec![
+            video_attribute(),
+            tl::enums::DocumentAttribute::Filename(tl::types::DocumentAttributeFilename {
+                file_name: "clip.mp4".to_string(),
+            }),
+        ]);
+        let mut message = tl_message(
+            5,
+            "a clip",
+            tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 }),
+            None,
+            true,
+        );
+        let tl::enums::Message::Message(m) = &mut message else {
+            unreachable!()
+        };
+        m.media = Some(media);
+
+        let value = raw_message_json(&message, &[], &[]);
+        assert_eq!(value.pointer("/media"), Some(&json!("video")));
+        assert_eq!(value.pointer("/text"), Some(&Value::Null));
+        assert_eq!(value.pointer("/caption"), Some(&json!("a clip")));
+        assert_eq!(value.pointer("/video/duration"), Some(&json!(61)));
+        assert_eq!(value.pointer("/video/width"), Some(&json!(1280)));
+        assert_eq!(value.pointer("/video/height"), Some(&json!(720)));
+        assert_eq!(
+            value.pointer("/video/supports_streaming"),
+            Some(&json!(true))
+        );
+        assert_eq!(value.pointer("/video/file_name"), Some(&json!("clip.mp4")));
+        assert_eq!(value.pointer("/video/file_size"), Some(&json!(4200)));
+        // The golden packer pins this exact string (verified against real
+        // Pyrogram 2.0.106's `FileId.encode`).
+        assert_eq!(
+            value.pointer("/video/file_id").and_then(Value::as_str),
+            Some("BAACAgIAAwlyZWZlcmVuY2UAApU8RqXYlOlIH9NntbpWXpceBA")
+        );
+        // Round video is a VideoNote (`length` is the square side).
+        let round = tl::types::DocumentAttributeVideo {
+            round_message: true,
+            ..match video_attribute() {
+                tl::enums::DocumentAttribute::Video(v) => v.clone(),
+                _ => unreachable!(),
+            }
+        };
+        let media = tl_document(vec![tl::enums::DocumentAttribute::Video(round)]);
+        let tl::enums::Message::Message(m) = &mut message else {
+            unreachable!()
+        };
+        m.media = Some(media);
+        let value = raw_message_json(&message, &[], &[]);
+        assert_eq!(value.pointer("/media"), Some(&json!("video_note")));
+        assert_eq!(value.pointer("/video_note/length"), Some(&json!(1280)));
+    }
+
+    /// An `Animated` attribute wins over the Video one (Pyrogram's GIF
+    /// rule): the object is an Animation with the video's dimensions.
+    #[test]
+    fn document_media_json_classifies_animations() {
+        let media = tl_document(vec![
+            video_attribute(),
+            tl::enums::DocumentAttribute::Animated,
+        ]);
+        let mut message = tl_message(
+            5,
+            "a gif",
+            tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 }),
+            None,
+            true,
+        );
+        let tl::enums::Message::Message(m) = &mut message else {
+            unreachable!()
+        };
+        m.media = Some(media);
+
+        let value = raw_message_json(&message, &[], &[]);
+        assert_eq!(value.pointer("/media"), Some(&json!("animation")));
+        assert_eq!(value.pointer("/animation/duration"), Some(&json!(61)));
+        assert_eq!(value.pointer("/animation/width"), Some(&json!(1280)));
+        assert_eq!(value.pointer("/video"), Some(&Value::Null));
+    }
+
+    /// Audio attributes split voice notes from audio files, exactly
+    /// Pyrogram's pair of types.
+    #[test]
+    fn document_media_json_classifies_audio_and_voice() {
+        let audio = tl_document(vec![
+            tl::enums::DocumentAttribute::Audio(tl::types::DocumentAttributeAudio {
+                voice: false,
+                duration: 213,
+                title: Some("Track".to_string()),
+                performer: Some("Artist".to_string()),
+                waveform: None,
+            }),
+            tl::enums::DocumentAttribute::Filename(tl::types::DocumentAttributeFilename {
+                file_name: "track.mp3".to_string(),
+            }),
+        ]);
+        let mut message = tl_message(
+            5,
+            "listen",
+            tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 }),
+            None,
+            true,
+        );
+        let tl::enums::Message::Message(m) = &mut message else {
+            unreachable!()
+        };
+        m.media = Some(audio);
+        let value = raw_message_json(&message, &[], &[]);
+        assert_eq!(value.pointer("/media"), Some(&json!("audio")));
+        assert_eq!(value.pointer("/audio/duration"), Some(&json!(213)));
+        assert_eq!(value.pointer("/audio/title"), Some(&json!("Track")));
+        assert_eq!(value.pointer("/audio/performer"), Some(&json!("Artist")));
+        assert_eq!(value.pointer("/audio/file_name"), Some(&json!("track.mp3")));
+
+        let voice = tl_document(vec![tl::enums::DocumentAttribute::Audio(
+            tl::types::DocumentAttributeAudio {
+                voice: true,
+                duration: 7,
+                title: None,
+                performer: None,
+                waveform: Some(vec![1, 2, 3, 4]),
+            },
+        )]);
+        let tl::enums::Message::Message(m) = &mut message else {
+            unreachable!()
+        };
+        m.media = Some(voice);
+        let value = raw_message_json(&message, &[], &[]);
+        assert_eq!(value.pointer("/media"), Some(&json!("voice")));
+        assert_eq!(value.pointer("/voice/duration"), Some(&json!(7)));
+        // voice notes carry no filename attribute in Pyrogram's type
+        assert_eq!(value.pointer("/voice/file_name"), Some(&Value::Null));
+        assert_eq!(
+            value.pointer("/voice/waveform").and_then(Value::as_str),
+            Some("AQIDBA")
+        );
+    }
+
+    /// A document with no recognizable attribute is a plain Document, and
+    /// every unclassified media stays Pyrogram's unknown-media flag.
+    #[test]
+    fn document_media_json_classifies_plain_documents() {
+        let media = tl_document(vec![tl::enums::DocumentAttribute::Filename(
+            tl::types::DocumentAttributeFilename {
+                file_name: "report.pdf".to_string(),
+            },
+        )]);
+        let mut message = tl_message(
+            5,
+            "here",
+            tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 }),
+            None,
+            true,
+        );
+        let tl::enums::Message::Message(m) = &mut message else {
+            unreachable!()
+        };
+        m.media = Some(media);
+
+        let value = raw_message_json(&message, &[], &[]);
+        assert_eq!(value.pointer("/media"), Some(&json!("document")));
+        assert_eq!(
+            value.pointer("/document/file_name"),
+            Some(&json!("report.pdf"))
+        );
+        assert_eq!(
+            value.pointer("/document/mime_type"),
+            Some(&json!("video/mp4"))
+        );
+
+        // Unknown media: `true` with no object (messageMediaUnsupported is
+        // Pyrogram's unknown-media case — no typed object, no text rerouting
+        // beyond the caption contract every media message follows).
+        let mut message = tl_message(
+            5,
+            "a thing",
+            tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 }),
+            None,
+            true,
+        );
+        let tl::enums::Message::Message(m) = &mut message else {
+            unreachable!()
+        };
+        m.media = Some(tl::enums::MessageMedia::Unsupported);
+        let value = raw_message_json(&message, &[], &[]);
+        assert_eq!(value.pointer("/media"), Some(&json!(true)));
+        assert_eq!(value.pointer("/document"), Some(&Value::Null));
+    }
+
+    /// The message's entity list maps onto Pyrogram's `MessageEntityType`
+    /// values, extras included (url, language).
+    #[test]
+    fn entities_value_maps_the_types() {
+        let entities = vec![
+            tl::enums::MessageEntity::Bold(tl::types::MessageEntityBold {
+                offset: 0,
+                length: 4,
+            }),
+            tl::enums::MessageEntity::Pre(tl::types::MessageEntityPre {
+                offset: 5,
+                length: 3,
+                language: "python".to_string(),
+            }),
+            tl::enums::MessageEntity::TextUrl(tl::types::MessageEntityTextUrl {
+                offset: 9,
+                length: 4,
+                url: "https://example.com".to_string(),
+            }),
+        ];
+        let value = entities_value(Some(&entities));
+        let list = value.as_array().expect("entities");
+        assert_eq!(list[0].pointer("/type"), Some(&json!("bold")));
+        assert_eq!(list[1].pointer("/language"), Some(&json!("python")));
+        assert_eq!(list[2].pointer("/url"), Some(&json!("https://example.com")));
+        // no entities at all -> null (the schema's None)
+        assert_eq!(entities_value(None), Value::Null);
+    }
+
     /// The send echo of a photo: the caption lands in `caption`, `media`
     /// is the photo kind and the photo object is built from the wire.
     #[test]
@@ -1678,7 +2316,14 @@ mod tests {
     /// media kind and the caption routing.
     #[test]
     fn sent_message_json_photo_fallback_keeps_the_return_contract() {
-        let value = sent_message_json(&tl::enums::Updates::TooLong, 42, "v3", None, 7, true);
+        let value = sent_message_json(
+            &tl::enums::Updates::TooLong,
+            42,
+            "v3",
+            None,
+            7,
+            Some(MEDIA_KIND_PHOTO),
+        );
         assert_eq!(value.pointer("/id"), Some(&json!(0)));
         assert_eq!(value.pointer("/text"), Some(&Value::Null));
         assert_eq!(value.pointer("/caption"), Some(&json!("v3")));

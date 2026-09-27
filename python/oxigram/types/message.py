@@ -3,11 +3,14 @@ from __future__ import annotations
 import contextlib
 import json
 from datetime import datetime
+from io import BytesIO
 from typing import TYPE_CHECKING, Any
 
 from ..enums import ChatType, MessageMediaType
 from ..errors import ContinuePropagation, StopPropagation
 from .chat import Chat
+from .media import MEDIA_KIND_TYPES
+from .message_entity import MessageEntity
 from .photo import Photo
 from .update import Update
 from .user import User
@@ -50,9 +53,17 @@ class Message(Update):
         self.reply_to_message: Message | None = None
         self.media: Any | None = None
         self.photo: Photo | None = None
+        self.video: Any | None = None
+        self.audio: Any | None = None
+        self.voice: Any | None = None
+        self.animation: Any | None = None
+        self.document: Any | None = None
+        self.sticker: Any | None = None
+        self.video_note: Any | None = None
         self.reply_markup: Any | None = None
         self.entities: Any | None = None
         self.caption_entities: Any | None = None
+        self.has_media_spoiler: bool | None = None
         self.mentioned: bool | None = None
         self.via_bot: User | None = None
         self.forward_date: int | None = None
@@ -74,7 +85,6 @@ class Message(Update):
         self.video_chat_ended: bool | None = None
         self.video_chat_members_invited: Any | None = None
         self.media_group_id: int | None = None
-        self.has_media_spoiler: bool | None = None
         self.scheduled: bool | None = None
         self.from_scheduled: bool | None = None
         self.command: Any | None = None
@@ -99,7 +109,7 @@ class Message(Update):
         self.from_user = User._from_dict(data.get("from_user"))
         self.sender_chat = Chat._from_dict(data.get("sender_chat"))
         self.reply_to_message_id = data.get("reply_to_message_id")
-        # The media tier: `media` is a `MessageMediaType` for the kinds the
+        # The media tiers: `media` is a `MessageMediaType` for the kinds the
         # core parses (Pyrogram's enum values) and `True` for other media,
         # exactly Pyrogram's unknown-media flag.
         media = data.get("media") or None
@@ -109,6 +119,18 @@ class Message(Update):
                 media = MessageMediaType(media)
         self.media = media
         self.photo = Photo._from_dict(data.get("photo"))
+        # The document family: whichever kind the core classified fills its
+        # field (the others stay None, like Pyrogram's per-kind attributes).
+        for kind, media_cls in MEDIA_KIND_TYPES.items():
+            setattr(self, kind, media_cls(**data[kind]) if data.get(kind) else None)
+        self.has_media_spoiler = bool(data.get("has_media_spoiler"))
+        # Entities route like text/caption: caption entities on media
+        # messages, text entities otherwise (Pyrogram's split).
+        entities = [MessageEntity(**entity) for entity in data.get("entities") or []] or None
+        if self.media:
+            self.caption_entities = entities
+        else:
+            self.entities = entities
         # Same routing rule as the Rust converter: a media message's raw text
         # is its caption (defense in depth for hand-built dicts).
         if self.media and self.text and self.caption is None:
@@ -166,11 +188,8 @@ class Message(Update):
         Like Pyrogram: ``quote`` defaults to False in private chats and True
         everywhere else; ``reply`` is an alias of this method.
         """
-        if quote is None:
-            quote = self.chat is not None and self.chat.type != ChatType.PRIVATE
-
-        if reply_to_message_id is None and quote:
-            reply_to_message_id = self.id
+        if reply_to_message_id is None:
+            reply_to_message_id = self._quote_reply_id(quote)
 
         return await self.client.send_message(
             chat_id=self._bound_chat_id(),
@@ -185,9 +204,15 @@ class Message(Update):
 
     reply = reply_text
 
+    def _quote_reply_id(self, quote: bool | None) -> int | None:
+        """Pyrogram's quote defaulting: False in private chats, True else."""
+        if quote is None:
+            quote = self.chat is not None and self.chat.type != ChatType.PRIVATE
+        return self.id if quote else None
+
     async def reply_photo(
         self,
-        photo: str | bytes,
+        photo: Any,
         quote: bool | None = None,
         caption: str = "",
         parse_mode: Any | None = None,
@@ -204,11 +229,8 @@ class Message(Update):
         everywhere else; ``photo`` accepts the same inputs as
         :meth:`Client.send_photo`.
         """
-        if quote is None:
-            quote = self.chat is not None and self.chat.type != ChatType.PRIVATE
-
-        if reply_to_message_id is None and quote:
-            reply_to_message_id = self.id
+        if reply_to_message_id is None:
+            reply_to_message_id = self._quote_reply_id(quote)
 
         return await self.client.send_photo(
             chat_id=self._bound_chat_id(),
@@ -221,6 +243,196 @@ class Message(Update):
             disable_notification=disable_notification,
             reply_to_message_id=reply_to_message_id,
             reply_markup=reply_markup,
+        )
+
+    async def reply_document(
+        self,
+        document: Any,
+        quote: bool | None = None,
+        caption: str = "",
+        parse_mode: Any | None = None,
+        caption_entities: Any | None = None,
+        force_document: bool | None = None,
+        disable_notification: bool | None = None,
+        reply_to_message_id: int | None = None,
+        reply_markup: Any | None = None,
+    ) -> Message:
+        """Send a document in this message's chat (see :meth:`Client.send_document`)."""
+        if reply_to_message_id is None:
+            reply_to_message_id = self._quote_reply_id(quote)
+
+        return await self.client.send_document(
+            chat_id=self._bound_chat_id(),
+            document=document,
+            caption=caption,
+            parse_mode=parse_mode,
+            caption_entities=caption_entities,
+            force_document=force_document,
+            disable_notification=disable_notification,
+            reply_to_message_id=reply_to_message_id,
+            reply_markup=reply_markup,
+        )
+
+    async def reply_video(
+        self,
+        video: Any,
+        quote: bool | None = None,
+        caption: str = "",
+        parse_mode: Any | None = None,
+        caption_entities: Any | None = None,
+        has_spoiler: bool | None = None,
+        ttl_seconds: int | None = None,
+        duration: int = 0,
+        width: int = 0,
+        height: int = 0,
+        thumb: Any = None,
+        file_name: str | None = None,
+        disable_notification: bool | None = None,
+        reply_to_message_id: int | None = None,
+        reply_markup: Any | None = None,
+    ) -> Message:
+        """Send a video in this message's chat (see :meth:`Client.send_video`)."""
+        if reply_to_message_id is None:
+            reply_to_message_id = self._quote_reply_id(quote)
+
+        return await self.client.send_video(
+            chat_id=self._bound_chat_id(),
+            video=video,
+            caption=caption,
+            parse_mode=parse_mode,
+            caption_entities=caption_entities,
+            has_spoiler=has_spoiler,
+            ttl_seconds=ttl_seconds,
+            duration=duration,
+            width=width,
+            height=height,
+            thumb=thumb,
+            file_name=file_name,
+            disable_notification=disable_notification,
+            reply_to_message_id=reply_to_message_id,
+            reply_markup=reply_markup,
+        )
+
+    async def reply_audio(
+        self,
+        audio: Any,
+        quote: bool | None = None,
+        caption: str = "",
+        parse_mode: Any | None = None,
+        caption_entities: Any | None = None,
+        duration: int = 0,
+        performer: str | None = None,
+        title: str | None = None,
+        thumb: Any = None,
+        file_name: str | None = None,
+        disable_notification: bool | None = None,
+        reply_to_message_id: int | None = None,
+        reply_markup: Any | None = None,
+    ) -> Message:
+        """Send an audio file in this message's chat (see :meth:`Client.send_audio`)."""
+        if reply_to_message_id is None:
+            reply_to_message_id = self._quote_reply_id(quote)
+
+        return await self.client.send_audio(
+            chat_id=self._bound_chat_id(),
+            audio=audio,
+            caption=caption,
+            parse_mode=parse_mode,
+            caption_entities=caption_entities,
+            duration=duration,
+            performer=performer,
+            title=title,
+            thumb=thumb,
+            file_name=file_name,
+            disable_notification=disable_notification,
+            reply_to_message_id=reply_to_message_id,
+            reply_markup=reply_markup,
+        )
+
+    async def reply_voice(
+        self,
+        voice: Any,
+        quote: bool | None = None,
+        caption: str = "",
+        parse_mode: Any | None = None,
+        caption_entities: Any | None = None,
+        duration: int = 0,
+        disable_notification: bool | None = None,
+        reply_to_message_id: int | None = None,
+        reply_markup: Any | None = None,
+    ) -> Message:
+        """Send a voice note in this message's chat (see :meth:`Client.send_voice`)."""
+        if reply_to_message_id is None:
+            reply_to_message_id = self._quote_reply_id(quote)
+
+        return await self.client.send_voice(
+            chat_id=self._bound_chat_id(),
+            voice=voice,
+            caption=caption,
+            parse_mode=parse_mode,
+            caption_entities=caption_entities,
+            duration=duration,
+            disable_notification=disable_notification,
+            reply_to_message_id=reply_to_message_id,
+            reply_markup=reply_markup,
+        )
+
+    async def reply_animation(
+        self,
+        animation: Any,
+        quote: bool | None = None,
+        caption: str = "",
+        unsave: bool = False,
+        parse_mode: Any | None = None,
+        caption_entities: Any | None = None,
+        has_spoiler: bool | None = None,
+        duration: int = 0,
+        width: int = 0,
+        height: int = 0,
+        thumb: Any = None,
+        file_name: str | None = None,
+        disable_notification: bool | None = None,
+        reply_to_message_id: int | None = None,
+        reply_markup: Any | None = None,
+    ) -> Message:
+        """Send an animation in this message's chat (see :meth:`Client.send_animation`)."""
+        if reply_to_message_id is None:
+            reply_to_message_id = self._quote_reply_id(quote)
+
+        return await self.client.send_animation(
+            chat_id=self._bound_chat_id(),
+            animation=animation,
+            caption=caption,
+            unsave=unsave,
+            parse_mode=parse_mode,
+            caption_entities=caption_entities,
+            has_spoiler=has_spoiler,
+            duration=duration,
+            width=width,
+            height=height,
+            thumb=thumb,
+            file_name=file_name,
+            disable_notification=disable_notification,
+            reply_to_message_id=reply_to_message_id,
+            reply_markup=reply_markup,
+        )
+
+    async def download(
+        self,
+        file_name: str = "",
+        in_memory: bool = False,
+        block: bool = True,
+        progress: Any | None = None,
+        progress_args: tuple = (),
+    ) -> str | BytesIO | None:
+        """Download this message's media (see :meth:`Client.download_media`)."""
+        return await self.client.download_media(
+            message=self,
+            file_name=file_name,
+            in_memory=in_memory,
+            block=block,
+            progress=progress,
+            progress_args=progress_args,
         )
 
     async def edit_text(
@@ -281,10 +493,24 @@ class Message(Update):
             out["sender_chat"] = _obj_json(self.sender_chat)
         if self.media is not None:
             out["media"] = self.media
-        if self.photo is not None:
-            out["photo"] = _obj_json(self.photo)
-        if self.entities is not None:
-            out["entities"] = self.entities
+        for kind in (
+            "photo",
+            "video",
+            "audio",
+            "voice",
+            "animation",
+            "document",
+            "sticker",
+            "video_note",
+        ):
+            value = getattr(self, kind)
+            if value is not None:
+                out[kind] = _obj_json(value)
+        if self.has_media_spoiler:
+            out["has_media_spoiler"] = True
+        entities = self.caption_entities if self.media else self.entities
+        if entities:
+            out["entities"] = [entity.json() for entity in entities]
         if self.reply_markup is not None:
             out["reply_markup"] = self.reply_markup
         return out

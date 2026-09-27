@@ -1,37 +1,10 @@
+"""Drop-in shim: oxigram's types under ``pyrogram.types``.
+
+A star re-export keeps every class the *same object* as
+``oxigram.types.X`` (is-comparison safe), and in sync as tiers land.
+"""
+
 from __future__ import annotations
 
-from oxigram.types import (
-    CallbackQuery,
-    Chat,
-    ChatMember,
-    ChatPermissions,
-    ChatPrivileges,
-    InlineKeyboardButton,
-    InlineKeyboardMarkup,
-    InlineQuery,
-    InlineQueryResultArticle,
-    InputTextMessageContent,
-    Message,
-    Photo,
-    Thumbnail,
-    Update,
-    User,
-)
-
-__all__ = [
-    "CallbackQuery",
-    "Chat",
-    "ChatMember",
-    "ChatPermissions",
-    "ChatPrivileges",
-    "InlineKeyboardButton",
-    "InlineKeyboardMarkup",
-    "InlineQuery",
-    "InlineQueryResultArticle",
-    "InputTextMessageContent",
-    "Message",
-    "Photo",
-    "Thumbnail",
-    "Update",
-    "User",
-]
+from oxigram.types import *  # noqa: F403
+from oxigram.types import __all__  # noqa: F401

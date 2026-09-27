@@ -4,7 +4,9 @@
 > exposed to Python through PyO3. The Python surface stays Pyrogram-shaped; the network layer
 > underneath becomes a compiled native module.
 
-**Status:** design + proof of concept (bot login, message updates, filters/handlers, send/reply/edit/delete, photo send/reply).
+**Status:** M1–M3 delivered (bot/user login incl. 2FA, updates, filters/handlers/plugins,
+send/reply/edit/delete, the photo + document media tiers with upload/download,
+the Pyrogram parse-mode dialect, the raw-TL escape hatch, session conversion).
 **Target stack (pinned at PoC time):** grammers-client 0.10.0 · pyo3 0.29 · tokio 1 · maturin · Python 3.9+
 
 ---
@@ -103,41 +105,41 @@ Pyrogram's public API), and replaces the bottom layer with a native Rust module.
 | `pyrogram.enums.ParseMode/ChatType` | `oxigram.enums` |
 | `pyrogram.errors` (`RPCError`, `FloodWait`, …) | `oxigram.errors` |
 | `pyrogram.idle`, `StopPropagation`, `ContinuePropagation` | `oxigram` root |
-| `pyrogram.raw.*` | **not provided** — raw TL access is roadmap via grammers `tl` re-export |
+| `pyrogram.raw.*` | `oxigram.raw` (M3 escape hatch: lazy classes from the bundled TL schema, `Client.invoke`) |
 
 The `pyrogram` package shipped by the wheel is a thin shim (`from oxigram.client import *`-style
 re-exports) so bots import it unchanged. Installing alongside real Pyrogram is unsupported
 (one of them wins the import — documented).
 
-### Threading/process model (PoC)
+### Threading/process model (M3: the coroutine bridge)
 
 One process, three kinds of threads:
 
 ```
 main thread            asyncio loop        handlers (Python coroutines)
-  │                        ▲ await
-  ├─ executor threads  ────┘  asyncio.get_running_loop().run_in_executor(...)
-  │     each blocking native call:
-  │       1. Python worker thread enters _oxigram method
-  │       2. py.detach(...)     ← GIL RELEASED for the whole call
-  │       3. RUNTIME.block_on(future)  ← grammers future driven
-  │       4. re-attach, return String (JSON) / primitives
-  │
-  └─ tokio worker threads (Rust): SenderPoolRunner, timers, DC connections
+   │                        ▲ await
+   │   native.send_x(...) → pyo3 Coroutine ──┐
+   │                        │                │ Handle::spawn(future)
+   │                        │        ┌───────▼────────────────────┐
+   │                        │        │ tokio runtime (shared)     │
+   │                        │        │  SenderPoolRunner, timers, │
+   │                        │        │  DC connections, RPC work  │
+   │                        │        └───────┬────────────────────┘
+   │                        ▲ await JoinHandle│
+   └─ executor threads ─────┘ (only sync-callback filters / stop() remain)
 ```
 
 - Python owns the event loop and all *policy*: dispatcher, filters, handlers, retries visible to
   users. Rust owns only *mechanics*: sockets, crypto, serialization, update gap resolution.
-- Every blocking native call runs through a **dedicated** `ThreadPoolExecutor` on the Python side
-  (never the default executor) and releases the GIL on the Rust side (`Python::detach`), so the
-  loop never stalls behind network I/O.
+- Every native RPC method is an **async fn** (pyo3 `experimental-async`): awaiting it
+  spawns the work onto the shared tokio runtime via `Handle::spawn` and awaits the
+  `JoinHandle` — no executor thread per in-flight call, and the GIL is free while the
+  future is pending. The bridge is invisible to the Python layer: its `_call` awaits
+  whatever the method returns (coroutine or plain value).
+- `next_update` is cancellation-safe: its spawned task selects against `stop()`'s oneshot,
+  and a `StreamGuard` returns the update stream to its slot on every exit path — normal
+  completion, `stop()`, or a dropped awaiter.
 - `stop()` is prompt: `next_update` is wrapped in `tokio::select!` against a cancellation oneshot.
-
-**Production upgrade path (M3):** replace the thread-per-call bridge with `pyo3::coroutine`
-awaitables that spawn the future onto tokio via `Handle::spawn` — zero extra threads per
-in-flight call, true cancellation. The Python layer needs no changes; it awaits the same methods.
-The PoC deliberately uses the blocking bridge because it is simple, robust across pyo3 versions,
-and the concurrency profile of a bot (≤ tens of in-flight calls) makes the thread cost irrelevant.
 
 ## 2. The boundary between Rust and Python
 
@@ -177,12 +179,20 @@ The native layer stamps every envelope with `"v": 1` so wheel/core can evolve in
  "thumbs":[{"v":1,"file_id":"AgACAgIAA…","file_unique_id":"AgAD…",
             "width":320,"height":180,"file_size":1200}]}
 
-// message
+// message  (the media kinds are typed objects; every kind key below is
+//         present, null unless it is the classified kind)
 {"v":1,"id":42,"text":"hi","caption":null,"date":1690000000,"outgoing":false,
  "service":false,"chat":{…},"from_user":{…},"sender_chat":null,
- "reply_to_message_id":null,"media":false,"photo":null}
+ "reply_to_message_id":null,"media":"video","photo":null,
+ "video":{"file_id":"BAACAgIAAx…","file_unique_id":"AgAD…","file_name":"clip.mp4",
+          "mime_type":"video/mp4","file_size":4200,"date":1690000000,
+          "duration":61,"width":1280,"height":720,"supports_streaming":true,
+          "ttl_seconds":null,"thumbs":[…]},
+ "audio":null,"voice":null,"animation":null,"document":null,"sticker":null,
+ "video_note":null,"has_media_spoiler":false,
+ "entities":[{"type":"bold","offset":0,"length":4}]}
 
-// update envelope  (type: new_message|edited_message|raw)
+// update envelope  (type: new_message|edited_message|callback_query|inline_query|raw)
 {"v":1,"type":"new_message","message":{…}}
 ```
 
@@ -229,20 +239,35 @@ All methods are **blocking**, GIL-released, and safe to call from any thread.
 | `PyClient(api_id, api_hash, session_path)` | ctor | opens sqlite session, starts pool runner on tokio |
 | `is_authorized()` | → `bool` | cheap (GetState 401 probe) |
 | `sign_in_bot(token)` | → user JSON | no-op-safe if already authorized; caches `me` + peers |
+| `send_code(phone)` | → sent-code JSON | raw `auth.sendCode` (classic phone flow) with the 303 migration |
+| `sign_in_user(phone, hash, code)` | → status JSON | raw `auth.signIn`; `signed_in` user, `sign_up_required` terms, 2FA raises `SESSION_PASSWORD_NEEDED` |
+| `check_password(password)` | → user JSON | grammers' SRP `auth.checkPassword` on fresh `account.getPassword` |
+| `get_password_hint()` | → `str?` | `account.getPassword().hint` |
+| `sign_out()` | — | raw `auth.logOut` (the Python layer removes the session file) |
 | `start_updates(catch_up)` | — | builds grammers `UpdateStream` from the pool receiver |
-| `next_update()` | → update JSON or `None` | `None` = stopped; cancellable by `stop()` |
+| `next_update()` | → **dict** or `None` | the direct-dict hot path: schema v1 as Python objects; `None` = stopped; cancellable by `stop()` |
 | `get_me()` | → user JSON | cached after sign-in |
-| `send_message(chat_id, text, parse_mode, reply_to_id, link_preview)` | → message JSON | parse_mode: `"markdown"\|"html"\|"none"` |
-| `send_photo(chat_id, photo, file_name, caption, parse_mode, has_spoiler, ttl_seconds, disable_notification, reply_to_id, reply_markup_json)` | → message JSON | `photo` is a local path, bytes, an HTTP(S) URL or a photo `file_id` (Pyrogram's four kinds, in its resolution order); raw `messages.sendMedia` |
-| `edit_message_text(chat_id, message_id, text, parse_mode, link_preview)` | → message JSON | raw `messages.editMessage`; the reply's `updateEditMessage` carries the edited message |
+| `send_message(chat_id, text, parse_mode, reply_to_id, link_preview, reply_markup_json, entities_json)` | → message JSON | parse_mode: `"markdown"\|"html"\|"none"`; `entities_json` (the dialect parser's output) overrides it |
+| `send_photo(chat_id, photo, file_name, caption, parse_mode, has_spoiler, ttl_seconds, disable_notification, reply_to_id, reply_markup_json, entities_json)` | → message JSON | `photo` is a local path, bytes, an HTTP(S) URL or a photo `file_id`; `entities_json` as above |
+| `send_document(chat_id, document, thumb, file_name, caption, parse_mode, entities_json, force_document, …)` | → message JSON | the document family: `force_file` only on path uploads (Pyrogram's quirk) |
+| `send_video(chat_id, video, caption, parse_mode, entities_json, has_spoiler, ttl_seconds, duration, width, height, thumb, file_name, supports_streaming, …)` | → message JSON | `DocumentAttributeVideo` + filename, Pyrogram's attribute set |
+| `send_audio(…, duration, performer, title, thumb, file_name, …)` | → message JSON | `DocumentAttributeAudio` (voice unset) + filename |
+| `send_voice(…, duration, …)` | → message JSON | `DocumentAttributeAudio(voice=true)`, no filename attribute |
+| `send_animation(…, unsave, has_spoiler, duration, width, height, thumb, file_name, …)` | → message JSON | Video+Filename+**Animated** (Pyrogram's order); `unsave` posts `messages.saveGif` |
+| `download_media(file_id, file_path?)` | → `str` path or `bytes` | grammers' streaming iterator (DC migration, concurrent big files) |
+| `download_chunk(file_id, chunk_offset, chunk_size)` | → `bytes` | one 4–512 KiB chunk — `Client.get_file`'s generator |
+| `edit_message_text(chat_id, message_id, text, parse_mode, link_preview, reply_markup_json, entities_json)` | → message JSON | raw `messages.editMessage`; the reply's `updateEditMessage` carries the edited message |
 | `delete_messages(chat_id, message_ids)` | → `int` | count deleted |
 | `resolve_username(username)` | → chat JSON or `None` | caches PeerRef |
-| `stop()` | — | cancels `next_update`, syncs update state, quits pool |
+| `raw_invoke(request_bytes)` | → `(id, bytes)` | the M3 escape hatch: a pre-serialized function (constructor id + params) on the home DC, response verbatim |
+| `stop(updates_only)` | — | cancels `next_update`, syncs update state, quits pool |
 
 Plus module-level functions and constants: `parse_command` (the command-parsing
 hot path used by `filters.command`, §4.2 — pure, no client state, pinned by the
 shared golden corpus `tests/parse_command.jsonl`),
-`build_session` (Pyrogram session conversion, §9), `CORE_VERSION`, schema `v`.
+`build_session` (Pyrogram session conversion, §9), `tl_schema` (the bundled
+api.tl + mtproto.tl schemas as one JSON document — the raw escape hatch's
+backbone, §9 M3), `CORE_VERSION`, schema `v`, `LAYER`.
 Rust-side exceptions: `RPCError` (with `code`, `name`, `value`) and `OxigramError`
 for bridge/config faults.
 
@@ -349,12 +374,20 @@ These are the behaviors bot code can *observe*; each is implemented to match Pyr
   separate `respond`/`answer`).
 - `reply_photo(photo, quote=None, caption="", …)` — same quote defaulting, `photo` accepts
   the same four input kinds as `Client.send_photo`.
+- `reply_document` / `reply_video` / `reply_audio` / `reply_voice` / `reply_animation` —
+  the document-family bound methods, same quote defaulting, same inputs as their
+  `Client.send_*` counterparts.
+- `download(file_name="", in_memory=False, …)` — bound shortcut for
+  `Client.download_media(self, …)` (a path, or a `BytesIO` in memory).
 - `edit_text(text, ...)` (alias `edit`), `delete(revoke=True)`.
 - `Message.text` is `None` for service and empty messages; media captions go to `.caption`
   (grammers reports caption via `text()`; the converter re-routes when `media()` is set).
-- `Message.media` is `MessageMediaType.PHOTO` for photos (Pyrogram's enum) and `True` for
-  other media kinds; `Message.photo` is the `Photo` with Bot API-compatible
-  `file_id`/`file_unique_id` (§2.2).
+- `Message.media` is the `MessageMediaType` enum for every parsed kind (photo and the
+  document family) and `True` for other media; the per-kind field (`Message.video`,
+  `.audio`, `.voice`, `.animation`, `.document`, `.sticker`, `.video_note`) carries the
+  typed object with its Bot API-compatible `file_id` (§2.2).
+- `Message.entities` / `.caption_entities` carry the wire's entity list as
+  `MessageEntity` objects (offsets in UTF-16 code units), routed like text/caption.
 
 ### 4.4 Client lifecycle
 
@@ -370,10 +403,24 @@ These are the behaviors bot code can *observe*; each is implemented to match Pyr
 
 ### 4.5 Parse modes
 
-Pyrogram's default parses a *combined* Markdown+HTML dialect; grammers offers pulldown-cmark
-markdown and html5ever HTML builders. PoC mapping: `DEFAULT`/`MARKDOWN` → grammers markdown,
-`HTML` → grammers html, `DISABLED` → plain text. Documented dialect difference (e.g. markdown
-underline/heading rules); full Pyrogram parser compatibility is an M2 conformance item.
+**M2 conformance: the Pyrogram 2.0.106 dialect is ported into the Python layer**
+(`oxigram/parser.py`, clean-room) and its output is byte-identical — pinned by
+`tests/parse_mode_corpus.json`, 45 cases generated by running real Pyrogram's
+own parser (the same detour `tests/parse_command.jsonl` takes for commands).
+`DEFAULT` parses the *combined* Markdown+HTML dialect (`**bold**`, `__italic__`,
+`--underline--`, `~~strike~~`, `||spoiler||`, `` `code` ``, ``` ```pre```
+(with the whole first line as the language), `[text](url)`; unknown HTML tags
+stripped, unclosed tags dropped, no backslash escapes); `MARKDOWN` is strict
+Markdown (user HTML escaped first); `HTML` parses Pyrogram's tag set
+(`b/strong/i/em/u/s/del/strike/blockquote/code/pre/a/spoiler`, `tg://user?id=`
+mentions, the double-unescape quirk); `DISABLED` is plain text. Offsets are
+UTF-16 code units. An explicit `entities=` list overrides the parse mode —
+the text is used verbatim, exactly Pyrogram's contract.
+
+The parser runs client-side and ships the entity list to the core as
+`entities_json` (a typed parameter of every send path); `text_mention`
+entities are bound to the session's access hash natively, like the parsed
+mention-name entities.
 
 ### 4.6 Errors
 
@@ -390,15 +437,21 @@ Crate layout (PoC: one crate; target split shown for post-PoC):
 ```
 src/
   lib.rs       #[pymodule] _oxigram, declarative form (introspectable:
-               maturin generate-stubs); exception types; version consts
+               maturin generate-stubs); exception types; version consts;
+               tl_schema (the bundled TL schemas as JSON)
   runtime.rs   static tokio Runtime (multi-thread, lazily init'd OnceLock)
-  client.rs    PyClient: session+SenderPool wiring, peer cache, methods
-  convert.rs   pure fns: grammers types → serde_json::Value (unit-testable)
+  client.rs    PyClient: session+SenderPool wiring, peer cache, the async
+               (coroutine-bridge) methods, media sends/downloads, auth
+  convert.rs   pure fns: grammers types → serde_json::Value (unit-testable),
+               the document media tier, entities, the direct-dict materializer
   command.rs   pure fns: Pyrogram command parsing (unit-testable; golden
                corpus shared with the pytest suite)
-  file_id.rs   pure fns: the Bot API / TDLib file_id wire format (pack/
-               unpack photos; golden-vector-pinned, unit-testable)
+  file_id.rs   pure fns: the Bot API / TDLib file_id wire format (pack/unpack
+               photos *and* the document family; golden-vector-pinned against
+               real Pyrogram output, unit-testable)
   migration.rs Pyrogram → oxigram session writing via the Session trait
+  tl/          the vendored grammers schemas (api.tl, mtproto.tl — the layer
+               `raw.all.layer` reports)
 
 target layout (M2+):
   oxigram-core   # no pyo3; grammers orchestration, JSON out — reusable by CLI/daemon
@@ -408,16 +461,18 @@ target layout (M2+):
 Key mechanics:
 
 - **Runtime**: one global `tokio::Runtime` (multi-thread), created lazily on first client.
-  The `SenderPoolRunner` is spawned onto it; every Python-originated call does
-  `py.detach(|| runtime().block_on(future))`. `block_on` from many threads concurrently is
-  supported by design of the multi-thread runtime (the reactor is shared).
-- **GIL discipline**: nothing Rust touches Python objects while detached; results are
-  `serde_json::Value` → `String` produced *before* re-attaching. No Rust→Python callbacks at
-  all in the PoC (Python pulls updates; Rust never pushes) — this removes an entire class of
-  deadlock/lifecycle bugs and keeps the core usable from a non-Python host later.
+  The `SenderPoolRunner` is spawned onto it; every Python-originated RPC call
+  `runtime().handle().spawn(future)`s its work and awaits the `JoinHandle`
+  (the M3 coroutine bridge — see §1).
+- **GIL discipline**: no Rust future holds Python objects across an await; results are
+  `serde_json::Value` → JSON strings (or dicts, on the update hot path) materialized
+  while attached. No Rust→Python callbacks at all (Python pulls updates; Rust never
+  pushes) — this removes an entire class of deadlock/lifecycle bugs and keeps the core
+  usable from a non-Python host later.
 - **Cancellation**: each `next_update` registers a oneshot sender under a mutex with the
   `stopped` flag checked under the same lock (no lost-wakeup race); `stop()` fires it, syncs
-  update state, `handle.quit()`s the pool.
+  update state, `handle.quit()`s the pool. A `StreamGuard` returns the update stream to its
+  slot on *every* exit path — including a Python-side cancellation dropping the awaiter.
 - **Errors**: `PyErr` built from `InvocationError` (`Rpc` → `RPCError{code,name,value}`;
   `Dropped`/`Io`/`Transport` → `OxigramError` with context). `serde_json`/session open faults
   are bridge errors.
@@ -426,29 +481,37 @@ Key mechanics:
 
 ```
 telegram ─MTProto→ SenderPoolRunner ─UpdatesLike→ UpdateStream (gap resolution, ordering)
-  → PyClient::next_update ─convert.rs→ {"v":1,"type":"new_message","message":{…}} (String)
-  → Python worker thread parses JSON → builds Message/User/Chat → asyncio.Queue
+  → PyClient::next_update ─convert.rs→ schema v1 envelope, as a dict (direct-dict hot path)
+  → asyncio.Queue (no parsing step)
   → dispatcher worker tasks → filter algebra → handler coroutine → bound methods
-       → e.g. Message.reply_text → Client.send_message → executor thread → native
-       → grammers send_message → MTProto → Telegram
+       → e.g. Message.reply_video → Client.send_video → native coroutine
+       → Handle::spawn → grammers upload_stream + sendMedia → MTProto → Telegram
 ```
 
 ## 6. Python layer layout
 
 ```
 python/oxigram/
-  __init__.py     Client, idle, StopPropagation, ContinuePropagation, __version__
+  __init__.py     Client, idle, Parser, StopPropagation, ContinuePropagation, __version__
   bridge.py       native module loader (the compiled Rust extension)
-  client.py       Client (lifecycle, executor, dispatcher wiring, high-level methods)
+  client.py       Client (lifecycle, dispatcher wiring, high-level methods —
+                  media sends, downloads, auth, raw invoke)
   dispatcher.py   Dispatcher + worker tasks (pyrogram semantics, §4.1)
   filters.py      Filter algebra + built-ins (§4.2)
+  parser.py       the Pyrogram 2.0.106 parse-mode dialect (M2 conformance)
+  raw/            the raw-TL escape hatch: core (serializer/deserializer,
+                  dynamic classes) + lazy (installable module trees)
   handlers/       Handler, MessageHandler, EditedMessageHandler, RawUpdateHandler
-  types/          Message (bound methods), User, Chat, Photo, Thumbnail —
-                  constructed from schema dicts
+  types/          Message (bound methods), User, Chat, Photo, the document
+                  family (Video/Audio/Voice/Animation/Document/Sticker/
+                  VideoNote), MessageEntity, SentCode — constructed from
+                  schema dicts
   enums.py        ParseMode, ChatType, MessageMediaType, … (pyrogram values
                   via AutoName-style str enum)
   errors.py       RPCError family
-python/pyrogram/  the drop-in shim (re-exports oxigram symbols under pyrogram paths)
+python/pyrogram/  the drop-in shim (re-exports oxigram symbols under pyrogram paths,
+                  raw included)
+python/hydrogram/ the Hydrogram-shaped shim (its raw stubs are the real escape hatch now)
 ```
 
 Design rules for the layer:
@@ -463,8 +526,8 @@ Design rules for the layer:
 ## 7. Packaging and distribution
 
 - **maturin** backend; `python-source = "python"` ships **both** `oxigram` and the `pyrogram`
-  shim from one wheel; `module-name = "oxigram._oxigram"` places the extension inside the
-  package (no top-level namespace pollution beyond the two packages).
+  shim (plus `hydrogram`) from one wheel; `module-name = "oxigram._oxigram"` places the
+  extension inside the package (no top-level namespace pollution beyond the three packages).
 - Dev loop: `maturin develop` into a venv; `pytest` for the pure-Python suite; `cargo test`
   for converter/schema tests.
 - Release: wheels for the usual matrix; abi3 (cp39+) once pyo3 features allow — the Rust deps
@@ -479,14 +542,18 @@ Design rules for the layer:
 
 | Layer | How | What |
 |---|---|---|
-| Rust converters | `cargo test` | schema golden JSON (user/chat/message/envelope), marked-ID math |
+| Rust converters | `cargo test` | schema golden JSON (user/chat/message/envelope), marked-ID math, the document media tier, entities |
+| File ids | `cargo test` | golden vectors computed by running real Pyrogram 2.0.106 (`FileId.encode`): photos, thumbs, every document kind, the empty-reference trailer quirk |
 | Command parsing | `cargo test` + pytest, shared corpus | `tests/parse_command.jsonl`: quoting, escapes, `@bot` suffixes, prefixes, case — the real native core must agree with Pyrogram 2.0.106 |
-| Python filters | pytest | regex, algebra short-circuit, set filters |
+| Parse modes | pytest, golden corpus | `tests/parse_mode_corpus.json`: 45 cases generated by running real Pyrogram's parser — the dialect is byte-identical (text, entities, UTF-16 offsets) |
+| Raw TL | pytest | serializer golden bytes (ping, flags, vectors), round-trips, lazy class tree, the three shims, unknown-constructor placeholders |
+| Python filters | pytest | regex, algebra short-circuit, set filters, the media kinds |
 | Python dispatcher | pytest | group ordering, first-match-wins, Continue/StopPropagation, worker stop semantics |
-| Types & bound methods | pytest | quote defaulting, text/caption routing, propagation methods |
-| **Full stack, live** | pytest `tests/test_live_telegram.py`, real api_id/hash/token | sign-in, `get_me`, send/edit/delete round-trip — against Telegram's own servers; skipped without credentials |
+| Types & bound methods | pytest | quote defaulting, text/caption routing, media-tier fields, entities routing, propagation methods |
+| Client surface | pytest (mock native) | argument marshaling of the sends, download naming, auth-flow mapping, the coroutine-bridge `_call` |
+| **Full stack, live** | pytest `tests/test_live_telegram.py`, real api_id/hash/token | sign-in, `get_me`, send/edit/delete round-trips, the document family, downloads (disk/memory/streaming), parse-mode entities on the wire, raw `invoke` — against Telegram's own servers; skipped without credentials |
 | Full stack, manual | `examples/echo_test.py`, real credentials | long-running smoke bot with verbose logging |
-| Conformance (M2) | record/replay corpus | same bot run against pyrogram and oxigram, comparing outbound requests |
+| Conformance corpus | record/replay | same bot run against pyrogram and oxigram, comparing outbound requests |
 
 MTProto behavior is verified against Telegram's production servers, so what
 the tests pass is what users see.
@@ -495,14 +562,22 @@ the tests pass is what users see.
 
 - **M1 — PoC (this repo)**: bot login, new/edited message updates, dispatcher+filters+handlers,
   send/reply/edit/delete/get_me/resolve, `pyrogram` shim, live-verified examples, tests.
-- **M2 — daily-driver bots**: media send/receive + streaming upload/download (the
-  big remaining item; ~~photos~~ ✅ *the first media tier is delivered: `send_photo`
-  in all four Pyrogram input kinds (path/bytes/URL/file_id), `Message.reply_photo`,
-  the `Photo`/`Thumbnail` types with Bot API-compatible `file_id`s packed by the
-  native core (`src/file_id.rs`), `MessageMediaType`, `filters.photo`, and photo
-  messages through every message path — updates, send echoes, private short-sent
-  echoes*), parse-mode conformance (Pyrogram markdown/html dialect ported
-  into the Python layer so output is byte-identical), more filters.
+- **M2 — daily-driver bots**: ~~media send/receive + streaming upload/download~~ ✅ *delivered:
+  the full document tier — `send_document` / `send_video` / `send_audio` / `send_voice` /
+  `send_animation` (all four Pyrogram input kinds, thumbs, the exact per-method attribute
+  sets incl. `send_animation`'s `unsave` saveGif), the typed objects (`Video`, `Audio`,
+  `Voice`, `Animation`, `Document`, `Sticker`, `VideoNote`) with Bot API-compatible
+  `file_id`s in the document-family wire format (`src/file_id.rs`, golden-pinned against
+  real Pyrogram output incl. its empty-reference trailer quirk), `download_media`
+  (disk + in-memory, grammers' streaming iterator underneath), `Client.get_file` /
+  `Message.download`, and the media-kind filters —*,
+  ~~parse-mode conformance~~ ✅ *delivered: the Pyrogram 2.0.106 markdown/HTML dialect
+  ported into the Python layer (`oxigram/parser.py`, clean-room, byte-identical output
+  pinned by `tests/parse_mode_corpus.json` — 45 cases generated by running real
+  Pyrogram's parser; DEFAULT parses combined Markdown+HTML, MARKDOWN is strict,
+  `entities=` overrides both, offsets in UTF-16 code units)*, ~~more filters~~ ✅ *the
+  media-kind filters (`video`, `audio`, `voice`, `animation`, `document`, `sticker`,
+  `video_note`) are real now that their tiers land*.
   ~~callback queries, inline mode, full error-class table, plugin system~~ ✅ *delivered:
   callback queries (+`answer_callback_query`), inline queries (+`answer_inline_query`
   with article results), inline keyboards on send/edit, the plugin system
@@ -511,11 +586,31 @@ the tests pass is what users see.
   promote/pin), bound `Chat` methods, `User.language_code`/`mention`, `Message.json`,
   and a second import shim: `python/hydrogram` (EduuRobot runs on it live, 115
   handlers).*
-- **M3 — parity & performance**: user login (+2FA), ~~Pyrogram `.session` **migration tool**~~
-  ✅ *delivered in the PoC — `python -m oxigram.convert` (validated live: a real Pyrogram
-  2.0.106 bot session converted and reused by oxigram with no re-login; also unlocks
-  user-account sessions via conversion)*, pyo3 coroutine bridge (no thread-per-call),
-  direct-dict hot path behind schema v1, `pyrogram.raw` escape hatch via grammers `tl`.
+- **M3 — parity & performance**: ~~user login (+2FA)~~ ✅ *delivered: `Client.send_code` /
+  `sign_in` / `check_password` (Pyrogram 2.0.106's `check_password` name) /
+  `log_out` / `get_password_hint` + the interactive `authorize()` console flow
+  (phone, code, hidden 2FA password; raw `auth.sendCode`/`signIn` with the 303
+  DC migration, grammers' SRP `check_password`), `SessionPasswordNeeded` /
+  `PHONE_CODE_*` / `PASSWORD_HASH_INVALID` mapped to their Pyrogram classes,
+  sign-up-required returning the `TermsOfService`*, ~~Pyrogram `.session` **migration
+  tool**~~ ✅ *delivered in the PoC — `python -m oxigram.convert` (validated live: a real
+  Pyrogram 2.0.106 bot session converted and reused by oxigram with no re-login; also
+  unlocks user-account sessions via conversion)*, ~~pyo3 coroutine bridge (no
+  thread-per-call)~~ ✅ *delivered: every native RPC method is now a pyo3 coroutine
+  (`experimental-async`) that spawns onto the shared tokio runtime and awaits the
+  `JoinHandle` — zero executor threads per in-flight call, true cancellation via
+  the `next_update` stream guard; the Python layer's `_call` awaits them
+  directly*, ~~direct-dict hot path behind schema v1~~ ✅ *delivered: `next_update`
+  hands the schema v1 envelope over as a dict built straight from the converter's
+  tree (no serialize/parse round trip); every cold path stays JSON text so a
+  future daemon-mode core can serve both*, ~~`pyrogram.raw` escape hatch via
+  grammers `tl`~~ ✅ *delivered: the bundled api.tl + mtproto.tl schemas (layer 227)
+  are dumped as JSON (`_oxigram.tl_schema`), and `oxigram.raw` /
+  `pyrogram.raw` / `hydrogram.raw` generate every constructor lazily from it
+  (byte-exact TL serializer/deserializer — flags, vectors, bare types, generic
+  slots; unknown constructors become placeholders instead of errors);
+  `Client.invoke(obj)` sends any raw function through the byte-level wire
+  channel*.
 - **M4 — ecosystem**: abi3 wheels + CI matrix, docs site, `oxigram daemon` (out-of-process core
   serving multiple language bindings over the same JSON schema), type stubs ✅ *partially
   delivered: the native module ships `_oxigram.pyi`, auto-generated from pyo3's
@@ -527,10 +622,11 @@ the tests pass is what users see.
 |---|---|---|
 | grammers is pre-1.0; API churn (0.7→0.10 restructured peers/updates) | rework in `client.rs`/`convert.rs` | pin exact versions; core is small; upstream CHANGELOG followed in CI |
 | Update-gap semantics differ from Pyrogram's session handling | missed/duplicated messages vs pyrogram | grammers MessageBox + peer-caching session is *more* correct; conformance corpus will quantify |
-| Pyrogram quirks leaking through (quote defaults, `command` edge cases, marked-ID math) | subtle bot breakage | fidelity contract (§4) with tests pinned to Pyrogram 2.0.106 source |
-| Thread-per-call bridge under heavy concurrency | thread-pool exhaustion | sized dedicated executor; M3 coroutine bridge is a drop-in |
+| Pyrogram quirks leaking through (quote defaults, `command` edge cases, marked-ID math, file-id trailer bug-compat, parse-mode quirks) | subtle bot breakage | fidelity contract (§4) with tests pinned to Pyrogram 2.0.106 source and real-Pyrogram-generated corpora |
+| Coroutine bridge under heavy cancellation | dropped in-flight work | `Handle::spawn` + `JoinHandle` await; the `next_update` stream guard returns the stream on every exit; `stop()`'s oneshot ends tasks promptly |
 | Shim collides with real pyrogram install | import shadowing | documented (`pip uninstall pyrogram`); shim importable only as the wheel's copy |
-| JSON boundary costs under fan-out | latency (µs-scale) | measured before M3 switch; schema stays stable across both transports |
+| JSON boundary costs under fan-out | latency (µs-scale) | the update hot path is dict-direct (M3); schema stays stable across both transports |
+| Raw escape hatch lets bots bypass the retry policy | raw `FLOOD_WAIT`s reach user code | documented: `invoke` is verbatim, no auto-sleep (Pyrogram bots opt into raw knowingly) |
 
 ## 11. File map of the PoC
 
@@ -542,16 +638,20 @@ oxigram/
 ├── pyproject.toml       maturin config, python-source="python"
 ├── src/                 Rust core (lib.rs, runtime.rs, client.rs, convert.rs,
 │                        command.rs, file_id.rs, migration.rs)
-├── python/oxigram/      pure-Python compat layer (+ bridge)
-├── python/pyrogram/     drop-in shim package
+├── src/tl/              the vendored grammers schemas (api.tl, mtproto.tl)
+├── python/oxigram/      pure-Python compat layer (+ bridge, parser, raw)
+├── python/pyrogram/     drop-in shim package (raw included)
+├── python/hydrogram/    the Hydrogram-shaped shim
 ├── examples/
 │   ├── echo_bot.py          canonical Pyrogram-style bot (runs via shim)
 │   ├── notes_bot.py         groups/edit/delete/commands/raw-handler showcase
+│   ├── media_bot.py         media sends/downloads/parse-modes showcase
 │   ├── echo_bot_oxigram.py  same bot using native oxigram imports
 │   └── echo_test.py         live-tested echo bot (OXIGRAM_SESSION_NAME override)
 ├── python/oxigram/convert.py   Pyrogram → oxigram session converter + inspector (CLI)
-└── tests/               pytest suite (filters, dispatcher, types, client, shim,
-                        convert, native-command corpus, live Telegram)
+└── tests/               pytest suite (filters, dispatcher, types, media, parser
+                         corpus, raw, client surface, shims, convert,
+                         native-command corpus, live Telegram)
 ```
 
 — end of design —

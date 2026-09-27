@@ -22,20 +22,40 @@ executes in a compiled Rust core instead of pure-Python asyncio code.
 
 See [DESIGN.md](DESIGN.md) for the full end-to-end architecture.
 
-## Status — proof of concept
+## Status — M1–M3 delivered
 
 Implemented and working (verified live against Telegram's servers):
 
 - Bot sign-in (`bot_token`), session persistence (sqlite, `{name}.oxigram.session`)
+- **User accounts (M3)**: `Client.send_code` / `sign_in` / `check_password` /
+  `log_out` / `get_password_hint`, plus the interactive console flow when
+  `start()` has no bot token (phone number, code, hidden 2FA password) —
+  `SessionPasswordNeeded`, `PHONE_CODE_INVALID`, `PASSWORD_HASH_INVALID` and
+  friends raise their Pyrogram classes
 - New/edited message updates (grammers `UpdateStream`, gap resolution, catch-up)
 - `Client`: `start/stop/run/idle`, async context manager, `get_me`, `send_message`,
   `edit_message_text`, `delete_messages`, `set_parse_mode`, handler decorators
-- Photos, end to end: `send_photo` in all four Pyrogram input kinds (local path,
-  bytes/`BinaryIO`, HTTP URL, and `file_id` — so `send_photo(chat, photo.file_id)`
-  re-sends statelessly), `Message.reply_photo`, `Message.photo` /
-  `Message.media` (`MessageMediaType.PHOTO`), `filters.photo`, and `Photo` /
-  `Thumbnail` types whose `file_id`s use the Bot API / TDLib wire format —
-  interchangeable with Bot API photo file ids
+- **The media tiers, end to end (M2)**: `send_photo`, `send_document`,
+  `send_video`, `send_audio`, `send_voice`, `send_animation` — each in all four
+  Pyrogram input kinds (local path, bytes/`BinaryIO`, HTTP URL, `file_id` — so
+  `send_video(chat, message.video.file_id)` re-sends statelessly), with thumbs
+  and `force_document`; the typed objects (`Photo`, `Video`, `Audio`, `Voice`,
+  `Animation`, `Document`, `Sticker`, `VideoNote`, all with Bot API-compatible
+  `file_id`s), `Message.reply_*` for every kind, the media-kind filters, and
+  `Message.media` as the proper `MessageMediaType` per kind
+- **Downloads (M2)**: `Client.download_media` / `Message.download` (to disk or
+  into memory) and `Client.get_file` — a streaming chunk generator — on top of
+  grammers' DC-migrating download iterator
+- **The Pyrogram parse-mode dialect (M2)**: `DEFAULT` parses combined
+  Markdown+HTML exactly like Pyrogram 2.0.106 (`**bold**`, `__italic__`,
+  `--underline--`, `~~strike~~`, `||spoiler||`, backticks, ```` ```lang ````
+  blocks, links), `MARKDOWN` is strict, `HTML` parses the tag set, `DISABLED` is
+  plain text, and `entities=` overrides everything — byte-identical output,
+  pinned by a corpus generated with real Pyrogram
+- **The raw TL escape hatch (M3)**: `pyrogram.raw` / `oxigram.raw` /
+  `hydrogram.raw` generate every constructor of the bundled layer-227 schema
+  lazily (byte-exact serializer/deserializer), and `Client.invoke(...)` runs
+  any raw function on the wire
 - Callback queries and inline queries (receive + `answer_callback_query` /
   `answer_inline_query` with article results)
 - Inline keyboards on send/edit (`InlineKeyboardMarkup`/`InlineKeyboardButton`,
@@ -48,7 +68,7 @@ Implemented and working (verified live against Telegram's servers):
   parsing with quoting and `@botname` suffixes — parsed natively in the Rust
   core, pinned by a shared golden corpus), `regex` (messages, callback
   queries and inline queries), `user`, `chat`,
-  `private/group/channel/text/...` builtins, `create()`
+  `private/group/channel/text/...` builtins, the media kinds, `create()`
 - Handlers: `MessageHandler`, `EditedMessageHandler`, `CallbackQueryHandler`,
   `InlineQueryHandler`, `RawUpdateHandler`, handler groups,
   `StopPropagation`/`ContinuePropagation` — Pyrogram's exact dispatcher
@@ -57,18 +77,21 @@ Implemented and working (verified live against Telegram's servers):
   `Unauthorized`, …) and the named errors bots catch (`PeerIdInvalid`,
   `UserNotParticipant`, `FloodWait`, …); unresolvable chat ids map to
   `PeerIdInvalid` instead of a connection error
-- `types`: `Message` (`reply_text`/`reply`/`edit_text`/`edit`/`delete`/
-  `json`, quote-defaulting identical to Pyrogram), `User` (incl.
-  `language_code`, `mention`), `Chat` (with bound member/admin methods),
-  `ChatMember`, `ChatPrivileges`, `ChatPermissions`, `CallbackQuery`,
-  `InlineQuery`
+- `types`: `Message` (`reply_text`/`reply`/`reply_photo`/`reply_document`/
+  `reply_video`/`reply_audio`/`reply_voice`/`reply_animation`/`download`/
+  `edit_text`/`edit`/`delete`/`json`, quote-defaulting identical to Pyrogram),
+  `User` (incl. `language_code`, `mention`), `Chat` (with bound
+  member/admin methods), `ChatMember`, `ChatPrivileges`, `ChatPermissions`,
+  `CallbackQuery`, `InlineQuery`, `MessageEntity`, `SentCode`, `TermsOfService`
 - `enums`: `ParseMode`, `ChatType`, `ChatMemberStatus`, `ChatMembersFilter`,
-  `MessageEntityType`; `errors`: the RPC error table above
+  `MessageEntityType`, `SentCodeType`; `errors`: the RPC error table above
+- **The M3 coroutine bridge**: every native call is a pyo3 coroutine driving
+  the tokio runtime — no executor thread per in-flight call — and update
+  envelopes arrive as ready dicts (no JSON parse on the hot path)
 
-Not yet (see DESIGN.md §9 roadmap): user accounts, the remaining media tiers
-(documents, video, audio, stickers, …) and media download, callback-query
-message stubs beyond chat/id, the full inline result set, the raw TL escape
-hatch (`Client.invoke`, `pyrogram.raw`).
+Not yet (see DESIGN.md §9 roadmap): callback-query message stubs beyond
+chat/id, the full inline result set, `messages.getHistory`-style reads,
+polls/sticker sending, sync `with app:`.
 
 A second shim ships next to `python/pyrogram`: **`python/hydrogram`**
 exposes the same implementation under Hydrogram's import paths (plus
@@ -102,6 +125,7 @@ export TELEGRAM_API_HASH=0123456789abcdef0123456789abcdef
 export TELEGRAM_BOT_TOKEN=123456:AA...
 python examples/echo_bot.py       # canonical Pyrogram-style bot (via shim)
 python examples/notes_bot.py      # groups, propagation, edit/delete, raw handler
+python examples/media_bot.py      # media sends/downloads, parse modes, raw invoke
 python examples/echo_bot_oxigram.py  # same bot with native oxigram imports
 ```
 
@@ -116,10 +140,10 @@ TELEGRAM_API_ID=… TELEGRAM_API_HASH=… TELEGRAM_BOT_TOKEN=… pytest \
 ```
 
 The live module skips itself unless `TELEGRAM_API_ID`,
-`TELEGRAM_API_HASH` and `TELEGRAM_BOT_TOKEN` are set; the send/edit/delete
-and send-photo round-trips additionally need `TELEGRAM_TEST_CHAT_ID` (a chat
-the bot may write to). `examples/echo_test.py` is the same idea as a runnable
-bot with verbose logging.
+`TELEGRAM_API_HASH` and `TELEGRAM_BOT_TOKEN` are set; the send/edit/delete,
+media, download and raw-invoke round-trips additionally need
+`TELEGRAM_TEST_CHAT_ID` (a chat the bot may write to). `examples/echo_test.py`
+is the same idea as a runnable bot with verbose logging.
 
 ## Layout
 
@@ -149,22 +173,23 @@ hashes for users, groups, supergroups and channels — so `send_message` by
 chat id keeps working). The source file is only ever opened read-only.
 
 Because authorization lives in the session, **converting a Pyrogram user
-session gives oxigram working user accounts** even though interactive login
-isn't implemented yet. Note that Pyrogram does not store `api_hash`
-anywhere — pass it (and `api_id`) to `Client(...)` at runtime as usual.
+session gives oxigram working user accounts** (interactive login is also
+implemented now — the converter just skips the phone-code dance). Note that
+Pyrogram does not store `api_hash` anywhere — pass it (and `api_id`) to
+`Client(...)` at runtime as usual.
 
 ## Known divergences from Pyrogram
 
 | Divergence | Why / plan |
 |---|---|
 | unknown RPC error *names* map to their code family (any unknown 400 is a `BadRequest`) | more forgiving than Pyrogram, which raises `UnknownError`; bots can rely on `except BadRequest` |
-| `CallbackQuery.message` is a stub (chat + id, no content) | the native callback envelope carries ids, not the full message; refetch is an M2 item |
-| raw TL (`.raw.*` classes, `Client.invoke`) raises `NotImplementedError` | raw TL escape hatch is M3 (`pyrogram.raw`); the hydrogram shim exposes `raw.all.layer` (the grammers layer) so imports resolve |
-| parse modes map to grammers' markdown/html dialects | combined Pyrogram parser lands in M2 |
+| `CallbackQuery.message` is a stub (chat + id, no content) | the native callback envelope carries ids, not the full message; refetch is a later item |
+| mime-type guessing uses the `mime_guess` crate's tables (not Pyrogram's static copy) | same results for common extensions; exotic ones differ |
+| `Client.invoke` runs requests verbatim — no flood-sleep retry policy | raw callers opt into raw behavior; the typed surface keeps the retry policy |
 | command names containing regex metacharacters match literally | Pyrogram splices them into a regex (and raises `re.error` on invalid ones); literal matching is intentional |
 | session files are `{name}.oxigram.session` (sqlite, grammers format) | conversion from Pyrogram sessions: `python -m oxigram.convert` |
 | sync `with app:` not supported (use `async with` / `run()`) | pyrogram's sync magic wraps every method; PoC skips it |
-| media fields on `Message` are `None` | photo media is delivered (`photo`, `media`); the other media kinds (document, video, …) are M2 tiers and stay `None`/`True` |
+| text_mention entities whose user the session never saw bind with access hash 0 | Pyrogram drops them; a 0-hash mention fails server-side instead of silently losing the entity |
 | basic-group member listings carry no `user` objects | `messages.getFullChat` returns no users; supergroups (the common case) do |
 
 ## Code quality

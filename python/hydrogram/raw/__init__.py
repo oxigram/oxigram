@@ -1,9 +1,15 @@
-"""Raw TL namespace (stub).
+"""Drop-in shim: the oxigram raw TL layer under ``hydrogram.raw``.
 
-oxigram's native core owns the raw TL layer, so raw functions are not
-exposed to Python yet (roadmap: re-export grammers' TL, see DESIGN.md §9).
-The module layout exists so imports resolve; constructing any request
-raises :class:`NotImplementedError`.
+The classes are generated lazily from the bundled schema (M3's escape
+hatch) — ``hydrogram.raw.types.X`` / ``hydrogram.raw.functions.ns.Y``
+build on first access, and ``hydrogram.raw.all.layer`` reports the layer.
 """
 
-from . import all  # noqa: F401
+from __future__ import annotations
+
+from oxigram.raw import lazy
+from oxigram.raw.core import TLObject, TLUnknown, read_object
+
+lazy.install(__name__)
+
+__all__ = ["TLObject", "TLUnknown", "read_object"]

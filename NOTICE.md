@@ -20,3 +20,12 @@ Third-party components shipped in the built wheel:
 - pyo3 — MIT OR Apache-2.0
 - tokio (and the Rust ecosystem it pulls in) — MIT OR Apache-2.0
 - libsql (sqlite storage backend used by grammers-session) — MIT
+- mime_guess — Apache-2.0
+
+Vendored data files:
+
+- `src/tl/api.tl`, `src/tl/mtproto.tl` — the Telegram TL schema files as shipped
+  (unmodified) inside the `grammers-tl-types` crate (MIT OR Apache-2.0, © Lonami;
+  the schema text itself is Telegram's public API definition). They are parsed at
+  runtime (via `grammers-tl-parser`) to build the `raw` type tree and to report
+  `raw.all.layer`; see DESIGN.md §9 (M3).

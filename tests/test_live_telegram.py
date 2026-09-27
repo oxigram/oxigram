@@ -147,3 +147,163 @@ def test_send_photo_roundtrip(tmp_path):
             assert await app.delete_messages(chat_id, [sent.id, replied.id, resent.id]) is True
 
     asyncio.run(main())
+
+
+@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
+def test_send_document_family_roundtrip(tmp_path):
+    """The document tier end to end: document, video, voice, animation —
+    each sent by path/bytes, received with its typed object, and re-sent
+    by the packed file_id."""
+    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+
+    async def main():
+        app = make_client(tmp_path)
+        async with app:
+            ids = []
+
+            doc_path = tmp_path / "live_test_doc.bin"
+            doc_path.write_bytes(b"oxigram live document payload" * 64)
+            doc = await app.send_document(chat_id, str(doc_path), caption="doc tier")
+            assert doc.media == MessageMediaType.DOCUMENT
+            assert isinstance(doc.document, type(doc).document.__class__)
+            assert doc.document.file_name == "live_test_doc.bin"
+            assert doc.caption == "doc tier"
+            ids.append(doc.id)
+
+            resent = await app.send_document(chat_id, doc.document.file_id)
+            assert resent.document is not None
+            assert resent.document.file_size == doc.document.file_size
+            ids.append(resent.id)
+
+            voice = await app.send_voice(chat_id, b"oxigram" * 8, duration=1, caption="voice")
+            assert voice.media == MessageMediaType.VOICE
+            assert voice.voice is not None
+            assert voice.voice.duration == 1
+            ids.append(voice.id)
+
+            animation = await app.send_animation(
+                chat_id, png_bytes(), duration=1, width=64, height=64, caption="gif"
+            )
+            assert animation.media == MessageMediaType.ANIMATION
+            assert animation.animation is not None
+            assert (animation.animation.width, animation.animation.height) == (64, 64)
+            ids.append(animation.id)
+
+            video_path = tmp_path / "live_test_video.mp4"
+            video_path.write_bytes(png_bytes())  # a real codec is not needed: the attributes travel
+            video = await app.send_video(
+                chat_id, str(video_path), duration=2, width=64, height=64, caption="video"
+            )
+            assert video.media == MessageMediaType.VIDEO
+            assert video.video is not None
+            assert (video.video.width, video.video.height) == (64, 64)
+            ids.append(video.id)
+
+            assert await app.delete_messages(chat_id, ids) is True
+
+    asyncio.run(main())
+
+
+@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
+def test_download_media(tmp_path):
+    """Send, download to disk and to memory, and stream chunk by chunk."""
+    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+
+    async def main():
+        app = make_client(tmp_path)
+        async with app:
+            photo = await app.send_photo(chat_id, png_bytes(), caption="dl test")
+            assert photo.photo is not None
+
+            # to memory: the bytes come back
+            data = await app.download_media(photo, in_memory=True)
+            payload = data.getvalue()
+            assert isinstance(payload, (bytes, bytearray))
+            assert len(payload) > 0
+
+            # to disk: the path comes back, the file exists
+            path = await app.download_media(photo, file_name=str(tmp_path / "dl" / "photo.jpg"))
+            assert os.path.isfile(path)
+            assert os.path.getsize(path) > 0
+
+            # streaming: get_file yields the same bytes chunk by chunk
+            file_id = photo.photo.file_id
+            chunks = [chunk async for chunk in app.get_file(file_id, chunk_size=65536)]
+            assert b"".join(chunks) == payload
+
+            assert await app.delete_messages(chat_id, [photo.id]) is True
+
+    asyncio.run(main())
+
+
+@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
+def test_parse_mode_entities_roundtrip(tmp_path):
+    """The M2 dialect parser end to end: entities survive the wire and the
+    edited message carries the right ones."""
+    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+
+    async def main():
+        app = make_client(tmp_path)
+        async with app:
+            text = "**bold** __italic__ --underline-- ~~strike~~ `code` [link](https://example.com)"
+            sent = await app.send_message(chat_id, text)
+            assert sent.text == "bold italic underline strike code link"
+            types_found = {e.type for e in sent.entities or []}
+            expected = {"bold", "italic", "underline", "strikethrough", "code", "text_link"}
+            assert expected <= types_found
+            assert any(
+                e.type == "text_link" and e.url == "https://example.com"
+                for e in sent.entities or []
+            )
+
+            edited = await sent.edit_text("**still bold**")
+            assert edited.text == "still bold"
+            assert any(e.type == "bold" for e in edited.entities or [])
+
+            # the strict MARKDOWN mode neutralizes user HTML
+            strict = await app.send_message(chat_id, "<b>plain</b> **bold**", parse_mode="MARKDOWN")
+            assert strict.text == "<b>plain</b> bold"
+            assert [e.type for e in strict.entities or []] == ["bold"]
+
+            # the entities argument overrides the parse mode
+            from oxigram.types import MessageEntity
+
+            manual = await app.send_message(
+                chat_id,
+                "**not parsed**",
+                parse_mode="DISABLED",
+                entities=[MessageEntity(type="italic", offset=0, length=4)],
+            )
+            assert manual.text == "**not parsed**"
+            assert [e.type for e in manual.entities or []] == ["italic"]
+
+            assert await app.delete_messages(chat_id, [sent.id, strict.id, manual.id]) is True
+
+    asyncio.run(main())
+
+
+@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
+def test_raw_invoke(tmp_path):
+    """The M3 escape hatch end to end: a raw request serialized by the
+    dynamic schema, invoked, and parsed back."""
+    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+
+    async def main():
+        app = make_client(tmp_path)
+        async with app:
+            from oxigram.raw import functions
+
+            # updates.getState — the cheapest RPC that exercises raw invoke
+            state = await app.invoke(functions.updates.GetState())
+            assert type(state).__name__ == "State"
+            assert state.date > 0 and state.pts > 0
+
+            # resolve the test chat through raw functions.contacts.resolveUsername
+            if isinstance(chat_id, str):
+                resolved = await app.invoke(
+                    functions.contacts.ResolveUsername(username=chat_id.lstrip("@"), referer=None)
+                )
+                assert type(resolved).__name__ == "ResolvedPeer"
+                assert resolved.users or resolved.chats
+
+    asyncio.run(main())
