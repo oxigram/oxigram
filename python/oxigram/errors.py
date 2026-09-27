@@ -18,31 +18,69 @@ import json
 import re
 from typing import Any
 
+# Every public name of the module — the import shims re-export it with a
+# star import, so anything missing here would vanish from pyrogram.errors /
+# hydrogram.errors (the test suite pins this: every class defined in this
+# module must be importable through both shims).
 __all__ = [
+    # unauthorized
+    "AuthBytesInvalid",
+    "AuthKeyUnregistered",
+    # code families
     "BadRequest",
+    # bad request
+    "BotDomainInvalid",
+    "ButtonDataInvalid",
+    # forbidden
+    "ChannelPrivate",
+    "ChatAdminRequired",
+    "ChatWriteForbidden",
+    # control flow
     "ContinuePropagation",
+    "EntityTooLarge",
+    "FilePart0Missing",
+    "FilePartMissing",
     "FloodWait",
     "Forbidden",
     "InternalServerError",
+    "MediaEmpty",
+    "MessageIdInvalid",
+    "MessageIdsEmpty",
+    # see-other
+    "NetworkMigrate",
     "NotAcceptable",
     "NotFound",
+    # bridge
     "OxigramError",
     "PasswordHashInvalid",
     "PeerIdInvalid",
     "PhoneCodeEmpty",
     "PhoneCodeExpired",
     "PhoneCodeInvalid",
+    "PhoneMigrate",
     "PhoneNumberBanned",
     "PhoneNumberInvalid",
     "PhoneNumberUnoccupied",
+    "QueryIdInvalid",
     "RPCError",
+    "RightForbidden",
     "SeeOther",
     "SessionPasswordNeeded",
     "SlowmodeWait",
+    "StickersetInvalid",
     "StopPropagation",
     "StopTransmission",
     "Unauthorized",
     "UnknownError",
+    "UserAlreadyParticipant",
+    "UserBannedInChannel",
+    "UserIdInvalid",
+    "UserIsBot",
+    "UserMigrate",
+    "UserNotParticipant",
+    "UserRestricted",
+    "UsernameInvalid",
+    "UsernameNotOccupied",
     "from_native",
 ]
 

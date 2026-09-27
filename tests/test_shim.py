@@ -46,3 +46,52 @@ def test_shim_submodules():
 def test_pyrogram_style_import_line():
     """The exact import line a Pyrogram bot starts with."""
     exec("from pyrogram import Client, filters\nfrom pyrogram.types import Message\n")
+
+
+def test_shims_export_every_public_error():
+    """The shims star-re-export ``oxigram.errors``, so a class missing from
+    its ``__all__`` would silently vanish from ``pyrogram.errors`` /
+    ``hydrogram.errors`` (EduuRobot hit exactly that with
+    ``UserNotParticipant``). Every class the module defines must be
+    importable through both shims."""
+    import inspect
+
+    import hydrogram.errors
+    import oxigram.errors
+    import pyrogram.errors
+
+    classes = {
+        name
+        for name, value in vars(oxigram.errors).items()
+        if inspect.isclass(value) and value.__module__ == "oxigram.errors"
+    }
+    assert classes, "the error module defines no classes?"
+
+    for name in classes:
+        assert getattr(pyrogram.errors, name, None) is getattr(oxigram.errors, name)
+        assert getattr(hydrogram.errors, name, None) is getattr(oxigram.errors, name)
+
+    # the exact import that broke EduuRobot
+    exec("from hydrogram.errors import BadRequest, UserNotParticipant")
+    exec("from pyrogram.errors import BadRequest, UserNotParticipant")
+
+
+def test_shims_export_every_public_type():
+    """Same pin for the types package: every class ``oxigram.types``
+    defines must survive both shims' star re-exports."""
+    import inspect
+
+    import hydrogram.types
+    import oxigram.types
+    import pyrogram.types
+
+    classes = {
+        name
+        for name, value in vars(oxigram.types).items()
+        if inspect.isclass(value) and value.__module__.startswith("oxigram.types")
+    }
+    assert classes, "the types package defines no classes?"
+
+    for name in classes:
+        assert getattr(pyrogram.types, name, None) is getattr(oxigram.types, name)
+        assert getattr(hydrogram.types, name, None) is getattr(oxigram.types, name)
