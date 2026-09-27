@@ -1,13 +1,17 @@
 """The M2/M3 client surface without Telegram: argument marshaling of the
-new send methods, the download naming rules, the auth-flow mapping, and
-the coroutine-bridge `_call` (a mock native client stands in for the
-core; everything real is ``test_live_telegram.py``)."""
+new send methods, the download naming rules, the auth-flow mapping, the
+coroutine-bridge `_call`, and `resolve_peer`'s InputPeer mapping (a mock
+native client stands in for the core; everything real is
+``test_live_telegram.py``)."""
 
 from __future__ import annotations
 
 import asyncio
 import json
+import struct
+from typing import ClassVar
 
+import pytest
 from oxigram import Client, errors, types
 
 
@@ -51,6 +55,12 @@ class MockNative:
 
     async def get_password_hint(self, *args):
         return await self._record("get_password_hint", *args)
+
+    async def resolve_peer(self, *args):
+        return await self._record("resolve_peer", *args)
+
+    async def resolve_username(self, *args):
+        return await self._record("resolve_username", *args)
 
     # canned replies ------------------------------------------------------
 
@@ -106,6 +116,20 @@ class MockNative:
         if password == "wrong":
             raise errors.PasswordHashInvalid
         return json.dumps({"v": 1, "id": 42, "is_bot": False, "first_name": "A"})
+
+    # marked id -> the `resolve_peer` payload: kind, bare id, access hash
+    _RESOLVE_PEERS: ClassVar[dict] = {
+        42: {"v": 1, "type": "user", "id": 42, "access_hash": 111},
+        -456: {"v": 1, "type": "chat", "id": 456, "access_hash": None},
+        -1000000001234: {"v": 1, "type": "channel", "id": 1234, "access_hash": 222},
+    }
+
+    def _resolve_peer(self, chat_id):
+        return json.dumps(self._RESOLVE_PEERS[chat_id])
+
+    def _resolve_username(self, username):
+        # every username in these tests belongs to user 42
+        return json.dumps({"v": 1, "id": 42, "type": "bot", "username": username})
 
     async def get_password_hint(self, *args):  # noqa: F811 — not reached
         return "hint"
@@ -286,5 +310,117 @@ def test_message_bound_reply_video():
         assert call[8] == 5.0  # duration
         # quote=True in a supergroup: replies to the triggering message
         assert call[-2] == 9 or 9 in call
+
+    asyncio.run(main())
+
+
+# -- resolve_peer (the raw escape hatch's peer resolver) -------------------------
+
+
+def _wire_id(obj) -> int:
+    """The constructor id an object serializes to — `usable in invoke`."""
+    return struct.unpack("<I", obj.write()[:4])[0]
+
+
+def test_resolve_peer_maps_the_three_input_peer_kinds():
+    app, native = _client()
+    app = _started(app)
+
+    async def main():
+        from oxigram.raw import types as raw_types
+
+        user = await app.resolve_peer(42)
+        assert type(user) is raw_types.InputPeerUser
+        assert user.user_id == 42
+        assert user.access_hash == 111
+        assert _wire_id(user) == raw_types.InputPeerUser.CONSTRUCTOR_ID
+
+        chat = await app.resolve_peer(-456)
+        assert type(chat) is raw_types.InputPeerChat
+        assert chat.chat_id == 456  # the bare id, sign unwrapped
+        assert _wire_id(chat) == raw_types.InputPeerChat.CONSTRUCTOR_ID
+
+        channel = await app.resolve_peer(-1000000001234)
+        assert type(channel) is raw_types.InputPeerChannel
+        assert channel.channel_id == 1234
+        assert channel.access_hash == 222
+        assert _wire_id(channel) == raw_types.InputPeerChannel.CONSTRUCTOR_ID
+
+        assert native.calls == [
+            ("resolve_peer", 42),
+            ("resolve_peer", -456),
+            ("resolve_peer", -1000000001234),
+        ]
+
+    asyncio.run(main())
+
+
+def test_resolve_peer_me_and_self_map_to_input_peer_self():
+    app, native = _client()
+    app = _started(app)
+
+    async def main():
+        from oxigram.raw import types as raw_types
+
+        for peer_id in ("me", "self"):
+            assert type(await app.resolve_peer(peer_id)) is raw_types.InputPeerSelf
+
+        # never touches the core
+        assert native.calls == []
+
+    asyncio.run(main())
+
+
+def test_resolve_peer_resolves_usernames_through_the_core():
+    app, native = _client()
+
+    async def main():
+        from oxigram.raw import types as raw_types
+
+        user = await app.resolve_peer("@durov")
+        assert type(user) is raw_types.InputPeerUser
+        assert user.user_id == 42
+        assert user.access_hash == 111
+        # the username is handed to the core without the @; the marked id
+        # it resolved to is what resolve_peer receives
+        assert native.calls == [("resolve_username", "durov"), ("resolve_peer", 42)]
+
+    asyncio.run(main())
+
+
+def test_resolve_peer_rejects_phone_numbers():
+    """Pyrogram resolves phone numbers from its own session storage;
+    oxigram keeps no phone index, so the lookup misses the same way
+    Pyrogram's does for an unknown number. Only digit strings are
+    phone-shaped — Pyrogram strips `@`, `+` and whitespace, and anything
+    that still fails `int()` (a dash, a letter) is treated as a username
+    instead; oxigram routes it the same way."""
+    app, native = _client()
+    app = _started(app)
+
+    async def main():
+        for peer_id in ("+15551234567", "5511999999999"):
+            with pytest.raises(errors.PeerIdInvalid):
+                await app.resolve_peer(peer_id)
+
+        assert native.calls == []
+
+        # the Pyrogram quirk: "99999-9999" is not int()-able, so the
+        # cleaned string goes to the username path, not the phone path
+        await app.resolve_peer("+55 11 99999-9999")
+        assert native.calls == [
+            ("resolve_username", "551199999-9999"),
+            ("resolve_peer", 42),
+        ]
+
+    asyncio.run(main())
+
+
+def test_resolve_peer_requires_a_started_client():
+    app = Client("t_surface", api_id=1, api_hash="h", workers=1)
+
+    async def main():
+        with pytest.raises(ConnectionError):
+            await app.resolve_peer(42)
 
     asyncio.run(main())

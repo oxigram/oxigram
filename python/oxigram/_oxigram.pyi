@@ -168,6 +168,23 @@ class PyClient:
         constructor id and body. No retry policy, no schema — whatever the
         wire says, verbatim.
         """
+    async def resolve_peer(self, /, chat_id: int) -> str:
+        """
+        Resolve a marked (Bot API) chat id into the raw `InputPeer` fields
+        — Pyrogram's `resolve_peer`, the companion of `raw_invoke`. The
+        JSON carries the peer kind, its bare id and its access hash, i.e.
+        exactly what `InputPeerUser` / `InputPeerChat` / `InputPeerChannel`
+        take, so the Python layer can build the raw object its `invoke`
+        calls need.
+        
+        The cache goes first (a peer seen in an update or a send costs
+        nothing); a miss resolves over the raw wire — the same
+        `users.getUsers` / `messages.getChats` / `channels.getChannels`
+        ambient re-fetch Pyrogram does — and the resolved ref is cached so
+        the round trip happens once. `PEER_ID_INVALID` surfaces when
+        Telegram does not know the peer (never seen, deleted account,
+        wrong prefix).
+        """
     async def resolve_username(self, /, username: str) -> str |None:
         """
         Resolve a @username (without the @) into a chat JSON, caching its ref.

@@ -307,3 +307,50 @@ def test_raw_invoke(tmp_path):
                 assert resolved.users or resolved.chats
 
     asyncio.run(main())
+
+
+@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
+def test_resolve_peer(tmp_path):
+    """`resolve_peer` end to end: every id shape resolves to the right
+    InputPeer, and the returned object drives a raw invoke."""
+    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+
+    async def main():
+        app = make_client(tmp_path, name="live_resolve_peer")
+        async with app:
+            from oxigram.raw import functions, types
+
+            # "me" is the logged-in account — no core round trip
+            assert (await app.resolve_peer("me")).write() == types.InputPeerSelf().write()
+
+            peer = await app.resolve_peer(chat_id)
+            if isinstance(chat_id, int):
+                if chat_id > 0:
+                    assert isinstance(peer, types.InputPeerUser)
+                    assert peer.user_id == chat_id
+                elif chat_id <= -1000000000001:
+                    assert isinstance(peer, types.InputPeerChannel)
+                    assert peer.channel_id == -chat_id - 1000000000000
+                else:
+                    assert isinstance(peer, types.InputPeerChat)
+                    assert peer.chat_id == -chat_id
+            else:
+                assert isinstance(
+                    peer,
+                    (types.InputPeerUser, types.InputPeerChat, types.InputPeerChannel),
+                )
+
+            # the object is raw-invoke shaped: send through it and clean up
+            sent = await app.invoke(
+                functions.messages.SendMessage(
+                    peer=peer,
+                    message="resolve_peer → raw invoke",
+                    random_id=struct.unpack("<q", os.urandom(8))[0],
+                )
+            )
+            # the group echo carries the message; private chats answer
+            # with updateShortSentMessage, where the id is at the top
+            message_id = sent.updates[0].message.id if hasattr(sent, "updates") else sent.id
+            assert await app.delete_messages(chat_id, [message_id]) is True
+
+    asyncio.run(main())

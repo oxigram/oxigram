@@ -196,6 +196,34 @@ async fn resolve_peer_obj(
         .ok_or_else(peer_id_invalid)
 }
 
+/// The `resolve_peer` JSON payload: a `PeerRef` described as the fields of
+/// the `InputPeer` variant it converts to — the peer kind, its bare id
+/// and its access hash (`null` where the InputPeer has none). Pure form,
+/// unit-testable; `PeerSelf` only appears for the self-user sentinel,
+/// which marked ids never are.
+fn input_peer_json(peer_ref: PeerRef) -> Result<Value, Value> {
+    match tl::enums::InputPeer::from(peer_ref) {
+        tl::enums::InputPeer::User(peer) => Ok(json!({
+            "v": 1, "type": "user",
+            "id": peer.user_id, "access_hash": peer.access_hash,
+        })),
+        tl::enums::InputPeer::Chat(peer) => Ok(json!({
+            "v": 1, "type": "chat", "id": peer.chat_id, "access_hash": null,
+        })),
+        tl::enums::InputPeer::Channel(peer) => Ok(json!({
+            "v": 1, "type": "channel",
+            "id": peer.channel_id, "access_hash": peer.access_hash,
+        })),
+        // The self-user sentinel never comes from a marked id (the Python
+        // layer maps "me"/"self" to InputPeerSelf before calling into the
+        // core); kept for completeness.
+        tl::enums::InputPeer::PeerSelf => Ok(json!({
+            "v": 1, "type": "self", "id": null, "access_hash": null,
+        })),
+        _ => Err(err_payload("other", "the peer resolved to no input peer")),
+    }
+}
+
 /// Build the raw inline keyboard for direct `invoke` calls from the JSON
 /// form the Python layer sends — the same wire format grammers'
 /// `Button`s produce (data buttons are `keyboardButtonCallback`, url buttons
@@ -3102,6 +3130,43 @@ impl PyClient {
         }
     }
 
+    /// Resolve a marked (Bot API) chat id into the raw `InputPeer` fields
+    /// — Pyrogram's `resolve_peer`, the companion of `raw_invoke`. The
+    /// JSON carries the peer kind, its bare id and its access hash, i.e.
+    /// exactly what `InputPeerUser` / `InputPeerChat` / `InputPeerChannel`
+    /// take, so the Python layer can build the raw object its `invoke`
+    /// calls need.
+    ///
+    /// The cache goes first (a peer seen in an update or a send costs
+    /// nothing); a miss resolves over the raw wire — the same
+    /// `users.getUsers` / `messages.getChats` / `channels.getChannels`
+    /// ambient re-fetch Pyrogram does — and the resolved ref is cached so
+    /// the round trip happens once. `PEER_ID_INVALID` surfaces when
+    /// Telegram does not know the peer (never seen, deleted account,
+    /// wrong prefix).
+    async fn resolve_peer(&self, chat_id: i64) -> PyResult<String> {
+        let client = self.client.clone();
+        let session = Arc::clone(&self.session);
+        let peers_full = Arc::clone(&self.peers_full);
+        let cached = self.cached(chat_id);
+
+        let handle = runtime().handle().clone();
+        let result: CoreResult<(Value, PeerRefs)> = handle
+            .spawn(async move {
+                let peer_ref = match cached {
+                    Some(peer_ref) => peer_ref,
+                    None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
+                };
+                Ok((input_peer_json(peer_ref)?, vec![(chat_id, peer_ref)]))
+            })
+            .await
+            .map_err(native_task_panic)?;
+
+        let (value, refs) = result.map_err(to_py_err)?;
+        self.cache_extend(refs);
+        Ok(value.to_string())
+    }
+
     /// Download the media a file_id points at (Pyrogram's
     /// `download_media` surface): with `file_path` the bytes are streamed
     /// to that file (grammers' concurrent writer for big files) and the
@@ -3488,5 +3553,64 @@ impl PyClient {
             self.handle.quit();
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use grammers_session::types::PeerAuth;
+
+    /// The `resolve_peer` payload: marked ids of every peer kind describe
+    /// the `InputPeer` they convert to — the bare id in the Bot API /
+    /// Pyrogram dialect (users positive, basic groups negated,
+    /// supergroups/channels -100-prefixed) unwrapped to the bare ids the
+    /// InputPeer constructors take.
+    #[test]
+    fn input_peer_json_describes_every_peer_kind() {
+        // user: marked id is the bare id
+        let user = PeerId::from_bot_api_dialog_id(123456).unwrap();
+        let value = input_peer_json(PeerRef {
+            id: user,
+            auth: PeerAuth::from_hash(0x4B4C5),
+        })
+        .unwrap();
+        assert_eq!(
+            value,
+            json!({"v": 1, "type": "user", "id": 123456, "access_hash": 0x4B4C5})
+        );
+
+        // basic group: -456 -> bare chat id 456, no access hash
+        let chat = PeerId::from_bot_api_dialog_id(-456).unwrap();
+        let value = input_peer_json(chat.to_ambient_ref()).unwrap();
+        assert_eq!(
+            value,
+            json!({"v": 1, "type": "chat", "id": 456, "access_hash": null})
+        );
+
+        // supergroup/channel: -1000000001234 -> bare channel id 1234
+        // (channel dialog ids sit at or below -1000000000001; anything
+        // nearer zero is a basic group, even when it starts with -100)
+        let channel = PeerId::from_bot_api_dialog_id(-1000000001234).unwrap();
+        let value = input_peer_json(PeerRef {
+            id: channel,
+            auth: PeerAuth::from_hash(77),
+        })
+        .unwrap();
+        assert_eq!(
+            value,
+            json!({"v": 1, "type": "channel", "id": 1234, "access_hash": 77})
+        );
+    }
+
+    /// The self-user sentinel — `PeerId::self_user()` — describes itself,
+    /// and only that: the Python layer needs to map it to `InputPeerSelf`.
+    #[test]
+    fn input_peer_json_describes_the_self_sentinel() {
+        let value = input_peer_json(PeerId::self_user().to_ambient_ref()).unwrap();
+        assert_eq!(
+            value,
+            json!({"v": 1, "type": "self", "id": null, "access_hash": null})
+        );
     }
 }

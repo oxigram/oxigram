@@ -259,6 +259,7 @@ All methods are **blocking**, GIL-released, and safe to call from any thread.
 | `edit_message_text(chat_id, message_id, text, parse_mode, link_preview, reply_markup_json, entities_json)` | → message JSON | raw `messages.editMessage`; the reply's `updateEditMessage` carries the edited message |
 | `delete_messages(chat_id, message_ids)` | → `int` | count deleted |
 | `resolve_username(username)` | → chat JSON or `None` | caches PeerRef |
+| `resolve_peer(chat_id)` | → InputPeer JSON | Pyrogram's `resolve_peer`: the peer kind, bare id and access hash the raw layer needs to build `InputPeerUser`/`InputPeerChat`/`InputPeerChannel`; cache-first, `PEER_ID_INVALID` on a miss |
 | `raw_invoke(request_bytes)` | → `(id, bytes)` | the M3 escape hatch: a pre-serialized function (constructor id + params) on the home DC, response verbatim |
 | `stop(updates_only)` | — | cancels `next_update`, syncs update state, quits pool |
 
@@ -316,7 +317,12 @@ cache: Mutex<HashMap<i64 /* marked id */, PeerRef>>
   (RPC that self-heals the cache; works for peers the bot is entitled to see);
 - `chat_id="me"` / `"self"` and `@username` strings are resolved at the Python layer first
   (`"me"` → `client.me`, `@user` → native `resolve_username`) — matching Pyrogram's
-  `resolve_peer` contract for strings.
+  `resolve_peer` contract for strings;
+- `Client.resolve_peer(peer_id)` — Pyrogram's advanced method — is the public form:
+  it maps `"me"`/`"self"` to `raw.types.InputPeerSelf`, digit strings to `PeerIdInvalid`
+  (phone lookups need a session storage oxigram does not keep), and everything else
+  to the `InputPeerUser`/`InputPeerChat`/`InputPeerChannel` object built from the
+  native payload — ready to pass into any raw `invoke` call.
 
 Sessions: grammers `SqliteSession` (sqlite file) stores the auth key, DC list, **peer cache**
 and update-state — this is also what lets grammers resolve update gaps correctly. File name:
