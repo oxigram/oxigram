@@ -1,4 +1,4 @@
-//! The media tiers (DESIGN.md §2.3): upload machinery (grammers'
+//! The media tiers: upload machinery (grammers'
 //! `upload_stream`), Pyrogram's four input kinds, the document-family
 //! attribute sets, and the shared `messages.sendMedia` core every media
 //! sender funnels through.
@@ -222,7 +222,7 @@ pub(crate) async fn send_media_and_echo(
 
     // Same caption parsing as `send_message` runs on its text, unless the
     // caller already parsed the caption (the Python layer's Pyrogram-dialect
-    // parser, M2) and sent the entity list.
+    // parser) and sent the entity list.
     let (caption, entities) = match entities {
         Some(entities) => (caption.to_string(), entities),
         None => parse_text(parse_mode, caption),
@@ -369,7 +369,7 @@ impl MediaKind {
 }
 
 impl PyClient {
-    /// The shared core of the five document-family senders (M2's media
+    /// The shared core of the five document-family senders (the media
     /// tier): classify the input, upload path/bytes through
     /// `upload_stream`, or hand Telegram the URL / packed file_id; attach
     /// the kind's attributes (Pyrogram's exact per-method sets); send

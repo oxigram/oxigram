@@ -1,4 +1,4 @@
-"""Photo message media (the first media tier, see DESIGN.md §4.3)."""
+"""Photo message media (the first media tier)."""
 
 from __future__ import annotations
 

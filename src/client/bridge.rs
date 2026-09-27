@@ -1,4 +1,4 @@
-//! Error payloads crossing the Rust→Python boundary (DESIGN.md §2.3).
+//! Error payloads crossing the Rust→Python boundary.
 //!
 //! Every native fault — RPC errors from Telegram, transport faults, bridge
 //! and config mistakes — becomes one JSON payload

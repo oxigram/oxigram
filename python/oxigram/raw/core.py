@@ -1,4 +1,4 @@
-"""Raw TL types and functions — the ``pyrogram.raw`` escape hatch (M3).
+"""Raw TL types and functions — the ``pyrogram.raw`` escape hatch.
 
 The classes are generated lazily from the schema bundled with the native
 core (grammers' ``tl/api.tl``; ``raw.all.layer`` reports the layer): every

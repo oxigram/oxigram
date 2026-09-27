@@ -27,7 +27,7 @@ impl PyClient {
     ) -> PyResult<String> {
         // Pyrogram contract: an `entities` list overrides the parse mode —
         // the text is used verbatim (the Python layer's Pyrogram-dialect
-        // parser produces this list; M2 parse-mode conformance).
+        // parser produces this list).
         let entities = entities_from_json(entities_json.as_deref())?;
         let client = self.client.clone();
         let session = Arc::clone(&self.session);

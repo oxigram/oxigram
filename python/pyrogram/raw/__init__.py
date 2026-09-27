@@ -1,7 +1,7 @@
 """Drop-in shim: the oxigram raw TL layer under ``pyrogram.raw``.
 
-The classes are generated lazily from the bundled schema (M3's escape
-hatch) — ``pyrogram.raw.types.X`` / ``pyrogram.raw.functions.ns.Y`` build
+The classes are generated lazily from the bundled schema (the raw-TL
+escape hatch) — ``pyrogram.raw.types.X`` / ``pyrogram.raw.functions.ns.Y`` build
 on first access, and ``pyrogram.raw.all.layer`` reports the layer.
 """
 

@@ -152,7 +152,7 @@ class PyClient:
         """
         Block until the next update arrives.
         
-        Returns its schema envelope as a **dict** — the M3 direct-dict hot
+        Returns its schema envelope as a **dict** — the direct-dict hot
         path: the exact schema v1 the JSON strings carry, built straight as
         Python objects instead of serialize-then-parse (the boundary stays
         JSON text for every cold path, so a future daemon-mode core can
@@ -177,7 +177,7 @@ class PyClient:
         """
     async def raw_invoke(self, /, request: Sequence[int]) -> tuple[int, bytes]:
         """
-        The raw-TL escape hatch (M3): invoke a pre-serialized request
+        The raw-TL escape hatch: invoke a pre-serialized request
         (constructor id + params, exactly the bytes `pyrogram.raw` objects
         write) on the session's home DC and return the response's
         constructor id and body. No retry policy, no schema — whatever the
@@ -374,7 +374,7 @@ def build_session(target: str, home_dc_id: int, auth_key: "bytes", self_json: st
 
 def parse_command(text: str, prefixes: Sequence[str], commands: Sequence[str], username: str, case_sensitive: bool) -> tuple[str, list[str]] |None:
     """
-    Parse a Pyrogram command out of `text` (DESIGN.md §4.2).
+    Parse a Pyrogram command out of `text`.
     
     Mirrors `filters.command` exactly: `prefixes` and `commands` are tried in
     the given order; a command matches when the text starts with the prefix,
@@ -390,7 +390,7 @@ def parse_command(text: str, prefixes: Sequence[str], commands: Sequence[str], u
 def tl_schema() -> str:
     """
     The whole bundled TL schema (grammers' `tl/api.tl`, layer `LAYER`) as
-    one JSON document — the raw-TL escape hatch's backbone (M3). The
+    one JSON document — the raw-TL escape hatch's backbone. The
     Python layer builds its `raw` types from it: every constructor with
     its id, namespace, parameters (types and flag slots) and
     type-of/constructor-of category, exactly what serializing and

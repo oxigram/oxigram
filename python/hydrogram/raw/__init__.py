@@ -1,7 +1,7 @@
 """Drop-in shim: the oxigram raw TL layer under ``hydrogram.raw``.
 
-The classes are generated lazily from the bundled schema (M3's escape
-hatch) — ``hydrogram.raw.types.X`` / ``hydrogram.raw.functions.ns.Y``
+The classes are generated lazily from the bundled schema (the raw-TL
+escape hatch) — ``hydrogram.raw.types.X`` / ``hydrogram.raw.functions.ns.Y``
 build on first access, and ``hydrogram.raw.all.layer`` reports the layer.
 """
 

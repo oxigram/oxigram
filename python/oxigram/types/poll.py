@@ -1,4 +1,4 @@
-"""Poll message media (see DESIGN.md §4.3).
+"""Poll message media.
 
 Pyrogram's poll types — built from the native schema dicts. The poll's own
 lifetime (voting, state updates) stays Telegram's; the fields here are the

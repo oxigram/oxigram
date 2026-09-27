@@ -1,4 +1,4 @@
-//! The download tiers (DESIGN.md §2.3): a packed `file_id` becomes the raw
+//! The download tiers: a packed `file_id` becomes the raw
 //! `InputFileLocation` grammers' streaming iterator downloads from.
 
 use grammers_client::media::Downloadable;

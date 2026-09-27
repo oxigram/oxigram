@@ -1,4 +1,4 @@
-"""The raw TL escape hatch (M3): serialization, deserialization, the lazy
+"""The raw TL escape hatch: serialization, deserialization, the lazy
 class tree, and the import shims — everything but the wire itself (that is
 ``test_live_telegram.py``'s ``invoke``)."""
 

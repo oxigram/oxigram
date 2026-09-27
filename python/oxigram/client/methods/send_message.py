@@ -26,7 +26,7 @@ async def send_message(
 ) -> Message:
     """Send a text message. Returns the sent Message.
 
-    The Pyrogram dialect parser (M2 conformance) runs here —
+    The Pyrogram dialect parser runs here —
     ``parse_mode=ParseMode.DEFAULT`` parses Markdown *and* HTML together,
     ``MARKDOWN`` is strict Markdown, and ``entities`` overrides both.
     """

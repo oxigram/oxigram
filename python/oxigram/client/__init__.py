@@ -1,4 +1,4 @@
-"""The Pyrogram-compatible high-level client (DESIGN.md §4.4).
+"""The Pyrogram-compatible high-level client.
 
 `Client` is assembled here: `base.ClientBase` contributes the shared state
 and plumbing, and every API method is attached from `methods/` — one file
@@ -112,7 +112,7 @@ class Client(ClientBase):
     download_media = download_media
     get_file = get_file
 
-    # -- user accounts (M3) ------------------------------------------------------
+    # -- user accounts ---- ------------------------------------------------------
 
     send_code = send_code
     sign_in = sign_in
@@ -121,7 +121,7 @@ class Client(ClientBase):
     log_out = log_out
     _authorize = _authorize
 
-    # -- raw TL escape hatch (M3) --------------------------------------------------
+    # -- raw TL escape hatch ---- --------------------------------------------------
 
     resolve_peer = resolve_peer
     invoke = invoke

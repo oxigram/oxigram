@@ -1,4 +1,4 @@
-"""Auth-flow types: the login-code reply and the sign-up terms (M3)."""
+"""Auth-flow types: the login-code reply and the sign-up terms."""
 
 from __future__ import annotations
 

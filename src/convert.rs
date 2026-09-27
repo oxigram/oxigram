@@ -1,4 +1,4 @@
-//! Pure translation functions: grammers types → schema JSON (see DESIGN.md §2.2).
+//! Pure translation functions: grammers types → schema JSON.
 //!
 //! Everything here is side-effect free and independent of the client state, so
 //! the schema can be unit-tested and golden-filed without a Telegram connection.
@@ -58,7 +58,7 @@ fn versioned(mut v: Value) -> Value {
 }
 
 /// Materialize a schema `Value` tree as Python objects — the direct-dict hot
-/// path of `next_update` (DESIGN.md §9, M3): the same schema v1 envelopes
+/// path of `next_update`: the same schema v1 envelopes
 /// the JSON strings carry, crossed as dicts instead of serialize-then-parse.
 pub fn value_to_pyobject(py: Python<'_>, value: &Value) -> Py<PyAny> {
     use pyo3::conversion::IntoPyObject;

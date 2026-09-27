@@ -1,4 +1,4 @@
-//! The update stream machinery (DESIGN.md §1): the `StreamGuard` that
+//! The update stream machinery: the `StreamGuard` that
 //! keeps `next_update` cancellation-safe and the stream-slot helpers.
 
 use std::sync::{Arc, Mutex};

@@ -1,4 +1,4 @@
-"""Pyrogram 2.0.106's parse-mode dialect (M2 conformance, see DESIGN.md §4.5).
+"""Pyrogram 2.0.106's parse-mode dialect.
 
 A clean-room reimplementation of the observable behavior: the same combined
 Markdown+HTML default mode, the same strict-Markdown/HTML/disabled modes, the

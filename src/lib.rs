@@ -70,7 +70,7 @@ mod _oxigram {
     const LAYER: i32 = grammers_tl_types::LAYER;
 
     /// The whole bundled TL schema (grammers' `tl/api.tl`, layer `LAYER`) as
-    /// one JSON document — the raw-TL escape hatch's backbone (M3). The
+    /// one JSON document — the raw-TL escape hatch's backbone. The
     /// Python layer builds its `raw` types from it: every constructor with
     /// its id, namespace, parameters (types and flag slots) and
     /// type-of/constructor-of category, exactly what serializing and

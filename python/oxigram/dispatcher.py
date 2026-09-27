@@ -1,4 +1,4 @@
-"""Dispatcher with Pyrogram's exact update-propagation semantics (DESIGN.md §4.1)."""
+"""Dispatcher with Pyrogram's exact update-propagation semantics."""
 
 from __future__ import annotations
 

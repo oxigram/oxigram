@@ -1,4 +1,4 @@
-//! Peer resolution and ingestion (DESIGN.md §3): marked (Bot API) chat ids
+//! Peer resolution and ingestion: marked (Bot API) chat ids
 //! become full `Peer`s / `PeerRef`s over the raw wire, and every peer list
 //! a reply carries is persisted to the session (access hashes) and cached
 //! as the full object (metadata) — the `methods/*` senders resolve through

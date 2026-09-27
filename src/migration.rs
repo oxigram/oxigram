@@ -1,4 +1,4 @@
-//! Pyrogram → oxigram session conversion (DESIGN.md §9, M3 item pulled forward).
+//! Pyrogram → oxigram session conversion.
 //!
 //! `build_session` takes the data extracted from a Pyrogram `.session` sqlite
 //! file (read by the Python side, which owns that schema) and writes it into a

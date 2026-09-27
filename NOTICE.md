@@ -28,4 +28,4 @@ Vendored data files:
   (unmodified) inside the `grammers-tl-types` crate (MIT OR Apache-2.0, © Lonami;
   the schema text itself is Telegram's public API definition). They are parsed at
   runtime (via `grammers-tl-parser`) to build the `raw` type tree and to report
-  `raw.all.layer`; see DESIGN.md §9 (M3).
+  `raw.all.layer`.

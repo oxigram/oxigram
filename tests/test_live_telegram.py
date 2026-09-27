@@ -330,7 +330,7 @@ def test_download_media(tmp_path):
 
 @pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
 def test_parse_mode_entities_roundtrip(tmp_path):
-    """The M2 dialect parser end to end: entities survive the wire and the
+    """The dialect parser end to end: entities survive the wire and the
     edited message carries the right ones."""
     chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
 
@@ -376,7 +376,7 @@ def test_parse_mode_entities_roundtrip(tmp_path):
 
 @pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
 def test_raw_invoke(tmp_path):
-    """The M3 escape hatch end to end: a raw request serialized by the
+    """The raw-TL escape hatch end to end: a raw request serialized by the
     dynamic schema, invoked, and parsed back."""
     chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
 

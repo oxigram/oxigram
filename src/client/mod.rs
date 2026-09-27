@@ -1,6 +1,6 @@
-//! `PyClient` — the PyO3 surface of the oxigram core (DESIGN.md §2.3).
+//! `PyClient` — the PyO3 surface of the oxigram core.
 //!
-//! Threading contract (the M3 coroutine bridge):
+//! Threading contract (the coroutine bridge):
 //! * every RPC method is an `async fn` — pyo3 wraps it into a native
 //!   coroutine, and awaiting it never blocks a thread: the method spawns
 //!   its future onto the shared tokio runtime (`Handle::spawn`) and awaits

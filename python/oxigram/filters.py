@@ -1,4 +1,4 @@
-"""Pyrogram-compatible filters (same algebra and semantics, see DESIGN.md §4.2)."""
+"""Pyrogram-compatible filters (same algebra and semantics)."""
 
 from __future__ import annotations
 

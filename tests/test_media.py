@@ -1,4 +1,4 @@
-"""The document media tier (M2): message parsing, filters, and bound
+"""The document media tier: message parsing, filters, and bound
 methods — everything except the wire itself (that is
 ``test_live_telegram.py``)."""
 

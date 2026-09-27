@@ -1,4 +1,4 @@
-//! User-account login over the raw wire (DESIGN.md §9, M3): the shared
+//! User-account login over the raw wire: the shared
 //! completion of `auth.signIn`/`check_password` and the Bot-API-style
 //! sent-code type names.
 
@@ -19,7 +19,7 @@ use crate::client::bridge::PeerRefs;
 use crate::client::peers::ingest_peers;
 use crate::convert::user_json;
 
-/// Finish a user login the way grammers' `complete_login` does (§9, M3 — the
+/// Finish a user login the way grammers' `complete_login` does (the
 /// user-auth counterpart of what `bot_sign_in` does internally): seed the
 /// update state from `updates.getState`, cache the signed-in self user into
 /// the session with `is_self`, and return it.

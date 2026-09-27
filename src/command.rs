@@ -1,4 +1,4 @@
-//! Pyrogram-faithful command parsing as a native hot path (DESIGN.md §4.2).
+//! Pyrogram-faithful command parsing as a native hot path.
 //!
 //! This module reimplements `filters.command`'s text analysis — the quoting
 //! tokenizer, `@bot` suffixing, prefix stripping and case handling — without
@@ -145,7 +145,7 @@ fn match_suffix(rest: &str, at_sign: bool, username: &str, ignore_case: bool) ->
     Some(consumed)
 }
 
-/// Parse a Pyrogram command out of `text` (DESIGN.md §4.2).
+/// Parse a Pyrogram command out of `text`.
 ///
 /// Mirrors `filters.command` exactly: `prefixes` and `commands` are tried in
 /// the given order; a command matches when the text starts with the prefix,

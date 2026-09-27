@@ -35,7 +35,7 @@ impl PyClient {
         let caption = caption.to_string();
         let parse_mode = parse_mode.to_string();
         // The caption's entity list (the Python layer's Pyrogram-dialect
-        // parser, M2) overrides the parse mode, like every other send.
+        // parser) overrides the parse mode, like every other send.
         let entities = entities_from_json(entities_json.as_deref())?;
         // Pyrogram's photo resolution order, classified while the GIL is
         // held (the coroutine's first poll).

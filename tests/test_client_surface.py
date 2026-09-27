@@ -1,4 +1,4 @@
-"""The M2/M3 client surface without Telegram: argument marshaling of the
+"""The client surface without Telegram: argument marshaling of the
 new send methods, the download naming rules, the auth-flow mapping, the
 coroutine-bridge `_call`, and `resolve_peer`'s InputPeer mapping (a mock
 native client stands in for the core; everything real is

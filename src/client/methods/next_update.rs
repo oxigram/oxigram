@@ -6,7 +6,7 @@ use super::*;
 impl PyClient {
     /// Block until the next update arrives.
     ///
-    /// Returns its schema envelope as a **dict** — the M3 direct-dict hot
+    /// Returns its schema envelope as a **dict** — the direct-dict hot
     /// path: the exact schema v1 the JSON strings carry, built straight as
     /// Python objects instead of serialize-then-parse (the boundary stays
     /// JSON text for every cold path, so a future daemon-mode core can

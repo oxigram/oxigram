@@ -1,4 +1,4 @@
-//! Chat administration over the raw wire (DESIGN.md §2.3): the rights
+//! Chat administration over the raw wire: the rights
 //! builders the ban/restrict/promote methods apply — same calls as
 //! grammers' builders, but with every `Updates` reply's peers ingested
 //! instead of dropped.

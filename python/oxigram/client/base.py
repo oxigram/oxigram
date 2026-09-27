@@ -1,4 +1,4 @@
-"""The shared core of `Client` (DESIGN.md §4.4).
+"""The shared core of `Client`.
 
 `ClientBase` owns the state every method builds on — the constructor,
 the native-call bridge, parse-mode helpers and chat-id resolution — plus
@@ -197,7 +197,7 @@ class ClientBase:
     ) -> tuple[str, str | None]:
         """Pyrogram's `parse_text_entities` contract: an `entities` list
         overrides the parse mode (text verbatim); otherwise the Pyrogram
-        dialect parser (M2 conformance) runs client-side and the resulting
+        dialect parser runs client-side and the resulting
         entity list is shipped to the core as JSON.
         """
         if entities:
@@ -242,7 +242,7 @@ class ClientBase:
     async def _call(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
         """Call a native method, bridging both bridge generations.
 
-        The M3 coroutine bridge returns pyo3 awaitables (driven by the tokio
+        The coroutine bridge returns pyo3 awaitables (driven by the tokio
         runtime — zero threads per call); the few genuinely blocking calls
         (the constructor, and anything a test mocks in) still run through
         the executor. Awaiting an awaitable and awaiting an executor future
@@ -266,7 +266,7 @@ class ClientBase:
     async def _fetch_update(self) -> dict | None:
         """The next update envelope.
 
-        The M3 direct-dict hot path hands the schema v1 envelope over as a
+        The direct-dict hot path hands the schema v1 envelope over as a
         dict (the same schema the JSON strings carried, without the
         serialize/parse round trip); a JSON string (older cores, tests) is
         decoded the same way.

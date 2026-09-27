@@ -1,4 +1,4 @@
-//! Send-path helpers (DESIGN.md §2.3): the pieces every `messages.*`
+//! Send-path helpers: the pieces every `messages.*`
 //! send/edit shares — reply-markup decoding, random ids, reply references,
 //! parse modes, the entity-list bridge, mention-name entity fix-ups and
 //! the short-sent private-send chat patch.

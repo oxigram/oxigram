@@ -10,8 +10,8 @@ Session trait, so the tool never depends on grammers' internal table layout.
 A converted session keeps the bot *or user* authorization of the source: the
 MTProto auth key, the home DC, the self user, and the peer cache (access
 hashes) are all carried over. No re-login is needed, and — notably —
-converting a **user** session gives the PoC user-account support even before
-interactive login is implemented.
+converting a **user** session yields a working user account — the same
+authorization interactive login would produce.
 """
 
 from __future__ import annotations

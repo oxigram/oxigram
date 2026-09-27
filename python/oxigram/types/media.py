@@ -1,4 +1,4 @@
-"""Document message media (M2's media tier, see DESIGN.md §2.2).
+"""Document message media.
 
 Pyrogram's document-derived types — every one of them is a Telegram
 "document" on the wire, distinguished only by its attributes. The file ids

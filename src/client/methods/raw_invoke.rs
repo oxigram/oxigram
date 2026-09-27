@@ -4,7 +4,7 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// The raw-TL escape hatch (M3): invoke a pre-serialized request
+    /// The raw-TL escape hatch: invoke a pre-serialized request
     /// (constructor id + params, exactly the bytes `pyrogram.raw` objects
     /// write) on the session's home DC and return the response's
     /// constructor id and body. No retry policy, no schema — whatever the

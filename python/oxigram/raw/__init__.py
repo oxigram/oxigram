@@ -1,4 +1,4 @@
-"""Raw TL types and functions — the ``pyrogram.raw`` escape hatch (M3).
+"""Raw TL types and functions — the ``pyrogram.raw`` escape hatch.
 
 ``oxigram.raw.types.X`` / ``oxigram.raw.functions.ns.Y`` are generated lazily
 from the schema bundled with the native core (grammers' ``tl/api.tl``);

@@ -31,7 +31,7 @@ def _obj_json(obj: Any) -> Any:
 
 
 class Message(Update):
-    """A message (Pyrogram-compatible subset, see DESIGN.md §4.3).
+    """A message (Pyrogram-compatible subset).
 
     Instances are built from the native schema dicts; bound methods hold a
     reference to the owning client, exactly like Pyrogram does.
@@ -39,7 +39,7 @@ class Message(Update):
 
     def __init__(self, **kwargs: Any) -> None:
         # Every Pyrogram-visible field defaults to None so bots can do
-        # `if message.photo:` style checks on data this PoC doesn't parse yet.
+        # `if message.photo:` style checks on data that isn't parsed yet.
         self._client: Client | None = None
         self.id: int | None = None
         self.text: str | None = None

@@ -1,4 +1,4 @@
-"""A media showcase bot — the M2/M3 surface on Pyrogram imports.
+"""A media showcase bot — the full client surface on Pyrogram imports.
 
 Covers the document media tier (send by path/bytes/URL/file_id, with
 thumbs), streaming downloads, the Pyrogram parse-mode dialect, and the
@@ -147,7 +147,7 @@ async def styled(client: Client, message: Message):
 
 @app.on_message(filters.command("raw"))
 async def raw(client: Client, message: Message):
-    """The M3 escape hatch: invoke a raw TL function."""
+    """The raw-TL escape hatch: invoke a raw TL function."""
     # the lazy raw namespace (its classes build on first access)
     from pyrogram.raw import functions  # type: ignore[attr-defined]
 
