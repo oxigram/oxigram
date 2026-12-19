@@ -626,18 +626,18 @@ def test_resolve_peer_maps_the_three_input_peer_kinds():
         assert type(user) is raw_types.InputPeerUser
         assert user.user_id == 42
         assert user.access_hash == 111
-        assert _wire_id(user) == raw_types.InputPeerUser.CONSTRUCTOR_ID
+        assert _wire_id(user) == raw_types.InputPeerUser.ID
 
         chat = await app.resolve_peer(-456)
         assert type(chat) is raw_types.InputPeerChat
         assert chat.chat_id == 456  # the bare id, sign unwrapped
-        assert _wire_id(chat) == raw_types.InputPeerChat.CONSTRUCTOR_ID
+        assert _wire_id(chat) == raw_types.InputPeerChat.ID
 
         channel = await app.resolve_peer(-1000000001234)
         assert type(channel) is raw_types.InputPeerChannel
         assert channel.channel_id == 1234
         assert channel.access_hash == 222
-        assert _wire_id(channel) == raw_types.InputPeerChannel.CONSTRUCTOR_ID
+        assert _wire_id(channel) == raw_types.InputPeerChannel.ID
 
         assert [(call.name, call.args) for call in native.calls] == [
             ("resolve_peer", {"chat_id": 42}),

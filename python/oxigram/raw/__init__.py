@@ -11,8 +11,6 @@ from __future__ import annotations
 from . import lazy
 from .core import TLObject, TLUnknown, layer, read_object
 
-# The module tree ({oxigram.raw}.types/.functions/.all) installs on import
-# so dotted imports resolve too.
 lazy.install(__name__)
 
 __all__ = ["TLObject", "TLUnknown", "layer", "read_object"]

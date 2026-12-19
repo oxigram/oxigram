@@ -17,7 +17,7 @@ from oxigram import (
 
 __version__ = __version__
 
-from . import enums, errors, filters, handlers, types
+from . import enums, errors, filters, handlers, raw, types
 
 __all__ = [
     "Client",
@@ -30,5 +30,6 @@ __all__ = [
     "filters",
     "handlers",
     "idle",
+    "raw",
     "types",
 ]

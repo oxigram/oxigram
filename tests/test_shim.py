@@ -95,3 +95,15 @@ def test_shims_export_every_public_type():
     for name in classes:
         assert getattr(pyrogram.types, name, None) is getattr(oxigram.types, name)
         assert getattr(hydrogram.types, name, None) is getattr(oxigram.types, name)
+
+
+def test_raw_is_an_attribute_after_a_bare_import():
+    import subprocess
+    import sys
+
+    # a fresh interpreter, so no earlier test has imported pyrogram.raw already
+    code = "import pyrogram; print(pyrogram.raw.functions.Ping.QUALNAME)"
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+    assert result.stdout.strip() == "functions.Ping"

@@ -104,3 +104,15 @@ def test_raw_layer_is_exposed():
     from hydrogram.raw.all import layer
 
     assert isinstance(layer, int)
+
+
+def test_raw_is_an_attribute_after_a_bare_import():
+    import subprocess
+    import sys
+
+    # a fresh interpreter, so no earlier test has imported hydrogram.raw already
+    code = "import hydrogram; print(hydrogram.raw.functions.Ping.QUALNAME)"
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+    assert result.stdout.strip() == "functions.Ping"

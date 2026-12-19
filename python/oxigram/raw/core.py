@@ -33,6 +33,7 @@ __all__ = ["TLObject", "TLUnknown", "layer", "read_object"]
 # ---------------------------------------------------------------------------
 # The schema index (built once, on first use)
 
+_NAMESPACES: dict[tuple[str, tuple[str, ...]], dict[str, dict[str, Any]]] | None = None
 _INDEX: dict[str, Any] | None = None
 
 
@@ -54,6 +55,33 @@ def _index() -> dict[str, Any]:
             "by_type": by_type,
         }
     return _INDEX
+
+
+def _namespaces() -> dict[tuple[str, tuple[str, ...]], dict[str, dict[str, Any]]]:
+    """Definitions grouped by ``(category, namespace)``, keyed by class name."""
+    global _NAMESPACES
+    if _NAMESPACES is None:
+        grouped: dict[tuple[str, tuple[str, ...]], dict[str, dict[str, Any]]] = {}
+        for definition in _index()["by_full"].values():
+            key = (definition["cat"], tuple(definition["ns"]))
+            grouped.setdefault(key, {})[_pascal(definition["name"])] = definition
+        _NAMESPACES = grouped
+    return _NAMESPACES
+
+
+def namespaces(category: str) -> list[tuple[str, ...]]:
+    """Every non-root namespace of a category ("types" or "functions")."""
+    return sorted(ns for cat, ns in _namespaces() if cat == category and ns)
+
+
+def class_names(category: str, namespace: tuple[str, ...]) -> list[str]:
+    return sorted(_namespaces().get((category, namespace), {}))
+
+
+def find_class(category: str, namespace: tuple[str, ...], name: str) -> type[TLObject] | None:
+    """The class ``name`` under one namespace, built on first request."""
+    definition = _namespaces().get((category, namespace), {}).get(name)
+    return None if definition is None else _class_for(definition)
 
 
 def layer() -> int:
@@ -121,7 +149,7 @@ def _read_int(buf: io.BytesIO, size: int = 4) -> int:
 class TLObject:
     """A raw TL constructor instance (generated per schema entry)."""
 
-    CONSTRUCTOR_ID: int = 0
+    ID: int = 0
     QUALNAME: str = ""
     PARAMS: ClassVar[list[dict[str, Any]]] = []
 
@@ -132,8 +160,15 @@ class TLObject:
             if not hasattr(self, key):
                 raise TypeError(f"{type(self).__name__} has no parameter {key!r}")
             setattr(self, key, value)
-
-    # -- serialization -----------------------------------------------------
+        missing = [
+            param["name"]
+            for param in self.PARAMS
+            if _is_required(param) and param["name"] not in kwargs
+        ]
+        if missing:
+            raise TypeError(
+                f"{type(self).__name__}() missing required parameter(s): {', '.join(missing)}"
+            )
 
     def write(self, boxed: bool = True) -> bytes:
         """Serialize: the constructor id (unless the context is bare) then
@@ -141,14 +176,13 @@ class TLObject:
         that are set."""
         buf = io.BytesIO()
         if boxed:
-            buf.write(struct.pack("<I", self.CONSTRUCTOR_ID))
+            buf.write(struct.pack("<I", self.ID))
         self._write_params(buf)
         return buf.getvalue()
 
     def _write_params(self, buf: io.BytesIO) -> None:
-        # The bits of every set optional parameter, per flags word. A `true`
-        # parameter exists only as its bit, so it is set by truthiness
-        # (`silent=False` leaves it clear, like Pyrogram).
+        # A `true` parameter exists only as its flag bit, so it is set by
+        # truthiness: `silent=False` must leave the bit clear.
         flags_bits: dict[str, int] = {}
         for param in self.PARAMS:
             flag = param["flag"]
@@ -165,33 +199,16 @@ class TLObject:
             flag = param["flag"]
             value = getattr(self, name)
 
-            if flag is not None and value is None:
-                continue  # an unset optional parameter writes nothing
-
             if ty == "#":
                 buf.write(struct.pack("<I", flags_bits.get(name, 0)))
-            elif ty == "int":
-                buf.write(struct.pack("<i", int(value or 0)))
-            elif ty == "long":
-                buf.write(struct.pack("<q", int(value or 0)))
-            elif ty == "int128":
-                buf.write(int(value or 0).to_bytes(16, "little", signed=True))
-            elif ty == "int256":
-                buf.write(int(value or 0).to_bytes(32, "little", signed=True))
-            elif ty == "double":
-                buf.write(struct.pack("<d", float(value or 0)))
-            elif ty == "string":
-                _write_string(buf, str(value or ""))
-            elif ty == "bytes":
-                _write_bytes(buf, bytes(value or b""))
-            elif ty in ("Bool", "bool"):
-                buf.write(struct.pack("<I", _BOOL_TRUE if value else _BOOL_FALSE))
+            elif value is None:
+                if flag is None:
+                    raise TypeError(f"{type(self).__name__}.{name} is required but is None")
             elif ty == "true":
                 pass  # the flag bit alone carries the value
             elif ty.startswith("vector<") or ty.startswith("Vector<"):
                 _write_vector(buf, ty, value, ty[7:-1])
             elif ty == "!X":
-                # A generic slot (InvokeWithLayer-style): the object itself.
                 _write_object(buf, "object", value)
             else:
                 _write_object(buf, ty, value)
@@ -215,8 +232,13 @@ class TLObject:
         )
 
 
+def _is_required(param: dict[str, Any]) -> bool:
+    # flags words are computed at write time, never passed in
+    return param["flag"] is None and param["ty"] != "#"
+
+
 def _write_vector(buf: io.BytesIO, ty: str, value: Any, inner: str) -> None:
-    items = list(value or [])
+    items = list(value)
     if not ty.startswith("v"):  # boxed vectors carry the constructor id
         buf.write(struct.pack("<I", _VECTOR_ID))
     buf.write(struct.pack("<i", len(items)))
@@ -231,7 +253,6 @@ def _write_vector(buf: io.BytesIO, ty: str, value: Any, inner: str) -> None:
 
 def _write_object(buf: io.BytesIO, ty: str, value: Any) -> None:
     if not isinstance(value, TLObject):
-        # scalars typed as objects (int/long/… kept as strings by the schema)
         _write_scalar(buf, ty, value)
         return
     # Boxed (capitalized) types carry their constructor id; bare ones are
@@ -271,14 +292,14 @@ class TLUnknown(TLObject):
     carries the id and the raw bytes instead of parsed parameters."""
 
     def __init__(self, constructor_id: int, body: bytes) -> None:
-        self.CONSTRUCTOR_ID = constructor_id
+        self.ID = constructor_id
         self._bytes = body
 
     def write(self, boxed: bool = True) -> bytes:
-        return (struct.pack("<I", self.CONSTRUCTOR_ID) + self._bytes) if boxed else self._bytes
+        return (struct.pack("<I", self.ID) + self._bytes) if boxed else self._bytes
 
     def __repr__(self) -> str:
-        return f"TLUnknown(id=0x{self.CONSTRUCTOR_ID:08x}, {len(self._bytes)} bytes)"
+        return f"TLUnknown(id=0x{self.ID:08x}, {len(self._bytes)} bytes)"
 
 
 def read_object(constructor_id: int, body: bytes) -> Any:
@@ -331,11 +352,9 @@ def _parse_params(definition: dict[str, Any], buf: io.BytesIO) -> dict[str, Any]
         elif ty == "true":
             kwargs[name] = True
         elif ty.startswith("vector<") or ty.startswith("Vector<"):
-            inner = ty[7:-1]
             if ty[0] == "V":
                 buf.read(4)  # the vector constructor id
-            count = _read_int(buf)
-            kwargs[name] = [_read_object_value(buf, inner) for _ in range(max(count, 0))]
+            kwargs[name] = _read_vector(buf, ty[7:-1])
         else:
             kwargs[name] = _read_object_value(buf, ty)
 
@@ -343,7 +362,7 @@ def _parse_params(definition: dict[str, Any], buf: io.BytesIO) -> dict[str, Any]
 
 
 def _read_vector(buf: io.BytesIO, inner: str) -> list[Any]:
-    """A bare vector: count then items (no constructor id)."""
+    """A vector's count then its items (the caller consumes any boxed id)."""
     count = _read_int(buf)
     return [_read_object_value(buf, inner) for _ in range(max(count, 0))]
 
@@ -366,9 +385,8 @@ def _read_object_value(buf: io.BytesIO, ty: str) -> Any:
     constructor_id = struct.unpack("<I", buf.read(4))[0]
     definition = _index()["by_id"].get(constructor_id)
     if definition is None:
-        # an unknown boxed object: swallow the rest of the buffer — inside a
-        # stream of same-typed objects the size is unknowable without the
-        # schema; the placeholder keeps the remaining bytes.
+        # Without the schema the object's size is unknowable, so the
+        # placeholder takes the rest of the buffer.
         return TLUnknown(constructor_id, buf.read())
     cls = _class_for(definition)
     kwargs = _parse_params(definition, buf)
@@ -411,32 +429,19 @@ def _class_for(definition: dict[str, Any]) -> type[TLObject]:
     if cls is not None:
         return cls
 
-    namespace = definition["ns"]
     name = _pascal(definition["name"])
-    qualname = ".".join([*namespace, name]) if namespace else name
+    module_path = ".".join([definition["cat"], *definition["ns"]])
 
     cls = type(
         name,
         (TLObject,),
         {
-            "CONSTRUCTOR_ID": definition["id"],
-            "QUALNAME": qualname,
+            "ID": definition["id"],
+            "QUALNAME": f"{module_path}.{name}",
             "PARAMS": definition["params"],
-            "__module__": f"oxigram.raw.{'.'.join(namespace) if namespace else 'types'}",
-            "__qualname__": qualname,
+            "__module__": f"oxigram.raw.{module_path}",
+            "__qualname__": name,
         },
     )
     _CLASS_CACHE[full] = cls
     return cls
-
-
-def classes_for(namespace: list[str], category: str) -> dict[str, type[TLObject]]:
-    """The classes under one namespace ("types" or "functions[.ns]")."""
-    out: dict[str, type[TLObject]] = {}
-    for definition in _index()["by_full"].values():
-        if definition["cat"] != category:
-            continue
-        if definition["ns"] != namespace:
-            continue
-        out[_pascal(definition["name"])] = _class_for(definition)
-    return out

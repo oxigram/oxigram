@@ -5,9 +5,11 @@ class tree, and the import shims — everything but the wire itself (that is
 from __future__ import annotations
 
 import struct
+import sys
 
 import oxigram.raw
 import pyrogram.raw
+import pytest
 from oxigram.raw import functions, types
 from oxigram.raw.core import TLUnknown, read_object
 
@@ -52,7 +54,8 @@ def test_vectors_carry_their_constructor_id():
 def test_unknown_constructor_yields_a_placeholder():
     obj = read_object(0xDEADBEEF, b"\x01\x02")
     assert isinstance(obj, TLUnknown)
-    assert obj.CONSTRUCTOR_ID == 0xDEADBEEF
+    assert obj.ID == 0xDEADBEEF
+    assert obj.write() == struct.pack("<I", 0xDEADBEEF) + b"\x01\x02"
 
 
 def test_objects_round_trip():
@@ -62,22 +65,23 @@ def test_objects_round_trip():
         access_hash=6,
         file_reference=b"ref",
         date=60,
+        dc_id=2,
         sizes=[types.PhotoSize(type="x", w=1280, h=720, size=8400)],
     )
-    parsed = read_object(photo.CONSTRUCTOR_ID, photo.write()[4:])
+    parsed = read_object(photo.ID, photo.write()[4:])
     assert parsed.sizes[0].w == 1280
     assert parsed.sizes[0].type == "x"
     assert parsed.file_reference == b"ref"
 
-    terms = types.help.TermsOfService(id=types.DataJSON(data='{"v":1}'), text="hello world")
-    parsed = read_object(terms.CONSTRUCTOR_ID, terms.write()[4:])
+    terms = types.help.TermsOfService(
+        id=types.DataJSON(data='{"v":1}'), text="hello world", entities=[]
+    )
+    parsed = read_object(terms.ID, terms.write()[4:])
     assert parsed.text == "hello world"
     assert parsed.id.data == '{"v":1}'
 
 
 def test_unknown_parameters_are_rejected():
-    import pytest
-
     with pytest.raises(TypeError):
         types.InputPeerUser(nope=1)
 
@@ -93,6 +97,90 @@ def test_dotted_imports_and_the_shims_share_one_class_tree():
 
 def test_the_bundled_schema_covers_the_layer():
     # a couple of constructors every layer has, with the ids the TL file pins
-    assert types.Message.CONSTRUCTOR_ID == 0x7600B9D3
-    assert functions.messages.SendMessage.CONSTRUCTOR_ID == 0xFEF48F62
-    assert functions.Ping.CONSTRUCTOR_ID == 0x7ABE77EC  # from the mtproto schema
+    assert types.Message.ID == 0x7600B9D3
+    assert functions.messages.SendMessage.ID == 0xFEF48F62
+    assert functions.Ping.ID == 0x7ABE77EC  # from the mtproto schema
+
+
+def test_qualname_and_module_name_the_namespace():
+    send = functions.messages.SendMessage
+    assert send.QUALNAME == "functions.messages.SendMessage"
+    assert send.__module__ == "oxigram.raw.functions.messages"
+    assert send.__qualname__ == "SendMessage"
+
+    assert functions.Ping.QUALNAME == "functions.Ping"
+    assert functions.Ping.__module__ == "oxigram.raw.functions"
+    assert types.InputPeerUser.QUALNAME == "types.InputPeerUser"
+    assert types.InputPeerUser.__module__ == "oxigram.raw.types"
+    assert types.help.TermsOfService.QUALNAME == "types.help.TermsOfService"
+    assert types.help.TermsOfService.__module__ == "oxigram.raw.types.help"
+
+    # the module path resolves back to the class
+    module = sys.modules[send.__module__]
+    assert getattr(module, send.__qualname__) is send
+
+
+def test_type_namespaces_are_importable_under_every_prefix():
+    import hydrogram.raw.types.messages as hydro
+    import oxigram.raw.types.messages as oxi
+    import pyrogram.raw.types.messages as pyro
+    from pyrogram.raw.types.messages import Messages
+
+    assert oxi.Messages is pyro.Messages is hydro.Messages is Messages
+    assert Messages.QUALNAME == "types.messages.Messages"
+
+
+def test_namespace_modules_are_cached():
+    assert types.messages is types.messages
+    assert functions.messages is functions.messages
+    assert types.messages is sys.modules["oxigram.raw.types.messages"]
+    assert pyrogram.raw.functions.messages is sys.modules["pyrogram.raw.functions.messages"]
+
+
+def test_class_lookup_does_not_rescan_the_schema(monkeypatch):
+    from oxigram.raw import core
+
+    functions.messages.SendMessage  # noqa: B018 - warm the namespace map
+
+    def fail() -> None:
+        raise AssertionError("the schema index was rescanned")
+
+    monkeypatch.setattr(core, "_index", fail)
+    assert functions.messages.GetHistory.QUALNAME == "functions.messages.GetHistory"
+    assert types.InputPeerChannel.QUALNAME == "types.InputPeerChannel"
+    assert "SendMessage" in dir(functions.messages)
+
+
+def test_missing_required_parameters_raise_at_construction():
+    with pytest.raises(TypeError, match="access_hash"):
+        types.InputPeerUser(user_id=42)
+    with pytest.raises(TypeError, match=r"peer.*message.*random_id"):
+        functions.messages.SendMessage()
+
+    # optional (flag) parameters may be left out
+    functions.contacts.ResolveUsername(username="durov")
+
+
+def test_write_never_zero_fills_a_required_parameter():
+    peer = types.InputPeerUser(user_id=42, access_hash=1)
+    peer.access_hash = None
+    with pytest.raises(TypeError, match="access_hash"):
+        peer.write()
+
+    request = functions.users.GetUsers(id=[types.InputUserSelf()])
+    request.id = None
+    with pytest.raises(TypeError, match="id"):
+        request.write()
+
+
+def test_bare_vectors_round_trip():
+    rule = types.AccessPointRule(
+        phone_prefix_rules=b"+1",
+        dc_id=2,
+        ips=[types.IpPort(ipv4=1, port=443)],
+    )
+    data = rule.write()
+    # a bare vector: the item count follows the string, no vector id
+    assert 0x1CB5C415 not in struct.unpack(f"<{len(data) // 4}I", data)
+    parsed = read_object(rule.ID, data[4:])
+    assert parsed.ips[0].port == 443
