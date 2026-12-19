@@ -181,8 +181,8 @@ use crate::client::media::{
     MediaSend,
 };
 use crate::client::messaging::{
-    entities_from_json, generate_random_id, input_reply_to, messages_filter, patch_short_sent_chat,
-    resolve_mention_entities, Caption, SendOptions,
+    entities_from_json, generate_random_id, messages_filter, patch_short_sent_chat,
+    resolve_mention_entities, Caption, ReplyTo, SendOptions,
 };
 use crate::client::peers::{input_peer_json, updates_peer_lists};
 use crate::client::updates::{peer_map_lists, StreamGuard};

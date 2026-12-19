@@ -94,6 +94,7 @@ from .object import List, Object
 from .photo import Photo, Thumbnail
 from .poll import Poll, PollOption
 from .profile import ChatPhoto, EmojiStatus, Restriction
+from .reply import ReplyParameters, TextQuote
 from .reply_keyboard import ForceReply, KeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove
 from .sent_code import SentCode, TermsOfService
 from .service import (
@@ -205,12 +206,14 @@ __all__ = [
     "Reaction",
     "ReplyKeyboardMarkup",
     "ReplyKeyboardRemove",
+    "ReplyParameters",
     "Restriction",
     "SentCode",
     "SentWebAppMessage",
     "Sticker",
     "StrippedThumbnail",
     "TermsOfService",
+    "TextQuote",
     "Thumbnail",
     "Update",
     "User",

@@ -18,8 +18,8 @@ use crate::client::bridge::{config_err, err_payload, invocation_payload, to_py_e
 use crate::client::context::Ctx;
 use crate::client::markup::reply_markup_from_json;
 use crate::client::messaging::{
-    entities_from_json, generate_random_id, input_reply_to, patch_short_sent_chat,
-    resolve_mention_entities, Caption, SendOptions,
+    entities_from_json, generate_random_id, patch_short_sent_chat, resolve_mention_entities,
+    Caption, SendOptions,
 };
 use crate::client::PyClient;
 use crate::convert::sent_message_json;
@@ -654,7 +654,10 @@ pub(crate) async fn send_media_and_echo(
             invert_media: false,
             allow_paid_floodskip: false,
             peer: peer_ref.into(),
-            reply_to: options.reply_to_message_id.map(input_reply_to),
+            reply_to: match &options.reply_to {
+                Some(reply_to) => reply_to.input(ctx).await?,
+                None => None,
+            },
             media,
             message: caption.text.clone(),
             random_id,
@@ -677,7 +680,7 @@ pub(crate) async fn send_media_and_echo(
         &updates,
         chat_id,
         &caption.text,
-        options.reply_to_message_id,
+        options.reply_to_message_id(),
         random_id,
         Some(media_kind),
     );

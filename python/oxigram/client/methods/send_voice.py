@@ -12,6 +12,7 @@ from ...utils import datetime_to_timestamp
 from ._inputs import _normalize_media_input
 
 if TYPE_CHECKING:
+    from ...types import ReplyParameters
     from .. import Client
 
 
@@ -30,6 +31,9 @@ async def send_voice(
     reply_markup: ReplyMarkup | None = None,
     progress: Any | None = None,
     progress_args: tuple = (),
+    *,
+    message_thread_id: int | None = None,
+    reply_parameters: ReplyParameters | None = None,
 ) -> Message | None:
     """Send a voice note. Returns the sent Message."""
     voice, _ = _normalize_media_input(voice, None, "voice")
@@ -46,7 +50,7 @@ async def send_voice(
         bool(disable_notification),
         datetime_to_timestamp(schedule_date),
         bool(protect_content),
-        reply_to_message_id,
+        await self._reply_to_json(reply_to_message_id, message_thread_id, reply_parameters),
         await self._reply_markup_json(reply_markup),
         progress=progress,
         progress_args=progress_args,

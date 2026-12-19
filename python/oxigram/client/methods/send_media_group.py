@@ -11,6 +11,7 @@ from ...utils import datetime_to_timestamp
 from ._inputs import _normalize_media_input, _normalize_thumb
 
 if TYPE_CHECKING:
+    from ...types import ReplyParameters
     from .. import Client
 
 # An animation is not a valid album member.
@@ -25,6 +26,9 @@ async def send_media_group(
     reply_to_message_id: int | None = None,
     schedule_date: datetime | None = None,
     protect_content: bool | None = None,
+    *,
+    message_thread_id: int | None = None,
+    reply_parameters: ReplyParameters | None = None,
 ) -> list[Message]:
     """Send photos, videos, audios or documents as an album; returns the
     sent Messages.
@@ -62,6 +66,6 @@ async def send_media_group(
         bool(disable_notification),
         datetime_to_timestamp(schedule_date),
         bool(protect_content),
-        reply_to_message_id,
+        await self._reply_to_json(reply_to_message_id, message_thread_id, reply_parameters),
     )
     return [await Message._parse(self, message) for message in json.loads(payload)]

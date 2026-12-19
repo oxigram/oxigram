@@ -49,6 +49,7 @@ def test_forward_messages_returns_one_message_or_a_list():
         "disable_notification": True,
         "schedule_date": None,
         "protect_content": False,
+        "message_thread_id": None,
     }
     one = run(app.forward_messages(-1001, 42, 3))
     assert isinstance(one, types.Message)

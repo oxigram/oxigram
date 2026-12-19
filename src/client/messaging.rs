@@ -11,12 +11,11 @@ use grammers_tl_types as tl;
 use pyo3::prelude::*;
 use serde_json::Value;
 
-use crate::client::bridge::{config_err, err_payload};
+use crate::client::bridge::{config_err, err_payload, CoreResult};
 use crate::client::context::Ctx;
 use crate::convert::{chat_json_stub, peer_json};
 
 /// The delivery flags every `messages.send*` takes.
-#[derive(Clone, Copy)]
 pub(crate) struct SendOptions {
     /// Deliver without a notification (`disable_notification`).
     pub silent: bool,
@@ -24,8 +23,96 @@ pub(crate) struct SendOptions {
     pub schedule_date: Option<i32>,
     /// Forbid forwarding and saving (`protect_content`).
     pub noforwards: bool,
-    /// The message this one replies to, if any.
-    pub reply_to_message_id: Option<i32>,
+    /// What the message replies to, and the topic it goes to, if any.
+    pub reply_to: Option<ReplyTo>,
+}
+
+impl SendOptions {
+    /// The id of the message this one replies to (or of its topic).
+    pub(crate) fn reply_to_message_id(&self) -> Option<i32> {
+        self.reply_to.as_ref().and_then(ReplyTo::message_id)
+    }
+}
+
+/// The id of a forum's General topic: posting there takes no reply.
+const GENERAL_TOPIC_ID: i32 = 1;
+
+/// A send's reply target as the Python layer describes it (the `reply_to`
+/// JSON): the message replied to, possibly in another chat and with a
+/// quote of it, and the forum topic (message thread) to post in.
+pub(crate) struct ReplyTo {
+    message_id: Option<i32>,
+    thread_id: Option<i32>,
+    chat_id: Option<i64>,
+    quote: Option<String>,
+    quote_entities: Vec<tl::enums::MessageEntity>,
+    quote_position: Option<i32>,
+}
+
+impl ReplyTo {
+    /// Parse the `reply_to` JSON; `None` (or nothing to reply to) is a
+    /// plain send.
+    pub(crate) fn from_json(text: Option<&str>) -> PyResult<Option<Self>> {
+        let Some(text) = text else {
+            return Ok(None);
+        };
+        let value: Value =
+            serde_json::from_str(text).map_err(|e| config_err(format!("invalid reply_to: {e}")))?;
+        let int = |key: &str| value.get(key).and_then(Value::as_i64);
+        let quote_entities = match value.get("quote_entities") {
+            Some(list @ Value::Array(_)) => entities_from_json(Some(&list.to_string()))?,
+            _ => Vec::new(),
+        };
+        let reply = Self {
+            message_id: int("message_id").map(|id| id as i32),
+            thread_id: int("message_thread_id").map(|id| id as i32),
+            chat_id: int("chat_id"),
+            quote: value
+                .get("quote")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            quote_entities,
+            quote_position: int("quote_position").map(|offset| offset as i32),
+        };
+        Ok((reply.message_id().is_some()).then_some(reply))
+    }
+
+    /// The topic, unless it is the General one (which takes no reply).
+    fn thread(&self) -> Option<i32> {
+        self.thread_id.filter(|&id| id != GENERAL_TOPIC_ID)
+    }
+
+    /// The message replied to; a post in a topic that replies to nothing
+    /// replies to the topic's first message.
+    pub(crate) fn message_id(&self) -> Option<i32> {
+        self.message_id.or(self.thread())
+    }
+
+    /// The wire form, resolving the other chat and quote mentions.
+    pub(crate) async fn input(&self, ctx: &Ctx) -> CoreResult<Option<tl::enums::InputReplyTo>> {
+        let Some(reply_to_msg_id) = self.message_id() else {
+            return Ok(None);
+        };
+        let reply_to_peer_id = match self.chat_id {
+            Some(chat_id) => Some(ctx.peer_ref(chat_id).await?.into()),
+            None => None,
+        };
+        Ok(Some(tl::enums::InputReplyTo::Message(
+            tl::types::InputReplyToMessage {
+                reply_to_msg_id,
+                top_msg_id: self.thread(),
+                reply_to_peer_id,
+                quote_text: self.quote.clone(),
+                quote_rich: None,
+                quote_entities: resolve_mention_entities(&ctx.session, self.quote_entities.clone())
+                    .await,
+                quote_offset: self.quote_position,
+                monoforum_peer_id: None,
+                todo_item_id: None,
+                poll_option: None,
+            },
+        )))
+    }
 }
 
 /// The text a media send carries: the caption and the entity list the
@@ -88,22 +175,6 @@ pub(crate) fn messages_filter(name: &str) -> Result<tl::enums::MessagesFilter, V
                 format!("unknown messages filter {other:?}"),
             ))
         }
-    })
-}
-
-/// A plain reply to a message id.
-pub(crate) fn input_reply_to(reply_to_msg_id: i32) -> tl::enums::InputReplyTo {
-    tl::enums::InputReplyTo::Message(tl::types::InputReplyToMessage {
-        reply_to_msg_id,
-        top_msg_id: None,
-        reply_to_peer_id: None,
-        quote_text: None,
-        quote_rich: None,
-        quote_entities: None,
-        quote_offset: None,
-        monoforum_peer_id: None,
-        todo_item_id: None,
-        poll_option: None,
     })
 }
 
@@ -358,5 +429,41 @@ mod tests {
             .map(|entity| entity["type"].as_str().unwrap())
             .collect();
         assert_eq!(types, kinds);
+    }
+
+    fn reply(json: &str) -> Option<ReplyTo> {
+        ReplyTo::from_json(Some(json)).expect("valid reply_to")
+    }
+
+    /// A topic post replies to the topic's first message; the General
+    /// topic (1) and nothing at all take no reply.
+    #[test]
+    fn reply_to_targets_messages_and_topics() {
+        assert!(ReplyTo::from_json(None).unwrap().is_none());
+        assert!(reply(r#"{"message_id": null, "message_thread_id": null}"#).is_none());
+        assert!(reply(r#"{"message_id": null, "message_thread_id": 1}"#).is_none());
+
+        let topic = reply(r#"{"message_id": null, "message_thread_id": 10}"#).unwrap();
+        assert_eq!((topic.message_id(), topic.thread()), (Some(10), Some(10)));
+
+        let in_topic = reply(r#"{"message_id": 12, "message_thread_id": 10}"#).unwrap();
+        assert_eq!(
+            (in_topic.message_id(), in_topic.thread()),
+            (Some(12), Some(10))
+        );
+
+        let general = reply(r#"{"message_id": 12, "message_thread_id": 1}"#).unwrap();
+        assert_eq!((general.message_id(), general.thread()), (Some(12), None));
+
+        let quoted = reply(
+            r#"{"message_id": 7, "chat_id": -1009, "quote": "part",
+                "quote_entities": [{"type": "bold", "offset": 0, "length": 4}],
+                "quote_position": 3}"#,
+        )
+        .unwrap();
+        assert_eq!(quoted.chat_id, Some(-1009));
+        assert_eq!(quoted.quote.as_deref(), Some("part"));
+        assert_eq!(quoted.quote_entities.len(), 1);
+        assert_eq!(quoted.quote_position, Some(3));
     }
 }

@@ -23,6 +23,8 @@ async def forward_messages(
     disable_notification: bool | None = None,
     schedule_date: datetime | None = None,
     protect_content: bool | None = None,
+    *,
+    message_thread_id: int | None = None,
 ) -> Message: ...
 
 
@@ -35,6 +37,8 @@ async def forward_messages(
     disable_notification: bool | None = None,
     schedule_date: datetime | None = None,
     protect_content: bool | None = None,
+    *,
+    message_thread_id: int | None = None,
 ) -> list[Message]: ...
 
 
@@ -46,9 +50,12 @@ async def forward_messages(
     disable_notification: bool | None = None,
     schedule_date: datetime | None = None,
     protect_content: bool | None = None,
+    *,
+    message_thread_id: int | None = None,
 ) -> Message | list[Message]:
     """Forward messages of ``from_chat_id`` to ``chat_id``. One id returns
-    the forwarded Message, an iterable a list of them."""
+    the forwarded Message, an iterable a list of them; ``message_thread_id``
+    posts them in a forum topic."""
     single = isinstance(message_ids, int)
     ids = [message_ids] if isinstance(message_ids, int) else list(message_ids)
     to_chat = await self._resolve_chat_id(chat_id)
@@ -61,6 +68,7 @@ async def forward_messages(
         bool(disable_notification),
         datetime_to_timestamp(schedule_date),
         bool(protect_content),
+        message_thread_id,
     )
     messages = [await Message._parse(self, data) for data in json.loads(payload)]
     return messages[0] if single else messages

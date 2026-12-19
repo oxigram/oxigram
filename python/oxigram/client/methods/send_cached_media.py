@@ -11,6 +11,7 @@ from ...types.reply_keyboard import ReplyMarkup
 from ...utils import datetime_to_timestamp
 
 if TYPE_CHECKING:
+    from ...types import ReplyParameters
     from .. import Client
 
 
@@ -26,6 +27,9 @@ async def send_cached_media(
     schedule_date: datetime | None = None,
     protect_content: bool | None = None,
     reply_markup: ReplyMarkup | None = None,
+    *,
+    message_thread_id: int | None = None,
+    reply_parameters: ReplyParameters | None = None,
 ) -> Message:
     """Send any media stored on the Telegram servers using a ``file_id``.
 
@@ -48,6 +52,6 @@ async def send_cached_media(
         bool(disable_notification),
         datetime_to_timestamp(schedule_date),
         bool(protect_content),
-        reply_to_message_id,
+        await self._reply_to_json(reply_to_message_id, message_thread_id, reply_parameters),
         await self._reply_markup_json(reply_markup),
     )

@@ -4,7 +4,7 @@ use super::*;
 impl PyClient {
     /// Send a text message with the entities the Python layer parsed.
     /// Returns the sent message JSON.
-    #[pyo3(signature = (chat_id, text, disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None, link_preview = true, reply_markup_json = None, entities_json = None))]
+    #[pyo3(signature = (chat_id, text, disable_notification = false, schedule_date = None, protect_content = false, reply_to = None, link_preview = true, reply_markup_json = None, entities_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_message(
         &self,
@@ -13,11 +13,12 @@ impl PyClient {
         disable_notification: bool,
         schedule_date: Option<i32>,
         protect_content: bool,
-        reply_to_message_id: Option<i32>,
+        reply_to: Option<String>,
         link_preview: bool,
         reply_markup_json: Option<String>,
         entities_json: Option<String>,
     ) -> PyResult<String> {
+        let reply_to = ReplyTo::from_json(reply_to.as_deref())?;
         let entities = entities_from_json(entities_json.as_deref())?;
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
 
@@ -35,7 +36,10 @@ impl PyClient {
                     background: false,
                     clear_draft: false,
                     peer: peer_ref.into(),
-                    reply_to: reply_to_message_id.map(input_reply_to),
+                    reply_to: match &reply_to {
+                        Some(reply_to) => reply_to.input(&ctx).await?,
+                        None => None,
+                    },
                     message: text.clone(),
                     random_id,
                     reply_markup,
@@ -61,7 +65,7 @@ impl PyClient {
                 &updates,
                 chat_id,
                 &text,
-                reply_to_message_id,
+                reply_to.as_ref().and_then(ReplyTo::message_id),
                 random_id,
                 None,
             );

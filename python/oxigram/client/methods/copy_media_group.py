@@ -15,7 +15,7 @@ from ...types import (
 )
 
 if TYPE_CHECKING:
-    from ...types import Message
+    from ...types import Message, ReplyParameters
     from .. import Client
 
 
@@ -38,6 +38,9 @@ async def copy_media_group(
     disable_notification: bool | None = None,
     reply_to_message_id: int | None = None,
     schedule_date: datetime | None = None,
+    *,
+    message_thread_id: int | None = None,
+    reply_parameters: ReplyParameters | None = None,
 ) -> list[Message]:
     """Copy the album ``message_id`` belongs to into ``chat_id``.
 
@@ -70,5 +73,7 @@ async def copy_media_group(
         media,
         disable_notification=disable_notification,
         reply_to_message_id=reply_to_message_id,
+        message_thread_id=message_thread_id,
+        reply_parameters=reply_parameters,
         schedule_date=schedule_date,
     )

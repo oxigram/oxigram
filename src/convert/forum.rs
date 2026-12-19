@@ -243,9 +243,25 @@ mod tests {
         assert_eq!(value["is_topic_message"], json!(true));
 
         message.reply_to = Some(header(15, Some(10)));
-        let value = raw_message_json(&tl::enums::Message::Message(message), &[], &[]);
+        let value = raw_message_json(&tl::enums::Message::Message(message.clone()), &[], &[]);
         assert_eq!(value["reply_to_message_id"], json!(15));
         assert_eq!(value["message_thread_id"], json!(10));
+        assert_eq!(value["quote"], Value::Null);
+
+        // a quoting reply carries the quote
+        let Some(tl::enums::MessageReplyHeader::Header(mut quoting)) = message.reply_to.take()
+        else {
+            unreachable!("set above")
+        };
+        quoting.quote = true;
+        quoting.quote_text = Some("part".into());
+        quoting.quote_offset = Some(3);
+        message.reply_to = Some(tl::enums::MessageReplyHeader::Header(quoting));
+        let value = raw_message_json(&tl::enums::Message::Message(message), &[], &[]);
+        assert_eq!(
+            value["quote"],
+            json!({"text": "part", "entities": null, "position": 3, "is_manual": true})
+        );
     }
 
     #[test]

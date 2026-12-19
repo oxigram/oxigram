@@ -39,6 +39,7 @@ from ..types import (
     Poll,
     ReplyKeyboardMarkup,
     ReplyKeyboardRemove,
+    ReplyParameters,
     User,
 )
 from ..types.reply_keyboard import ReplyMarkup
@@ -307,6 +308,39 @@ class ClientBase:
                         login["bot_id"] = bot.user_id
                         login["bot_access_hash"] = bot.access_hash
         return json.dumps(native)
+
+    async def _reply_to_json(
+        self,
+        reply_to_message_id: int | None,
+        message_thread_id: int | None = None,
+        reply_parameters: ReplyParameters | None = None,
+    ) -> str | None:
+        """A send's reply target as the core's ``reply_to`` JSON (``None``
+        for a plain send): the message replied to, by id or as
+        ``reply_parameters`` (another chat, a quote), and the forum topic
+        to post in."""
+        if reply_parameters is not None and reply_to_message_id is not None:
+            raise ValueError("pass reply_to_message_id or reply_parameters, not both")
+        reply: dict[str, Any] = {
+            "message_id": reply_to_message_id,
+            "message_thread_id": message_thread_id,
+        }
+        if reply_parameters is not None:
+            reply["message_id"] = reply_parameters.message_id
+            if reply_parameters.chat_id is not None:
+                reply["chat_id"] = await self._resolve_chat_id(reply_parameters.chat_id)
+            if reply_parameters.quote is not None:
+                # plain text unless a parse mode is asked for explicitly
+                mode = reply_parameters.quote_parse_mode or ParseMode.DISABLED
+                quote, entities = await self._parse_text_entities(
+                    reply_parameters.quote, mode, reply_parameters.quote_entities
+                )
+                reply["quote"] = quote
+                reply["quote_entities"] = json.loads(entities) if entities else None
+            reply["quote_position"] = reply_parameters.quote_position
+        if reply["message_id"] is None and reply["message_thread_id"] is None:
+            return None
+        return json.dumps(reply)
 
     async def _resolve_chat_id(self, chat_id: int | str) -> int:
         """A chat argument as its marked id. Strings are cleaned like

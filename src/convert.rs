@@ -1684,6 +1684,19 @@ fn common_message_fields(
         ),
         _ => (None, None, None),
     };
+    // the part of the replied-to message a reply quotes
+    let quote = match reply_to {
+        Some(tl::enums::MessageReplyHeader::Header(h)) => match &h.quote_text {
+            Some(text) => json!({
+                "text": text,
+                "entities": entities_value(h.quote_entities.as_deref()),
+                "position": h.quote_offset,
+                "is_manual": h.quote,
+            }),
+            None => Value::Null,
+        },
+        _ => Value::Null,
+    };
     let value = json!({
         "id": id,
         "date": (date != 0).then_some(date),
@@ -1694,6 +1707,7 @@ fn common_message_fields(
         "reply_to_message_id": reply_to_message_id,
         "message_thread_id": message_thread_id,
         "is_topic_message": is_topic_message,
+        "quote": quote,
     });
     let Value::Object(map) = value else {
         unreachable!("built as an object")

@@ -101,6 +101,11 @@ what the shims show instead):
   `get_forum_topics`, `get_forum_topics_by_id`; `Chat.is_forum`,
   `Message.message_thread_id` / `is_topic_message`, the topic service
   messages (`forum_topic_created`, …) and their filters.
+- **Replies**: every send method takes `message_thread_id` (post in a
+  forum topic) and `reply_parameters` (`ReplyParameters`: reply to a
+  message in another chat, or quote part of it); `forward_messages` and
+  `copy_message` take the topic too. `Message.reply_*` on a topic message
+  stays in the topic, and received replies carry their `Message.quote`.
 
 `python/hydrogram` exposes the same implementation under Hydrogram's import
 paths, with its `helpers` (`ikb`, `kb`, …) and `raw.all.layer`, so Hydrogram

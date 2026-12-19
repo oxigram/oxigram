@@ -3,8 +3,9 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Forward messages from one chat to another. Returns the forwarded
-    /// messages as a JSON array of `message`.
-    #[pyo3(signature = (chat_id, from_chat_id, message_ids, disable_notification = false, schedule_date = None, protect_content = false))]
+    /// messages as a JSON array of `message`; `message_thread_id` posts
+    /// them in a forum topic.
+    #[pyo3(signature = (chat_id, from_chat_id, message_ids, disable_notification = false, schedule_date = None, protect_content = false, message_thread_id = None))]
     #[allow(clippy::too_many_arguments)]
     async fn forward_messages(
         &self,
@@ -14,6 +15,7 @@ impl PyClient {
         disable_notification: bool,
         schedule_date: Option<i32>,
         protect_content: bool,
+        message_thread_id: Option<i32>,
     ) -> PyResult<String> {
         self.run(move |ctx| async move {
             let to_ref = ctx.peer_ref(chat_id).await?;
@@ -33,7 +35,8 @@ impl PyClient {
                     id: message_ids,
                     random_id,
                     to_peer: to_ref.into(),
-                    top_msg_id: None,
+                    // the General topic (1) takes none
+                    top_msg_id: message_thread_id.filter(|&id| id != 1),
                     reply_to: None,
                     schedule_date,
                     schedule_repeat_period: None,

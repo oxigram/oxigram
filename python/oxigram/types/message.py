@@ -32,6 +32,7 @@ from .message_entity import MessageEntity
 from .object import pyrogram_dump
 from .photo import Photo
 from .poll import Poll
+from .reply import ReplyParameters, TextQuote
 from .reply_keyboard import ReplyKeyboardMarkup, ReplyMarkup, reply_markup_from_dict
 from .service import (
     MessageReactions,
@@ -141,6 +142,7 @@ class Message(Update):
         # Past Pyrogram 2.0.106 (see `_compat`): forum topics.
         self.message_thread_id: int | None = None
         self.is_topic_message: bool | None = None
+        self.quote: TextQuote | None = None
         self.forum_topic_created: ForumTopicCreated | None = None
         self.forum_topic_edited: ForumTopicEdited | None = None
         self.forum_topic_closed: ForumTopicClosed | None = None
@@ -232,6 +234,7 @@ class Message(Update):
         self.reply_to_top_message_id = data.get("reply_to_top_message_id")
         self.message_thread_id = data.get("message_thread_id")
         self.is_topic_message = data.get("is_topic_message")
+        self.quote = TextQuote._from_dict(data.get("quote"))
         for key, service_cls in TOPIC_SERVICE_TYPES.items():
             value = data.get(key)
             setattr(self, key, service_cls(**value) if value is not None else None)
@@ -364,7 +367,15 @@ class Message(Update):
                 quote = self.chat is not None and self.chat.type != ChatType.PRIVATE
             if quote:
                 reply_to_message_id = self.id
-        return {"chat_id": self._bound_chat_id(), "reply_to_message_id": reply_to_message_id}
+        args: dict[str, Any] = {
+            "chat_id": self._bound_chat_id(),
+            "reply_to_message_id": reply_to_message_id,
+        }
+        # Past Pyrogram 2.0.106, whose replies to a topic message without
+        # quoting it land in the General topic: the reply stays in the topic.
+        if self.is_topic_message and self.message_thread_id and not is_legacy(self._client):
+            args["message_thread_id"] = self.message_thread_id
+        return args
 
     async def reply_text(
         self,
@@ -970,6 +981,9 @@ class Message(Update):
         schedule_date: datetime | None = None,
         protect_content: bool | None = None,
         reply_markup: Any = object,
+        *,
+        message_thread_id: int | None = None,
+        reply_parameters: ReplyParameters | None = None,
     ) -> Message | None:
         """Send a copy of this message to ``chat_id``: the same text or
         media, without the forward header. ``caption`` replaces a media
@@ -988,6 +1002,11 @@ class Message(Update):
             "disable_notification": disable_notification,
             "schedule_date": schedule_date,
         }
+        # past Pyrogram 2.0.106: only passed when given
+        if message_thread_id is not None:
+            common["message_thread_id"] = message_thread_id
+        if reply_parameters is not None:
+            common["reply_parameters"] = reply_parameters
         sent: dict[str, Any] = {
             **common,
             "reply_to_message_id": reply_to_message_id,
