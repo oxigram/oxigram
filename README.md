@@ -123,6 +123,10 @@ what the shims show instead):
   `send_video`, `send_animation`, `send_cached_media`, the `InputMedia`
   descriptors (albums and `edit_message_media`) and the caption edits;
   `Message.show_caption_above_media` on received messages.
+- **Reactions**: `send_reaction` and `Message.react` also take a custom
+  emoji id (`int`) or a list of reactions, and `add_to_recent`;
+  `get_available_reactions` lists the emoji reactions Telegram offers
+  (`AvailableReaction`).
 - **Reaction updates** (bots administering the chat):
   `@app.on_message_reaction` gets a `MessageReactionUpdated` (who changed
   which reactions on a message) and `@app.on_message_reaction_count` a

@@ -100,6 +100,7 @@ from .reply import ReplyParameters, TextQuote
 from .reply_keyboard import ForceReply, KeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove
 from .sent_code import SentCode, TermsOfService
 from .service import (
+    AvailableReaction,
     ChatReactions,
     MessageReactions,
     Reaction,
@@ -142,6 +143,7 @@ from .web_page import WebPage
 __all__ = [
     "Animation",
     "Audio",
+    "AvailableReaction",
     "BotCommand",
     "BotCommandScope",
     "BotCommandScopeAllChatAdministrators",

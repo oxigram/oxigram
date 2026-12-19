@@ -235,12 +235,45 @@ def test_send_reaction_marshal():
     assert _run(app.send_reaction(111, 42, "🔥", big=True)) is True
     assert len(native.calls) == 1
     assert native.calls[0].name == "send_reaction"
-    assert native.calls[0].args == {"chat_id": 111, "message_id": 42, "emoji": "🔥", "big": True}
+    call = native.calls[0]
+    assert (call["chat_id"], call["message_id"], call["big"]) == (111, 42, True)
+    assert json.loads(call["reactions_json"]) == [{"emoji": "🔥"}]
+    assert call["add_to_recent"] is False
 
     # the default emoji retracts the reaction
     _run(app.send_reaction(111, 42))
     assert native.calls[1].name == "send_reaction"
-    assert native.calls[1].args == {"chat_id": 111, "message_id": 42, "emoji": "", "big": False}
+    assert native.calls[1].args == {
+        "chat_id": 111,
+        "message_id": 42,
+        "reactions_json": None,
+        "big": False,
+        "add_to_recent": False,
+    }
+
+
+def test_send_reaction_takes_custom_emoji_and_lists():
+    # past Pyrogram 2.0.106, which took one emoji
+    app, native = _client()
+    _run(app.send_reaction(111, 42, ["👍", 5368324170671202286], add_to_recent=True))
+    call = native.last("send_reaction")
+    assert json.loads(call["reactions_json"]) == [
+        {"emoji": "👍"},
+        {"custom_emoji_id": 5368324170671202286},
+    ]
+    assert call["add_to_recent"] is True
+    _run(app.send_reaction(111, 42, []))
+    assert native.last("send_reaction")["reactions_json"] is None
+
+
+def test_get_available_reactions():
+    app, native = _client()
+    native.replies["get_available_reactions"] = json.dumps(
+        [{"emoji": "👍", "title": "Thumbs Up", "is_premium": False, "is_active": True}]
+    )
+    (reaction,) = _run(app.get_available_reactions())
+    assert isinstance(reaction, types.AvailableReaction)
+    assert (reaction.emoji, reaction.title, reaction.is_active) == ("👍", "Thumbs Up", True)
 
 
 # -- chat actions -------------------------------------------------------------------

@@ -46,6 +46,7 @@ mod export_story_link;
 mod forward_messages;
 mod get_album_stories_page;
 mod get_all_stories_page;
+mod get_available_reactions;
 mod get_bot_commands;
 mod get_bot_default_privileges;
 mod get_chat;
@@ -216,7 +217,9 @@ use crate::client::messaging::{
     resolve_mention_entities, web_page_media, Caption, SendOptions,
 };
 use crate::client::peers::{input_peer_json, updates_peer_lists};
-use crate::client::stories::{music_from_file_id, reaction_from_json, Areas, Privacy, StoryMedia};
+use crate::client::stories::{
+    music_from_file_id, reaction_from_json, reactions_from_json, Areas, Privacy, StoryMedia,
+};
 use crate::client::updates::{peer_map_lists, StreamGuard};
 use crate::client::PyClient;
 use crate::convert::{

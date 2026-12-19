@@ -82,6 +82,25 @@ class Reaction(Object):
         return f"Reaction(emoji={self.emoji!r}, count={self.count!r})"
 
 
+class AvailableReaction(Object):
+    """An emoji reaction Telegram offers (`Client.get_available_reactions`):
+    its ``title``, whether only Premium accounts may send it, and whether
+    it is still offered (``is_active``)."""
+
+    def __init__(
+        self,
+        *,
+        emoji: str,
+        title: str | None = None,
+        is_premium: bool | None = None,
+        is_active: bool | None = None,
+    ) -> None:
+        self.emoji = emoji
+        self.title = title
+        self.is_premium = is_premium
+        self.is_active = is_active
+
+
 class MessageReactions(Object):
     """The reactions a message got."""
 

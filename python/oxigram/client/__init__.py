@@ -94,6 +94,7 @@ from .methods.forward_messages import forward_messages
 from .methods.forward_story import forward_story
 from .methods.get_album_stories import get_album_stories
 from .methods.get_all_stories import get_all_stories
+from .methods.get_available_reactions import get_available_reactions
 from .methods.get_bot_commands import get_bot_commands
 from .methods.get_bot_default_privileges import get_bot_default_privileges
 from .methods.get_chat import get_chat
@@ -312,6 +313,7 @@ class Client(ClientBase):
     send_chat_action = send_chat_action
     send_game = send_game
     send_reaction = send_reaction
+    get_available_reactions = get_available_reactions
     send_poll = send_poll
     edit_message_text = edit_message_text
     edit_message_caption = edit_message_caption

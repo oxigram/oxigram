@@ -285,9 +285,33 @@ pub(crate) fn reaction_from_json(text: Option<&str>) -> PyResult<tl::enums::Reac
     reaction_from_value(&value).map_err(config_err)
 }
 
+/// A reaction list as the `reactions` JSON names it (each as in
+/// [`reaction_from_json`]); none is an empty list.
+pub(crate) fn reactions_from_json(text: Option<&str>) -> PyResult<Vec<tl::enums::Reaction>> {
+    let Some(text) = text else {
+        return Ok(Vec::new());
+    };
+    let values: Vec<Value> =
+        serde_json::from_str(text).map_err(|e| config_err(format!("invalid reactions: {e}")))?;
+    values
+        .iter()
+        .map(|value| reaction_from_value(value).map_err(config_err))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reaction_lists_parse() {
+        assert!(reactions_from_json(None).unwrap().is_empty());
+        let reactions =
+            reactions_from_json(Some(r#"[{"emoji": "👍"}, {"custom_emoji_id": 5}]"#)).unwrap();
+        assert!(matches!(&reactions[0], tl::enums::Reaction::Emoji(r) if r.emoticon == "👍"));
+        assert!(matches!(&reactions[1], tl::enums::Reaction::CustomEmoji(r) if r.document_id == 5));
+        assert!(reactions_from_json(Some("[{}]")).is_err());
+    }
 
     #[test]
     fn privacy_parses_kinds_and_users() {

@@ -1238,13 +1238,21 @@ class Message(Update):
         """Take back the vote in this message's poll."""
         return await self.client.retract_vote(self._bound_chat_id(), self._bound_message_id())
 
-    async def react(self, emoji: str = "", big: bool = False) -> bool:
-        """React to this message (an empty ``emoji`` removes the reaction)."""
+    async def react(
+        self,
+        emoji: int | str | list[int | str] | None = "",
+        big: bool = False,
+        *,
+        add_to_recent: bool = False,
+    ) -> bool:
+        """React to this message (an empty ``emoji`` removes the reaction);
+        see :meth:`Client.send_reaction`."""
         return await self.client.send_reaction(
             chat_id=self._bound_chat_id(),
             message_id=self._bound_message_id(),
             emoji=emoji,
             big=big,
+            add_to_recent=add_to_recent,
         )
 
     @property

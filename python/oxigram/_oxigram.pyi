@@ -270,6 +270,11 @@ class PyClient:
         "has_more", "count", "chats", "stealth_mode"}` JSON. The next page
         passes `next` with the previous `state`.
         """
+    async def get_available_reactions(self, /) -> str:
+        """
+        Every emoji reaction Telegram offers, as a JSON list of
+        `{"emoji", "title", "is_premium", "is_active"}`.
+        """
     async def get_bot_commands(self, /, scope_json: str, language_code: str = ...) -> str:
         """
         The bot's command list for a scope and language, as a JSON array of
@@ -704,10 +709,11 @@ class PyClient:
         unix timestamp. Option counts and lengths are left to Telegram to
         validate. Returns the sent message JSON.
         """
-    async def send_reaction(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, emoji: str = "", big: bool = False) -> bool:
+    async def send_reaction(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, reactions_json: str | None = None, big: bool = False, add_to_recent: bool = False) -> bool:
         """
-        Send an emoji reaction to a message, or retract ours with an empty
-        `emoji`. Returns `True` on success.
+        Set the account's reactions on a message: `reactions_json` lists
+        them (`{"emoji"}` or `{"custom_emoji_id"}`), and none (or an empty
+        list) retracts ours. Returns `True` on success.
         """
     async def send_recovery_code(self, /) -> str:
         """
