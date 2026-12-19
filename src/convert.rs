@@ -1555,6 +1555,11 @@ fn message_extra_fields(
     set("views", json!(m.views));
     set("forwards", json!(m.forwards));
     set("effect_id", json!(m.effect));
+    // On a link preview the flag places the preview, not a caption.
+    set(
+        "show_caption_above_media",
+        json!(m.invert_media && !matches!(m.media, Some(tl::enums::MessageMedia::WebPage(_)))),
+    );
     set(
         "reactions",
         m.reactions
@@ -2206,6 +2211,32 @@ mod tests {
         );
         let plain = tl::enums::Message::Message(bare_message(4, 42, "plain", false));
         assert!(raw_message_json(&plain, &[], &[])["effect_id"].is_null());
+    }
+
+    #[test]
+    fn inverted_media_shows_the_caption_above_unless_it_is_a_link_preview() {
+        let mut message = bare_message(4, 42, "caption", false);
+        message.invert_media = true;
+        let raw = tl::enums::Message::Message(message.clone());
+        assert_eq!(
+            raw_message_json(&raw, &[], &[])["show_caption_above_media"],
+            true
+        );
+
+        message.media = Some(tl::enums::MessageMedia::WebPage(
+            tl::types::MessageMediaWebPage {
+                force_large_media: false,
+                force_small_media: false,
+                manual: false,
+                safe: false,
+                webpage: tl::enums::WebPage::Empty(tl::types::WebPageEmpty { id: 1, url: None }),
+            },
+        ));
+        let raw = tl::enums::Message::Message(message);
+        assert_eq!(
+            raw_message_json(&raw, &[], &[])["show_caption_above_media"],
+            false
+        );
     }
 
     #[test]

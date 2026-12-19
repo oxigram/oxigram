@@ -109,6 +109,10 @@ what the shims show instead):
 - **Message effects**: every send method takes `message_effect_id` (the
   animation played over the message, in private chats), and received
   messages carry `Message.effect_id`.
+- **Captions above media**: `show_caption_above_media` on `send_photo`,
+  `send_video`, `send_animation`, `send_cached_media`, the `InputMedia`
+  descriptors (albums and `edit_message_media`) and the caption edits;
+  `Message.show_caption_above_media` on received messages.
 - **Reaction updates** (bots administering the chat):
   `@app.on_message_reaction` gets a `MessageReactionUpdated` (who changed
   which reactions on a message) and `@app.on_message_reaction_count` a

@@ -316,16 +316,20 @@ class ClientBase:
         reply_parameters: ReplyParameters | None = None,
         *,
         message_effect_id: int | None = None,
+        show_caption_above_media: bool | None = None,
     ) -> str | None:
         """A send's options as the core's ``send_options`` JSON (``None``
-        for a plain send): ``reply_to``, the reply target, and
-        ``effect_id``, the message effect."""
+        for a plain send): ``reply_to``, the reply target, ``effect_id``,
+        the message effect, and ``invert_media``, a caption shown above
+        the media."""
         options: dict[str, Any] = {}
         reply = await self._reply_to(reply_to_message_id, message_thread_id, reply_parameters)
         if reply is not None:
             options["reply_to"] = reply
         if message_effect_id:
             options["effect_id"] = int(message_effect_id)
+        if show_caption_above_media:
+            options["invert_media"] = True
         return json.dumps(options) if options else None
 
     async def _reply_to(

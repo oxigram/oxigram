@@ -735,8 +735,10 @@ def test_edit_message_caption_delegates_to_the_text_path():
             "link_preview",
             "reply_markup_json",
             "entities_json",
+            "invert_media",
         }
         assert (call["chat_id"], call["message_id"]) == (111, 5)
+        assert call["invert_media"] is False
         assert call["text"] == "cap two"  # the Pyrogram dialect ran, like every text
         assert call["link_preview"] is True
         assert json.loads(call["reply_markup_json"]) == _KEYBOARD_JSON
@@ -775,6 +777,7 @@ def test_edit_message_media_marshal():
         assert json.loads(call["media_json"]) == {
             "kind": "video",
             "has_spoiler": True,
+            "show_caption_above_media": False,
             "width": 1280,
             "height": 720,
             "duration": 61,
@@ -800,7 +803,11 @@ def test_edit_message_media_keeps_the_caption_when_none():
         call = native.calls[0]
         assert call.name == "edit_message_media"
         assert call["media"] == "https://example.com/p.png"
-        assert json.loads(call["media_json"]) == {"kind": "photo", "has_spoiler": False}
+        assert json.loads(call["media_json"]) == {
+            "kind": "photo",
+            "has_spoiler": False,
+            "show_caption_above_media": False,
+        }
         assert call["thumb"] is None  # photos carry no thumb attribute
         assert call["caption"] is None
         assert call["entities_json"] is None

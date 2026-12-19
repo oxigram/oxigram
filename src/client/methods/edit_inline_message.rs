@@ -4,9 +4,9 @@ use super::*;
 impl PyClient {
     /// Edit a message sent through inline mode, on the DC its id names:
     /// its text (or caption) with `entities_json`, its media (as in
-    /// `edit_message_media`), and its inline keyboard. Returns whether
-    /// Telegram applied the edit.
-    #[pyo3(signature = (inline_message_id, text = None, entities_json = None, link_preview = true, media = None, media_json = None, thumb = None, reply_markup_json = None))]
+    /// `edit_message_media`), and its inline keyboard; `invert_media` shows
+    /// a caption above the media. Returns whether Telegram applied the edit.
+    #[pyo3(signature = (inline_message_id, text = None, entities_json = None, link_preview = true, media = None, media_json = None, thumb = None, reply_markup_json = None, invert_media = false))]
     #[allow(clippy::too_many_arguments)]
     async fn edit_inline_message(
         &self,
@@ -18,6 +18,7 @@ impl PyClient {
         media_json: Option<String>,
         thumb: Option<Py<PyAny>>,
         reply_markup_json: Option<String>,
+        mut invert_media: bool,
     ) -> PyResult<bool> {
         let id = unpack_inline_message_id(&inline_message_id).ok_or_else(|| {
             config_err(format!("invalid inline_message_id {inline_message_id:?}"))
@@ -33,6 +34,7 @@ impl PyClient {
                     config_err(format!("unknown InputMedia kind {name:?}"))
                 })?;
                 let fields = MediaFields::from_descriptor(&meta, kind);
+                invert_media |= meta["show_caption_above_media"].as_bool().unwrap_or(false);
                 let input = MediaInput::classify(&media, kind.kind_string())?;
                 Some((
                     kind,
@@ -76,7 +78,7 @@ impl PyClient {
                     dc_id,
                     &tl::functions::messages::EditInlineBotMessage {
                         no_webpage: !link_preview,
-                        invert_media: false,
+                        invert_media,
                         id,
                         message: text,
                         media,

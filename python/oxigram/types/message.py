@@ -146,6 +146,7 @@ class Message(Update):
         self.quote: TextQuote | None = None
         self.story: Story | None = None
         self.effect_id: int | None = None
+        self.show_caption_above_media: bool | None = None
         self.forum_topic_created: ForumTopicCreated | None = None
         self.forum_topic_edited: ForumTopicEdited | None = None
         self.forum_topic_closed: ForumTopicClosed | None = None
@@ -239,6 +240,7 @@ class Message(Update):
         self.is_topic_message = data.get("is_topic_message")
         self.quote = TextQuote._from_dict(data.get("quote"))
         self.effect_id = data.get("effect_id")
+        self.show_caption_above_media = bool(data.get("show_caption_above_media"))
         for key, service_cls in TOPIC_SERVICE_TYPES.items():
             value = data.get(key)
             setattr(self, key, service_cls(**value) if value is not None else None)
@@ -917,6 +919,8 @@ class Message(Update):
         parse_mode: ParseMode | None = None,
         caption_entities: list[MessageEntity] | None = None,
         reply_markup: ReplyMarkup | None = None,
+        *,
+        show_caption_above_media: bool | None = None,
     ) -> Message:
         """Edit this media message's caption.
 
@@ -929,6 +933,7 @@ class Message(Update):
             parse_mode=parse_mode,
             caption_entities=caption_entities,
             reply_markup=reply_markup,
+            show_caption_above_media=show_caption_above_media,
         )
 
     async def edit_media(self, media: Any, reply_markup: ReplyMarkup | None = None) -> Message:

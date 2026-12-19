@@ -6,7 +6,8 @@ impl PyClient {
     ///
     /// `media` is a local path, raw bytes, an HTTP(S) URL or a `file_id`;
     /// `media_json` is the `InputMedia*` descriptor (kind, dimensions,
-    /// duration, `has_spoiler`, performer/title, `file_name`). A `caption`
+    /// duration, `has_spoiler`, `show_caption_above_media`, performer/title,
+    /// `file_name`). A `caption`
     /// of `None` keeps the original caption; `""` clears it.
     #[pyo3(signature = (chat_id, message_id, media, media_json, thumb = None, caption = None, entities_json = None, reply_markup_json = None))]
     #[allow(clippy::too_many_arguments)]
@@ -28,6 +29,7 @@ impl PyClient {
             config_err(format!("unknown InputMedia kind {name:?}"))
         })?;
         let fields = MediaFields::from_descriptor(&meta, kind);
+        let invert_media = meta["show_caption_above_media"].as_bool().unwrap_or(false);
         let input = MediaInput::classify(&media, kind.kind_string())?;
         let thumb = MediaInput::classify_opt(thumb, "thumb")?;
         let entities = entities_from_json(entities_json.as_deref())?;
@@ -61,7 +63,7 @@ impl PyClient {
                 .client
                 .invoke(&tl::functions::messages::EditMessage {
                     no_webpage: false,
-                    invert_media: false,
+                    invert_media,
                     peer,
                     id: message_id,
                     message,

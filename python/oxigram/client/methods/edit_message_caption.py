@@ -20,6 +20,8 @@ async def edit_message_caption(
     parse_mode: ParseMode | None = None,
     caption_entities: list[MessageEntity] | None = None,
     reply_markup: ReplyMarkup | None = None,
+    *,
+    show_caption_above_media: bool | None = None,
 ) -> Message:
     """Edit the caption of a media message. Returns the edited Message.
 
@@ -34,4 +36,5 @@ async def edit_message_caption(
         parse_mode=parse_mode,
         entities=caption_entities,
         reply_markup=reply_markup,
+        show_caption_above_media=show_caption_above_media,
     )

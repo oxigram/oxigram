@@ -21,8 +21,13 @@ async def edit_message_text(
     entities: list[MessageEntity] | None = None,
     disable_web_page_preview: bool | None = None,
     reply_markup: ReplyMarkup | None = None,
+    *,
+    show_caption_above_media: bool | None = None,
 ) -> Message:
-    """Edit the text of a message. Returns the edited Message."""
+    """Edit the text of a message. Returns the edited Message.
+
+    ``show_caption_above_media`` applies when the text is a caption (see
+    :meth:`edit_message_caption`); left out, the caption goes below."""
     message, entities_json = await self._parse_text_entities(text, parse_mode, entities)
     return await self._send(
         self._require_client().edit_message_text,
@@ -32,4 +37,5 @@ async def edit_message_text(
         not disable_web_page_preview,
         await self._reply_markup_json(reply_markup),
         entities_json,
+        bool(show_caption_above_media),
     )

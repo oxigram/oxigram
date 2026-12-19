@@ -198,12 +198,12 @@ class PyClient:
         Rename, re-icon, close, reopen, hide or unhide a forum topic; the
         fields left `None` stay as they are.
         """
-    async def edit_inline_message(self, /, inline_message_id: str, text: str | None = None, entities_json: str | None = None, link_preview: bool = True, media: Any | None = None, media_json: str | None = None, thumb: Any | None = None, reply_markup_json: str | None = None) -> bool:
+    async def edit_inline_message(self, /, inline_message_id: str, text: str | None = None, entities_json: str | None = None, link_preview: bool = True, media: Any | None = None, media_json: str | None = None, thumb: Any | None = None, reply_markup_json: str | None = None, invert_media: bool = False) -> bool:
         """
         Edit a message sent through inline mode, on the DC its id names:
         its text (or caption) with `entities_json`, its media (as in
-        `edit_message_media`), and its inline keyboard. Returns whether
-        Telegram applied the edit.
+        `edit_message_media`), and its inline keyboard; `invert_media` shows
+        a caption above the media. Returns whether Telegram applied the edit.
         """
     async def edit_message_media(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, media: Any, media_json: str, thumb: Any | None = None, caption: str | None = None, entities_json: str | None = None, reply_markup_json: str | None = None) -> str:
         """
@@ -211,7 +211,8 @@ class PyClient:
 
         `media` is a local path, raw bytes, an HTTP(S) URL or a `file_id`;
         `media_json` is the `InputMedia*` descriptor (kind, dimensions,
-        duration, `has_spoiler`, performer/title, `file_name`). A `caption`
+        duration, `has_spoiler`, `show_caption_above_media`, performer/title,
+        `file_name`). A `caption`
         of `None` keeps the original caption; `""` clears it.
         """
     async def edit_message_reply_markup(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, reply_markup_json: str | None = None) -> str:
@@ -219,9 +220,10 @@ class PyClient:
         Edit only the reply markup of a message; returns the edited message
         JSON.
         """
-    async def edit_message_text(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, text: str, link_preview: bool = True, reply_markup_json: str | None = None, entities_json: str | None = None) -> str:
+    async def edit_message_text(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, text: str, link_preview: bool = True, reply_markup_json: str | None = None, entities_json: str | None = None, invert_media: bool = False) -> str:
         """
-        Edit the text of an existing message; returns the edited message JSON.
+        Edit the text (or caption) of an existing message; `invert_media`
+        shows a caption above the media. Returns the edited message JSON.
         """
     async def edit_story(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, media: Any | None = None, thumb: Any | None = None, meta_json: str | None = None, caption: str | None = None, entities_json: str | None = None, privacy_json: str | None = None, areas_json: str | None = None, music_file_id: str | None = None) -> str | None:
         """

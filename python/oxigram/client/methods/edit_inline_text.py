@@ -17,8 +17,12 @@ async def edit_inline_text(
     parse_mode: ParseMode | None = None,
     disable_web_page_preview: bool | None = None,
     reply_markup: InlineKeyboardMarkup | None = None,
+    *,
+    show_caption_above_media: bool | None = None,
 ) -> bool:
-    """Edit the text of a message sent through inline mode (bots only)."""
+    """Edit the text of a message sent through inline mode (bots only).
+    ``show_caption_above_media`` applies when the text is a caption (see
+    :meth:`edit_inline_caption`)."""
     message, entities_json = await self._parse_text_entities(text, parse_mode, None)
     return await self._call(
         self._require_client().edit_inline_message,
@@ -27,4 +31,5 @@ async def edit_inline_text(
         entities_json,
         not disable_web_page_preview,
         reply_markup_json=await self._reply_markup_json(reply_markup),
+        invert_media=bool(show_caption_above_media),
     )

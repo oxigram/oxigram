@@ -171,6 +171,8 @@ class CallbackQuery(Update):
         caption: str,
         parse_mode: ParseMode | None = None,
         reply_markup: ReplyMarkup | None = None,
+        *,
+        show_caption_above_media: bool | None = None,
     ) -> Message | bool:
         """Edit the caption of the media message that carried the pressed
         button.
@@ -183,6 +185,7 @@ class CallbackQuery(Update):
                 caption=caption,
                 parse_mode=parse_mode,
                 reply_markup=cast("InlineKeyboardMarkup | None", reply_markup),
+                show_caption_above_media=show_caption_above_media,
             )
         message = self.message
         if message.chat is None or message.chat.id is None or message.id is None:
@@ -193,6 +196,7 @@ class CallbackQuery(Update):
             caption=caption,
             parse_mode=parse_mode,
             reply_markup=reply_markup,
+            show_caption_above_media=show_caption_above_media,
         )
 
     async def edit_message_media(

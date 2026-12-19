@@ -651,7 +651,7 @@ pub(crate) async fn send_media_and_echo(
             clear_draft: false,
             noforwards: options.noforwards,
             update_stickersets_order: false,
-            invert_media: false,
+            invert_media: options.invert_media,
             allow_paid_floodskip: false,
             peer: peer_ref.into(),
             reply_to: options.input_reply_to(ctx).await?,

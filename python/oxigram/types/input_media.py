@@ -1,7 +1,8 @@
 """The ``InputMedia`` descriptors taken by ``Client.edit_message_media`` and
 ``Client.send_media_group``.
 
-Constructor signatures match Pyrogram's; the native core resolves each
+Constructor signatures match Pyrogram's (``show_caption_above_media`` is
+keyword-only, past it); the native core resolves each
 ``media`` through the same four input kinds the send methods accept (path,
 URL, ``file_id``, bytes).
 """
@@ -55,12 +56,19 @@ class InputMediaPhoto(InputMedia):
         parse_mode: ParseMode | None = None,
         caption_entities: list[MessageEntity] | None = None,
         has_spoiler: bool | None = None,
+        *,
+        show_caption_above_media: bool | None = None,
     ) -> None:
         super().__init__(media, caption, parse_mode, caption_entities)
         self.has_spoiler = has_spoiler
+        self.show_caption_above_media = show_caption_above_media
 
     def _to_native_meta(self) -> dict[str, Any]:
-        return {"kind": self._kind, "has_spoiler": bool(self.has_spoiler)}
+        return {
+            "kind": self._kind,
+            "has_spoiler": bool(self.has_spoiler),
+            "show_caption_above_media": bool(self.show_caption_above_media),
+        }
 
 
 class InputMediaVideo(InputMedia):
@@ -80,6 +88,8 @@ class InputMediaVideo(InputMedia):
         duration: int = 0,
         supports_streaming: bool = True,
         has_spoiler: bool | None = None,
+        *,
+        show_caption_above_media: bool | None = None,
     ) -> None:
         super().__init__(media, caption, parse_mode, caption_entities)
         self.thumb = thumb
@@ -88,11 +98,13 @@ class InputMediaVideo(InputMedia):
         self.duration = duration
         self.supports_streaming = supports_streaming
         self.has_spoiler = has_spoiler
+        self.show_caption_above_media = show_caption_above_media
 
     def _to_native_meta(self) -> dict[str, Any]:
         return {
             "kind": self._kind,
             "has_spoiler": bool(self.has_spoiler),
+            "show_caption_above_media": bool(self.show_caption_above_media),
             "width": int(self.width or 0),
             "height": int(self.height or 0),
             "duration": int(self.duration or 0),
@@ -148,6 +160,8 @@ class InputMediaAnimation(InputMedia):
         height: int = 0,
         duration: int = 0,
         has_spoiler: bool | None = None,
+        *,
+        show_caption_above_media: bool | None = None,
     ) -> None:
         super().__init__(media, caption, parse_mode, caption_entities)
         self.thumb = thumb
@@ -155,11 +169,13 @@ class InputMediaAnimation(InputMedia):
         self.height = height
         self.duration = duration
         self.has_spoiler = has_spoiler
+        self.show_caption_above_media = show_caption_above_media
 
     def _to_native_meta(self) -> dict[str, Any]:
         return {
             "kind": self._kind,
             "has_spoiler": bool(self.has_spoiler),
+            "show_caption_above_media": bool(self.show_caption_above_media),
             "width": int(self.width or 0),
             "height": int(self.height or 0),
             "duration": int(self.duration or 0),

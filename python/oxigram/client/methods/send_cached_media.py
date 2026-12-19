@@ -31,6 +31,7 @@ async def send_cached_media(
     message_thread_id: int | None = None,
     reply_parameters: ReplyParameters | None = None,
     message_effect_id: int | None = None,
+    show_caption_above_media: bool | None = None,
 ) -> Message:
     """Send any media stored on the Telegram servers using a ``file_id``.
 
@@ -58,6 +59,7 @@ async def send_cached_media(
             message_thread_id,
             reply_parameters,
             message_effect_id=message_effect_id,
+            show_caption_above_media=show_caption_above_media,
         ),
         await self._reply_markup_json(reply_markup),
     )

@@ -42,6 +42,7 @@ async def send_video(
     message_thread_id: int | None = None,
     reply_parameters: ReplyParameters | None = None,
     message_effect_id: int | None = None,
+    show_caption_above_media: bool | None = None,
 ) -> Message | None:
     """Send a video. Returns the sent Message."""
     thumb = _normalize_thumb(thumb)
@@ -71,6 +72,7 @@ async def send_video(
             message_thread_id,
             reply_parameters,
             message_effect_id=message_effect_id,
+            show_caption_above_media=show_caption_above_media,
         ),
         await self._reply_markup_json(reply_markup),
         progress=progress,

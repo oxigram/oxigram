@@ -2,8 +2,10 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Edit the text of an existing message; returns the edited message JSON.
-    #[pyo3(signature = (chat_id, message_id, text, link_preview = true, reply_markup_json = None, entities_json = None))]
+    /// Edit the text (or caption) of an existing message; `invert_media`
+    /// shows a caption above the media. Returns the edited message JSON.
+    #[pyo3(signature = (chat_id, message_id, text, link_preview = true, reply_markup_json = None, entities_json = None, invert_media = false))]
+    #[allow(clippy::too_many_arguments)]
     async fn edit_message_text(
         &self,
         chat_id: i64,
@@ -12,6 +14,7 @@ impl PyClient {
         link_preview: bool,
         reply_markup_json: Option<String>,
         entities_json: Option<String>,
+        invert_media: bool,
     ) -> PyResult<String> {
         let entities = entities_from_json(entities_json.as_deref())?;
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
@@ -25,7 +28,7 @@ impl PyClient {
                 .client
                 .invoke(&tl::functions::messages::EditMessage {
                     no_webpage: !link_preview,
-                    invert_media: false,
+                    invert_media,
                     peer: peer_ref.into(),
                     id: message_id,
                     message: Some(text.clone()),

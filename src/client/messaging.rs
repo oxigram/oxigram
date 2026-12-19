@@ -27,12 +27,14 @@ pub(crate) struct SendOptions {
     pub reply_to: Option<ReplyTo>,
     /// The message effect to play (private chats only).
     pub effect: Option<i64>,
+    /// Show the caption above the media (`show_caption_above_media`).
+    pub invert_media: bool,
 }
 
 impl SendOptions {
     /// The delivery flags plus the `options` JSON the Python layer builds
-    /// for every send: `reply_to` (see [`ReplyTo`]) and `effect_id`. `None`
-    /// is a plain send.
+    /// for every send: `reply_to` (see [`ReplyTo`]), `effect_id` and
+    /// `invert_media`. `None` is a plain send.
     pub(crate) fn new(
         silent: bool,
         schedule_date: Option<i32>,
@@ -50,6 +52,7 @@ impl SendOptions {
             noforwards,
             reply_to: ReplyTo::from_value(&value["reply_to"])?,
             effect: value["effect_id"].as_i64(),
+            invert_media: value["invert_media"].as_bool().unwrap_or(false),
         })
     }
 
