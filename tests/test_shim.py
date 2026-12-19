@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 
 def test_shim_reexports_same_objects():
     import oxigram
@@ -107,3 +109,19 @@ def test_raw_is_an_attribute_after_a_bare_import():
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     )
     assert result.stdout.strip() == "functions.Ping"
+
+
+@pytest.mark.parametrize("package", ["filters", "handlers"])
+def test_shims_export_every_public_name(package):
+    """The filters and handlers shims list their names one by one, so a
+    name added to oxigram must be added to both shims as well."""
+    import importlib
+
+    ours = importlib.import_module(f"oxigram.{package}")
+    for shim in ("pyrogram", "hydrogram"):
+        module = importlib.import_module(f"{shim}.{package}")
+        missing = [
+            name for name in ours.__all__ if getattr(module, name, None) is not getattr(ours, name)
+        ]
+        assert not missing, f"{shim}.{package} lacks {missing}"
+        assert set(ours.__all__) <= set(module.__all__)

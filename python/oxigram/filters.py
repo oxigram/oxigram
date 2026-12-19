@@ -9,7 +9,14 @@ from re import Pattern
 from typing import TYPE_CHECKING, Any, Callable
 
 from . import bridge, enums
-from .types import CallbackQuery, InlineQuery, Message, Update
+from .types import (
+    CallbackQuery,
+    InlineKeyboardMarkup,
+    InlineQuery,
+    Message,
+    ReplyKeyboardMarkup,
+    Update,
+)
 
 if TYPE_CHECKING:
     from .client import Client
@@ -207,6 +214,20 @@ web_page = _bool_filter("web_page")
 dice = _bool_filter("dice")
 media_group = _bool_filter("media_group_id")
 media_spoiler = _bool_filter("has_media_spoiler")
+
+
+async def reply_keyboard_filter(_, __, m: Message) -> bool:
+    return isinstance(m.reply_markup, ReplyKeyboardMarkup)
+
+
+reply_keyboard = create(reply_keyboard_filter)
+
+
+async def inline_keyboard_filter(_, __, m: Message) -> bool:
+    return isinstance(m.reply_markup, InlineKeyboardMarkup)
+
+
+inline_keyboard = create(inline_keyboard_filter)
 
 # -- service-message filters ---------------------------------------------------
 # `supergroup_chat_created`, the `video_chat_*` ones and `scheduled` never
@@ -415,6 +436,7 @@ __all__ = [
     "group",
     "group_chat_created",
     "incoming",
+    "inline_keyboard",
     "left_chat_member",
     "linked_channel",
     "location",
@@ -435,6 +457,7 @@ __all__ = [
     "private",
     "regex",
     "reply",
+    "reply_keyboard",
     "scheduled",
     "service",
     "sticker",

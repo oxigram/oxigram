@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from oxigram.handlers import (  # noqa: F401
+from oxigram.handlers import (
     CallbackQueryHandler,
     EditedMessageHandler,
     Handler,
@@ -8,3 +8,12 @@ from oxigram.handlers import (  # noqa: F401
     MessageHandler,
     RawUpdateHandler,
 )
+
+__all__ = [
+    "CallbackQueryHandler",
+    "EditedMessageHandler",
+    "Handler",
+    "InlineQueryHandler",
+    "MessageHandler",
+    "RawUpdateHandler",
+]

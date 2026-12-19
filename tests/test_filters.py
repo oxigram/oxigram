@@ -245,3 +245,19 @@ def test_custom_filter():
 
     assert matches(app, filters.create(only_hi), make_message("hi"))
     assert not matches(app, filters.create(only_hi), make_message("hey"))
+
+
+def test_keyboard_filters_tell_the_markups_apart():
+    from oxigram.types import InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeyboardMarkup
+
+    app = make_client()
+    plain = make_message("x")
+    inline = make_message("x")
+    inline.reply_markup = InlineKeyboardMarkup([[InlineKeyboardButton("a", callback_data="a")]])
+    reply = make_message("x")
+    reply.reply_markup = ReplyKeyboardMarkup([["a"]])
+    assert matches(app, filters.inline_keyboard, inline)
+    assert not matches(app, filters.inline_keyboard, reply)
+    assert not matches(app, filters.inline_keyboard, plain)
+    assert matches(app, filters.reply_keyboard, reply)
+    assert not matches(app, filters.reply_keyboard, inline)
