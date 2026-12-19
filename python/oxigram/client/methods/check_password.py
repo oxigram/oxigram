@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from ... import errors
@@ -16,7 +15,7 @@ async def check_password(self: Client, password: str) -> User:
     """Answer the 2FA password of a :class:`SessionPasswordNeeded`
     sign-in. Returns the signed-in :class:`User`."""
     payload = await self._call(self._require_client().check_password, password)
-    user = User._from_dict(json.loads(payload))
+    user = User._from_dict(payload)
     if user is None:
         raise errors.OxigramError("the native core returned an empty user")
     return user

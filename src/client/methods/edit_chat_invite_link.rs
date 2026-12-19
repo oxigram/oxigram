@@ -4,7 +4,7 @@ use super::*;
 impl PyClient {
     /// Edit an invite link of a chat, or with `revoked` revoke it. Returns
     /// the resulting link (the replacement, for a revoked primary link) as
-    /// `chat_invite_link` JSON.
+    /// `chat_invite_link`.
     #[pyo3(signature = (chat_id, invite_link, name = None, expire_date = None, member_limit = None, creates_join_request = None, revoked = false))]
     #[allow(clippy::too_many_arguments)]
     async fn edit_chat_invite_link(
@@ -16,7 +16,7 @@ impl PyClient {
         member_limit: Option<i32>,
         creates_join_request: Option<bool>,
         revoked: bool,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
             let reply = ctx
@@ -31,7 +31,7 @@ impl PyClient {
                 })
                 .await?;
             exported_invite_json(&reply)
-                .map(|link| link.to_string())
+                .map(Schema)
                 .ok_or_else(|| err_payload("other", "Telegram answered with no invite link"))
         })
         .await

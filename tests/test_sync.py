@@ -6,13 +6,12 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-import json
 
 from conftest import NativeRecorder, envelope
 from oxigram import Client, bridge, compose, idle, sync, types
 from oxigram.handlers import MessageHandler
 
-SENT = json.dumps({"v": 1, "id": 9, "chat": {"v": 1, "id": 5, "type": "private"}, "text": "hi"})
+SENT = {"v": 1, "id": 9, "chat": {"v": 1, "id": 5, "type": "private"}, "text": "hi"}
 
 
 def _client(**replies):
@@ -42,11 +41,7 @@ def test_inside_a_loop_calls_still_return_awaitables():
 
 
 def test_outside_a_loop_calls_run_to_completion():
-    app, _ = _client(
-        get_chat_history=lambda params: json.dumps(
-            [] if params["offset_id"] else [json.loads(SENT)]
-        )
-    )
+    app, _ = _client(get_chat_history=lambda params: [] if params["offset_id"] else [SENT])
     message = app.send_message(5, "hi")
     assert isinstance(message, types.Message)
     assert message.id == 9
@@ -82,7 +77,7 @@ def test_with_starts_and_stops_synchronously(monkeypatch, tmp_path):
     recorder = NativeRecorder(
         {
             "is_authorized": True,
-            "get_me": json.dumps({"v": 1, "id": 7, "first_name": "Bot", "is_bot": True}),
+            "get_me": {"v": 1, "id": 7, "first_name": "Bot", "is_bot": True},
             "next_update": None,
             "send_message": SENT,
         }

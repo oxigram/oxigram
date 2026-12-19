@@ -1,4 +1,5 @@
-//! Error payloads crossing the Rust→Python boundary.
+//! What crosses the Rust→Python boundary: error payloads, and the `Schema`
+//! values native methods return.
 //!
 //! Every native fault — RPC errors from Telegram, transport faults, bridge
 //! and config mistakes — becomes one JSON payload
@@ -7,9 +8,11 @@
 //! hierarchy (`oxigram/errors.py`).
 
 use grammers_client::InvocationError;
+use pyo3::inspect::PyStaticExpr;
 use pyo3::prelude::*;
 use serde_json::{json, Value};
 
+use crate::convert::value_to_pyobject;
 use crate::OxigramError;
 
 /// Native work result with the JSON error payload channel (`to_py_err` maps it).
@@ -68,6 +71,32 @@ pub(crate) fn invocation_payload(error: &InvocationError) -> Value {
         InvocationError::Session(e) => err_payload("session", e.to_string()),
         InvocationError::InvalidDc => err_payload("invalid_dc", "unknown datacenter"),
         _ => err_payload("other", error.to_string()),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Results
+
+/// A schema `Value` a native method returns: it reaches Python as the dict
+/// (or list, or primitive) it describes, built directly rather than sent as
+/// JSON text for the Python side to parse again.
+pub(crate) struct Schema(pub(crate) Value);
+
+impl From<Value> for Schema {
+    fn from(value: Value) -> Self {
+        Self(value)
+    }
+}
+
+impl<'py> IntoPyObject<'py> for Schema {
+    type Target = PyAny;
+    type Output = Bound<'py, PyAny>;
+    type Error = PyErr;
+
+    const OUTPUT_TYPE: PyStaticExpr = <Py<PyAny> as IntoPyObject<'py>>::OUTPUT_TYPE;
+
+    fn into_pyobject(self, py: Python<'py>) -> PyResult<Self::Output> {
+        Ok(value_to_pyobject(py, &self.0)?.into_bound(py))
     }
 }
 

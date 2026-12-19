@@ -7,7 +7,6 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import inspect
-import json
 import os
 
 import pytest
@@ -28,11 +27,11 @@ def run(value):
     return asyncio.run(value) if inspect.iscoroutine(value) else value
 
 
-USER = json.dumps({"v": 1, "id": 5, "first_name": "Ann", "is_self": True})
+USER = {"v": 1, "id": 5, "first_name": "Ann", "is_self": True}
 
 
 def test_auth_calls_map_onto_the_core():
-    sent = json.dumps({"phone_code_hash": "H", "type": "sms", "next_type": "call", "timeout": 60})
+    sent = {"phone_code_hash": "H", "type": "sms", "next_type": "call", "timeout": 60}
     app, native = _client(
         resend_code=sent,
         sign_up=USER,

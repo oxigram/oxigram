@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -30,4 +29,4 @@ async def ban_chat_member(
         resolved_user,
         datetime_to_timestamp(until_date),
     )
-    return await Message._parse(self, json.loads(payload)) if payload else True
+    return await Message._parse(self, payload) if payload else True

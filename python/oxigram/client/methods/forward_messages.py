@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable
 from datetime import datetime
 from typing import TYPE_CHECKING, overload
@@ -70,5 +69,5 @@ async def forward_messages(
         bool(protect_content),
         message_thread_id,
     )
-    messages = [await Message._parse(self, data) for data in json.loads(payload)]
+    messages = [await Message._parse(self, data) for data in payload]
     return messages[0] if single else messages

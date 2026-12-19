@@ -4,7 +4,6 @@ and start/stop/restart built from them, against a stand-in native core."""
 from __future__ import annotations
 
 import asyncio
-import json
 
 import pytest
 from conftest import NativeRecorder
@@ -23,7 +22,7 @@ class _Native:
         recorder = NativeRecorder(
             {
                 "is_authorized": self.authorized,
-                "get_me": json.dumps({"v": 1, "id": 7, "first_name": "Bot", "is_bot": True}),
+                "get_me": {"v": 1, "id": 7, "first_name": "Bot", "is_bot": True},
                 "next_update": None,
             }
         )

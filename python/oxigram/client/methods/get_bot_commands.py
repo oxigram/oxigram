@@ -21,4 +21,4 @@ async def get_bot_commands(
         json.dumps(await scope._to_dict(self)),
         language_code,
     )
-    return [BotCommand(**command) for command in json.loads(payload)]
+    return [BotCommand(**command) for command in payload]

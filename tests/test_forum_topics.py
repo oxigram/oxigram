@@ -46,9 +46,8 @@ def topic_dict(thread_id, name="Ideas", top_id=None, date=1750000000, **extra):
 
 
 def page(*topics):
-    import json
 
-    return json.dumps({"count": len(topics), "topics": list(topics)})
+    return {"count": len(topics), "topics": list(topics)}
 
 
 def created_message(message_id=10):
@@ -63,9 +62,8 @@ def created_message(message_id=10):
 
 
 def test_create_forum_topic_returns_the_new_topic():
-    import json
 
-    app, native = _client(create_forum_topic=json.dumps(created_message(10)))
+    app, native = _client(create_forum_topic=created_message(10))
     topic = run(app.create_forum_topic(-1007, "Ideas", icon_color=7, icon_custom_emoji_id=5))
     assert native.last("create_forum_topic").args == {
         "chat_id": -1007,

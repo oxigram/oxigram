@@ -3,7 +3,7 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// One page of the invite links an admin made in a chat, as
-    /// `{"count", "invite_links"}` JSON. The next page starts after the
+    /// `{"count", "invite_links"}`. The next page starts after the
     /// previous page's last link (its date and URL).
     #[pyo3(signature = (chat_id, admin_id, revoked = false, limit = 100, offset_date = None, offset_link = None))]
     #[allow(clippy::too_many_arguments)]
@@ -15,7 +15,7 @@ impl PyClient {
         limit: i32,
         offset_date: Option<i32>,
         offset_link: Option<String>,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
             let admin_ref = ctx.peer_ref(admin_id).await?;
@@ -35,7 +35,7 @@ impl PyClient {
                 .iter()
                 .filter_map(|invite| invite_link_json(invite, Some(&reply.users)))
                 .collect();
-            Ok(json!({"count": reply.count, "invite_links": links}).to_string())
+            Ok(json!({"count": reply.count, "invite_links": links}).into())
         })
         .await
     }

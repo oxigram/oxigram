@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from ...types import GameHighScore, User
@@ -29,5 +28,5 @@ async def get_game_high_scores(
             score=row["score"],
             position=row["position"],
         )
-        for row in json.loads(payload)
+        for row in payload
     ]

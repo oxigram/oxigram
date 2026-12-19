@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -34,4 +33,4 @@ async def edit_chat_invite_link(
         member_limit,
         creates_join_request,
     )
-    return ChatInviteLink(**json.loads(payload))
+    return ChatInviteLink(**payload)

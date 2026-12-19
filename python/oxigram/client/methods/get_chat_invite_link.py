@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from ...types import ChatInviteLink
@@ -17,4 +16,4 @@ async def get_chat_invite_link(
     """Details of one invite link of a chat."""
     resolved = await self._resolve_chat_id(chat_id)
     payload = await self._call(self._require_client().get_chat_invite_link, resolved, invite_link)
-    return ChatInviteLink(**json.loads(payload))
+    return ChatInviteLink(**payload)

@@ -2,10 +2,10 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// One page of a user's profile photos as `{"count", "photos"}` JSON,
+    /// One page of a user's profile photos as `{"count", "photos"}`,
     /// newest first, skipping `offset`.
     #[pyo3(signature = (user_id, offset = 0, limit = 100))]
-    async fn get_user_photos(&self, user_id: i64, offset: i32, limit: i32) -> PyResult<String> {
+    async fn get_user_photos(&self, user_id: i64, offset: i32, limit: i32) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let user_ref = ctx.peer_ref(user_id).await?;
             let reply = ctx
@@ -28,7 +28,7 @@ impl PyClient {
                     tl::enums::Photo::Empty(_) => None,
                 })
                 .collect();
-            Ok(json!({"count": count, "photos": photos}).to_string())
+            Ok(json!({"count": count, "photos": photos}).into())
         })
         .await
     }

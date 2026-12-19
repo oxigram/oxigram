@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING, Any
 
@@ -20,7 +19,7 @@ async def _replies_page(
     payload = await client._call(
         client._require_client().get_discussion_replies, resolved, message_id, offset, limit
     )
-    return json.loads(payload)
+    return payload
 
 
 async def get_discussion_replies(

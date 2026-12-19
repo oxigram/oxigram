@@ -12,7 +12,7 @@ import pytest
 from conftest import NativeRecorder, envelope
 from oxigram.types import LinkPreviewOptions, Message
 
-SENT = json.dumps(envelope("ok", message_id=50)["message"])
+SENT = envelope("ok", message_id=50)["message"]
 
 
 def run(value):

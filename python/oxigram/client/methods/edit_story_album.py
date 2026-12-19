@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
@@ -37,4 +36,4 @@ async def edit_story_album(
         _ids(add_story_ids),
         _ids(order),
     )
-    return StoryAlbum._parse(json.loads(payload))
+    return StoryAlbum._parse(payload)

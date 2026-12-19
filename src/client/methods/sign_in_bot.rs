@@ -2,8 +2,8 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Sign in as a bot. Returns the bot user JSON, or None if already signed in.
-    async fn sign_in_bot(&self, token: String) -> PyResult<Option<String>> {
+    /// Sign in as a bot. Returns the bot user, or None if already signed in.
+    async fn sign_in_bot(&self, token: String) -> PyResult<Option<Schema>> {
         let api_hash = self.api_hash.clone();
         self.run(move |ctx| async move {
             let client = &ctx.client;
@@ -19,7 +19,7 @@ impl PyClient {
                 .await
                 .map_err(|e| invocation_payload(&e))?;
             ctx.ingest_peers(&[Peer::User(user.clone())]).await;
-            Ok(Some(user_json(&user).to_string()))
+            Ok(Some(Schema(user_json(&user))))
         })
         .await
     }

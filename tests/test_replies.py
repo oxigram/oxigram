@@ -13,7 +13,7 @@ from conftest import NativeRecorder, envelope
 from oxigram import enums
 from oxigram.types import Message, MessageEntity, ReplyParameters
 
-SENT = json.dumps(envelope("ok", chat_id=-1007, chat_type="supergroup", message_id=50)["message"])
+SENT = envelope("ok", chat_id=-1007, chat_type="supergroup", message_id=50)["message"]
 
 
 def run(value):
@@ -87,9 +87,7 @@ def test_reply_to_message_id_and_reply_parameters_exclude_each_other():
 
 
 def test_media_senders_take_the_thread_too():
-    photo = json.dumps(
-        envelope(None, chat_id=-1007, chat_type="supergroup", message_id=51)["message"]
-    )
+    photo = envelope(None, chat_id=-1007, chat_type="supergroup", message_id=51)["message"]
     app, native = _client(send_photo=photo)
     run(app.send_photo(-1007, b"\x89PNG", message_thread_id=10))
     assert reply_to(native, "send_photo") == {"message_id": None, "message_thread_id": 10}
@@ -138,6 +136,6 @@ def test_received_replies_carry_their_quote():
 
 
 def test_forward_messages_into_a_topic():
-    app, native = _client(forward_messages=json.dumps([json.loads(SENT)]))
+    app, native = _client(forward_messages=[SENT])
     run(app.forward_messages(-1007, -1009, 3, message_thread_id=10))
     assert native.last("forward_messages")["message_thread_id"] == 10

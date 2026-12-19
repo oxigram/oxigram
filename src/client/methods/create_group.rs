@@ -2,9 +2,9 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Create a basic group with the given users. Returns it as `chat` JSON.
+    /// Create a basic group with the given users. Returns it as `chat`.
     #[pyo3(signature = (title, user_ids))]
-    async fn create_group(&self, title: String, user_ids: Vec<i64>) -> PyResult<String> {
+    async fn create_group(&self, title: String, user_ids: Vec<i64>) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let mut users = Vec::with_capacity(user_ids.len());
             for user_id in user_ids {
@@ -17,7 +17,7 @@ impl PyClient {
                     ttl_period: None,
                 })
                 .await?;
-            Ok(ctx.updates_chat_json(&invited.updates).await?.to_string())
+            Ok(ctx.updates_chat_json(&invited.updates).await?.into())
         })
         .await
     }

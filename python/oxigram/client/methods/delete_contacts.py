@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING, overload
 
 from ...types import User
@@ -28,7 +27,7 @@ async def delete_contacts(
     wanted = [user_ids] if isinstance(user_ids, (int, str)) else user_ids
     ids = [await self._resolve_chat_id(user_id) for user_id in wanted]
     payload = await self._call(self._require_client().delete_contacts, ids)
-    users = [user for data in json.loads(payload) if (user := User._parse(self, data))]
+    users = [user for data in payload if (user := User._parse(self, data))]
     if not users:
         return None
     return users[0] if single else users

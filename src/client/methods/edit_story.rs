@@ -6,7 +6,7 @@ impl PyClient {
     /// `send_story`), its caption (`caption` with `entities_json`; an
     /// empty one removes it) or who may see it (`privacy_json`). What is
     /// left `None` stays; `areas_json` replaces the clickable areas and
-    /// `music_file_id` the audio. Returns the story as schema `story` JSON.
+    /// `music_file_id` the audio. Returns the story as schema `story`.
     #[pyo3(signature = (chat_id, story_id, media = None, thumb = None, meta_json = None, caption = None, entities_json = None, privacy_json = None, areas_json = None, music_file_id = None))]
     #[allow(clippy::too_many_arguments)]
     async fn edit_story(
@@ -21,7 +21,7 @@ impl PyClient {
         privacy_json: Option<String>,
         areas_json: Option<String>,
         music_file_id: Option<String>,
-    ) -> PyResult<Option<String>> {
+    ) -> PyResult<Option<Schema>> {
         let areas = Areas::parse(areas_json.as_deref())?;
         let story = match (media, meta_json) {
             (Some(media), Some(meta)) => Some(StoryMedia::parse(media, thumb, &meta)?),
@@ -69,7 +69,7 @@ impl PyClient {
                     music,
                 })
                 .await?;
-            Ok(updates_story_json(&updates).map(|story| story.to_string()))
+            Ok(updates_story_json(&updates).map(Schema))
         })
         .await
     }

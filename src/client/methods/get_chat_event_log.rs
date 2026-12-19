@@ -2,7 +2,7 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// One page of a supergroup's or channel's admin log as a JSON array of
+    /// One page of a supergroup's or channel's admin log as a list of
     /// `chat_event`, newest first, below event `offset_id` (0: from the
     /// newest). `filter_json` is a `ChatEventFilter`'s event kinds, and
     /// `user_ids` the admins whose actions to list.
@@ -16,7 +16,7 @@ impl PyClient {
         limit: i32,
         filter_json: Option<String>,
         user_ids: Option<Vec<i64>>,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         let events_filter = match filter_json {
             Some(text) => {
                 let kinds: Value = serde_json::from_str(&text)
@@ -78,7 +78,7 @@ impl PyClient {
                 .map(|event| chat_event_json(event, &results.users, &results.chats))
                 .collect();
             ctx.ingest_wire(results.users, results.chats).await;
-            Ok(Value::from(events).to_string())
+            Ok(Value::from(events).into())
         })
         .await
     }

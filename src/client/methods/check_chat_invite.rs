@@ -7,7 +7,7 @@ impl PyClient {
     /// (`{"preview": {"title", "type", "members_count", "photo",
     /// "members"}}`).
     #[pyo3(signature = (invite_hash))]
-    async fn check_chat_invite(&self, invite_hash: String) -> PyResult<String> {
+    async fn check_chat_invite(&self, invite_hash: String) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let chat = match ctx
                 .invoke(&tl::functions::messages::CheckChatInvite { hash: invite_hash })
@@ -35,7 +35,7 @@ impl PyClient {
                         "photo": photo,
                         "members": members,
                     }})
-                    .to_string());
+                    .into());
                 }
                 tl::enums::ChatInvite::Already(already) => already.chat,
                 tl::enums::ChatInvite::Peek(peek) => peek.chat,
@@ -45,7 +45,7 @@ impl PyClient {
                 .first()
                 .and_then(|peer| peer.id().bot_api_dialog_id())
                 .ok_or_else(|| err_payload("other", "the invite named no chat"))?;
-            Ok(json!({"chat_id": chat_id}).to_string())
+            Ok(json!({"chat_id": chat_id}).into())
         })
         .await
     }

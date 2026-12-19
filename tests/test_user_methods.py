@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-import json
 
 import pytest
 from conftest import NativeRecorder
@@ -83,7 +82,7 @@ def test_chats_carry_pyrogram_profile_fields():
 
 
 def test_user_bound_methods_reach_the_client():
-    app, native = _client(block_user=True, set_chats_folder=None, get_common_chats="[]")
+    app, native = _client(block_user=True, set_chats_folder=None, get_common_chats=[])
     message = types.Message._from_dict(
         app, {"id": 1, "chat": {"id": 5, "type": "private"}, "from_user": USER}
     )
@@ -122,8 +121,8 @@ def test_profile_setters():
 
 def test_profile_getters():
     app, _ = _client(
-        get_common_chats=json.dumps([{"v": 1, "id": -1001, "type": "supergroup", "title": "G"}]),
-        get_default_emoji_statuses=json.dumps([{"custom_emoji_id": 1, "until_date": None}]),
+        get_common_chats=[{"v": 1, "id": -1001, "type": "supergroup", "title": "G"}],
+        get_default_emoji_statuses=[{"custom_emoji_id": 1, "until_date": None}],
         get_chat_photos_count=4,
     )
     (chat,) = run(app.get_common_chats(5))
@@ -136,7 +135,7 @@ def test_profile_getters():
 def test_user_photos_page_by_offset():
     photo = {"file_id": "P", "file_unique_id": "U", "width": 1, "height": 1, "date": 1}
     pages = iter([[photo, photo], [photo], []])
-    app, native = _client(get_user_photos=lambda _: json.dumps({"count": 3, "photos": next(pages)}))
+    app, native = _client(get_user_photos=lambda _: {"count": 3, "photos": next(pages)})
 
     async def collect():
         return [p async for p in app.get_chat_photos(5)]
@@ -150,9 +149,9 @@ def test_user_photos_page_by_offset():
 
 def test_contacts():
     app, native = _client(
-        add_contact=json.dumps(USER),
-        delete_contacts=json.dumps([USER]),
-        get_contacts=json.dumps([USER, USER]),
+        add_contact=USER,
+        delete_contacts=[USER],
+        get_contacts=[USER, USER],
     )
     added = run(app.add_contact(5, "Ann", phone_number="123"))
     assert added.first_name == "Ann"
@@ -165,7 +164,7 @@ def test_contacts():
     }
     assert run(app.delete_contacts(5)).id == 5
     assert [u.id for u in run(app.delete_contacts([5]))] == [5]
-    native.replies["delete_contacts"] = "[]"
+    native.replies["delete_contacts"] = []
     assert run(app.delete_contacts(5)) is None
     assert len(run(app.get_contacts())) == 2
     assert run(app.get_contacts_count()) == 2

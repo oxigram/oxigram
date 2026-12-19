@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import AsyncGenerator
 from typing import TYPE_CHECKING
 
@@ -38,7 +37,7 @@ async def get_chat_members(
             offset,
             min(_PAGE, total - served),
         )
-        members = json.loads(payload)["members"]
+        members = payload["members"]
         if not members:
             return
         for member in members:

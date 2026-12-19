@@ -2,9 +2,9 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// The stickers behind custom emoji ids, as a JSON array of `sticker`.
+    /// The stickers behind custom emoji ids, as a list of `sticker`.
     #[pyo3(signature = (custom_emoji_ids))]
-    async fn get_custom_emoji_stickers(&self, custom_emoji_ids: Vec<i64>) -> PyResult<String> {
+    async fn get_custom_emoji_stickers(&self, custom_emoji_ids: Vec<i64>) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let documents = ctx
                 .invoke(&tl::functions::messages::GetCustomEmojiDocuments {
@@ -15,7 +15,7 @@ impl PyClient {
                 .iter()
                 .filter_map(custom_emoji_sticker_json)
                 .collect();
-            Ok(Value::from(stickers).to_string())
+            Ok(Value::from(stickers).into())
         })
         .await
     }

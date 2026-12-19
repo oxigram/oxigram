@@ -2,9 +2,9 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// The channels the account may post stories in, as a JSON array of
+    /// The channels the account may post stories in, as a list of
     /// `chat`.
-    async fn get_chats_to_send_stories(&self) -> PyResult<String> {
+    async fn get_chats_to_send_stories(&self) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let chats = match ctx
                 .invoke(&tl::functions::stories::GetChatsToSend {})
@@ -14,7 +14,7 @@ impl PyClient {
                 tl::enums::messages::Chats::Slice(c) => c.chats,
             };
             let peers = ctx.ingest_wire(Vec::new(), chats).await;
-            Ok(Value::from(peers.iter().map(peer_json).collect::<Vec<_>>()).to_string())
+            Ok(Value::from(peers.iter().map(peer_json).collect::<Vec<_>>()).into())
         })
         .await
     }

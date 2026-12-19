@@ -2,7 +2,7 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// The high scores around a user's in the game of a message, as a JSON
+    /// The high scores around a user's in the game of a message, as a
     /// array of `{"user", "score", "position"}`.
     #[pyo3(signature = (user_id, chat_id, message_id))]
     async fn get_game_high_scores(
@@ -10,7 +10,7 @@ impl PyClient {
         user_id: i64,
         chat_id: i64,
         message_id: i32,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
             let user_ref = ctx.peer_ref(user_id).await?;
@@ -35,7 +35,7 @@ impl PyClient {
                     json!({"user": user, "score": score.score, "position": score.pos})
                 })
                 .collect();
-            Ok(Value::from(scores).to_string())
+            Ok(Value::from(scores).into())
         })
         .await
     }

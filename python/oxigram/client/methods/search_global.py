@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING, Any
 
@@ -32,7 +31,7 @@ async def _search_global_page(
         (after.id or 0) if after else 0,
         limit,
     )
-    return json.loads(payload)
+    return payload
 
 
 async def search_global(

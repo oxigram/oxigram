@@ -2,7 +2,7 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// One page of a chat's history as a JSON array of `message`, newest
+    /// One page of a chat's history as a list of `message`, newest
     /// first; the Python layer does the paging. `offset` is the wire's
     /// `add_offset`, `offset_date` a unix timestamp.
     #[pyo3(signature = (chat_id, limit = 100, offset = 0, offset_id = 0, offset_date = 0))]
@@ -13,7 +13,7 @@ impl PyClient {
         offset: i32,
         offset_id: i32,
         offset_date: i32,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
 
@@ -38,7 +38,7 @@ impl PyClient {
                 .iter()
                 .map(|message| raw_message_json(message, users, chats))
                 .collect();
-            Ok(Value::Array(messages).to_string())
+            Ok(Value::Array(messages).into())
         })
         .await
     }

@@ -5,14 +5,11 @@ transmission makes a send return None (save_file raises)."""
 from __future__ import annotations
 
 import asyncio
-import json
 
 import pytest
 from oxigram import Client, StopTransmission, types
 
-SENT = json.dumps(
-    {"v": 1, "id": 9, "chat": {"v": 1, "id": 5, "type": "private"}, "media": "document"}
-)
+SENT = {"v": 1, "id": 9, "chat": {"v": 1, "id": 5, "type": "private"}, "media": "document"}
 TOTAL = 3 * 512
 
 

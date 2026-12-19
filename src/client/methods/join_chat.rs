@@ -3,13 +3,13 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Join a public supergroup or channel by id, or any chat by the hash of
-    /// an invite link. Returns the chat as `chat` JSON.
+    /// an invite link. Returns the chat as `chat`.
     #[pyo3(signature = (chat_id = None, invite_hash = None))]
     async fn join_chat(
         &self,
         chat_id: Option<i64>,
         invite_hash: Option<String>,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let result = match (chat_id, invite_hash) {
                 (_, Some(hash)) => {
@@ -27,7 +27,7 @@ impl PyClient {
             };
             match result {
                 tl::enums::messages::ChatInviteJoinResult::Ok(ok) => {
-                    Ok(ctx.updates_chat_json(&ok.updates).await?.to_string())
+                    Ok(ctx.updates_chat_json(&ok.updates).await?.into())
                 }
                 tl::enums::messages::ChatInviteJoinResult::WebView(_) => Err(err_payload(
                     "other",

@@ -2,10 +2,10 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// The identities the account can send as in a chat, as a JSON list of
+    /// The identities the account can send as in a chat, as a list of
     /// `chat` objects.
     #[pyo3(signature = (chat_id))]
-    async fn get_send_as_chats(&self, chat_id: i64) -> PyResult<String> {
+    async fn get_send_as_chats(&self, chat_id: i64) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
             let tl::enums::channels::SendAsPeers::Peers(reply) = ctx
@@ -24,7 +24,7 @@ impl PyClient {
                     peers.iter().find(|peer| peer.id() == id).map(peer_json)
                 })
                 .collect();
-            Ok(Value::from(chats).to_string())
+            Ok(Value::from(chats).into())
         })
         .await
     }

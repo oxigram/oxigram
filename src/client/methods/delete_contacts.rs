@@ -3,9 +3,9 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Remove users from the account's contacts. Returns the removed users
-    /// as a JSON array of `user` (empty when none was a contact).
+    /// as a list of `user` (empty when none was a contact).
     #[pyo3(signature = (user_ids))]
-    async fn delete_contacts(&self, user_ids: Vec<i64>) -> PyResult<String> {
+    async fn delete_contacts(&self, user_ids: Vec<i64>) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let mut id = Vec::with_capacity(user_ids.len());
             for user_id in user_ids {
@@ -20,7 +20,7 @@ impl PyClient {
                 tl::enums::Updates::Combined(u) if !u.updates.is_empty() => users,
                 _ => Vec::new(),
             };
-            Ok(Value::from(removed.iter().map(raw_user_json).collect::<Vec<_>>()).to_string())
+            Ok(Value::from(removed.iter().map(raw_user_json).collect::<Vec<_>>()).into())
         })
         .await
     }

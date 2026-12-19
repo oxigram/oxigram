@@ -3,7 +3,7 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Send a photo from a local path, raw bytes (uploaded as `file_name`),
-    /// an HTTP(S) URL or a photo `file_id`. Returns the sent message JSON.
+    /// an HTTP(S) URL or a photo `file_id`. Returns the sent message.
     #[pyo3(signature = (chat_id, photo, file_name = None, caption = "", has_spoiler = false, ttl_seconds = None, disable_notification = false, schedule_date = None, protect_content = false, send_options = None, reply_markup_json = None, entities_json = None, progress = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_photo(
@@ -21,7 +21,7 @@ impl PyClient {
         reply_markup_json: Option<String>,
         entities_json: Option<String>,
         progress: Option<Py<PyAny>>,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         let options = SendOptions::new(
             disable_notification,
             schedule_date,

@@ -33,7 +33,7 @@ async def get_chat_event_log(
     total = abs(limit) or 1 << 31
     page_size = min(100, total)
     while True:
-        payload = await self._call(
+        events = await self._call(
             self._require_client().get_chat_event_log,
             resolved,
             query,
@@ -42,7 +42,6 @@ async def get_chat_event_log(
             filter_json,
             admins,
         )
-        events = json.loads(payload)
         if not events:
             return
         offset_id = events[-1]["id"]

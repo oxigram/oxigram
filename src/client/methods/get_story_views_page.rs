@@ -4,7 +4,7 @@ use super::*;
 impl PyClient {
     /// One page of who saw one of the account's stories (and who forwarded
     /// or reposted it), as `{"count", "views_count", "forwards_count",
-    /// "reactions_count", "interactions", "next_offset"}` JSON. `query`
+    /// "reactions_count", "interactions", "next_offset"}`. `query`
     /// filters by name; the next page starts at `next_offset`.
     #[pyo3(signature = (chat_id, story_id, query = None, only_contacts = false, reactions_first = false, forwards_first = false, offset = String::new(), limit = 100))]
     #[allow(clippy::too_many_arguments)]
@@ -18,7 +18,7 @@ impl PyClient {
         forwards_first: bool,
         offset: String,
         limit: i32,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
             let page = ctx
@@ -36,7 +36,7 @@ impl PyClient {
             let tl::enums::stories::StoryViewsList::List(reply) = &page;
             ctx.ingest_wire(reply.users.clone(), reply.chats.clone())
                 .await;
-            Ok(story_views_page_json(&page).to_string())
+            Ok(story_views_page_json(&page).into())
         })
         .await
     }

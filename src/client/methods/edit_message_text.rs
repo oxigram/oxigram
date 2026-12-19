@@ -5,7 +5,7 @@ impl PyClient {
     /// Edit the text (or caption) of an existing message; `invert_media`
     /// shows a caption above the media (or the link preview above the
     /// text), and `web_page_json` picks the link preview (see
-    /// [`web_page_media`]). Returns the edited message JSON.
+    /// [`web_page_media`]). Returns the edited message.
     #[pyo3(signature = (chat_id, message_id, text, link_preview = true, reply_markup_json = None, entities_json = None, invert_media = false, web_page_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn edit_message_text(
@@ -18,7 +18,7 @@ impl PyClient {
         entities_json: Option<String>,
         invert_media: bool,
         web_page_json: Option<String>,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         let entities = entities_from_json(entities_json.as_deref())?;
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
         let web_page = web_page_media(web_page_json.as_deref())?;
@@ -49,7 +49,7 @@ impl PyClient {
 
             ctx.ingest_updates(&updates).await;
 
-            Ok(edited_message_json(&updates, chat_id, message_id, &text).to_string())
+            Ok(edited_message_json(&updates, chat_id, message_id, &text).into())
         })
         .await
     }

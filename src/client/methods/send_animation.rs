@@ -2,7 +2,7 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Send an animation (GIF). Returns the sent message JSON (schema `message`).
+    /// Send an animation (GIF). Returns the sent message (schema `message`).
     #[pyo3(signature = (chat_id, animation, caption = "", unsave = false, entities_json = None, has_spoiler = false, duration = 0.0, width = 0, height = 0, thumb = None, file_name = None, disable_notification = false, schedule_date = None, protect_content = false, send_options = None, reply_markup_json = None, progress = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_animation(
@@ -24,7 +24,7 @@ impl PyClient {
         send_options: Option<String>,
         reply_markup_json: Option<String>,
         progress: Option<Py<PyAny>>,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         let options = SendOptions::new(
             disable_notification,
             schedule_date,
@@ -57,9 +57,11 @@ impl PyClient {
 
         // `unsave`: remove the GIF from the account's saved GIFs.
         if unsave {
-            let value: Value = serde_json::from_str(&message)
-                .map_err(|e| config_err(format!("internal: bad echo: {e}")))?;
-            if let Some(file_id) = value.pointer("/animation/file_id").and_then(Value::as_str) {
+            let file_id = message
+                .0
+                .pointer("/animation/file_id")
+                .and_then(Value::as_str);
+            if let Some(file_id) = file_id {
                 let Ok((id, access_hash, file_reference)) =
                     unpack_file_id_of_type(file_id, FILE_TYPE_ANIMATION)
                 else {

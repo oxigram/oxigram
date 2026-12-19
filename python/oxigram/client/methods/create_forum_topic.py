@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from ... import errors
@@ -39,7 +38,7 @@ async def create_forum_topic(
     )
     if payload is None:
         raise errors.OxigramError("Telegram's reply carried no topic")
-    message = Message._from_dict(self, json.loads(payload))
+    message = Message._from_dict(self, payload)
     created = message.forum_topic_created
     if message.id is None or created is None:
         raise errors.OxigramError("Telegram's reply carried no topic")

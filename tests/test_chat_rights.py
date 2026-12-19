@@ -32,7 +32,7 @@ def run(value):
 
 def _client(cls=oxigram.Client):
     app = cls("t_rights", api_id=1, api_hash="h", workers=1)
-    chat = json.dumps({"v": 1, "id": -1007, "type": "supergroup", "title": "T"})
+    chat = {"v": 1, "id": -1007, "type": "supergroup", "title": "T"}
     native = NativeRecorder(default=chat)
     object.__setattr__(app, "_client", native)
     return app, native

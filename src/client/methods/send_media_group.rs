@@ -46,7 +46,7 @@ impl PyClient {
         schedule_date: Option<i32>,
         protect_content: bool,
         send_options: Option<String>,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         let options = SendOptions::new(
             disable_notification,
             schedule_date,
@@ -145,7 +145,7 @@ impl PyClient {
                 .iter()
                 .map(|message| raw_message_json(message, &users, &chats))
                 .collect();
-            Ok(Value::Array(list).to_string())
+            Ok(Value::Array(list).into())
         })
         .await
     }

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from ...types import User
@@ -17,4 +16,4 @@ async def sign_in_bot(self: Client, bot_token: str) -> User:
     payload = await self._call(self._require_client().sign_in_bot, bot_token)
     if payload is None:
         return await self.get_me()
-    return User._parse(self, json.loads(payload)) or User()
+    return User._parse(self, payload) or User()

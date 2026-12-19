@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING
 
@@ -52,7 +51,7 @@ async def get_dialogs(self: Client, limit: int = 0) -> AsyncIterator[Dialog]:
             offset_peer_id,
             limit,
         )
-        dialogs = [await Dialog._parse(self, d) for d in json.loads(payload)]
+        dialogs = [await Dialog._parse(self, d) for d in payload]
         if not dialogs:
             return
 

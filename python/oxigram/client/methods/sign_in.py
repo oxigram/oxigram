@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 from typing import TYPE_CHECKING
 
@@ -27,13 +26,12 @@ async def sign_in(
     the account has 2FA — continue with :meth:`check_password`.
     """
     phone_number = re.sub(r"[ +]", "", str(phone_number))
-    payload = await self._call(
+    data = await self._call(
         self._require_client().sign_in_user,
         phone_number,
         phone_code_hash,
         phone_code,
     )
-    data = json.loads(payload)
     status = data.get("status")
     if status == "signed_in":
         user = User._from_dict(data.get("user"))

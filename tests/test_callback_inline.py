@@ -278,7 +278,6 @@ def test_input_message_content_replaces_the_media():
 
 
 def test_callback_query_message_is_cached_fetched_or_a_stub():
-    import json as _json
 
     from oxigram.dispatcher import Dispatcher
 
@@ -289,7 +288,7 @@ def test_callback_query_message_is_cached_fetched_or_a_stub():
         "text": "pick one",
     }
     app = Client("t_cbq", api_id=1, api_hash="h", workers=1)
-    native = NativeRecorder({"get_messages": _json.dumps([fetched])})
+    native = NativeRecorder({"get_messages": [fetched]})
     object.__setattr__(app, "_client", native)
     query = {
         "type": "callback_query",

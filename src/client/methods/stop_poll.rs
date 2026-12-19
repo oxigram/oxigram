@@ -3,7 +3,7 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Close a poll (`poll_id` is its id), optionally swapping the
-    /// message's inline keyboard. Returns the final poll as `poll` JSON, or
+    /// message's inline keyboard. Returns the final poll as `poll`, or
     /// `None` when the reply carries no poll.
     #[pyo3(signature = (chat_id, message_id, poll_id, reply_markup_json = None))]
     async fn stop_poll(
@@ -12,7 +12,7 @@ impl PyClient {
         message_id: i32,
         poll_id: i64,
         reply_markup_json: Option<String>,
-    ) -> PyResult<Option<String>> {
+    ) -> PyResult<Option<Schema>> {
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
@@ -63,7 +63,7 @@ impl PyClient {
                     rich_message: None,
                 })
                 .await?;
-            Ok(updates_poll_json(&updates).map(|poll| poll.to_string()))
+            Ok(updates_poll_json(&updates).map(Schema))
         })
         .await
     }

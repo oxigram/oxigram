@@ -39,21 +39,21 @@ class PyClient:
         """
         Accept the terms of service a sign-up presented, by their id.
         """
-    async def activate_stealth_mode(self, /, past: bool = True, future: bool = True) -> str | None:
+    async def activate_stealth_mode(self, /, past: bool = True, future: bool = True) -> Any | None:
         """
         Turn on stealth mode (Premium): erase the account's views of the
         last 5 minutes (`past`) and hide those of the next 25 (`future`).
-        Returns the mode as schema `stealth_mode` JSON.
+        Returns the mode as schema `stealth_mode`.
         """
     async def add_chat_members(self, /, chat_id: SupportsIndex, user_ids: SupportsGetItem[int, SupportsIndex], forward_limit: SupportsIndex = 100) -> None:
         """
         Add users to a group or channel. Basic groups take one user per
         request and show new members up to `forward_limit` old messages.
         """
-    async def add_contact(self, /, user_id: SupportsIndex, first_name: str, last_name: str = ..., phone_number: str = ..., share_phone_number: bool = False) -> str:
+    async def add_contact(self, /, user_id: SupportsIndex, first_name: str, last_name: str = ..., phone_number: str = ..., share_phone_number: bool = False) -> Any:
         """
         Add a user to the account's contacts under a name. Returns the user
-        as `user` JSON.
+        as `user`.
         """
     async def answer_callback_query(self, /, query_id: SupportsIndex, text: str | None = None, show_alert: bool = False, url: str | None = None, cache_time: SupportsIndex = 0) -> None:
         """
@@ -71,10 +71,10 @@ class PyClient:
         `inline_results`); returns the sent message's inline message id, if
         any.
         """
-    async def ban_chat_member(self, /, chat_id: SupportsIndex, user_id: SupportsIndex, until_date: SupportsIndex | None = None) -> str | None:
+    async def ban_chat_member(self, /, chat_id: SupportsIndex, user_id: SupportsIndex, until_date: SupportsIndex | None = None) -> Any | None:
         """
         Ban (and kick) a member. `until_date` is a unix timestamp, if any.
-        Returns the service message the kick produced as `message` JSON, if
+        Returns the service message the kick produced as `message`, if
         Telegram sent one.
         """
     async def block_user(self, /, user_id: SupportsIndex, blocked: bool = True) -> bool:
@@ -86,42 +86,42 @@ class PyClient:
         How many more stories the account may post in a chat now; a chat
         it cannot post in raises the reason.
         """
-    async def check_chat_invite(self, /, invite_hash: str) -> str:
+    async def check_chat_invite(self, /, invite_hash: str) -> Any:
         """
         What an invite link's hash leads to: the chat's marked id when the
         account can see the chat (`{"chat_id"}`), else a preview
         (`{"preview": {"title", "type", "members_count", "photo",
         "members"}}`).
         """
-    async def check_password(self, /, password: str) -> str:
+    async def check_password(self, /, password: str) -> Any:
         """
-        Answer the 2FA password challenge; returns the signed-in user (JSON).
+        Answer the 2FA password challenge; returns the signed-in user.
         A wrong password raises `PASSWORD_HASH_INVALID`.
         """
-    async def create_channel(self, /, title: str, description: str, megagroup: bool) -> str:
+    async def create_channel(self, /, title: str, description: str, megagroup: bool) -> Any:
         """
         Create a broadcast channel, or with `megagroup` a supergroup.
-        Returns it as `chat` JSON.
+        Returns it as `chat`.
         """
-    async def create_chat_invite_link(self, /, chat_id: SupportsIndex, name: str | None = None, expire_date: SupportsIndex | None = None, member_limit: SupportsIndex | None = None, creates_join_request: bool = False) -> str:
+    async def create_chat_invite_link(self, /, chat_id: SupportsIndex, name: str | None = None, expire_date: SupportsIndex | None = None, member_limit: SupportsIndex | None = None, creates_join_request: bool = False) -> Any:
         """
         Create an additional invite link for a chat. Returns it as
-        `chat_invite_link` JSON.
+        `chat_invite_link`.
         """
-    async def create_forum_topic(self, /, chat_id: SupportsIndex, name: str, icon_color: SupportsIndex | None = None, icon_custom_emoji_id: SupportsIndex | None = None) -> str | None:
+    async def create_forum_topic(self, /, chat_id: SupportsIndex, name: str, icon_color: SupportsIndex | None = None, icon_custom_emoji_id: SupportsIndex | None = None) -> Any | None:
         """
         Create a topic in a forum; the reply's `forum_topic_created`
-        service message as schema `message` JSON (`None` if the reply
+        service message as schema `message` (`None` if the reply
         carried none).
         """
-    async def create_group(self, /, title: str, user_ids: SupportsGetItem[int, SupportsIndex]) -> str:
+    async def create_group(self, /, title: str, user_ids: SupportsGetItem[int, SupportsIndex]) -> Any:
         """
-        Create a basic group with the given users. Returns it as `chat` JSON.
+        Create a basic group with the given users. Returns it as `chat`.
         """
-    async def create_story_album(self, /, chat_id: SupportsIndex, title: str, story_ids: SupportsGetItem[int, SupportsIndex]) -> str:
+    async def create_story_album(self, /, chat_id: SupportsIndex, title: str, story_ids: SupportsGetItem[int, SupportsIndex]) -> Any:
         """
         Create a story album holding some of a chat's profile stories, as
-        schema `story_album` JSON.
+        schema `story_album`.
         """
     async def delete_bot_commands(self, /, scope_json: str, language_code: str = ...) -> bool:
         """
@@ -143,10 +143,10 @@ class PyClient:
         """
         Remove the photo of a group or channel; a user raises `ValueError`.
         """
-    async def delete_contacts(self, /, user_ids: SupportsGetItem[int, SupportsIndex]) -> str:
+    async def delete_contacts(self, /, user_ids: SupportsGetItem[int, SupportsIndex]) -> Any:
         """
         Remove users from the account's contacts. Returns the removed users
-        as a JSON array of `user` (empty when none was a contact).
+        as a list of `user` (empty when none was a contact).
         """
     async def delete_forum_topic(self, /, chat_id: SupportsIndex, topic_id: SupportsIndex) -> None:
         """
@@ -190,11 +190,11 @@ class PyClient:
         written there and the path returned; without it the bytes are
         returned (Pyrogram's `in_memory=True`).
         """
-    async def edit_chat_invite_link(self, /, chat_id: SupportsIndex, invite_link: str, name: str | None = None, expire_date: SupportsIndex | None = None, member_limit: SupportsIndex | None = None, creates_join_request: bool | None = None, revoked: bool = False) -> str:
+    async def edit_chat_invite_link(self, /, chat_id: SupportsIndex, invite_link: str, name: str | None = None, expire_date: SupportsIndex | None = None, member_limit: SupportsIndex | None = None, creates_join_request: bool | None = None, revoked: bool = False) -> Any:
         """
         Edit an invite link of a chat, or with `revoked` revoke it. Returns
         the resulting link (the replacement, for a revoked primary link) as
-        `chat_invite_link` JSON.
+        `chat_invite_link`.
         """
     async def edit_forum_topic(self, /, chat_id: SupportsIndex, topic_id: SupportsIndex, name: str | None = None, icon_custom_emoji_id: SupportsIndex | None = None, closed: bool | None = None, hidden: bool | None = None) -> None:
         """
@@ -210,9 +210,9 @@ class PyClient:
         `web_page_json` picks a text's link preview (see [`web_page_media`]).
         Returns whether Telegram applied the edit.
         """
-    async def edit_message_media(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, media: Any, media_json: str, thumb: Any | None = None, caption: str | None = None, entities_json: str | None = None, reply_markup_json: str | None = None) -> str:
+    async def edit_message_media(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, media: Any, media_json: str, thumb: Any | None = None, caption: str | None = None, entities_json: str | None = None, reply_markup_json: str | None = None) -> Any:
         """
-        Replace a message's media; returns the edited message JSON.
+        Replace a message's media; returns the edited message.
 
         `media` is a local path, raw bytes, an HTTP(S) URL or a `file_id`;
         `media_json` is the `InputMedia*` descriptor (kind, dimensions,
@@ -220,25 +220,24 @@ class PyClient:
         `file_name`). A `caption`
         of `None` keeps the original caption; `""` clears it.
         """
-    async def edit_message_reply_markup(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, reply_markup_json: str | None = None) -> str:
+    async def edit_message_reply_markup(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, reply_markup_json: str | None = None) -> Any:
         """
-        Edit only the reply markup of a message; returns the edited message
-        JSON.
+        Edit only the reply markup of a message; returns the edited message.
         """
-    async def edit_message_text(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, text: str, link_preview: bool = True, reply_markup_json: str | None = None, entities_json: str | None = None, invert_media: bool = False, web_page_json: str | None = None) -> str:
+    async def edit_message_text(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, text: str, link_preview: bool = True, reply_markup_json: str | None = None, entities_json: str | None = None, invert_media: bool = False, web_page_json: str | None = None) -> Any:
         """
         Edit the text (or caption) of an existing message; `invert_media`
         shows a caption above the media (or the link preview above the
         text), and `web_page_json` picks the link preview (see
-        [`web_page_media`]). Returns the edited message JSON.
+        [`web_page_media`]). Returns the edited message.
         """
-    async def edit_story(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, media: Any | None = None, thumb: Any | None = None, meta_json: str | None = None, caption: str | None = None, entities_json: str | None = None, privacy_json: str | None = None, areas_json: str | None = None, music_file_id: str | None = None) -> str | None:
+    async def edit_story(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, media: Any | None = None, thumb: Any | None = None, meta_json: str | None = None, caption: str | None = None, entities_json: str | None = None, privacy_json: str | None = None, areas_json: str | None = None, music_file_id: str | None = None) -> Any | None:
         """
         Edit a story: its media (`(media, thumb, meta_json)` as in
         `send_story`), its caption (`caption` with `entities_json`; an
         empty one removes it) or who may see it (`privacy_json`). What is
         left `None` stays; `areas_json` replaces the clickable areas and
-        `music_file_id` the audio. Returns the story as schema `story` JSON.
+        `music_file_id` the audio. Returns the story as schema `story`.
         """
     def export_auth_key(self, /) -> tuple[int, bytes] | None:
         """
@@ -254,41 +253,41 @@ class PyClient:
         """
         The t.me link of a public story.
         """
-    async def forward_messages(self, /, chat_id: SupportsIndex, from_chat_id: SupportsIndex, message_ids: SupportsGetItem[int, SupportsIndex], disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, message_thread_id: SupportsIndex | None = None) -> str:
+    async def forward_messages(self, /, chat_id: SupportsIndex, from_chat_id: SupportsIndex, message_ids: SupportsGetItem[int, SupportsIndex], disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, message_thread_id: SupportsIndex | None = None) -> Any:
         """
         Forward messages from one chat to another. Returns the forwarded
-        messages as a JSON array of `message`; `message_thread_id` posts
+        messages as a list of `message`; `message_thread_id` posts
         them in a forum topic.
         """
-    async def get_album_stories_page(self, /, chat_id: SupportsIndex, album_id: SupportsIndex, offset: SupportsIndex = 0, limit: SupportsIndex = 100) -> str:
+    async def get_album_stories_page(self, /, chat_id: SupportsIndex, album_id: SupportsIndex, offset: SupportsIndex = 0, limit: SupportsIndex = 100) -> Any:
         """
         One page of the stories in an album, in the album's order, as
-        `{"count", "stories"}` JSON; the next page starts at `offset` (a
+        `{"count", "stories"}`; the next page starts at `offset` (a
         position in the album).
         """
-    async def get_all_stories_page(self, /, hidden: bool = False, next: bool = False, state: str | None = None) -> str:
+    async def get_all_stories_page(self, /, hidden: bool = False, next: bool = False, state: str | None = None) -> Any:
         """
         One page of the stories of every chat the account follows (with
         `hidden`, of the chats whose stories it hid), as `{"state",
-        "has_more", "count", "chats", "stealth_mode"}` JSON. The next page
+        "has_more", "count", "chats", "stealth_mode"}`. The next page
         passes `next` with the previous `state`.
         """
-    async def get_available_reactions(self, /) -> str:
+    async def get_available_reactions(self, /) -> Any:
         """
-        Every emoji reaction Telegram offers, as a JSON list of
+        Every emoji reaction Telegram offers, as a list of
         `{"emoji", "title", "is_premium", "is_active"}`.
         """
-    async def get_bot_commands(self, /, scope_json: str, language_code: str = ...) -> str:
+    async def get_bot_commands(self, /, scope_json: str, language_code: str = ...) -> Any:
         """
-        The bot's command list for a scope and language, as a JSON array of
+        The bot's command list for a scope and language, as a list of
         `{"command", "description"}`.
         """
-    async def get_bot_default_privileges(self, /, for_channels: bool = False) -> str | None:
+    async def get_bot_default_privileges(self, /, for_channels: bool = False) -> Any | None:
         """
         The admin rights the bot suggests for groups (or channels), as
-        `privileges` JSON, or `None` when none are set.
+        `privileges`, or `None` when none are set.
         """
-    async def get_chat(self, /, chat_id: SupportsIndex) -> str:
+    async def get_chat(self, /, chat_id: SupportsIndex) -> Any:
         """
         Full chat information as `chat` JSON: the `peer_json` fields plus
         `dc_id`, `bio` (users), `description`, `members_count`,
@@ -296,27 +295,27 @@ class PyClient:
         `can_set_sticker_set`, `linked_chat` (groups/channels) and
         `pinned_message_id` (the Python layer fetches that message).
         """
-    async def get_chat_admin_invite_links(self, /, chat_id: SupportsIndex, admin_id: SupportsIndex, revoked: bool = False, limit: SupportsIndex = 100, offset_date: SupportsIndex | None = None, offset_link: str | None = None) -> str:
+    async def get_chat_admin_invite_links(self, /, chat_id: SupportsIndex, admin_id: SupportsIndex, revoked: bool = False, limit: SupportsIndex = 100, offset_date: SupportsIndex | None = None, offset_link: str | None = None) -> Any:
         """
         One page of the invite links an admin made in a chat, as
-        `{"count", "invite_links"}` JSON. The next page starts after the
+        `{"count", "invite_links"}`. The next page starts after the
         previous page's last link (its date and URL).
         """
-    async def get_chat_admins_with_invite_links(self, /, chat_id: SupportsIndex) -> str:
+    async def get_chat_admins_with_invite_links(self, /, chat_id: SupportsIndex) -> Any:
         """
         The admins of a chat who made invite links, with their link counts,
-        as a JSON array of `chat_admin_with_invite_links`.
+        as a list of `chat_admin_with_invite_links`.
         """
-    async def get_chat_event_log(self, /, chat_id: SupportsIndex, query: str = ..., offset_id: SupportsIndex = 0, limit: SupportsIndex = 100, filter_json: str | None = None, user_ids: SupportsGetItem[int, SupportsIndex] | None = None) -> str:
+    async def get_chat_event_log(self, /, chat_id: SupportsIndex, query: str = ..., offset_id: SupportsIndex = 0, limit: SupportsIndex = 100, filter_json: str | None = None, user_ids: SupportsGetItem[int, SupportsIndex] | None = None) -> Any:
         """
-        One page of a supergroup's or channel's admin log as a JSON array of
+        One page of a supergroup's or channel's admin log as a list of
         `chat_event`, newest first, below event `offset_id` (0: from the
         newest). `filter_json` is a `ChatEventFilter`'s event kinds, and
         `user_ids` the admins whose actions to list.
         """
-    async def get_chat_history(self, /, chat_id: SupportsIndex, limit: SupportsIndex = 100, offset: SupportsIndex = 0, offset_id: SupportsIndex = 0, offset_date: SupportsIndex = 0) -> str:
+    async def get_chat_history(self, /, chat_id: SupportsIndex, limit: SupportsIndex = 100, offset: SupportsIndex = 0, offset_id: SupportsIndex = 0, offset_date: SupportsIndex = 0) -> Any:
         """
-        One page of a chat's history as a JSON array of `message`, newest
+        One page of a chat's history as a list of `message`, newest
         first; the Python layer does the paging. `offset` is the wire's
         `add_offset`, `offset_date` a unix timestamp.
         """
@@ -326,24 +325,24 @@ class PyClient:
         `messages.getHistory` page. A `messages.messages` reply has no count
         field, so its page length is used (as Pyrogram does).
         """
-    async def get_chat_invite_importers(self, /, chat_id: SupportsIndex, invite_link: str | None = None, requested: bool = False, query: str | None = None, limit: SupportsIndex = 100, offset_date: SupportsIndex = 0, offset_user: SupportsIndex | None = None) -> str:
+    async def get_chat_invite_importers(self, /, chat_id: SupportsIndex, invite_link: str | None = None, requested: bool = False, query: str | None = None, limit: SupportsIndex = 100, offset_date: SupportsIndex = 0, offset_user: SupportsIndex | None = None) -> Any:
         """
         One page of the users who joined a chat (by `invite_link`, or by any
         link), or with `requested` who asked to join, as
-        `{"count", "joiners"}` JSON. The next page starts after the previous
+        `{"count", "joiners"}`. The next page starts after the previous
         page's last joiner (their join date and user id).
         """
-    async def get_chat_invite_link(self, /, chat_id: SupportsIndex, invite_link: str) -> str:
+    async def get_chat_invite_link(self, /, chat_id: SupportsIndex, invite_link: str) -> Any:
         """
-        One invite link of a chat as `chat_invite_link` JSON.
+        One invite link of a chat as `chat_invite_link`.
         """
-    async def get_chat_member(self, /, chat_id: SupportsIndex, user_id: SupportsIndex) -> str:
+    async def get_chat_member(self, /, chat_id: SupportsIndex, user_id: SupportsIndex) -> Any:
         """
-        One chat member as `chat_member` JSON (status, user, privileges).
+        One chat member as `chat_member` (status, user, privileges).
         """
-    async def get_chat_members(self, /, chat_id: SupportsIndex, query: str = ..., filter: str = ..., offset: SupportsIndex = 0, limit: SupportsIndex = 200) -> str:
+    async def get_chat_members(self, /, chat_id: SupportsIndex, query: str = ..., filter: str = ..., offset: SupportsIndex = 0, limit: SupportsIndex = 200) -> Any:
         """
-        One page of chat members as `{total, members}` JSON. `filter` is a
+        One page of chat members as `{total, members}`. `filter` is a
         `ChatMembersFilter` value; `query` narrows the search, banned and
         restricted filters. Basic groups have no server-side filtering:
         they list every member, paged here.
@@ -352,10 +351,10 @@ class PyClient:
         """
         Number of members in a chat.
         """
-    async def get_chat_menu_button(self, /, chat_id: SupportsIndex | None = None) -> str:
+    async def get_chat_menu_button(self, /, chat_id: SupportsIndex | None = None) -> Any:
         """
         The bot's menu button in one private chat, or (no `chat_id`) the
-        default, as `{"type", "text"?, "url"?}` JSON.
+        default, as `{"type", "text"?, "url"?}`.
         """
     async def get_chat_online_count(self, /, chat_id: SupportsIndex) -> int:
         """
@@ -366,32 +365,32 @@ class PyClient:
         How many profile photos a user has, or how many photo changes a
         group or channel had.
         """
-    async def get_chats_to_send_stories(self, /) -> str:
+    async def get_chats_to_send_stories(self, /) -> Any:
         """
-        The channels the account may post stories in, as a JSON array of
+        The channels the account may post stories in, as a list of
         `chat`.
         """
-    async def get_common_chats(self, /, user_id: SupportsIndex) -> str:
+    async def get_common_chats(self, /, user_id: SupportsIndex) -> Any:
         """
-        The groups and channels the account shares with a user, as a JSON
+        The groups and channels the account shares with a user, as a
         array of `chat`; anything but a user raises `ValueError`.
         """
-    async def get_contacts(self, /) -> str:
+    async def get_contacts(self, /) -> Any:
         """
-        The account's contacts as a JSON array of `user`.
+        The account's contacts as a list of `user`.
         """
-    async def get_custom_emoji_stickers(self, /, custom_emoji_ids: SupportsGetItem[int, SupportsIndex]) -> str:
+    async def get_custom_emoji_stickers(self, /, custom_emoji_ids: SupportsGetItem[int, SupportsIndex]) -> Any:
         """
-        The stickers behind custom emoji ids, as a JSON array of `sticker`.
+        The stickers behind custom emoji ids, as a list of `sticker`.
         """
-    async def get_default_emoji_statuses(self, /) -> str:
+    async def get_default_emoji_statuses(self, /) -> Any:
         """
-        Telegram's suggested emoji statuses, as a JSON array of
+        Telegram's suggested emoji statuses, as a list of
         `{"custom_emoji_id", "until_date"}`.
         """
-    async def get_dialogs(self, /, offset_date: SupportsIndex = 0, offset_id: SupportsIndex = 0, offset_peer_id: SupportsIndex | None = None, limit: SupportsIndex = 100) -> str:
+    async def get_dialogs(self, /, offset_date: SupportsIndex = 0, offset_id: SupportsIndex = 0, offset_peer_id: SupportsIndex | None = None, limit: SupportsIndex = 100) -> Any:
         """
-        One page of the dialog list as a JSON array of `dialog`, newest
+        One page of the dialog list as a list of `dialog`, newest
         first; the Python layer does the paging. `offset_peer_id` is the
         marked id of the peer the page starts at (`None`: the beginning).
         """
@@ -401,68 +400,68 @@ class PyClient:
         `messages.dialogs` reply has no count field, so its page length is
         used (as Pyrogram does).
         """
-    async def get_discussion_message(self, /, chat_id: SupportsIndex, message_id: SupportsIndex) -> str:
+    async def get_discussion_message(self, /, chat_id: SupportsIndex, message_id: SupportsIndex) -> Any:
         """
         The discussion-group copy of a channel post (where its comments
-        thread starts), as `message` JSON.
+        thread starts), as `message`.
         """
-    async def get_discussion_replies(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, offset: SupportsIndex = 0, limit: SupportsIndex = 100) -> str:
+    async def get_discussion_replies(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, offset: SupportsIndex = 0, limit: SupportsIndex = 100) -> Any:
         """
         One page of the replies to a message (a channel post's comments) as
-        `{"count", "messages"}` JSON, newest first, skipping `offset`.
+        `{"count", "messages"}`, newest first, skipping `offset`.
         """
-    async def get_forum_topics(self, /, chat_id: SupportsIndex, query: str | None = None, limit: SupportsIndex = 100, offset_date: SupportsIndex = 0, offset_id: SupportsIndex = 0, offset_topic: SupportsIndex = 0) -> str:
+    async def get_forum_topics(self, /, chat_id: SupportsIndex, query: str | None = None, limit: SupportsIndex = 100, offset_date: SupportsIndex = 0, offset_id: SupportsIndex = 0, offset_topic: SupportsIndex = 0) -> Any:
         """
         One page of a forum's topics, most recently active first, as
-        `{"count", "topics"}` JSON (`topics` of schema `forum_topic`). The
+        `{"count", "topics"}` (`topics` of schema `forum_topic`). The
         next page starts after the previous page's last topic: its top
         message's date and id, and its own id.
         """
-    async def get_forum_topics_by_id(self, /, chat_id: SupportsIndex, topic_ids: SupportsGetItem[int, SupportsIndex]) -> str:
+    async def get_forum_topics_by_id(self, /, chat_id: SupportsIndex, topic_ids: SupportsGetItem[int, SupportsIndex]) -> Any:
         """
-        Some of a forum's topics by id, as `{"count", "topics"}` JSON
+        Some of a forum's topics by id, as `{"count", "topics"}`
         (`topics` of schema `forum_topic`, a deleted one with only its id).
         """
-    async def get_game_high_scores(self, /, user_id: SupportsIndex, chat_id: SupportsIndex, message_id: SupportsIndex) -> str:
+    async def get_game_high_scores(self, /, user_id: SupportsIndex, chat_id: SupportsIndex, message_id: SupportsIndex) -> Any:
         """
-        The high scores around a user's in the game of a message, as a JSON
+        The high scores around a user's in the game of a message, as a
         array of `{"user", "score", "position"}`.
         """
-    async def get_me(self, /) -> str:
+    async def get_me(self, /) -> Any:
         """
-        User JSON for the logged-in account.
+        Schema `user` for the logged-in account.
         """
-    async def get_messages(self, /, chat_id: SupportsIndex, message_ids: SupportsGetItem[int, SupportsIndex] | None = None, reply_to_message_ids: SupportsGetItem[int, SupportsIndex] | None = None) -> str:
+    async def get_messages(self, /, chat_id: SupportsIndex, message_ids: SupportsGetItem[int, SupportsIndex] | None = None, reply_to_message_ids: SupportsGetItem[int, SupportsIndex] | None = None) -> Any:
         """
-        Fetch messages as a JSON array of `message`: those in `message_ids`,
+        Fetch messages as a list of `message`: those in `message_ids`,
         or else the messages that `reply_to_message_ids` reply to.
         """
-    async def get_nearby_chats(self, /, latitude: SupportsFloat | SupportsIndex, longitude: SupportsFloat | SupportsIndex) -> str:
+    async def get_nearby_chats(self, /, latitude: SupportsFloat | SupportsIndex, longitude: SupportsFloat | SupportsIndex) -> Any:
         """
-        The groups near a location, as a JSON list of `chat` objects with
+        The groups near a location, as a list of `chat` objects with
         their `distance` in meters.
         """
     async def get_password_hint(self, /) -> str | None:
         """
         The hint of the pending 2FA password, if any.
         """
-    async def get_peer_stories(self, /, chat_id: SupportsIndex) -> str:
+    async def get_peer_stories(self, /, chat_id: SupportsIndex) -> Any:
         """
         The stories a chat has up right now, as `{"max_read_id",
-        "stories"}` JSON (`stories` of schema `story`).
+        "stories"}` (`stories` of schema `story`).
         """
-    async def get_send_as_chats(self, /, chat_id: SupportsIndex) -> str:
+    async def get_send_as_chats(self, /, chat_id: SupportsIndex) -> Any:
         """
-        The identities the account can send as in a chat, as a JSON list of
+        The identities the account can send as in a chat, as a list of
         `chat` objects.
         """
     async def get_sticker_set_name(self, /, set_id: SupportsIndex, access_hash: SupportsIndex) -> str:
         """
         The short name of the sticker set `(set_id, access_hash)` names.
         """
-    async def get_stories_by_id(self, /, chat_id: SupportsIndex, story_ids: SupportsGetItem[int, SupportsIndex]) -> str:
+    async def get_stories_by_id(self, /, chat_id: SupportsIndex, story_ids: SupportsGetItem[int, SupportsIndex]) -> Any:
         """
-        Stories of a chat by id, as `{"count", "stories"}` JSON (`stories`
+        Stories of a chat by id, as `{"count", "stories"}` (`stories`
         of schema `story`; a deleted one keeps only its id).
         """
     async def get_stories_max_ids(self, /, chat_ids: SupportsGetItem[int, SupportsIndex]) -> list[int | None]:
@@ -470,43 +469,43 @@ class PyClient:
         The id of the latest story of each chat (`None` for none), in the
         order asked.
         """
-    async def get_stories_page(self, /, chat_id: SupportsIndex, archive: bool = False, offset_id: SupportsIndex = 0, limit: SupportsIndex = 100) -> str:
+    async def get_stories_page(self, /, chat_id: SupportsIndex, archive: bool = False, offset_id: SupportsIndex = 0, limit: SupportsIndex = 100) -> Any:
         """
         One page of a chat's stories kept on its profile, or with `archive`
         of every story it posted (own chats only), newest first, as
-        `{"count", "stories"}` JSON. The next page starts before
+        `{"count", "stories"}`. The next page starts before
         `offset_id`.
         """
-    async def get_stories_views(self, /, chat_id: SupportsIndex, story_ids: SupportsGetItem[int, SupportsIndex]) -> str:
+    async def get_stories_views(self, /, chat_id: SupportsIndex, story_ids: SupportsGetItem[int, SupportsIndex]) -> Any:
         """
-        The current view counts of some stories, as a JSON list of schema
+        The current view counts of some stories, as a list of schema
         `story_views` in the order asked.
         """
-    async def get_story_albums(self, /, chat_id: SupportsIndex) -> str:
+    async def get_story_albums(self, /, chat_id: SupportsIndex) -> Any:
         """
-        A chat's story albums, as a JSON list of schema `story_album`.
+        A chat's story albums, as a list of schema `story_album`.
         """
-    async def get_story_reactions_page(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, reaction_json: str | None = None, forwards_first: bool = False, offset: str | None = None, limit: SupportsIndex = 100) -> str:
+    async def get_story_reactions_page(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, reaction_json: str | None = None, forwards_first: bool = False, offset: str | None = None, limit: SupportsIndex = 100) -> Any:
         """
         One page of who reacted to a story (one reaction only, with
-        `reaction_json`), as `{"count", "interactions", "next_offset"}`
-        JSON; the next page starts at `next_offset`.
+        `reaction_json`), as `{"count", "interactions", "next_offset"}`;
+        the next page starts at `next_offset`.
         """
-    async def get_story_views_page(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, query: str | None = None, only_contacts: bool = False, reactions_first: bool = False, forwards_first: bool = False, offset: str = ..., limit: SupportsIndex = 100) -> str:
+    async def get_story_views_page(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, query: str | None = None, only_contacts: bool = False, reactions_first: bool = False, forwards_first: bool = False, offset: str = ..., limit: SupportsIndex = 100) -> Any:
         """
         One page of who saw one of the account's stories (and who forwarded
         or reposted it), as `{"count", "views_count", "forwards_count",
-        "reactions_count", "interactions", "next_offset"}` JSON. `query`
+        "reactions_count", "interactions", "next_offset"}`. `query`
         filters by name; the next page starts at `next_offset`.
         """
-    async def get_user_photos(self, /, user_id: SupportsIndex, offset: SupportsIndex = 0, limit: SupportsIndex = 100) -> str:
+    async def get_user_photos(self, /, user_id: SupportsIndex, offset: SupportsIndex = 0, limit: SupportsIndex = 100) -> Any:
         """
-        One page of a user's profile photos as `{"count", "photos"}` JSON,
+        One page of a user's profile photos as `{"count", "photos"}`,
         newest first, skipping `offset`.
         """
-    async def get_users(self, /, user_ids: SupportsGetItem[int, SupportsIndex]) -> str:
+    async def get_users(self, /, user_ids: SupportsGetItem[int, SupportsIndex]) -> Any:
         """
-        Fetch one or more users by marked id; returns a JSON array of `user`.
+        Fetch one or more users by marked id; returns a list of `user`.
         """
     async def hide_all_chat_join_requests(self, /, chat_id: SupportsIndex, approved: bool, invite_link: str | None = None) -> None:
         """
@@ -526,10 +525,10 @@ class PyClient:
         """
         True if the session has a signed-in account.
         """
-    async def join_chat(self, /, chat_id: SupportsIndex | None = None, invite_hash: str | None = None) -> str:
+    async def join_chat(self, /, chat_id: SupportsIndex | None = None, invite_hash: str | None = None) -> Any:
         """
         Join a public supergroup or channel by id, or any chat by the hash of
-        an invite link. Returns the chat as `chat` JSON.
+        an invite link. Returns the chat as `chat`.
         """
     async def leave_chat(self, /, chat_id: SupportsIndex, delete: bool = False) -> None:
         """
@@ -549,11 +548,11 @@ class PyClient:
         for raw handlers: `raw` (the serialized update) and `users`/`chats`
         (the serialized peers it arrived with).
         """
-    async def pin_chat_message(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, disable_notification: bool = False, both_sides: bool = False) -> str | None:
+    async def pin_chat_message(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, disable_notification: bool = False, both_sides: bool = False) -> Any | None:
         """
         Pin a message in a chat. In private chats it is pinned for both
         sides only with `both_sides`. Returns the service message announcing
-        the pin as JSON (schema `message`), or `None` when Telegram sends
+        the pin (schema `message`), or `None` when Telegram sends
         none.
         """
     async def promote_chat_member(self, /, chat_id: SupportsIndex, user_id: SupportsIndex, privileges_json: str) -> None:
@@ -576,42 +575,41 @@ class PyClient:
         Mark a chat's stories up to `max_id` as seen; returns the ids that
         were newly marked.
         """
-    async def recover_password(self, /, recovery_code: str) -> str:
+    async def recover_password(self, /, recovery_code: str) -> Any:
         """
         Sign in with the 2FA recovery code e-mailed by
-        `send_recovery_code`. Returns the user as `user` JSON.
+        `send_recovery_code`. Returns the user as `user`.
         """
     async def reorder_story_albums(self, /, chat_id: SupportsIndex, album_ids: SupportsGetItem[int, SupportsIndex]) -> bool:
         """
         Set the order of a chat's story albums.
         """
-    async def report_stories(self, /, chat_id: SupportsIndex, story_ids: SupportsGetItem[int, SupportsIndex], option: SupportsGetItem[int, SupportsIndex] = ..., message: str = ...) -> str:
+    async def report_stories(self, /, chat_id: SupportsIndex, story_ids: SupportsGetItem[int, SupportsIndex], option: SupportsGetItem[int, SupportsIndex] = ..., message: str = ...) -> Any:
         """
         Report stories. Telegram answers with the options to choose from
         (call again with the chosen `option`), a request for a comment
-        (`message`), or that the report is done; as schema `report_result`
-        JSON.
+        (`message`), or that the report is done; as schema `report_result`.
         """
-    async def resend_code(self, /, phone_number: str, phone_code_hash: str) -> str:
+    async def resend_code(self, /, phone_number: str, phone_code_hash: str) -> Any:
         """
         Ask for the login code again, the way the last reply's `next_type`
         said. Returns the sent code as `send_code` does.
         """
-    async def resolve_peer(self, /, chat_id: SupportsIndex) -> str:
+    async def resolve_peer(self, /, chat_id: SupportsIndex) -> Any:
         """
-        Resolve a marked (Bot API) chat id into `InputPeer` fields as JSON
+        Resolve a marked (Bot API) chat id into `InputPeer` fields as
         (peer kind, bare id, access hash), for building raw requests.
         Raises `PEER_ID_INVALID` when Telegram does not know the peer.
         """
-    async def resolve_username(self, /, username: str) -> str | None:
+    async def resolve_username(self, /, username: str) -> Any | None:
         """
-        Resolve a username (without the @) into chat JSON, or `None` if it
+        Resolve a username (without the @) into chat, or `None` if it
         is not taken.
         """
-    async def restrict_chat_member(self, /, chat_id: SupportsIndex, user_id: SupportsIndex, permissions_json: str, until_date: SupportsIndex | None = None) -> str:
+    async def restrict_chat_member(self, /, chat_id: SupportsIndex, user_id: SupportsIndex, permissions_json: str, until_date: SupportsIndex | None = None) -> Any:
         """
         Restrict a member. `permissions_json` is a pyrogram `ChatPermissions`
-        object (true == allowed). Returns the chat as `chat` JSON.
+        object (true == allowed). Returns the chat as `chat`.
         """
     async def save_file(self, /, media: Any, file_name: str | None = None, progress: Any | None = None) -> bytes:
         """
@@ -620,72 +618,72 @@ class PyClient:
         `progress(read, total)` is called once per part (see
         `ProgressReader`).
         """
-    async def search_global(self, /, query: str = ..., filter: str = ..., offset_date: SupportsIndex = 0, offset_chat_id: SupportsIndex | None = None, offset_id: SupportsIndex = 0, limit: SupportsIndex = 100) -> str:
+    async def search_global(self, /, query: str = ..., filter: str = ..., offset_date: SupportsIndex = 0, offset_chat_id: SupportsIndex | None = None, offset_id: SupportsIndex = 0, limit: SupportsIndex = 100) -> Any:
         """
-        One page of a search across every chat as `{"count", "messages"}`
-        JSON, newest first. The next page starts after the previous page's
+        One page of a search across every chat as `{"count", "messages"}`,
+        newest first. The next page starts after the previous page's
         last message: its date (`offset_date`), chat and id.
         """
-    async def search_messages(self, /, chat_id: SupportsIndex, query: str = ..., filter: str = ..., offset: SupportsIndex = 0, limit: SupportsIndex = 100, from_user: SupportsIndex | None = None) -> str:
+    async def search_messages(self, /, chat_id: SupportsIndex, query: str = ..., filter: str = ..., offset: SupportsIndex = 0, limit: SupportsIndex = 100, from_user: SupportsIndex | None = None) -> Any:
         """
-        One page of a chat's search results as `{"count", "messages"}`
-        JSON, newest first; `filter` is a `MessagesFilter` value and
+        One page of a chat's search results as `{"count", "messages"}`,
+        newest first; `filter` is a `MessagesFilter` value and
         `from_user` limits the results to one sender.
         """
-    async def search_stories_page(self, /, hashtag: str | None = None, chat_id: SupportsIndex | None = None, offset: str = ..., limit: SupportsIndex = 100) -> str:
+    async def search_stories_page(self, /, hashtag: str | None = None, chat_id: SupportsIndex | None = None, offset: str = ..., limit: SupportsIndex = 100) -> Any:
         """
         One page of public stories with a hashtag or cashtag (in one chat
-        only, with `chat_id`), as `{"count", "stories", "next_offset"}` JSON;
+        only, with `chat_id`), as `{"count", "stories", "next_offset"}`;
         the next page starts at `next_offset`.
         """
-    async def send_animation(self, /, chat_id: SupportsIndex, animation: Any, caption: str = "", unsave: bool = False, entities_json: str | None = None, has_spoiler: bool = False, duration: SupportsFloat | SupportsIndex = 0.0, width: SupportsIndex = 0, height: SupportsIndex = 0, thumb: Any | None = None, file_name: str | None = None, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None, progress: Any | None = None) -> str:
+    async def send_animation(self, /, chat_id: SupportsIndex, animation: Any, caption: str = "", unsave: bool = False, entities_json: str | None = None, has_spoiler: bool = False, duration: SupportsFloat | SupportsIndex = 0.0, width: SupportsIndex = 0, height: SupportsIndex = 0, thumb: Any | None = None, file_name: str | None = None, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None, progress: Any | None = None) -> Any:
         """
-        Send an animation (GIF). Returns the sent message JSON (schema `message`).
+        Send an animation (GIF). Returns the sent message (schema `message`).
         """
-    async def send_audio(self, /, chat_id: SupportsIndex, audio: Any, caption: str = "", entities_json: str | None = None, duration: SupportsIndex = 0, performer: str | None = None, title: str | None = None, thumb: Any | None = None, file_name: str | None = None, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None, progress: Any | None = None) -> str:
+    async def send_audio(self, /, chat_id: SupportsIndex, audio: Any, caption: str = "", entities_json: str | None = None, duration: SupportsIndex = 0, performer: str | None = None, title: str | None = None, thumb: Any | None = None, file_name: str | None = None, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None, progress: Any | None = None) -> Any:
         """
-        Send an audio file. Returns the sent message JSON (schema `message`).
+        Send an audio file. Returns the sent message (schema `message`).
         """
-    async def send_cached_media(self, /, chat_id: SupportsIndex, file_id: str, caption: str = "", entities_json: str | None = None, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None) -> str:
+    async def send_cached_media(self, /, chat_id: SupportsIndex, file_id: str, caption: str = "", entities_json: str | None = None, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None) -> Any:
         """
         Send media already on Telegram's servers by `file_id`, whatever its
         type; thumbnail and chat-photo ids are refused as download-only.
-        Returns the sent message JSON.
+        Returns the sent message.
         """
     async def send_chat_action(self, /, chat_id: SupportsIndex, action: str) -> bool:
         """
         Broadcast a chat action ("typing", "upload_photo", ...) named by a
         `ChatAction`. Returns `True` on success.
         """
-    async def send_code(self, /, phone_number: str) -> str:
+    async def send_code(self, /, phone_number: str) -> Any:
         """
         Request the login code for a user account (`auth.sendCode`).
-        Returns `{"phone_code_hash", "type", "next_type", "timeout"}` JSON.
+        Returns `{"phone_code_hash", "type", "next_type", "timeout"}`.
         """
-    async def send_contact(self, /, chat_id: SupportsIndex, phone_number: str, first_name: str, last_name: str | None = None, vcard: str | None = None, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None) -> str:
+    async def send_contact(self, /, chat_id: SupportsIndex, phone_number: str, first_name: str, last_name: str | None = None, vcard: str | None = None, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None) -> Any:
         """
-        Send a phone contact. Returns the sent message JSON.
+        Send a phone contact. Returns the sent message.
         """
-    async def send_dice(self, /, chat_id: SupportsIndex, emoji: str = "🎲", disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None) -> str:
+    async def send_dice(self, /, chat_id: SupportsIndex, emoji: str = "🎲", disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None) -> Any:
         """
         Send an animated dice with the given emoji; Telegram rolls the value.
-        Returns the sent message JSON, value included.
+        Returns the sent message, value included.
         """
-    async def send_document(self, /, chat_id: SupportsIndex, document: Any, thumb: Any | None = None, file_name: str | None = None, caption: str = "", entities_json: str | None = None, force_document: bool = False, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None, progress: Any | None = None) -> str:
+    async def send_document(self, /, chat_id: SupportsIndex, document: Any, thumb: Any | None = None, file_name: str | None = None, caption: str = "", entities_json: str | None = None, force_document: bool = False, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None, progress: Any | None = None) -> Any:
         """
         Send a file as a document. `force_document` keeps Telegram from
-        rendering it as another media kind. Returns the sent message JSON.
+        rendering it as another media kind. Returns the sent message.
         """
-    async def send_game(self, /, chat_id: SupportsIndex, game_short_name: str, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None) -> str:
+    async def send_game(self, /, chat_id: SupportsIndex, game_short_name: str, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None) -> Any:
         """
         Send one of this bot's games by short name (bots only). Returns the
-        sent message JSON.
+        sent message.
         """
-    async def send_location(self, /, chat_id: SupportsIndex, latitude: SupportsFloat | SupportsIndex, longitude: SupportsFloat | SupportsIndex, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None) -> str:
+    async def send_location(self, /, chat_id: SupportsIndex, latitude: SupportsFloat | SupportsIndex, longitude: SupportsFloat | SupportsIndex, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None) -> Any:
         """
-        Send a point on the map. Returns the sent message JSON.
+        Send a point on the map. Returns the sent message.
         """
-    async def send_media_group(self, /, chat_id: SupportsIndex, items: SupportsGetItem[int, tuple[Any, Any | None, str]], disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None) -> str:
+    async def send_media_group(self, /, chat_id: SupportsIndex, items: SupportsGetItem[int, tuple[Any, Any | None, str]], disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None) -> Any:
         """
         Send an album. `items` holds one `(media, thumb, meta_json)` tuple
         per member; `meta_json` is the `InputMedia*` descriptor (`kind` of
@@ -693,24 +691,24 @@ class PyClient:
         `supports_streaming`, performer/title, `file_name`, `caption`,
         `entities_json`). Returns the sent messages as a JSON list, in order.
         """
-    async def send_message(self, /, chat_id: SupportsIndex, text: str, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, link_preview: bool = True, reply_markup_json: str | None = None, entities_json: str | None = None, web_page_json: str | None = None) -> str:
+    async def send_message(self, /, chat_id: SupportsIndex, text: str, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, link_preview: bool = True, reply_markup_json: str | None = None, entities_json: str | None = None, web_page_json: str | None = None) -> Any:
         """
         Send a text message with the entities the Python layer parsed;
         `web_page_json` picks its link preview (see [`web_page_media`]).
-        Returns the sent message JSON.
+        Returns the sent message.
         """
-    async def send_photo(self, /, chat_id: SupportsIndex, photo: Any, file_name: str | None = None, caption: str = "", has_spoiler: bool = False, ttl_seconds: SupportsIndex | None = None, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None, entities_json: str | None = None, progress: Any | None = None) -> str:
+    async def send_photo(self, /, chat_id: SupportsIndex, photo: Any, file_name: str | None = None, caption: str = "", has_spoiler: bool = False, ttl_seconds: SupportsIndex | None = None, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None, entities_json: str | None = None, progress: Any | None = None) -> Any:
         """
         Send a photo from a local path, raw bytes (uploaded as `file_name`),
-        an HTTP(S) URL or a photo `file_id`. Returns the sent message JSON.
+        an HTTP(S) URL or a photo `file_id`. Returns the sent message.
         """
-    async def send_poll(self, /, chat_id: SupportsIndex, question: str, options_json: str, is_anonymous: bool = True, quiz: bool = False, allows_multiple_answers: bool = False, correct_option_id: SupportsIndex | None = None, solution: str | None = None, solution_entities_json: str | None = None, open_period: SupportsIndex | None = None, close_date: SupportsIndex | None = None, is_closed: bool = False, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None) -> str:
+    async def send_poll(self, /, chat_id: SupportsIndex, question: str, options_json: str, is_anonymous: bool = True, quiz: bool = False, allows_multiple_answers: bool = False, correct_option_id: SupportsIndex | None = None, solution: str | None = None, solution_entities_json: str | None = None, open_period: SupportsIndex | None = None, close_date: SupportsIndex | None = None, is_closed: bool = False, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None) -> Any:
         """
         Send a poll. `options_json` is the JSON list of answer texts;
         `correct_option_id` is a 0-based option index; `solution` and
         `solution_entities_json` are the quiz explanation; `close_date` is a
         unix timestamp. Option counts and lengths are left to Telegram to
-        validate. Returns the sent message JSON.
+        validate. Returns the sent message.
         """
     async def send_reaction(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, reactions_json: str | None = None, big: bool = False, add_to_recent: bool = False) -> bool:
         """
@@ -723,12 +721,12 @@ class PyClient:
         E-mail a 2FA recovery code; returns the e-mail address pattern it
         went to.
         """
-    async def send_sticker(self, /, chat_id: SupportsIndex, sticker: Any, file_name: str | None = None, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None, progress: Any | None = None) -> str:
+    async def send_sticker(self, /, chat_id: SupportsIndex, sticker: Any, file_name: str | None = None, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None, progress: Any | None = None) -> Any:
         """
         Send a static `.webp` or animated `.tgs` sticker. Returns the sent
-        message JSON.
+        message.
         """
-    async def send_story(self, /, chat_id: SupportsIndex, media: Any, thumb: Any | None, meta_json: str, privacy_json: str, period: SupportsIndex | None = None, pinned: bool = True, protect_content: bool = False, areas_json: str | None = None, music_file_id: str | None = None, album_ids: SupportsGetItem[int, SupportsIndex] | None = None, forward_from_chat_id: SupportsIndex | None = None, forward_from_story_id: SupportsIndex | None = None, forward_modified: bool = False) -> str | None:
+    async def send_story(self, /, chat_id: SupportsIndex, media: Any, thumb: Any | None, meta_json: str, privacy_json: str, period: SupportsIndex | None = None, pinned: bool = True, protect_content: bool = False, areas_json: str | None = None, music_file_id: str | None = None, album_ids: SupportsGetItem[int, SupportsIndex] | None = None, forward_from_chat_id: SupportsIndex | None = None, forward_from_story_id: SupportsIndex | None = None, forward_modified: bool = False) -> Any | None:
         """
         Post a story as the account or a channel it may post in.
         `(media, thumb, meta_json)` is the `InputMediaPhoto`/`InputMediaVideo`
@@ -740,37 +738,37 @@ class PyClient:
         `forward_from_story_id` make it a repost (`forward_modified` when
         its caption or areas changed).
         """
-    async def send_story_message(self, /, chat_id: SupportsIndex, from_chat_id: SupportsIndex, story_id: SupportsIndex, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None) -> str:
+    async def send_story_message(self, /, chat_id: SupportsIndex, from_chat_id: SupportsIndex, story_id: SupportsIndex, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None) -> Any:
         """
         Share a story of `from_chat_id` in a chat, as a message. Returns the
-        sent message JSON.
+        sent message.
         """
     async def send_story_reaction(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, reaction_json: str | None = None, add_to_recent: bool = True) -> None:
         """
         React to a story (`reaction_json` `{"emoji"}` or
         `{"custom_emoji_id"}`), or take the reaction back (`None`).
         """
-    async def send_venue(self, /, chat_id: SupportsIndex, latitude: SupportsFloat | SupportsIndex, longitude: SupportsFloat | SupportsIndex, title: str, address: str, foursquare_id: str = "", foursquare_type: str = "", disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None) -> str:
+    async def send_venue(self, /, chat_id: SupportsIndex, latitude: SupportsFloat | SupportsIndex, longitude: SupportsFloat | SupportsIndex, title: str, address: str, foursquare_id: str = "", foursquare_type: str = "", disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None) -> Any:
         """
-        Send a venue. Returns the sent message JSON.
+        Send a venue. Returns the sent message.
         """
-    async def send_video(self, /, chat_id: SupportsIndex, video: Any, caption: str = "", entities_json: str | None = None, has_spoiler: bool = False, ttl_seconds: SupportsIndex | None = None, duration: SupportsFloat | SupportsIndex = 0.0, width: SupportsIndex = 0, height: SupportsIndex = 0, thumb: Any | None = None, file_name: str | None = None, supports_streaming: bool = True, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None, progress: Any | None = None) -> str:
+    async def send_video(self, /, chat_id: SupportsIndex, video: Any, caption: str = "", entities_json: str | None = None, has_spoiler: bool = False, ttl_seconds: SupportsIndex | None = None, duration: SupportsFloat | SupportsIndex = 0.0, width: SupportsIndex = 0, height: SupportsIndex = 0, thumb: Any | None = None, file_name: str | None = None, supports_streaming: bool = True, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None, progress: Any | None = None) -> Any:
         """
-        Send a video. Returns the sent message JSON (schema `message`).
+        Send a video. Returns the sent message (schema `message`).
         """
-    async def send_video_note(self, /, chat_id: SupportsIndex, video_note: Any, duration: SupportsIndex = 0, length: SupportsIndex = 1, thumb: Any | None = None, file_name: str | None = None, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None, progress: Any | None = None) -> str:
+    async def send_video_note(self, /, chat_id: SupportsIndex, video_note: Any, duration: SupportsIndex = 0, length: SupportsIndex = 1, thumb: Any | None = None, file_name: str | None = None, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None, progress: Any | None = None) -> Any:
         """
         Send a round video note, `length` pixels square. URLs are rejected.
-        Returns the sent message JSON.
+        Returns the sent message.
         """
-    async def send_voice(self, /, chat_id: SupportsIndex, voice: Any, caption: str = "", entities_json: str | None = None, duration: SupportsIndex = 0, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None, progress: Any | None = None) -> str:
+    async def send_voice(self, /, chat_id: SupportsIndex, voice: Any, caption: str = "", entities_json: str | None = None, duration: SupportsIndex = 0, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None, progress: Any | None = None) -> Any:
         """
-        Send a voice note. Returns the sent message JSON (schema `message`).
+        Send a voice note. Returns the sent message (schema `message`).
         """
-    async def send_vote(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, options: SupportsGetItem[int, SupportsGetItem[int, SupportsIndex]]) -> str | None:
+    async def send_vote(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, options: SupportsGetItem[int, SupportsGetItem[int, SupportsIndex]]) -> Any | None:
         """
         Vote in a poll with the given options' data (none retracts the
-        vote). Returns the updated poll as `poll` JSON, or `None` when the
+        vote). Returns the updated poll as `poll`, or `None` when the
         reply carries no poll.
         """
     async def set_administrator_title(self, /, chat_id: SupportsIndex, user_id: SupportsIndex, title: str) -> None:
@@ -799,10 +797,10 @@ class PyClient:
         Set the bot's menu button in one private chat, or (no `chat_id`) the
         default for every chat.
         """
-    async def set_chat_permissions(self, /, chat_id: SupportsIndex, permissions_json: str) -> str:
+    async def set_chat_permissions(self, /, chat_id: SupportsIndex, permissions_json: str) -> Any:
         """
         Set the default member permissions of a group (`permissions_json` is
-        a pyrogram `ChatPermissions` object). Returns the chat as `chat` JSON.
+        a pyrogram `ChatPermissions` object). Returns the chat as `chat`.
         """
     async def set_chat_photo(self, /, chat_id: SupportsIndex, photo: Any | None = None, video: Any | None = None, video_start_ts: SupportsFloat | SupportsIndex | None = None) -> None:
         """
@@ -832,10 +830,10 @@ class PyClient:
         Set the account's emoji status (a custom emoji id, optionally until
         a date), or with no emoji clear it.
         """
-    async def set_game_score(self, /, user_id: SupportsIndex, score: SupportsIndex, chat_id: SupportsIndex, message_id: SupportsIndex, force: bool = False, edit_message: bool = True) -> str | None:
+    async def set_game_score(self, /, user_id: SupportsIndex, score: SupportsIndex, chat_id: SupportsIndex, message_id: SupportsIndex, force: bool = False, edit_message: bool = True) -> Any | None:
         """
         Set a user's score in the game of a message. Returns the edited game
-        message as `message` JSON, or `None` when the message was not edited.
+        message as `message`, or `None` when the message was not edited.
         """
     async def set_profile_photo(self, /, photo: Any | None = None, video: Any | None = None) -> bool:
         """
@@ -855,11 +853,11 @@ class PyClient:
         """
         Set the account's username (an empty one removes it).
         """
-    async def sign_in_bot(self, /, token: str) -> str | None:
+    async def sign_in_bot(self, /, token: str) -> Any | None:
         """
-        Sign in as a bot. Returns the bot user JSON, or None if already signed in.
+        Sign in as a bot. Returns the bot user, or None if already signed in.
         """
-    async def sign_in_user(self, /, phone_number: str, phone_code_hash: str, phone_code: str) -> str:
+    async def sign_in_user(self, /, phone_number: str, phone_code_hash: str, phone_code: str) -> Any:
         """
         Submit the login code. Returns `{"status": "signed_in", "user": {…}}`
         or, for an unregistered number, `{"status": "sign_up_required",
@@ -871,10 +869,10 @@ class PyClient:
         Log out of the current account; the Python layer removes the session
         file.
         """
-    async def sign_up(self, /, phone_number: str, phone_code_hash: str, first_name: str, last_name: str = ...) -> str:
+    async def sign_up(self, /, phone_number: str, phone_code_hash: str, first_name: str, last_name: str = ...) -> Any:
         """
         Register a new account for a phone number whose code was sent.
-        Returns the new user as `user` JSON.
+        Returns the new user as `user`.
         """
     async def start_updates(self, /, catch_up: bool) -> None:
         """
@@ -886,10 +884,10 @@ class PyClient:
         `updates_only` leaves the sender pool alive so in-flight handler calls
         (e.g. replies) can still complete while the dispatcher drains.
         """
-    async def stop_poll(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, poll_id: SupportsIndex, reply_markup_json: str | None = None) -> str | None:
+    async def stop_poll(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, poll_id: SupportsIndex, reply_markup_json: str | None = None) -> Any | None:
         """
         Close a poll (`poll_id` is its id), optionally swapping the
-        message's inline keyboard. Returns the final poll as `poll` JSON, or
+        message's inline keyboard. Returns the final poll as `poll`, or
         `None` when the reply carries no poll.
         """
     async def toggle_all_stories_hidden(self, /, hidden: bool) -> bool:
@@ -926,11 +924,11 @@ class PyClient:
         """
         Change the account's name and bio; `None` keeps a field.
         """
-    async def update_story_album(self, /, chat_id: SupportsIndex, album_id: SupportsIndex, title: str | None = None, delete_story_ids: SupportsGetItem[int, SupportsIndex] | None = None, add_story_ids: SupportsGetItem[int, SupportsIndex] | None = None, order: SupportsGetItem[int, SupportsIndex] | None = None) -> str:
+    async def update_story_album(self, /, chat_id: SupportsIndex, album_id: SupportsIndex, title: str | None = None, delete_story_ids: SupportsGetItem[int, SupportsIndex] | None = None, add_story_ids: SupportsGetItem[int, SupportsIndex] | None = None, order: SupportsGetItem[int, SupportsIndex] | None = None) -> Any:
         """
         Rename a story album, remove and add stories, or set their order;
         what is left `None` stays. Returns the album as schema
-        `story_album` JSON.
+        `story_album`.
         """
 
 def build_session(target: str, home_dc_id: SupportsIndex, auth_key: "bytes", self_json: str | None, peers_json: str) -> str:

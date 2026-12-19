@@ -3,7 +3,7 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Create an additional invite link for a chat. Returns it as
-    /// `chat_invite_link` JSON.
+    /// `chat_invite_link`.
     #[pyo3(signature = (chat_id, name = None, expire_date = None, member_limit = None, creates_join_request = false))]
     async fn create_chat_invite_link(
         &self,
@@ -12,7 +12,7 @@ impl PyClient {
         expire_date: Option<i32>,
         member_limit: Option<i32>,
         creates_join_request: bool,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
             let invite = ctx
@@ -27,7 +27,7 @@ impl PyClient {
                 })
                 .await?;
             invite_link_json(&invite, None)
-                .map(|link| link.to_string())
+                .map(Schema)
                 .ok_or_else(|| err_payload("other", "Telegram answered with no invite link"))
         })
         .await

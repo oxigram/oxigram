@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING
 
@@ -29,7 +28,7 @@ async def get_story_reactions(
     current = 0
     offset: str | None = None
     while True:
-        payload = await self._call(
+        page = await self._call(
             self._require_client().get_story_reactions_page,
             resolved,
             story_id,
@@ -38,7 +37,6 @@ async def get_story_reactions(
             offset,
             min(100, total - current),
         )
-        page = json.loads(payload)
         for data in page["interactions"]:
             yield StoryInteraction._parse(self, data)
             current += 1

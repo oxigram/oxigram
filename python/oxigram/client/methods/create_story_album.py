@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
@@ -21,4 +20,4 @@ async def create_story_album(
     payload = await self._call(
         self._require_client().create_story_album, resolved, title, list(story_ids)
     )
-    return StoryAlbum._parse(json.loads(payload))
+    return StoryAlbum._parse(payload)

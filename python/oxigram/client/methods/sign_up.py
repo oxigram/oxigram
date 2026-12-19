@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 from typing import TYPE_CHECKING
 
@@ -25,4 +24,4 @@ async def sign_up(
     payload = await self._call(
         self._require_client().sign_up, phone_number, phone_code_hash, first_name, last_name
     )
-    return User._parse(self, json.loads(payload)) or User()
+    return User._parse(self, payload) or User()

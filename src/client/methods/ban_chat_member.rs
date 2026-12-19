@@ -3,7 +3,7 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Ban (and kick) a member. `until_date` is a unix timestamp, if any.
-    /// Returns the service message the kick produced as `message` JSON, if
+    /// Returns the service message the kick produced as `message`, if
     /// Telegram sent one.
     #[pyo3(signature = (chat_id, user_id, until_date = None))]
     async fn ban_chat_member(
@@ -11,7 +11,7 @@ impl PyClient {
         chat_id: i64,
         user_id: i64,
         until_date: Option<i32>,
-    ) -> PyResult<Option<String>> {
+    ) -> PyResult<Option<Schema>> {
         self.run(move |ctx| async move {
             let chat_ref = ctx.peer_ref(chat_id).await?;
             let user_ref = ctx.peer_ref(user_id).await?;
@@ -29,7 +29,7 @@ impl PyClient {
             rights.until_date = until_date.unwrap_or(0);
 
             let updates = edit_banned_raw(&ctx, chat_ref, user_ref, rights).await?;
-            Ok(first_new_message_json(&updates).map(|message| message.to_string()))
+            Ok(first_new_message_json(&updates).map(Schema))
         })
         .await
     }

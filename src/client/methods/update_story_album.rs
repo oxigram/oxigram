@@ -4,7 +4,7 @@ use super::*;
 impl PyClient {
     /// Rename a story album, remove and add stories, or set their order;
     /// what is left `None` stays. Returns the album as schema
-    /// `story_album` JSON.
+    /// `story_album`.
     #[pyo3(signature = (chat_id, album_id, title = None, delete_story_ids = None, add_story_ids = None, order = None))]
     #[allow(clippy::too_many_arguments)]
     async fn update_story_album(
@@ -15,7 +15,7 @@ impl PyClient {
         delete_story_ids: Option<Vec<i32>>,
         add_story_ids: Option<Vec<i32>>,
         order: Option<Vec<i32>>,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
             let album = ctx
@@ -28,7 +28,7 @@ impl PyClient {
                     order,
                 })
                 .await?;
-            Ok(story_album_json(&album).to_string())
+            Ok(story_album_json(&album).into())
         })
         .await
     }

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from ...types import ChatMember
@@ -16,4 +15,4 @@ async def get_chat_member(self: Client, chat_id: int | str, user_id: int | str) 
     resolved = await self._resolve_chat_id(chat_id)
     resolved_user = await self._resolve_chat_id(user_id)
     payload = await self._call(self._require_client().get_chat_member, resolved, resolved_user)
-    return ChatMember._from_dict(json.loads(payload))
+    return ChatMember._from_dict(payload)

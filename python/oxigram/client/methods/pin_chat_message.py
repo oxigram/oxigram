@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from ...types import Message
@@ -29,4 +28,4 @@ async def pin_chat_message(
         disable_notification,
         both_sides,
     )
-    return await Message._parse(self, json.loads(payload)) if payload else None
+    return await Message._parse(self, payload) if payload else None

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
@@ -31,4 +30,4 @@ async def report_stories(
     payload = await self._call(
         self._require_client().report_stories, resolved, ids, option, message
     )
-    return ReportResult._parse(json.loads(payload))
+    return ReportResult._parse(payload)

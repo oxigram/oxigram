@@ -4,7 +4,7 @@ use super::*;
 impl PyClient {
     /// Send media already on Telegram's servers by `file_id`, whatever its
     /// type; thumbnail and chat-photo ids are refused as download-only.
-    /// Returns the sent message JSON.
+    /// Returns the sent message.
     #[allow(clippy::too_many_arguments)]
     #[pyo3(signature = (chat_id, file_id, caption = "", entities_json = None, disable_notification = false, schedule_date = None, protect_content = false, send_options = None, reply_markup_json = None))]
     async fn send_cached_media(
@@ -18,7 +18,7 @@ impl PyClient {
         protect_content: bool,
         send_options: Option<String>,
         reply_markup_json: Option<String>,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         let options = SendOptions::new(
             disable_notification,
             schedule_date,
@@ -68,6 +68,6 @@ impl PyClient {
             .await
         })
         .await
-        .map(|message| message.to_string())
+        .map(Schema)
     }
 }

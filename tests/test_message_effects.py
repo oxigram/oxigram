@@ -14,7 +14,7 @@ from conftest import NativeRecorder, envelope
 from oxigram import types
 from oxigram.types import Message
 
-SENT = json.dumps(envelope("ok", message_id=50)["message"])
+SENT = envelope("ok", message_id=50)["message"]
 EFFECT = 5104841245755180586
 
 
@@ -25,7 +25,7 @@ def run(value):
 
 def _client(cls=oxigram.Client):
     app = cls("t_effects", api_id=1, api_hash="h", workers=1)
-    native = NativeRecorder({"send_media_group": json.dumps([json.loads(SENT)])}, default=SENT)
+    native = NativeRecorder({"send_media_group": [SENT]}, default=SENT)
     object.__setattr__(app, "_client", native)
     return app, native
 

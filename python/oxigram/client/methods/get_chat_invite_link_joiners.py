@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING, Any
 
@@ -34,7 +33,7 @@ async def _joiners_page(
         offset_date,
         offset_user,
     )
-    return json.loads(payload)
+    return payload
 
 
 async def _joiners(

@@ -2,7 +2,7 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Send an audio file. Returns the sent message JSON (schema `message`).
+    /// Send an audio file. Returns the sent message (schema `message`).
     #[pyo3(signature = (chat_id, audio, caption = "", entities_json = None, duration = 0, performer = None, title = None, thumb = None, file_name = None, disable_notification = false, schedule_date = None, protect_content = false, send_options = None, reply_markup_json = None, progress = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_audio(
@@ -22,7 +22,7 @@ impl PyClient {
         send_options: Option<String>,
         reply_markup_json: Option<String>,
         progress: Option<Py<PyAny>>,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         let options = SendOptions::new(
             disable_notification,
             schedule_date,

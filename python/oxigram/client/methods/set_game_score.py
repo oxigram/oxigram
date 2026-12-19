@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from ...types import Message
@@ -35,4 +34,4 @@ async def set_game_score(
         bool(force),
         not disable_edit_message,
     )
-    return await Message._parse(self, json.loads(payload)) if payload else True
+    return await Message._parse(self, payload) if payload else True

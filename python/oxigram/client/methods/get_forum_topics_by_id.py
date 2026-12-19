@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
@@ -21,5 +20,5 @@ async def get_forum_topics_by_id(
     ids = [message_thread_ids] if isinstance(message_thread_ids, int) else list(message_thread_ids)
     resolved = await self._resolve_chat_id(chat_id)
     payload = await self._call(self._require_client().get_forum_topics_by_id, resolved, ids)
-    topics = [ForumTopic._from_dict(self, data) for data in json.loads(payload)["topics"]]
+    topics = [ForumTopic._from_dict(self, data) for data in payload["topics"]]
     return topics[0] if single and topics else topics

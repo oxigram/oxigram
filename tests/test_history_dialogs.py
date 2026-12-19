@@ -6,7 +6,6 @@ native client standing in for the core (everything real is
 from __future__ import annotations
 
 import asyncio
-import json
 from datetime import datetime, timezone
 
 from conftest import NativeRecorder
@@ -78,7 +77,7 @@ class HistoryStore:
         if params["offset_id"]:
             window = [m for m in window if m["id"] < params["offset_id"]]
         start = max(params["offset"], 0)
-        return json.dumps(window[start : start + params["limit"]])
+        return window[start : start + params["limit"]]
 
     def get_chat_history_count(self, params):
         return len(self.messages)
@@ -92,7 +91,7 @@ class HistoryStore:
                 for d in window
                 if (d["top_message"]["date"], d["top_message"]["id"]) < (offset_date, offset_id)
             ]
-        return json.dumps(window[: params["limit"]])
+        return window[: params["limit"]]
 
     def get_dialogs_count(self, params):
         if params["pinned_only"]:

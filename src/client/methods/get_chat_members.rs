@@ -2,7 +2,7 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// One page of chat members as `{total, members}` JSON. `filter` is a
+    /// One page of chat members as `{total, members}`. `filter` is a
     /// `ChatMembersFilter` value; `query` narrows the search, banned and
     /// restricted filters. Basic groups have no server-side filtering:
     /// they list every member, paged here.
@@ -14,7 +14,7 @@ impl PyClient {
         filter: String,
         offset: i32,
         limit: i32,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
 
@@ -44,7 +44,7 @@ impl PyClient {
                     .take(limit.max(0) as usize)
                     .map(|p| chat_member_json(p, &full.users))
                     .collect();
-                return Ok(json!({"total": total, "members": members}).to_string());
+                return Ok(json!({"total": total, "members": members}).into());
             }
 
             use tl::enums::ChannelParticipantsFilter as F;
@@ -96,7 +96,7 @@ impl PyClient {
                 .map(|p| channel_member_json(p, &users, &chats))
                 .collect();
             ctx.ingest_wire(users, chats).await;
-            Ok(json!({"total": count, "members": members}).to_string())
+            Ok(json!({"total": count, "members": members}).into())
         })
         .await
     }

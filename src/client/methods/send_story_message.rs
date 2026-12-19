@@ -3,7 +3,7 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Share a story of `from_chat_id` in a chat, as a message. Returns the
-    /// sent message JSON.
+    /// sent message.
     #[pyo3(signature = (chat_id, from_chat_id, story_id, disable_notification = false, schedule_date = None, protect_content = false, send_options = None, reply_markup_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_story_message(
@@ -16,7 +16,7 @@ impl PyClient {
         protect_content: bool,
         send_options: Option<String>,
         reply_markup_json: Option<String>,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         let options = SendOptions::new(
             disable_notification,
             schedule_date,
@@ -43,6 +43,6 @@ impl PyClient {
             .await
         })
         .await
-        .map(|message| message.to_string())
+        .map(Schema)
     }
 }

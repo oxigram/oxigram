@@ -2,10 +2,10 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// The groups near a location, as a JSON list of `chat` objects with
+    /// The groups near a location, as a list of `chat` objects with
     /// their `distance` in meters.
     #[pyo3(signature = (latitude, longitude))]
-    async fn get_nearby_chats(&self, latitude: f64, longitude: f64) -> PyResult<String> {
+    async fn get_nearby_chats(&self, latitude: f64, longitude: f64) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let updates = ctx
                 .invoke(&tl::functions::contacts::GetLocated {
@@ -19,7 +19,7 @@ impl PyClient {
                 })
                 .await?;
             let tl::enums::Updates::Updates(reply) = updates else {
-                return Ok("[]".to_owned());
+                return Ok(json!([]).into());
             };
             let distances: Vec<(PeerId, i32)> = reply
                 .updates
@@ -49,7 +49,7 @@ impl PyClient {
                     chat
                 })
                 .collect();
-            Ok(Value::from(chats).to_string())
+            Ok(Value::from(chats).into())
         })
         .await
     }

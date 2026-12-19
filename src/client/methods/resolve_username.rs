@@ -2,9 +2,9 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Resolve a username (without the @) into chat JSON, or `None` if it
+    /// Resolve a username (without the @) into chat, or `None` if it
     /// is not taken.
-    async fn resolve_username(&self, username: String) -> PyResult<Option<String>> {
+    async fn resolve_username(&self, username: String) -> PyResult<Option<Schema>> {
         self.run(move |ctx| async move {
             let res = match ctx
                 .client
@@ -26,7 +26,7 @@ impl PyClient {
                 .iter()
                 .find(|peer| peer.id() == peer_id)
                 .ok_or_else(|| err_payload("other", "resolved peer missing from response"))?;
-            Ok(Some(peer_json(peer).to_string()))
+            Ok(Some(Schema(peer_json(peer))))
         })
         .await
     }

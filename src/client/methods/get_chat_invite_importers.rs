@@ -4,7 +4,7 @@ use super::*;
 impl PyClient {
     /// One page of the users who joined a chat (by `invite_link`, or by any
     /// link), or with `requested` who asked to join, as
-    /// `{"count", "joiners"}` JSON. The next page starts after the previous
+    /// `{"count", "joiners"}`. The next page starts after the previous
     /// page's last joiner (their join date and user id).
     #[pyo3(signature = (chat_id, invite_link = None, requested = false, query = None, limit = 100, offset_date = 0, offset_user = None))]
     #[allow(clippy::too_many_arguments)]
@@ -17,7 +17,7 @@ impl PyClient {
         limit: i32,
         offset_date: i32,
         offset_user: Option<i64>,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
             let offset_user = match offset_user {
@@ -42,7 +42,7 @@ impl PyClient {
                 .iter()
                 .map(|importer| chat_joiner_json(importer, &reply.users))
                 .collect();
-            Ok(json!({"count": reply.count, "joiners": joiners}).to_string())
+            Ok(json!({"count": reply.count, "joiners": joiners}).into())
         })
         .await
     }

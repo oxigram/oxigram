@@ -2,7 +2,7 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Fetch messages as a JSON array of `message`: those in `message_ids`,
+    /// Fetch messages as a list of `message`: those in `message_ids`,
     /// or else the messages that `reply_to_message_ids` reply to.
     #[pyo3(signature = (chat_id, message_ids = None, reply_to_message_ids = None))]
     async fn get_messages(
@@ -10,7 +10,7 @@ impl PyClient {
         chat_id: i64,
         message_ids: Option<Vec<i32>>,
         reply_to_message_ids: Option<Vec<i32>>,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             // An empty list counts as none. Checked before resolving the
             // peer so a bad call costs no round trip.
@@ -62,7 +62,7 @@ impl PyClient {
                 .iter()
                 .map(|message| raw_message_json(message, users, chats))
                 .collect();
-            Ok(Value::Array(messages).to_string())
+            Ok(Value::Array(messages).into())
         })
         .await
     }

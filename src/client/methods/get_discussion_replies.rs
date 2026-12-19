@@ -3,7 +3,7 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// One page of the replies to a message (a channel post's comments) as
-    /// `{"count", "messages"}` JSON, newest first, skipping `offset`.
+    /// `{"count", "messages"}`, newest first, skipping `offset`.
     #[pyo3(signature = (chat_id, message_id, offset = 0, limit = 100))]
     async fn get_discussion_replies(
         &self,
@@ -11,7 +11,7 @@ impl PyClient {
         message_id: i32,
         offset: i32,
         limit: i32,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
             let res = ctx
@@ -29,7 +29,7 @@ impl PyClient {
                 .await?;
             let (_, users, chats) = messages_envelope_parts(&res);
             ctx.ingest_wire(users.to_vec(), chats.to_vec()).await;
-            Ok(messages_page_json(&res).to_string())
+            Ok(messages_page_json(&res).into())
         })
         .await
     }

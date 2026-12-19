@@ -3,7 +3,7 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Add a user to the account's contacts under a name. Returns the user
-    /// as `user` JSON.
+    /// as `user`.
     #[pyo3(signature = (user_id, first_name, last_name = String::new(), phone_number = String::new(), share_phone_number = false))]
     async fn add_contact(
         &self,
@@ -12,7 +12,7 @@ impl PyClient {
         last_name: String,
         phone_number: String,
         share_phone_number: bool,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let user_ref = ctx.peer_ref(user_id).await?;
             let updates = ctx
@@ -28,7 +28,7 @@ impl PyClient {
             let (users, _) = updates_peer_lists(&updates);
             users
                 .first()
-                .map(|user| raw_user_json(user).to_string())
+                .map(|user| Schema(raw_user_json(user)))
                 .ok_or_else(|| err_payload("other", "the reply carried no user"))
         })
         .await

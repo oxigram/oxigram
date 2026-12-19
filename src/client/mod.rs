@@ -3,7 +3,8 @@
 //! * Every RPC method is an `async fn`: pyo3 turns it into a coroutine
 //!   that spawns the work onto the shared tokio runtime and awaits the
 //!   `JoinHandle`, so no thread blocks and the GIL is free between polls.
-//! * Results cross as JSON text or primitives; `next_update` returns dicts.
+//! * Results cross as Python objects built from schema values (`Schema`,
+//!   see `bridge`) or as primitives; arguments may still be JSON text.
 //! * Errors are `OxigramError` with a JSON payload (see `bridge`).
 //!
 //! `methods/` holds one file per `#[pymethods]` method; the sibling modules

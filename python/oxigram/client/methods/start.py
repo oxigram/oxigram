@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 from typing import TYPE_CHECKING
 
@@ -27,11 +26,11 @@ async def start(self: Client, bot_token: str | None = None) -> Client:
             if token:
                 me = await self._call(self._require_client().sign_in_bot, token)
                 if me:
-                    log.info("Signed in as %s", json.loads(me).get("username"))
+                    log.info("Signed in as %s", me.get("username"))
             else:
                 await self._authorize()
 
-        self.me = User._parse(self, json.loads(await self._call(self._require_client().get_me)))
+        self.me = User._parse(self, await self._call(self._require_client().get_me))
         await self.initialize()
         log.info("Client started (%s)", self.me.username if self.me else "?")
         return self

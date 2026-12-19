@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING, Any
 
@@ -32,7 +31,7 @@ async def _links_page(
         datetime_to_timestamp(after.date) if after else None,
         after.invite_link if after else None,
     )
-    return json.loads(payload)
+    return payload
 
 
 async def get_chat_admin_invite_links(

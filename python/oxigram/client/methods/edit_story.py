@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
@@ -60,4 +59,4 @@ async def edit_story(
     )
     if payload is None:
         raise errors.OxigramError("Telegram's reply carried no story")
-    return Story._parse(self, json.loads(payload))
+    return Story._parse(self, payload)

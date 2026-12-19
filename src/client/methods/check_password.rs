@@ -2,9 +2,9 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Answer the 2FA password challenge; returns the signed-in user (JSON).
+    /// Answer the 2FA password challenge; returns the signed-in user.
     /// A wrong password raises `PASSWORD_HASH_INVALID`.
-    async fn check_password(&self, password: String) -> PyResult<String> {
+    async fn check_password(&self, password: String) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let info = ctx
                 .client
@@ -16,7 +16,7 @@ impl PyClient {
             match ctx.client.check_password(token, password.as_bytes()).await {
                 Ok(user) => {
                     ctx.ingest_peers(&[Peer::User(user.clone())]).await;
-                    Ok(user_json(&user).to_string())
+                    Ok(user_json(&user).into())
                 }
                 Err(grammers_client::client::SignInError::InvalidPassword(_)) => {
                     Err(rpc_payload_name(400, "PASSWORD_HASH_INVALID", None))

@@ -2,8 +2,8 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// One page of a chat's search results as `{"count", "messages"}`
-    /// JSON, newest first; `filter` is a `MessagesFilter` value and
+    /// One page of a chat's search results as `{"count", "messages"}`,
+    /// newest first; `filter` is a `MessagesFilter` value and
     /// `from_user` limits the results to one sender.
     #[pyo3(signature = (chat_id, query = String::new(), filter = String::from("empty"), offset = 0, limit = 100, from_user = None))]
     #[allow(clippy::too_many_arguments)]
@@ -15,7 +15,7 @@ impl PyClient {
         offset: i32,
         limit: i32,
         from_user: Option<i64>,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let filter = messages_filter(&filter)?;
             let peer_ref = ctx.peer_ref(chat_id).await?;
@@ -44,7 +44,7 @@ impl PyClient {
                 .await?;
             let (_, users, chats) = messages_envelope_parts(&res);
             ctx.ingest_wire(users.to_vec(), chats.to_vec()).await;
-            Ok(messages_page_json(&res).to_string())
+            Ok(messages_page_json(&res).into())
         })
         .await
     }

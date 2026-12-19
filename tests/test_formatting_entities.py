@@ -18,7 +18,7 @@ from oxigram.enums import MessageEntityType, ParseMode
 from oxigram.parser import Parser
 from oxigram.types import Message, MessageEntity
 
-SENT = json.dumps(envelope("ok", message_id=50)["message"])
+SENT = envelope("ok", message_id=50)["message"]
 DATE = {"unix_time": 1647531900, "date_time_format": "wDT"}
 
 

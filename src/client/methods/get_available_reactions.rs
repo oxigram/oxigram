@@ -2,9 +2,9 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Every emoji reaction Telegram offers, as a JSON list of
+    /// Every emoji reaction Telegram offers, as a list of
     /// `{"emoji", "title", "is_premium", "is_active"}`.
-    async fn get_available_reactions(&self) -> PyResult<String> {
+    async fn get_available_reactions(&self) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let reactions = match ctx
                 .invoke(&tl::functions::messages::GetAvailableReactions { hash: 0 })
@@ -24,7 +24,7 @@ impl PyClient {
                     })
                 })
                 .collect();
-            Ok(Value::from(reactions).to_string())
+            Ok(Value::from(reactions).into())
         })
         .await
     }

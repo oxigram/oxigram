@@ -2,8 +2,8 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// One page of a search across every chat as `{"count", "messages"}`
-    /// JSON, newest first. The next page starts after the previous page's
+    /// One page of a search across every chat as `{"count", "messages"}`,
+    /// newest first. The next page starts after the previous page's
     /// last message: its date (`offset_date`), chat and id.
     #[pyo3(signature = (query = String::new(), filter = String::from("empty"), offset_date = 0, offset_chat_id = None, offset_id = 0, limit = 100))]
     async fn search_global(
@@ -14,7 +14,7 @@ impl PyClient {
         offset_chat_id: Option<i64>,
         offset_id: i32,
         limit: i32,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let filter = messages_filter(&filter)?;
             let offset_peer = match offset_chat_id {
@@ -40,7 +40,7 @@ impl PyClient {
                 .await?;
             let (_, users, chats) = messages_envelope_parts(&res);
             ctx.ingest_wire(users.to_vec(), chats.to_vec()).await;
-            Ok(messages_page_json(&res).to_string())
+            Ok(messages_page_json(&res).into())
         })
         .await
     }

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from ...types import ChatInviteLink
@@ -20,4 +19,4 @@ async def revoke_chat_invite_link(
     payload = await self._call(
         self._require_client().edit_chat_invite_link, resolved, invite_link, revoked=True
     )
-    return ChatInviteLink(**json.loads(payload))
+    return ChatInviteLink(**payload)

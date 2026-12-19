@@ -104,7 +104,7 @@ def test_a_wrong_peer_kind_raises_value_error():
 
 
 def _chat_json(chat_id=-1001, chat_type="supergroup", title="G", **extra):
-    return json.dumps({"v": 1, "id": chat_id, "type": chat_type, "title": title, **extra})
+    return {"v": 1, "id": chat_id, "type": chat_type, "title": title, **extra}
 
 
 def test_set_chat_permissions_sends_the_permissions_and_returns_the_chat():
@@ -181,12 +181,10 @@ def test_leave_add_create_and_delete():
 
 
 def test_chat_lists_and_counts():
-    chats = json.dumps(
-        [
-            {"v": 1, "id": 42, "type": "private", "first_name": "Me"},
-            {"v": 1, "id": -1003, "type": "channel", "title": "Mine", "distance": 120},
-        ]
-    )
+    chats = [
+        {"v": 1, "id": 42, "type": "private", "first_name": "Me"},
+        {"v": 1, "id": -1003, "type": "channel", "title": "Mine", "distance": 120},
+    ]
     app, native = _client(get_chat_online_count=3, get_send_as_chats=chats, get_nearby_chats=chats)
     assert run(app.get_chat_online_count(-1001)) == 3
 
@@ -303,7 +301,7 @@ def test_chat_event_log_pages_below_the_last_event_and_parses_actions():
             [],
         ]
     )
-    app, native = _client(get_chat_event_log=lambda _: json.dumps(next(pages)))
+    app, native = _client(get_chat_event_log=lambda _: next(pages))
     filters = types.ChatEventFilter(new_restrictions=True, pinned_messages=True)
 
     async def collect():
@@ -362,7 +360,7 @@ def test_get_chat_by_invite_link_previews_or_resolves():
             "members": [{"id": 5, "first_name": "Ann"}],
         }
     }
-    app, native = _client(check_chat_invite=json.dumps(preview))
+    app, native = _client(check_chat_invite=preview)
     got = run(app.get_chat("https://t.me/+AbC"))
     assert isinstance(got, types.ChatPreview)
     assert (got.title, got.members_count) == ("Club", 12)
@@ -370,7 +368,7 @@ def test_get_chat_by_invite_link_previews_or_resolves():
     assert got.members[0].first_name == "Ann"
     assert native.last("check_chat_invite").args == {"invite_hash": "AbC"}
 
-    native.replies["check_chat_invite"] = json.dumps({"chat_id": -1001})
+    native.replies["check_chat_invite"] = {"chat_id": -1001}
     native.replies["get_chat"] = _chat_json()
     chat = run(app.get_chat("t.me/joinchat/AbC"))
     assert isinstance(chat, types.Chat)

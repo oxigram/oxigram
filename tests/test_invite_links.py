@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-import json
 from datetime import datetime
 
 import pytest
@@ -47,9 +46,9 @@ def _joiner(user_id, date=100, **fields):
 
 def test_create_edit_revoke_and_get_links():
     app, native = _client(
-        create_chat_invite_link=json.dumps(_link()),
-        edit_chat_invite_link=json.dumps(_link(is_revoked=True)),
-        get_chat_invite_link=json.dumps(_link()),
+        create_chat_invite_link=_link(),
+        edit_chat_invite_link=_link(is_revoked=True),
+        get_chat_invite_link=_link(),
     )
     expire = datetime.fromtimestamp(5000)
     link = run(app.create_chat_invite_link(-1001, "team", expire, 5, True))
@@ -101,7 +100,7 @@ def test_admin_links_page_after_the_last_link():
             {"count": 3, "invite_links": []},
         ]
     )
-    app, native = _client(get_chat_admin_invite_links=lambda _: json.dumps(next(pages)))
+    app, native = _client(get_chat_admin_invite_links=lambda _: next(pages))
 
     async def collect():
         return [link.invite_link async for link in app.get_chat_admin_invite_links(-1001, 7)]
@@ -113,7 +112,7 @@ def test_admin_links_page_after_the_last_link():
     assert calls[1]["offset_date"] == 200
     assert calls[1]["offset_link"] == "b"
 
-    app, native = _client(get_chat_admin_invite_links=json.dumps({"count": 4, "invite_links": []}))
+    app, native = _client(get_chat_admin_invite_links={"count": 4, "invite_links": []})
     assert run(app.get_chat_admin_invite_links_count(-1001, 7, revoked=True)) == 4
     assert native.last("get_chat_admin_invite_links")["revoked"] is True
     assert native.last("get_chat_admin_invite_links")["limit"] == 1
@@ -123,7 +122,7 @@ def test_admins_with_invite_links():
     admins = [
         {"v": 1, "admin": {"v": 1, "id": 7, "first_name": "Ann"}, "chat_invite_links_count": 3}
     ]
-    app, _ = _client(get_chat_admins_with_invite_links=json.dumps(admins))
+    app, _ = _client(get_chat_admins_with_invite_links=admins)
     (admin,) = run(app.get_chat_admins_with_invite_links(-1001))
     assert isinstance(admin, types.ChatAdminWithInviteLinks)
     assert admin.admin.id == 7
@@ -138,7 +137,7 @@ def test_joiners_and_join_requests_page_after_the_last_joiner():
             {"count": 3, "joiners": []},
         ]
     )
-    app, native = _client(get_chat_invite_importers=lambda _: json.dumps(next(pages)))
+    app, native = _client(get_chat_invite_importers=lambda _: next(pages))
 
     async def joiners():
         return [j.user.id async for j in app.get_chat_invite_link_joiners(-1001, "L")]
@@ -156,9 +155,7 @@ def test_joiners_and_join_requests_page_after_the_last_joiner():
     }
     assert (calls[1]["offset_date"], calls[1]["offset_user"]) == (200, 2)
 
-    app, native = _client(
-        get_chat_invite_importers=json.dumps({"count": 1, "joiners": [_joiner(9)]})
-    )
+    app, native = _client(get_chat_invite_importers={"count": 1, "joiners": [_joiner(9)]})
 
     async def requests():
         return [j async for j in app.get_chat_join_requests(-1001, limit=1, query="bo")]

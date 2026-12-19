@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from ...types import StealthMode
@@ -17,4 +16,4 @@ async def activate_stealth_mode(
     """Turn on stealth mode (Premium): ``past`` erases the account's story
     views of the last 5 minutes, ``future`` hides those of the next 25."""
     payload = await self._call(self._require_client().activate_stealth_mode, past, future)
-    return StealthMode._parse(json.loads(payload) if payload else {})
+    return StealthMode._parse(payload if payload else {})

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -31,7 +30,7 @@ async def _get_chunk(
         from_message_id,
         int(from_date.timestamp()) if from_date is not None else 0,
     )
-    return [await Message._parse(client, m, replies=0) for m in json.loads(payload)]
+    return [await Message._parse(client, m, replies=0) for m in payload]
 
 
 async def get_chat_history(

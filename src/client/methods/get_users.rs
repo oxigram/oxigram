@@ -2,8 +2,8 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Fetch one or more users by marked id; returns a JSON array of `user`.
-    async fn get_users(&self, user_ids: Vec<i64>) -> PyResult<String> {
+    /// Fetch one or more users by marked id; returns a list of `user`.
+    async fn get_users(&self, user_ids: Vec<i64>) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let mut users = Vec::with_capacity(user_ids.len());
             for id in user_ids {
@@ -22,7 +22,7 @@ impl PyClient {
                     _ => Value::Null,
                 });
             }
-            Ok(Value::Array(users).to_string())
+            Ok(Value::Array(users).into())
         })
         .await
     }

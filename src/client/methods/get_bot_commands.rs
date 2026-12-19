@@ -2,14 +2,14 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// The bot's command list for a scope and language, as a JSON array of
+    /// The bot's command list for a scope and language, as a list of
     /// `{"command", "description"}`.
     #[pyo3(signature = (scope_json, language_code = String::new()))]
     async fn get_bot_commands(
         &self,
         scope_json: String,
         language_code: String,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         let scope: Value = serde_json::from_str(&scope_json)
             .map_err(|e| config_err(format!("invalid command scope: {e}")))?;
         self.run(move |ctx| async move {
@@ -25,7 +25,7 @@ impl PyClient {
                     json!({"command": command.command, "description": command.description})
                 })
                 .collect();
-            Ok(Value::from(commands).to_string())
+            Ok(Value::from(commands).into())
         })
         .await
     }

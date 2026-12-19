@@ -45,7 +45,7 @@ AT = StoryAreaPosition(50, 40, 20, 10, rotation=15)
 
 
 def test_send_story_with_areas_music_and_albums():
-    app, native = _client(send_story=json.dumps(story()))
+    app, native = _client(send_story=story())
     run(
         app.send_story(
             ME,
@@ -86,7 +86,7 @@ def test_send_story_with_areas_music_and_albums():
 
 
 def test_edit_story_areas_and_music_object():
-    app, native = _client(edit_story=json.dumps(story()))
+    app, native = _client(edit_story=story())
     audio = Audio(file_id="AUDIO", file_unique_id="U", duration=3)
     run(app.edit_story(ME, 3, areas=[], music=audio))
     call = native.last("edit_story")
@@ -124,8 +124,8 @@ def test_received_stories_carry_areas_music_and_albums():
 def test_repost_story_credits_the_original():
     original = story(5, caption="orig", entities=None)
     app, native = _client(
-        get_stories_by_id=json.dumps({"count": 1, "stories": [original]}),
-        send_story=json.dumps(story(9)),
+        get_stories_by_id={"count": 1, "stories": [original]},
+        send_story=story(9),
     )
     reposted = run(app.repost_story(ME, 7, 5))
     assert reposted.id == 9
@@ -149,7 +149,7 @@ def test_forward_story_shares_it_as_a_message():
         "media": "story",
         "story": story(5),
     }
-    app, native = _client(send_story_message=json.dumps(sent))
+    app, native = _client(send_story_message=sent)
     message = run(app.forward_story(-1009, 7, 5, message_thread_id=10))
     assert message.story is not None and message.story.id == 5
     call = native.last("send_story_message")
@@ -166,11 +166,11 @@ ALBUM = {"album_id": 2, "title": "Trips", "icon_photo": PHOTO, "icon_video": Non
 
 def test_story_albums():
     app, native = _client(
-        create_story_album=json.dumps(ALBUM),
-        update_story_album=json.dumps({**ALBUM, "title": "Travel"}),
+        create_story_album=ALBUM,
+        update_story_album={**ALBUM, "title": "Travel"},
         delete_story_album=True,
         reorder_story_albums=True,
-        get_story_albums=json.dumps([ALBUM]),
+        get_story_albums=[ALBUM],
     )
     album = run(app.create_story_album(ME, "Trips", [3, 4]))
     assert (album.album_id, album.title) == (2, "Trips")
@@ -190,9 +190,9 @@ def test_story_albums():
 
 def test_get_album_stories_pages_by_position():
     pages = [
-        json.dumps({"count": 3, "stories": [story(3), story(4)]}),
-        json.dumps({"count": 3, "stories": [story(5)]}),
-        json.dumps({"count": 3, "stories": []}),
+        {"count": 3, "stories": [story(3), story(4)]},
+        {"count": 3, "stories": [story(5)]},
+        {"count": 3, "stories": []},
     ]
     app, native = _client(get_album_stories_page=lambda params: pages.pop(0))
 

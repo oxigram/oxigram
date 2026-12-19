@@ -11,7 +11,7 @@ impl PyClient {
         phone_number: String,
         phone_code_hash: String,
         phone_code: String,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let envelope = match ctx
                 .client
@@ -41,7 +41,7 @@ impl PyClient {
                 }
                 Err(e) => return Err(invocation_payload(&e)),
             };
-            Ok(envelope.to_string())
+            Ok(envelope.into())
         })
         .await
     }

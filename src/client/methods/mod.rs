@@ -203,6 +203,7 @@ use crate::client::auth::{complete_user_login, sent_code_json};
 use crate::client::bots::{command_scope, menu_button, menu_button_json};
 use crate::client::bridge::{
     config_err, err_payload, invocation_payload, peer_id_invalid, rpc_payload_name, to_py_err,
+    Schema,
 };
 use crate::client::downloads::{download_location, DownloadOutcome};
 use crate::client::inline_results::{inline_result, ResultSpec};

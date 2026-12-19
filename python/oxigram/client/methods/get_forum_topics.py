@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING
 
@@ -34,7 +33,7 @@ async def get_forum_topics(
             offset_id,
             offset_topic,
         )
-        topics = [ForumTopic._from_dict(self, data) for data in json.loads(payload)["topics"]]
+        topics = [ForumTopic._from_dict(self, data) for data in payload["topics"]]
         # pinned topics lead every page; a page of nothing new is the end
         fresh = [topic for topic in topics if topic.message_thread_id not in seen]
         if not fresh:

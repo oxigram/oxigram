@@ -3,13 +3,13 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Set the default member permissions of a group (`permissions_json` is
-    /// a pyrogram `ChatPermissions` object). Returns the chat as `chat` JSON.
+    /// a pyrogram `ChatPermissions` object). Returns the chat as `chat`.
     #[pyo3(signature = (chat_id, permissions_json))]
     async fn set_chat_permissions(
         &self,
         chat_id: i64,
         permissions_json: String,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         let permissions: Value = serde_json::from_str(&permissions_json)
             .map_err(|e| config_err(format!("invalid chat permissions: {e}")))?;
         self.run(move |ctx| async move {
@@ -22,7 +22,7 @@ impl PyClient {
                     ),
                 })
                 .await?;
-            Ok(ctx.updates_chat_json(&updates).await?.to_string())
+            Ok(ctx.updates_chat_json(&updates).await?.into())
         })
         .await
     }

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, overload
 
@@ -30,7 +29,7 @@ async def get_users(self: Client, user_ids: int | str | Iterable[int | str]) -> 
     wanted = [user_ids] if isinstance(user_ids, (int, str)) else list(user_ids)
     ids = [await self._resolve_chat_id(user_id) for user_id in wanted]
     payload = await self._call(self._require_client().get_users, ids)
-    users = [user for data in json.loads(payload) if (user := User._parse(self, data)) is not None]
+    users = [user for data in payload if (user := User._parse(self, data)) is not None]
     if not single:
         return users
     if not users:

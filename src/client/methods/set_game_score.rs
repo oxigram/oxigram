@@ -3,7 +3,7 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Set a user's score in the game of a message. Returns the edited game
-    /// message as `message` JSON, or `None` when the message was not edited.
+    /// message as `message`, or `None` when the message was not edited.
     #[pyo3(signature = (user_id, score, chat_id, message_id, force = false, edit_message = true))]
     #[allow(clippy::too_many_arguments)]
     async fn set_game_score(
@@ -14,7 +14,7 @@ impl PyClient {
         message_id: i32,
         force: bool,
         edit_message: bool,
-    ) -> PyResult<Option<String>> {
+    ) -> PyResult<Option<Schema>> {
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
             let user_ref = ctx.peer_ref(user_id).await?;
@@ -28,7 +28,7 @@ impl PyClient {
                     score,
                 })
                 .await?;
-            Ok(updates_edited_message_json(&updates).map(|message| message.to_string()))
+            Ok(updates_edited_message_json(&updates).map(Schema))
         })
         .await
     }

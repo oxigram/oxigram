@@ -3,7 +3,7 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Send an animated dice with the given emoji; Telegram rolls the value.
-    /// Returns the sent message JSON, value included.
+    /// Returns the sent message, value included.
     #[pyo3(signature = (chat_id, emoji = "🎲", disable_notification = false, schedule_date = None, protect_content = false, send_options = None, reply_markup_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_dice(
@@ -15,7 +15,7 @@ impl PyClient {
         protect_content: bool,
         send_options: Option<String>,
         reply_markup_json: Option<String>,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         let options = SendOptions::new(
             disable_notification,
             schedule_date,
@@ -37,7 +37,7 @@ impl PyClient {
                 reply_markup,
             )
             .await
-            .map(|message| message.to_string())
+            .map(Schema)
         })
         .await
     }

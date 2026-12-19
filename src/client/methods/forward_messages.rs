@@ -3,7 +3,7 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Forward messages from one chat to another. Returns the forwarded
-    /// messages as a JSON array of `message`; `message_thread_id` posts
+    /// messages as a list of `message`; `message_thread_id` posts
     /// them in a forum topic.
     #[pyo3(signature = (chat_id, from_chat_id, message_ids, disable_notification = false, schedule_date = None, protect_content = false, message_thread_id = None))]
     #[allow(clippy::too_many_arguments)]
@@ -16,7 +16,7 @@ impl PyClient {
         schedule_date: Option<i32>,
         protect_content: bool,
         message_thread_id: Option<i32>,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let to_ref = ctx.peer_ref(chat_id).await?;
             let from_ref = ctx.peer_ref(from_chat_id).await?;
@@ -48,7 +48,7 @@ impl PyClient {
                     suggested_post: None,
                 })
                 .await?;
-            Ok(Value::from(new_messages_json(&updates)).to_string())
+            Ok(Value::from(new_messages_json(&updates)).into())
         })
         .await
     }

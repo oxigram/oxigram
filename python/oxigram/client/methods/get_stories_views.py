@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
@@ -20,4 +19,4 @@ async def get_stories_views(
     ids = [story_ids] if isinstance(story_ids, int) else list(story_ids)
     resolved = await self._resolve_chat_id(chat_id)
     payload = await self._call(self._require_client().get_stories_views, resolved, ids)
-    return [views for data in json.loads(payload) if (views := _views(self, data)) is not None]
+    return [views for data in payload if (views := _views(self, data)) is not None]

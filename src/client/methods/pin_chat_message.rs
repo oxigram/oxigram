@@ -4,7 +4,7 @@ use super::*;
 impl PyClient {
     /// Pin a message in a chat. In private chats it is pinned for both
     /// sides only with `both_sides`. Returns the service message announcing
-    /// the pin as JSON (schema `message`), or `None` when Telegram sends
+    /// the pin (schema `message`), or `None` when Telegram sends
     /// none.
     #[pyo3(signature = (chat_id, message_id, disable_notification = false, both_sides = false))]
     async fn pin_chat_message(
@@ -13,7 +13,7 @@ impl PyClient {
         message_id: i32,
         disable_notification: bool,
         both_sides: bool,
-    ) -> PyResult<Option<String>> {
+    ) -> PyResult<Option<Schema>> {
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
             let updates = ctx
@@ -28,7 +28,7 @@ impl PyClient {
                 .await
                 .map_err(|e| invocation_payload(&e))?;
             ctx.ingest_updates(&updates).await;
-            Ok(first_new_message_json(&updates).map(|message| message.to_string()))
+            Ok(first_new_message_json(&updates).map(Schema))
         })
         .await
     }

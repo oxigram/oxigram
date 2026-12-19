@@ -41,7 +41,7 @@ def story_dict(story_id=3, caption="hello", **extra):
 
 
 def page(*stories):
-    return json.dumps({"count": len(stories), "stories": list(stories)})
+    return {"count": len(stories), "stories": list(stories)}
 
 
 def run(value):
@@ -56,7 +56,7 @@ def _client(cls=oxigram.Client, **replies):
 
 
 def test_send_story_posts_the_media_with_its_audience():
-    app, native = _client(send_story=json.dumps(story_dict()))
+    app, native = _client(send_story=story_dict())
     story = run(
         app.send_story(
             ME,
@@ -86,7 +86,7 @@ def test_send_story_posts_the_media_with_its_audience():
 
 
 def test_send_story_caption_replaces_the_media_caption():
-    app, native = _client(send_story=json.dumps(story_dict()))
+    app, native = _client(send_story=story_dict())
     run(app.send_story(ME, InputMediaVideo("clip.mp4", caption="old"), caption="new"))
     meta = json.loads(native.last("send_story")["meta_json"])
     assert (meta["kind"], meta["caption"]) == ("video", "new")
@@ -101,7 +101,7 @@ def test_stories_are_photos_or_videos_with_an_audience():
 
 
 def test_edit_story_sends_only_what_changes():
-    app, native = _client(edit_story=json.dumps(story_dict(caption="new")))
+    app, native = _client(edit_story=story_dict(caption="new"))
     story = run(app.edit_story(ME, 3, caption="new"))
     call = native.last("edit_story")
     assert (call["story_id"], call["caption"], call["media"]) == (3, "new", None)
@@ -141,9 +141,7 @@ def test_get_stories_single_and_many():
 
 
 def test_get_chat_stories():
-    app, native = _client(
-        get_peer_stories=json.dumps({"max_read_id": 0, "stories": [story_dict(3)]})
-    )
+    app, native = _client(get_peer_stories={"max_read_id": 0, "stories": [story_dict(3)]})
     assert [s.id for s in run(app.get_chat_stories(ME))] == [3]
     assert native.last("get_peer_stories")["chat_id"] == ME
 

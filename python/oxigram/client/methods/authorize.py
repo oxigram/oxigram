@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from ... import errors
@@ -25,7 +24,7 @@ async def _authorize(self: Client) -> User:
             payload = await self._call(self._require_client().sign_in_bot, value)
             if payload is None:  # the session is already signed in
                 return await self.get_me()
-            user = User._from_dict(json.loads(payload))
+            user = User._from_dict(payload)
             assert user is not None
             return user
 

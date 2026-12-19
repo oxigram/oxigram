@@ -222,11 +222,9 @@ class ClientBase:
         # The DisconnectHandler callback, called with the client on stop.
         self.disconnect_handler: Callable[..., Any] | None = None
 
-    def _chat(self, data: dict[str, Any] | str) -> Chat:
-        """A schema ``chat`` (dict or JSON text) as a Chat bound to this client."""
-        if isinstance(data, str):
-            data = json.loads(data)
-        chat = Chat._from_dict(cast("dict[str, Any]", data))
+    def _chat(self, data: dict[str, Any]) -> Chat:
+        """A schema ``chat`` as a Chat bound to this client."""
+        chat = Chat._from_dict(data)
         if chat is None:
             raise errors.OxigramError("the native core returned no chat")
         return chat._bind(cast("Client", self))
@@ -429,7 +427,7 @@ class ClientBase:
         chat = await self._call(self._require_client().resolve_username, username)
         if chat is None:
             raise errors.UsernameNotOccupied()
-        return json.loads(chat)["id"]
+        return chat["id"]
 
     # -- native bridge ------------------------------------------------------------
 
@@ -442,16 +440,16 @@ class ClientBase:
             raise errors.from_native(str(e)) from e
 
     async def _send(
-        self, method: Callable[..., Awaitable[str]], chat_id: int | str, *args: Any
+        self, method: Callable[..., Awaitable[dict[str, Any]]], chat_id: int | str, *args: Any
     ) -> Message:
         """Call a native send or edit with the resolved ``chat_id`` followed
         by ``args``, and parse the message it returns."""
         payload = await self._call(method, await self._resolve_chat_id(chat_id), *args)
-        return await Message._parse(cast("Client", self), json.loads(payload))
+        return await Message._parse(cast("Client", self), payload)
 
     async def _send_upload(
         self,
-        method: Callable[..., Awaitable[str]],
+        method: Callable[..., Awaitable[dict[str, Any]]],
         chat_id: int | str,
         *args: Any,
         progress: Callable[..., Any] | None,
@@ -481,7 +479,7 @@ class ClientBase:
             message_id,
             options,
         )
-        poll = Poll._from_dict(json.loads(payload)) if payload else None
+        poll = Poll._from_dict(payload) if payload else None
         if poll is None:
             fetched: Any = await cast("Client", self).get_messages(chat_id, message_id)
             poll = fetched.poll if fetched is not None else None

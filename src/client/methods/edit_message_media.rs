@@ -2,7 +2,7 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Replace a message's media; returns the edited message JSON.
+    /// Replace a message's media; returns the edited message.
     ///
     /// `media` is a local path, raw bytes, an HTTP(S) URL or a `file_id`;
     /// `media_json` is the `InputMedia*` descriptor (kind, dimensions,
@@ -21,7 +21,7 @@ impl PyClient {
         caption: Option<String>,
         entities_json: Option<String>,
         reply_markup_json: Option<String>,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         let meta: Value = serde_json::from_str(&media_json)
             .map_err(|e| config_err(format!("invalid media descriptor: {e}")))?;
         let kind = MediaKind::from_input_media(&meta).ok_or_else(|| {
@@ -80,7 +80,7 @@ impl PyClient {
 
             ctx.ingest_updates(&updates).await;
 
-            Ok(edited_message_json(&updates, chat_id, message_id, &echo_text).to_string())
+            Ok(edited_message_json(&updates, chat_id, message_id, &echo_text).into())
         })
         .await
     }

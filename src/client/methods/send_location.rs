@@ -2,7 +2,7 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Send a point on the map. Returns the sent message JSON.
+    /// Send a point on the map. Returns the sent message.
     #[pyo3(signature = (chat_id, latitude, longitude, disable_notification = false, schedule_date = None, protect_content = false, send_options = None, reply_markup_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_location(
@@ -15,7 +15,7 @@ impl PyClient {
         protect_content: bool,
         send_options: Option<String>,
         reply_markup_json: Option<String>,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         let options = SendOptions::new(
             disable_notification,
             schedule_date,
@@ -45,6 +45,6 @@ impl PyClient {
             .await
         })
         .await
-        .map(|message| message.to_string())
+        .map(Schema)
     }
 }

@@ -2,7 +2,7 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// One page of the dialog list as a JSON array of `dialog`, newest
+    /// One page of the dialog list as a list of `dialog`, newest
     /// first; the Python layer does the paging. `offset_peer_id` is the
     /// marked id of the peer the page starts at (`None`: the beginning).
     #[pyo3(signature = (offset_date = 0, offset_id = 0, offset_peer_id = None, limit = 100))]
@@ -12,7 +12,7 @@ impl PyClient {
         offset_id: i32,
         offset_peer_id: Option<i64>,
         limit: i32,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let offset_peer = match offset_peer_id {
                 Some(id) => ctx.peer_ref(id).await?.into(),
@@ -55,7 +55,7 @@ impl PyClient {
                     tl::enums::Dialog::Folder(_) | tl::enums::Dialog::Community(_) => None,
                 })
                 .collect();
-            Ok(Value::Array(dialogs).to_string())
+            Ok(Value::Array(dialogs).into())
         })
         .await
     }

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from ...types import ChatAdminWithInviteLinks
@@ -17,4 +16,4 @@ async def get_chat_admins_with_invite_links(
     """The administrators of a chat who made invite links, with how many."""
     resolved = await self._resolve_chat_id(chat_id)
     payload = await self._call(self._require_client().get_chat_admins_with_invite_links, resolved)
-    return [ChatAdminWithInviteLinks(**data) for data in json.loads(payload)]
+    return [ChatAdminWithInviteLinks(**data) for data in payload]

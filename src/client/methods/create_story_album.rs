@@ -3,14 +3,14 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Create a story album holding some of a chat's profile stories, as
-    /// schema `story_album` JSON.
+    /// schema `story_album`.
     #[pyo3(signature = (chat_id, title, story_ids))]
     async fn create_story_album(
         &self,
         chat_id: i64,
         title: String,
         story_ids: Vec<i32>,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
             let album = ctx
@@ -20,7 +20,7 @@ impl PyClient {
                     stories: story_ids,
                 })
                 .await?;
-            Ok(story_album_json(&album).to_string())
+            Ok(story_album_json(&album).into())
         })
         .await
     }

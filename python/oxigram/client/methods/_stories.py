@@ -58,11 +58,11 @@ async def privacy_json(
     )
 
 
-def stories_from(client: Client, payload: str) -> list[Story]:
+def stories_from(client: Client, page: dict[str, Any]) -> list[Story]:
     """The ``stories`` of a core page as Story objects."""
     from ...types import Story
 
-    return [Story._parse(client, data) for data in json.loads(payload)["stories"]]
+    return [Story._parse(client, data) for data in page["stories"]]
 
 
 def reaction_json(reaction: str | int | None) -> str | None:

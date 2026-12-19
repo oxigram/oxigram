@@ -46,7 +46,7 @@ def run(value):
 def test_bot_commands_by_scope(scope, expected):
     app, native = _client(
         set_bot_commands=True,
-        get_bot_commands=json.dumps([{"command": "start", "description": "Start"}]),
+        get_bot_commands=[{"command": "start", "description": "Start"}],
         delete_bot_commands=True,
     )
     commands = [types.BotCommand("start", "Start")]
@@ -64,7 +64,7 @@ def test_bot_commands_by_scope(scope, expected):
 
 def test_menu_buttons():
     app, native = _client(
-        get_chat_menu_button=json.dumps({"type": "web_app", "text": "Open", "url": "https://x"})
+        get_chat_menu_button={"type": "web_app", "text": "Open", "url": "https://x"}
     )
     button = types.MenuButtonWebApp("Open", types.WebAppInfo("https://x"))
     assert run(app.set_chat_menu_button(5, button)) is True
@@ -83,7 +83,7 @@ def test_menu_buttons():
     got = run(app.get_chat_menu_button(5))
     assert isinstance(got, types.MenuButtonWebApp)
     assert got.web_app.url == "https://x"
-    native.replies["get_chat_menu_button"] = json.dumps({"type": "commands"})
+    native.replies["get_chat_menu_button"] = {"type": "commands"}
     assert isinstance(run(app.get_chat_menu_button()), types.MenuButtonCommands)
     assert native.last("get_chat_menu_button")["chat_id"] is None
 
@@ -91,7 +91,7 @@ def test_menu_buttons():
 def test_default_privileges():
     app, native = _client(
         set_bot_default_privileges=True,
-        get_bot_default_privileges=json.dumps({"can_delete_messages": True}),
+        get_bot_default_privileges={"can_delete_messages": True},
     )
     privileges = types.ChatPrivileges(can_delete_messages=True)
     assert run(app.set_bot_default_privileges(privileges, for_channels=True)) is True
@@ -118,8 +118,8 @@ def test_answer_web_app_query_sends_the_result_descriptor():
 def test_game_scores():
     message = {"v": 1, "id": 9, "chat": {"v": 1, "id": 5, "type": "private"}}
     app, native = _client(
-        set_game_score=json.dumps(message),
-        get_game_high_scores=json.dumps(
+        set_game_score=message,
+        get_game_high_scores=(
             [{"user": {"id": 5, "first_name": "Ann"}, "score": 42, "position": 1}]
         ),
     )
@@ -196,7 +196,7 @@ def test_inline_bot_timeouts_raise_timeout_error():
 
 def test_message_click_presses_inline_and_reply_buttons():
     app, native = _client(
-        send_message=json.dumps({"v": 1, "id": 3, "chat": {"v": 1, "id": 5, "type": "private"}})
+        send_message={"v": 1, "id": 3, "chat": {"v": 1, "id": 5, "type": "private"}}
     )
     invoker = _Invoker(app, answer="answer")
     message = types.Message._from_dict(app, {"id": 9, "chat": {"id": 5, "type": "private"}})

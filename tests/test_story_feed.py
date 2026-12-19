@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-import json
 
 import oxigram
 import pytest
@@ -46,7 +45,7 @@ def test_get_all_stories_follows_the_state():
             "chats": [{"chat": CHAT, "max_read_id": None, "stories": [story(4)]}],
         },
     ]
-    app, native = _client(get_all_stories_page=lambda params: json.dumps(pages.pop(0)))
+    app, native = _client(get_all_stories_page=lambda params: pages.pop(0))
 
     async def collect():
         return [chat async for chat in app.get_all_stories(hidden=True)]
@@ -85,9 +84,9 @@ def test_visibility_toggles(method, args, native, native_args):
 
 def test_stealth_mode_quota_and_chats():
     app, native = _client(
-        activate_stealth_mode=json.dumps({"active_until_date": 100, "cooldown_until_date": 200}),
+        activate_stealth_mode={"active_until_date": 100, "cooldown_until_date": 200},
         can_send_story=2,
-        get_chats_to_send_stories=json.dumps([{"v": 1, "id": -1009, "type": "channel"}]),
+        get_chats_to_send_stories=[{"v": 1, "id": -1009, "type": "channel"}],
         get_stories_max_ids=[5, None],
     )
     mode = run(app.activate_stealth_mode(past=False))
@@ -106,7 +105,7 @@ def test_search_stories_pages_by_offset():
         {"count": 2, "stories": [story(3)], "next_offset": "n"},
         {"count": 2, "stories": [story(4)], "next_offset": None},
     ]
-    app, native = _client(search_stories_page=lambda params: json.dumps(pages.pop(0)))
+    app, native = _client(search_stories_page=lambda params: pages.pop(0))
 
     async def collect():
         return [s async for s in app.search_stories("#cats")]

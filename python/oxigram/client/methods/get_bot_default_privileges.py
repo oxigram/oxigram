@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from ...types import ChatPrivileges
@@ -19,4 +18,4 @@ async def get_bot_default_privileges(
     payload = await self._call(
         self._require_client().get_bot_default_privileges, bool(for_channels)
     )
-    return ChatPrivileges._from_dict(json.loads(payload)) if payload else None
+    return ChatPrivileges._from_dict(payload) if payload else None

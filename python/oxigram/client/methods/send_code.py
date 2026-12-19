@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 from typing import TYPE_CHECKING
 
@@ -17,8 +16,7 @@ async def send_code(self: Client, phone_number: str) -> SentCode:
     """Request the login code for a user account. Returns the
     :class:`SentCode`."""
     phone_number = re.sub(r"[ +]", "", str(phone_number))
-    payload = await self._call(self._require_client().send_code, phone_number)
-    data = json.loads(payload)
+    data = await self._call(self._require_client().send_code, phone_number)
     sent_code = SentCode._from_dict(data)
     if sent_code is None:
         raise errors.OxigramError("the native core returned an empty sent code")

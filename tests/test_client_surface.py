@@ -38,97 +38,91 @@ def _edited_message(caption="new caption", markup=None):
     }
     if markup is not None:
         message["reply_markup"] = markup
-    return json.dumps(message)
+    return message
 
 
-_DOCUMENT_MESSAGE = json.dumps(
-    {
-        "v": 1,
-        "id": 5,
-        "text": None,
-        "caption": "cap",
-        "date": 1,
-        "outgoing": True,
-        "service": None,
-        "chat": None,
-        "from_user": None,
-        "sender_chat": None,
-        "reply_to_message_id": None,
-        "media": "document",
-        "document": {"file_name": "a.bin", "file_id": "F", "file_size": 1},
-        "entities": None,
-    }
-)
+_DOCUMENT_MESSAGE = {
+    "v": 1,
+    "id": 5,
+    "text": None,
+    "caption": "cap",
+    "date": 1,
+    "outgoing": True,
+    "service": None,
+    "chat": None,
+    "from_user": None,
+    "sender_chat": None,
+    "reply_to_message_id": None,
+    "media": "document",
+    "document": {"file_name": "a.bin", "file_id": "F", "file_size": 1},
+    "entities": None,
+}
 
 # a poll message the way the native core emits one
-_POLL_MESSAGE = json.dumps(
-    {
+_POLL_MESSAGE = {
+    "v": 1,
+    "id": 5,
+    "text": None,
+    "caption": None,
+    "date": 1,
+    "outgoing": True,
+    "service": None,
+    "chat": None,
+    "from_user": None,
+    "sender_chat": None,
+    "reply_to_message_id": None,
+    "media": "poll",
+    "poll": {
         "v": 1,
-        "id": 5,
-        "text": None,
-        "caption": None,
-        "date": 1,
-        "outgoing": True,
-        "service": None,
-        "chat": None,
-        "from_user": None,
-        "sender_chat": None,
-        "reply_to_message_id": None,
-        "media": "poll",
-        "poll": {
-            "v": 1,
-            "id": "123",
-            "question": "Q?",
-            "options": [
-                {"text": "Yes", "voter_count": 0, "data": "AA"},
-                {"text": "No", "voter_count": 0, "data": "AQ"},
-            ],
-            "total_voter_count": 0,
-            "is_closed": False,
-            "is_anonymous": True,
-            "type": "regular",
-            "allows_multiple_answers": False,
-            "chosen_option_id": None,
-            "correct_option_id": None,
-            "explanation": None,
-            "explanation_entities": None,
-            "open_period": None,
-            "close_date": None,
-        },
-        "entities": None,
-    }
-)
+        "id": "123",
+        "question": "Q?",
+        "options": [
+            {"text": "Yes", "voter_count": 0, "data": "AA"},
+            {"text": "No", "voter_count": 0, "data": "AQ"},
+        ],
+        "total_voter_count": 0,
+        "is_closed": False,
+        "is_anonymous": True,
+        "type": "regular",
+        "allows_multiple_answers": False,
+        "chosen_option_id": None,
+        "correct_option_id": None,
+        "explanation": None,
+        "explanation_entities": None,
+        "open_period": None,
+        "close_date": None,
+    },
+    "entities": None,
+}
 
 # a supergroup's full chat, the way the native core emits one
-_FULL_CHAT = json.dumps(
-    {
+_FULL_CHAT = {
+    "v": 1,
+    "id": -100123,
+    "type": "supergroup",
+    "title": "Test Group",
+    "username": "test_group",
+    "first_name": None,
+    "last_name": None,
+    "dc_id": 4,
+    "bio": None,
+    "description": "the description",
+    "members_count": 7,
+    "invite_link": "https://t.me/+abc",
+    "has_protected_content": True,
+    "sticker_set_name": None,
+    "can_set_sticker_set": None,
+    "linked_chat": {
         "v": 1,
-        "id": -100123,
-        "type": "supergroup",
-        "title": "Test Group",
-        "username": "test_group",
+        "id": -100456,
+        "type": "channel",
+        "title": "Linked Channel",
+        "username": "test_channel",
         "first_name": None,
         "last_name": None,
-        "dc_id": 4,
-        "bio": None,
-        "description": "the description",
-        "members_count": 7,
-        "invite_link": "https://t.me/+abc",
-        "has_protected_content": True,
-        "sticker_set_name": None,
-        "can_set_sticker_set": None,
-        "linked_chat": {
-            "v": 1,
-            "id": -100456,
-            "type": "channel",
-            "title": "Linked Channel",
-            "username": "test_channel",
-            "first_name": None,
-            "last_name": None,
-        },
-        "pinned_message_id": 9,
-    }
-)
+    },
+    "pinned_message_id": 9,
+}
 
 # marked id -> the `resolve_peer` payload: kind, bare id, access hash
 _RESOLVE_PEERS = {
@@ -153,38 +147,34 @@ def _sign_in_user(params):
         raise errors.PhoneCodeInvalid  # not raised by the mock's contract
     if code == "2fa":
         raise Exception("mock: session password needed")
-    return json.dumps(
-        {"status": "signed_in", "user": {"v": 1, "id": 42, "is_bot": False, "first_name": "A"}}
-    )
+    return {"status": "signed_in", "user": {"v": 1, "id": 42, "is_bot": False, "first_name": "A"}}
 
 
 def _check_password(params):
     if params["password"] == "wrong":
         raise errors.PasswordHashInvalid
-    return json.dumps({"v": 1, "id": 42, "is_bot": False, "first_name": "A"})
+    return {"v": 1, "id": 42, "is_bot": False, "first_name": "A"}
 
 
 def _get_messages(params):
     ids = params["message_ids"] or params["reply_to_message_ids"] or []
-    return json.dumps(
-        [
-            {
-                "v": 1,
-                "id": message_id,
-                "text": "pinned!",
-                "caption": None,
-                "date": 1,
-                "outgoing": False,
-                "service": None,
-                "chat": None,
-                "from_user": None,
-                "sender_chat": None,
-                "reply_to_message_id": None,
-                "media": False,
-            }
-            for message_id in ids
-        ]
-    )
+    return [
+        {
+            "v": 1,
+            "id": message_id,
+            "text": "pinned!",
+            "caption": None,
+            "date": 1,
+            "outgoing": False,
+            "service": None,
+            "chat": None,
+            "from_user": None,
+            "sender_chat": None,
+            "reply_to_message_id": None,
+            "media": False,
+        }
+        for message_id in ids
+    ]
 
 
 def _replies() -> dict:
@@ -208,13 +198,13 @@ def _replies() -> dict:
         "send_poll": _POLL_MESSAGE,
         "download_media": _download_media,
         "download_chunk": _download_chunk,
-        "send_code": json.dumps({"phone_code_hash": "hash", "type": "app", "timeout": 60}),
+        "send_code": {"phone_code_hash": "hash", "type": "app", "timeout": 60},
         "sign_in_user": _sign_in_user,
         "check_password": _check_password,
         "get_password_hint": "hint",
-        "resolve_peer": lambda params: json.dumps(_RESOLVE_PEERS[params["chat_id"]]),
+        "resolve_peer": lambda params: _RESOLVE_PEERS[params["chat_id"]],
         # every username in these tests belongs to user 42
-        "resolve_username": lambda params: json.dumps(
+        "resolve_username": lambda params: (
             {"v": 1, "id": 42, "type": "bot", "username": params["username"]}
         ),
         "get_chat": _FULL_CHAT,
@@ -437,14 +427,15 @@ def test_sign_in_maps_the_sign_up_required_status():
     app, native = _client()
 
     async def main():
-        native.replies["sign_in_user"] = json.dumps(
-            {"status": "sign_up_required", "terms": {"id": "1", "text": "read me"}}
-        )
+        native.replies["sign_in_user"] = {
+            "status": "sign_up_required",
+            "terms": {"id": "1", "text": "read me"},
+        }
         result = await app.sign_in("55", "hash", "123")
         assert isinstance(result, types.TermsOfService)
         assert result.text == "read me"
 
-        native.replies["sign_in_user"] = json.dumps({"status": "sign_up_required", "terms": None})
+        native.replies["sign_in_user"] = {"status": "sign_up_required", "terms": None}
         assert await app.sign_in("55", "hash", "123") is False
 
     asyncio.run(main())
@@ -554,27 +545,25 @@ def test_get_chat_private_bio_and_username_resolution():
     app, native = _client()
 
     async def main():
-        native.replies["get_chat"] = json.dumps(
-            {
-                "v": 1,
-                "id": 42,
-                "type": "private",
-                "title": None,
-                "username": "alice",
-                "first_name": "Alice",
-                "last_name": None,
-                "dc_id": None,
-                "bio": "the bio",
-                "description": None,
-                "members_count": None,
-                "invite_link": None,
-                "has_protected_content": None,
-                "sticker_set_name": None,
-                "can_set_sticker_set": None,
-                "linked_chat": None,
-                "pinned_message_id": None,
-            }
-        )
+        native.replies["get_chat"] = {
+            "v": 1,
+            "id": 42,
+            "type": "private",
+            "title": None,
+            "username": "alice",
+            "first_name": "Alice",
+            "last_name": None,
+            "dc_id": None,
+            "bio": "the bio",
+            "description": None,
+            "members_count": None,
+            "invite_link": None,
+            "has_protected_content": None,
+            "sticker_set_name": None,
+            "can_set_sticker_set": None,
+            "linked_chat": None,
+            "pinned_message_id": None,
+        }
 
         # a @username resolves first (the canned username map says user 42);
         # the marked id is what the core receives
@@ -969,14 +958,12 @@ def test_delete_messages_takes_any_iterable_and_returns_the_count(message_ids, s
 
 def test_pin_chat_message_follows_pyrogram():
     app, native = _client()
-    native.replies["pin_chat_message"] = json.dumps(
-        {
-            "v": 1,
-            "id": 9,
-            "service": "pinned_message",
-            "chat": {"v": 1, "id": 111, "type": "private"},
-        }
-    )
+    native.replies["pin_chat_message"] = {
+        "v": 1,
+        "id": 9,
+        "service": "pinned_message",
+        "chat": {"v": 1, "id": 111, "type": "private"},
+    }
 
     # positional order is Pyrogram's: disable_notification, then both_sides
     message = app.pin_chat_message(111, 5, True, True)
@@ -1008,7 +995,7 @@ def test_get_chat_members_pages_through_the_core():
 
     def page(params):
         start = params["offset"]
-        return json.dumps({"total": 450, "members": roster[start : start + params["limit"]]})
+        return {"total": 450, "members": roster[start : start + params["limit"]]}
 
     native.replies["get_chat_members"] = page
 
@@ -1033,9 +1020,12 @@ def test_ban_and_restrict_take_a_datetime_until_date():
 
     app, native = _client()
     native.default = None
-    native.replies["restrict_chat_member"] = json.dumps(
-        {"v": 1, "id": -100123, "type": "supergroup", "title": "G"}
-    )
+    native.replies["restrict_chat_member"] = {
+        "v": 1,
+        "id": -100123,
+        "type": "supergroup",
+        "title": "G",
+    }
     until = datetime(2031, 5, 6, tzinfo=timezone.utc)
     # no service message: True, as in Pyrogram
     assert app.ban_chat_member(-100123, 42, until) is True
@@ -1044,14 +1034,12 @@ def test_ban_and_restrict_take_a_datetime_until_date():
     assert isinstance(chat, types.Chat)
     assert chat.id == -100123
     assert native.last("restrict_chat_member")["until_date"] == int(until.timestamp())
-    native.replies["ban_chat_member"] = json.dumps(
-        {
-            "v": 1,
-            "id": 7,
-            "service": "left_chat_members",
-            "chat": {"v": 1, "id": -100123, "type": "supergroup"},
-        }
-    )
+    native.replies["ban_chat_member"] = {
+        "v": 1,
+        "id": 7,
+        "service": "left_chat_members",
+        "chat": {"v": 1, "id": -100123, "type": "supergroup"},
+    }
     kicked = app.ban_chat_member(-100123, 42)
     assert isinstance(kicked, types.Message)
     assert native.last("ban_chat_member")["until_date"] is None
@@ -1060,8 +1048,8 @@ def test_ban_and_restrict_take_a_datetime_until_date():
 def test_get_users_takes_usernames_me_and_iterables():
     app, native = _client()
     app.me = types.User(id=1, first_name="Me")
-    native.replies["resolve_username"] = json.dumps({"id": 7})
-    native.replies["get_users"] = lambda params: json.dumps(
+    native.replies["resolve_username"] = {"id": 7}
+    native.replies["get_users"] = lambda params: (
         [{"id": user_id, "first_name": f"u{user_id}"} for user_id in params["user_ids"]]
     )
 

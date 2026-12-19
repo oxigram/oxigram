@@ -2,8 +2,8 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// User JSON for the logged-in account.
-    async fn get_me(&self) -> PyResult<String> {
+    /// Schema `user` for the logged-in account.
+    async fn get_me(&self) -> PyResult<Schema> {
         self.run(|ctx| async move {
             let users = ctx
                 .client
@@ -20,7 +20,7 @@ impl PyClient {
 
             // Cache the self peer so "me" (Saved Messages) resolves locally.
             ctx.ingest_peers(&[Peer::User(user.clone())]).await;
-            Ok(user_json(&user).to_string())
+            Ok(user_json(&user).into())
         })
         .await
     }

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any, overload
 
@@ -74,7 +73,7 @@ async def get_messages(
         None if reply_lookup else id_list,
         id_list if reply_lookup else None,
     )
-    messages = [await Message._parse(self, m, replies=0) for m in json.loads(payload)]
+    messages = [await Message._parse(self, m, replies=0) for m in payload]
 
     if replies:
         # One batched request for every message that is itself a reply (by

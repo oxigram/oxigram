@@ -35,11 +35,11 @@ def _client() -> tuple[Client, NativeRecorder]:
     # every call answered with a canned reply in the schema the core emits
     native = NativeRecorder(
         {
-            "send_media_group": json.dumps([_CANNED_MESSAGE, _CANNED_MESSAGE]),
+            "send_media_group": [_CANNED_MESSAGE, _CANNED_MESSAGE],
             "send_chat_action": True,
             "send_reaction": True,
         },
-        default=json.dumps(_CANNED_MESSAGE),
+        default=_CANNED_MESSAGE,
     )
     object.__setattr__(app, "_client", native)
     return app, native
@@ -268,9 +268,9 @@ def test_send_reaction_takes_custom_emoji_and_lists():
 
 def test_get_available_reactions():
     app, native = _client()
-    native.replies["get_available_reactions"] = json.dumps(
-        [{"emoji": "👍", "title": "Thumbs Up", "is_premium": False, "is_active": True}]
-    )
+    native.replies["get_available_reactions"] = [
+        {"emoji": "👍", "title": "Thumbs Up", "is_premium": False, "is_active": True}
+    ]
     (reaction,) = _run(app.get_available_reactions())
     assert isinstance(reaction, types.AvailableReaction)
     assert (reaction.emoji, reaction.title, reaction.is_active) == ("👍", "Thumbs Up", True)

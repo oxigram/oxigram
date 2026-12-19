@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING, Any, cast
 
 from ... import errors
@@ -25,15 +24,12 @@ async def get_chat(self: Client, chat_id: int | str) -> Chat | ChatPreview:
     """
     match = self.INVITE_LINK_RE.match(str(chat_id))
     if match:
-        invite = json.loads(
-            await self._call(self._require_client().check_chat_invite, match.group(1))
-        )
+        invite = await self._call(self._require_client().check_chat_invite, match.group(1))
         if "preview" in invite:
             return ChatPreview(**invite["preview"])
         chat_id = invite["chat_id"]
     resolved = await self._resolve_chat_id(chat_id)
-    payload = await self._call(self._require_client().get_chat, resolved)
-    data: dict[str, Any] = json.loads(payload)
+    data: dict[str, Any] = await self._call(self._require_client().get_chat, resolved)
     pinned_message_id: int | None = data.pop("pinned_message_id", None)
     chat = Chat._from_dict(data)
     if chat is None:

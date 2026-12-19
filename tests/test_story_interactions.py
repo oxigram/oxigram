@@ -70,7 +70,7 @@ def test_get_story_viewers_pages_by_offset():
             "next_offset": None,
         },
     ]
-    app, native = _client(get_story_views_page=lambda params: json.dumps(pages.pop(0)))
+    app, native = _client(get_story_views_page=lambda params: pages.pop(0))
 
     async def collect():
         return [v async for v in app.get_story_viewers(ME, 3, query="bo", only_contacts=True)]
@@ -87,7 +87,7 @@ def test_get_story_viewers_pages_by_offset():
 
 def test_get_story_reactions_filters_one_reaction():
     page = {"count": 1, "interactions": [interaction("reaction")], "next_offset": None}
-    app, native = _client(get_story_reactions_page=json.dumps(page))
+    app, native = _client(get_story_reactions_page=page)
 
     async def collect():
         return [r async for r in app.get_story_reactions(-1009, 3, reaction="🔥", limit=5)]
@@ -103,7 +103,7 @@ def test_get_story_reactions_filters_one_reaction():
 
 def test_views_counts_and_increment():
     views = [{"views_count": 4, "forwards_count": 1, "reactions": [{"emoji": "👍", "count": 2}]}]
-    app, native = _client(get_stories_views=json.dumps(views), increment_story_views=True)
+    app, native = _client(get_stories_views=views, increment_story_views=True)
     (counted,) = run(app.get_stories_views(ME, 3))
     assert counted.views_count == 4 and counted.reactions[0].count == 2
     assert native.last("get_stories_views")["story_ids"] == [3]
@@ -116,7 +116,7 @@ def test_report_stories_steps():
         {"type": "choose_option", "title": "Why?", "options": [{"text": "Spam", "option": [1]}]},
         {"type": "reported"},
     ]
-    app, native = _client(report_stories=lambda params: json.dumps(replies.pop(0)))
+    app, native = _client(report_stories=lambda params: replies.pop(0))
     first = run(app.report_stories(ME, 3))
     assert isinstance(first, ReportResult) and first.type == "choose_option"
     assert first.options is not None and first.options[0].option == b"\x01"

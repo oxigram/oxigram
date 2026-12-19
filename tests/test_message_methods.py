@@ -37,9 +37,7 @@ def _message(message_id=1, chat_id=-1001, chat_type="supergroup", **fields):
 
 
 def test_forward_messages_returns_one_message_or_a_list():
-    app, native = _client(
-        forward_messages=json.dumps([_message(10, text="a"), _message(11, text="b")])
-    )
+    app, native = _client(forward_messages=[_message(10, text="a"), _message(11, text="b")])
     forwarded = run(app.forward_messages(-1001, 42, [3, 4], disable_notification=True))
     assert [m.id for m in forwarded] == [10, 11]
     assert native.last("forward_messages").args == {
@@ -65,14 +63,12 @@ def test_read_chat_history():
 
 def _album_reply(params):
     """`get_messages` answer: ids 5..7 form album "g1", the rest are text."""
-    return json.dumps(
-        [
-            _message(i, media_group_id="g1", media="photo", photo={"file_id": f"P{i}"})
-            if 5 <= i <= 7
-            else _message(i, text="x")
-            for i in params["message_ids"]
-        ]
-    )
+    return [
+        _message(i, media_group_id="g1", media="photo", photo={"file_id": f"P{i}"})
+        if 5 <= i <= 7
+        else _message(i, text="x")
+        for i in params["message_ids"]
+    ]
 
 
 def test_get_media_group_fetches_the_ids_around_the_message():
@@ -91,7 +87,7 @@ def test_copy_media_group_resends_the_album_by_file_id():
 
     def send_media_group(params):
         sent.append(params)
-        return json.dumps([_message(20), _message(21), _message(22)])
+        return [_message(20), _message(21), _message(22)]
 
     app, native = _client(get_messages=_album_reply, send_media_group=send_media_group)
     copies = run(app.copy_media_group(99, -1001, 6, captions=["first", "", "third"]))
@@ -106,7 +102,7 @@ def test_copy_media_group_resends_the_album_by_file_id():
 
 
 def test_message_copy_resends_text_and_cached_media():
-    app, native = _client(send_message=json.dumps(_message(30, text="hi")))
+    app, native = _client(send_message=_message(30, text="hi"))
     text = types.Message._from_dict(app, _message(5, text="hi"))
     copied = run(text.copy(77))
     assert copied.id == 30
@@ -114,7 +110,7 @@ def test_message_copy_resends_text_and_cached_media():
     assert call["chat_id"] == 77
     assert call["text"] == "hi"
 
-    native.replies["send_cached_media"] = json.dumps(_message(31))
+    native.replies["send_cached_media"] = _message(31)
     photo = types.Message._from_dict(
         app, _message(6, media="photo", photo={"file_id": "PH"}, caption="cap")
     )
@@ -132,15 +128,15 @@ def test_message_copy_skips_service_messages():
 
 def test_copy_message_fetches_then_copies():
     app, native = _client(
-        get_messages=json.dumps([_message(5, text="hi")]),
-        send_message=json.dumps(_message(30, text="hi")),
+        get_messages=[_message(5, text="hi")],
+        send_message=_message(30, text="hi"),
     )
     assert run(app.copy_message(77, -1001, 5)).id == 30
     assert native.last("get_messages")["message_ids"] == [5]
 
 
 def test_message_link_forward_and_react():
-    app, native = _client(forward_messages=json.dumps([_message(10)]), send_reaction=True)
+    app, native = _client(forward_messages=[_message(10)], send_reaction=True)
     message = types.Message._from_dict(app, _message(5, chat_id=-1001234567890))
     assert message.link == "https://t.me/c/1234567890/5"
     message.chat.username = "public"
@@ -182,23 +178,19 @@ def _poll_message(message_id=5):
 
 
 def _poll_json(chosen=None):
-    return json.dumps(
-        {
-            "v": 1,
-            "id": "777",
-            "question": "Q?",
-            "options": [{"text": "a", "voter_count": 1, "data": "AA"}],
-            "total_voter_count": 1,
-            "chosen_option_id": chosen,
-            "type": "regular",
-        }
-    )
+    return {
+        "v": 1,
+        "id": "777",
+        "question": "Q?",
+        "options": [{"text": "a", "voter_count": 1, "data": "AA"}],
+        "total_voter_count": 1,
+        "chosen_option_id": chosen,
+        "type": "regular",
+    }
 
 
 def test_vote_poll_sends_the_option_data():
-    app, native = _client(
-        get_messages=json.dumps([_poll_message()]), send_vote=_poll_json(chosen=1)
-    )
+    app, native = _client(get_messages=[_poll_message()], send_vote=_poll_json(chosen=1))
     poll = run(app.vote_poll(-1001, 5, 1))
     assert poll.chosen_option_id == 1
     assert native.last("send_vote").args == {
@@ -211,14 +203,14 @@ def test_vote_poll_sends_the_option_data():
 
 
 def test_retract_vote_refetches_when_the_reply_has_no_poll():
-    app, native = _client(send_vote=None, get_messages=json.dumps([_poll_message()]))
+    app, native = _client(send_vote=None, get_messages=[_poll_message()])
     poll = run(app.retract_vote(-1001, 5))
     assert poll.id == "777"
     assert native.last("send_vote")["options"] == []
 
 
 def test_stop_poll_closes_by_poll_id():
-    app, native = _client(get_messages=json.dumps([_poll_message()]), stop_poll=_poll_json())
+    app, native = _client(get_messages=[_poll_message()], stop_poll=_poll_json())
     assert run(app.stop_poll(-1001, 5)).id == "777"
     assert native.last("stop_poll").args == {
         "chat_id": -1001,
@@ -229,7 +221,7 @@ def test_stop_poll_closes_by_poll_id():
 
 
 def test_message_vote_and_retract():
-    app, native = _client(get_messages=json.dumps([_poll_message()]), send_vote=_poll_json())
+    app, native = _client(get_messages=[_poll_message()], send_vote=_poll_json())
     message = types.Message._from_dict(app, _poll_message())
     run(message.vote(0))
     assert native.last("send_vote")["options"] == [b"\x00"]
@@ -243,7 +235,7 @@ def _pages(pages):
 
     def reply(_params):
         messages = next(replies, [])
-        return json.dumps({"count": 42, "messages": messages})
+        return {"count": 42, "messages": messages}
 
     return reply
 
@@ -314,7 +306,7 @@ def test_search_counts():
 
 def test_discussion_message_and_replies():
     app, native = _client(
-        get_discussion_message=json.dumps(_message(50, chat_id=-1002, text="post")),
+        get_discussion_message=_message(50, chat_id=-1002, text="post"),
         get_discussion_replies=_pages([[_message(61, text="c1"), _message(60, text="c0")]]),
     )
     assert run(app.get_discussion_message(-1001, 7)).id == 50
@@ -334,7 +326,7 @@ def test_discussion_message_and_replies():
 
 def test_get_custom_emoji_stickers():
     sticker = {"file_id": "S", "file_unique_id": "U", "width": 100, "height": 100, "emoji": "🙂"}
-    app, native = _client(get_custom_emoji_stickers=json.dumps([sticker]))
+    app, native = _client(get_custom_emoji_stickers=[sticker])
     stickers = run(app.get_custom_emoji_stickers([5, 6]))
     assert isinstance(stickers[0], types.Sticker)
     assert stickers[0].emoji == "🙂"

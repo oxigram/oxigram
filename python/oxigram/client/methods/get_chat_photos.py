@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING
 
@@ -33,7 +32,7 @@ async def get_chat_photos(self: Client, chat_id: int | str, limit: int = 0) -> A
         payload = await self._call(
             self._require_client().get_user_photos, resolved, current, page_size
         )
-        photos = [Photo._from_dict(data) for data in json.loads(payload)["photos"]]
+        photos = [Photo._from_dict(data) for data in payload["photos"]]
         if not photos:
             return
         for photo in photos:

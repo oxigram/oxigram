@@ -2,9 +2,9 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// One chat member as `chat_member` JSON (status, user, privileges).
+    /// One chat member as `chat_member` (status, user, privileges).
     #[pyo3(signature = (chat_id, user_id))]
-    async fn get_chat_member(&self, chat_id: i64, user_id: i64) -> PyResult<String> {
+    async fn get_chat_member(&self, chat_id: i64, user_id: i64) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let chat_ref = ctx.peer_ref(chat_id).await?;
             let user_ref = ctx.peer_ref(user_id).await?;
@@ -22,7 +22,7 @@ impl PyClient {
                     let tl::enums::channels::ChannelParticipant::Participant(p) = res;
                     let member = channel_member_json(&p.participant, &p.users, &p.chats);
                     ctx.ingest_wire(p.users, p.chats).await;
-                    Ok(member.to_string())
+                    Ok(member.into())
                 }
                 PeerKind::Chat => {
                     let full = ctx
@@ -48,7 +48,7 @@ impl PyClient {
                         .into_iter()
                         .find(|p| p.user_id() == user_ref.id.bare_id().unwrap_or_default())
                         .ok_or_else(|| rpc_payload_name(400, "USER_NOT_PARTICIPANT", None))?;
-                    Ok(chat_member_json(&participant, &full.users).to_string())
+                    Ok(chat_member_json(&participant, &full.users).into())
                 }
                 PeerKind::User => Err(peer_id_invalid()),
             }

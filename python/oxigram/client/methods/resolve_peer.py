@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING, Any
 
 from ... import errors
@@ -31,7 +30,7 @@ async def resolve_peer(self: Client, peer_id: int | str) -> Any:
         return _raw.types.InputPeerSelf()
 
     resolved = await self._resolve_chat_id(peer_id)
-    payload = json.loads(await self._call(self._require_client().resolve_peer, resolved))
+    payload = await self._call(self._require_client().resolve_peer, resolved)
     kind = payload.get("type")
     if kind == "user":
         return _raw.types.InputPeerUser(user_id=payload["id"], access_hash=payload["access_hash"])

@@ -14,7 +14,9 @@ use pyo3::types::PyAny;
 use serde_json::Value;
 use tokio::io::{AsyncRead, ReadBuf};
 
-use crate::client::bridge::{config_err, err_payload, invocation_payload, to_py_err, CoreResult};
+use crate::client::bridge::{
+    config_err, err_payload, invocation_payload, to_py_err, CoreResult, Schema,
+};
 use crate::client::context::Ctx;
 use crate::client::markup::reply_markup_from_json;
 use crate::client::messaging::{
@@ -717,7 +719,7 @@ impl PyClient {
         doc: MediaSend,
         options: SendOptions,
         reply_markup_json: Option<String>,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         let MediaSend {
             media,
             thumb,
@@ -765,7 +767,7 @@ impl PyClient {
             .await
         })
         .await
-        .map(|message| message.to_string())
+        .map(Schema)
     }
 }
 

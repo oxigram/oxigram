@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from ...types import User
@@ -30,4 +29,4 @@ async def add_contact(
         phone_number,
         share_phone_number,
     )
-    return User._parse(self, json.loads(payload)) or User()
+    return User._parse(self, payload) or User()

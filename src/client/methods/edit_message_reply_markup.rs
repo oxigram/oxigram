@@ -2,15 +2,14 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Edit only the reply markup of a message; returns the edited message
-    /// JSON.
+    /// Edit only the reply markup of a message; returns the edited message.
     #[pyo3(signature = (chat_id, message_id, reply_markup_json = None))]
     async fn edit_message_reply_markup(
         &self,
         chat_id: i64,
         message_id: i32,
         reply_markup_json: Option<String>,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
@@ -36,7 +35,7 @@ impl PyClient {
                 .map_err(|e| invocation_payload(&e))?;
 
             ctx.ingest_updates(&updates).await;
-            Ok(edited_message_json(&updates, chat_id, message_id, "").to_string())
+            Ok(edited_message_json(&updates, chat_id, message_id, "").into())
         })
         .await
     }

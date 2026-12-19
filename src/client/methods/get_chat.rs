@@ -38,7 +38,7 @@ impl PyClient {
     /// `invite_link`, `has_protected_content`, `sticker_set_name`,
     /// `can_set_sticker_set`, `linked_chat` (groups/channels) and
     /// `pinned_message_id` (the Python layer fetches that message).
-    async fn get_chat(&self, chat_id: i64) -> PyResult<String> {
+    async fn get_chat(&self, chat_id: i64) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
 
@@ -79,7 +79,7 @@ impl PyClient {
                             ("available_reactions", Value::Null),
                         ],
                     );
-                    Ok(chat.to_string())
+                    Ok(chat.into())
                 }
                 PeerKind::Chat => {
                     let res = ctx
@@ -148,7 +148,7 @@ impl PyClient {
                             ),
                         ],
                     );
-                    Ok(chat.to_string())
+                    Ok(chat.into())
                 }
                 PeerKind::Channel => {
                     let res = ctx
@@ -221,7 +221,7 @@ impl PyClient {
                             ),
                         ],
                     );
-                    Ok(chat.to_string())
+                    Ok(chat.into())
                 }
             }
         })

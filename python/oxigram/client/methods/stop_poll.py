@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING, Any
 
 from ... import errors
@@ -32,7 +31,7 @@ async def stop_poll(
         int(poll.id),
         await self._reply_markup_json(reply_markup),
     )
-    stopped = Poll._from_dict(json.loads(payload)) if payload else None
+    stopped = Poll._from_dict(payload) if payload else None
     if stopped is None:
         raise errors.OxigramError("Telegram's reply carried no poll")
     return stopped

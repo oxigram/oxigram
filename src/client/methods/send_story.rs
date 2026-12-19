@@ -29,7 +29,7 @@ impl PyClient {
         forward_from_chat_id: Option<i64>,
         forward_from_story_id: Option<i32>,
         forward_modified: bool,
-    ) -> PyResult<Option<String>> {
+    ) -> PyResult<Option<Schema>> {
         let story = StoryMedia::parse(media, thumb, &meta_json)?;
         let privacy = Privacy::parse(&privacy_json)?;
         let areas = Areas::parse(areas_json.as_deref())?;
@@ -71,7 +71,7 @@ impl PyClient {
                     music,
                 })
                 .await?;
-            Ok(updates_story_json(&updates).map(|story| story.to_string()))
+            Ok(updates_story_json(&updates).map(Schema))
         })
         .await
     }

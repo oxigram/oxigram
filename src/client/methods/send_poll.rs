@@ -6,7 +6,7 @@ impl PyClient {
     /// `correct_option_id` is a 0-based option index; `solution` and
     /// `solution_entities_json` are the quiz explanation; `close_date` is a
     /// unix timestamp. Option counts and lengths are left to Telegram to
-    /// validate. Returns the sent message JSON.
+    /// validate. Returns the sent message.
     #[pyo3(signature = (chat_id, question, options_json, is_anonymous = true, quiz = false, allows_multiple_answers = false, correct_option_id = None, solution = None, solution_entities_json = None, open_period = None, close_date = None, is_closed = false, disable_notification = false, schedule_date = None, protect_content = false, send_options = None, reply_markup_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_poll(
@@ -28,7 +28,7 @@ impl PyClient {
         protect_content: bool,
         send_options: Option<String>,
         reply_markup_json: Option<String>,
-    ) -> PyResult<String> {
+    ) -> PyResult<Schema> {
         let options = SendOptions::new(
             disable_notification,
             schedule_date,
@@ -108,6 +108,6 @@ impl PyClient {
             .await
         })
         .await
-        .map(|message| message.to_string())
+        .map(Schema)
     }
 }

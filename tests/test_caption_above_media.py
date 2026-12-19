@@ -13,7 +13,7 @@ from conftest import NativeRecorder, envelope
 from oxigram import types
 from oxigram.types import Message
 
-SENT = json.dumps(envelope("ok", message_id=50)["message"])
+SENT = envelope("ok", message_id=50)["message"]
 
 
 def run(value):
@@ -25,7 +25,7 @@ def _client():
     app = oxigram.Client("t_caption_above", api_id=1, api_hash="h", workers=1)
     native = NativeRecorder(
         {
-            "send_media_group": json.dumps([json.loads(SENT)]),
+            "send_media_group": [SENT],
             "edit_inline_message": True,
         },
         default=SENT,

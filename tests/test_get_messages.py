@@ -5,7 +5,6 @@ for the core (everything real is `test_live_telegram.py`)."""
 from __future__ import annotations
 
 import asyncio
-import json
 
 import pytest
 from conftest import NativeRecorder
@@ -67,11 +66,9 @@ class MessageStore:
                     # has none"
                     raise errors.MessageIdsEmpty
                 targets.append(self.messages[replying["reply_to_message_id"]])
-            return json.dumps(targets)
+            return targets
         assert message_ids, "the native layer is never called without ids"
-        return json.dumps(
-            [self.messages.get(i) or message_dict(i, None, empty=True) for i in message_ids]
-        )
+        return [self.messages.get(i) or message_dict(i, None, empty=True) for i in message_ids]
 
 
 def _client(messages):

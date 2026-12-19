@@ -88,11 +88,7 @@ def test_plain_text_sends_no_entities():
 def _send_message_recorder() -> NativeRecorder:
     """A native core whose `send_message` echoes the sent text back."""
     return NativeRecorder(
-        {
-            "send_message": lambda params: json.dumps(
-                {"v": 1, "id": 1, "chat": None, "text": params["text"]}
-            )
-        }
+        {"send_message": lambda params: ({"v": 1, "id": 1, "chat": None, "text": params["text"]})}
     )
 
 
