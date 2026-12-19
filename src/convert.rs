@@ -2052,6 +2052,40 @@ mod tests {
     use super::*;
 
     #[test]
+    fn referenced_users_resolve_from_the_lists_given() {
+        let mut message = bare_message(4, 42, "fwd", false);
+        message.fwd_from = Some(tl::enums::MessageFwdHeader::Header(
+            tl::types::MessageFwdHeader {
+                imported: false,
+                saved_out: false,
+                from_id: Some(tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 })),
+                from_name: None,
+                date: 7,
+                channel_post: None,
+                post_author: None,
+                saved_from_peer: None,
+                saved_from_msg_id: None,
+                saved_from_id: None,
+                saved_from_name: None,
+                saved_date: None,
+                psa_type: None,
+            },
+        ));
+        message.via_bot_id = Some(42);
+        let raw = tl::enums::Message::Message(message);
+
+        let users = [raw_user(None)];
+        let resolved = raw_message_json(&raw, &users, &[]);
+        assert_eq!(resolved["forward_from"]["first_name"], "Alice");
+        assert_eq!(resolved["via_bot"]["first_name"], "Alice");
+
+        // without the lists, only the ids are known
+        let bare = raw_message_json(&raw, &[], &[]);
+        assert_eq!(bare["forward_from"]["id"], 42);
+        assert!(bare["forward_from"]["first_name"].is_null());
+    }
+
+    #[test]
     fn scheduled_messages_reach_message_handlers_marked() {
         let update = tl::enums::Update::NewScheduledMessage(tl::types::UpdateNewScheduledMessage {
             message: tl::enums::Message::Message(bare_message(4, 42, "later", true)),
