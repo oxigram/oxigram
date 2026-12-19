@@ -8,21 +8,30 @@ mod answer_inline_query;
 mod ban_chat_member;
 mod check_password;
 mod create_channel;
+mod create_chat_invite_link;
 mod create_group;
 mod delete_channel;
+mod delete_chat_admin_invite_links;
+mod delete_chat_invite_link;
 mod delete_chat_photo;
 mod delete_messages;
 mod delete_user_history;
 mod download_chunk;
 mod download_media;
+mod edit_chat_invite_link;
 mod edit_inline_message;
 mod edit_message_media;
 mod edit_message_reply_markup;
 mod edit_message_text;
+mod export_chat_invite_link;
 mod forward_messages;
 mod get_chat;
+mod get_chat_admin_invite_links;
+mod get_chat_admins_with_invite_links;
 mod get_chat_history;
 mod get_chat_history_count;
+mod get_chat_invite_importers;
+mod get_chat_invite_link;
 mod get_chat_member;
 mod get_chat_members;
 mod get_chat_members_count;
@@ -38,6 +47,8 @@ mod get_nearby_chats;
 mod get_password_hint;
 mod get_send_as_chats;
 mod get_users;
+mod hide_all_chat_join_requests;
+mod hide_chat_join_request;
 mod is_authorized;
 mod join_chat;
 mod leave_chat;
@@ -135,8 +146,9 @@ use crate::client::peers::input_peer_json;
 use crate::client::updates::StreamGuard;
 use crate::client::PyClient;
 use crate::convert::{
-    channel_member_json, chat_member_json, custom_emoji_sticker_json, dialog_json,
-    edited_message_json, first_new_message_json, messages_envelope_parts, messages_page_json,
+    admin_with_invites_json, channel_member_json, chat_joiner_json, chat_member_json,
+    custom_emoji_sticker_json, dialog_json, edited_message_json, exported_invite_json,
+    first_new_message_json, invite_link_json, messages_envelope_parts, messages_page_json,
     new_messages_json, peer_json, raw_message_json, sent_message_json, unpack_inline_message_id,
     update_json, updates_poll_json, user_json, value_to_pyobject,
 };

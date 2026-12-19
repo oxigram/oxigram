@@ -21,6 +21,13 @@ from .input_media import (
     InputMediaPhoto,
     InputMediaVideo,
 )
+from .invite_link import (
+    ChatAdminWithInviteLinks,
+    ChatInviteLink,
+    ChatJoiner,
+    ChatJoinRequest,
+    InviteLinkImporter,
+)
 from .location import Location
 from .media import (
     Animation,
@@ -48,6 +55,10 @@ __all__ = [
     "CallbackGame",
     "CallbackQuery",
     "Chat",
+    "ChatAdminWithInviteLinks",
+    "ChatInviteLink",
+    "ChatJoinRequest",
+    "ChatJoiner",
     "ChatMember",
     "ChatPermissions",
     "ChatPrivileges",
@@ -68,6 +79,7 @@ __all__ = [
     "InputMediaPhoto",
     "InputMediaVideo",
     "InputTextMessageContent",
+    "InviteLinkImporter",
     "KeyboardButton",
     "Location",
     "LoginUrl",

@@ -21,6 +21,8 @@ from .decorators import _HybridDecorator, _RawHybridDecorator
 from .methods.add_chat_members import add_chat_members
 from .methods.answer_callback_query import answer_callback_query
 from .methods.answer_inline_query import answer_inline_query
+from .methods.approve_all_chat_join_requests import approve_all_chat_join_requests
+from .methods.approve_chat_join_request import approve_chat_join_request
 from .methods.archive_chats import archive_chats
 from .methods.authorize import _authorize
 from .methods.ban_chat_member import ban_chat_member
@@ -28,14 +30,20 @@ from .methods.check_password import check_password
 from .methods.copy_media_group import copy_media_group
 from .methods.copy_message import copy_message
 from .methods.create_channel import create_channel
+from .methods.create_chat_invite_link import create_chat_invite_link
 from .methods.create_group import create_group
 from .methods.create_supergroup import create_supergroup
+from .methods.decline_all_chat_join_requests import decline_all_chat_join_requests
+from .methods.decline_chat_join_request import decline_chat_join_request
 from .methods.delete_channel import delete_channel
+from .methods.delete_chat_admin_invite_links import delete_chat_admin_invite_links
+from .methods.delete_chat_invite_link import delete_chat_invite_link
 from .methods.delete_chat_photo import delete_chat_photo
 from .methods.delete_messages import delete_messages
 from .methods.delete_supergroup import delete_supergroup
 from .methods.delete_user_history import delete_user_history
 from .methods.download_media import download_media
+from .methods.edit_chat_invite_link import edit_chat_invite_link
 from .methods.edit_inline_caption import edit_inline_caption
 from .methods.edit_inline_media import edit_inline_media
 from .methods.edit_inline_reply_markup import edit_inline_reply_markup
@@ -44,10 +52,18 @@ from .methods.edit_message_caption import edit_message_caption
 from .methods.edit_message_media import edit_message_media
 from .methods.edit_message_reply_markup import edit_message_reply_markup
 from .methods.edit_message_text import edit_message_text
+from .methods.export_chat_invite_link import export_chat_invite_link
 from .methods.forward_messages import forward_messages
 from .methods.get_chat import get_chat
+from .methods.get_chat_admin_invite_links import get_chat_admin_invite_links
+from .methods.get_chat_admin_invite_links_count import get_chat_admin_invite_links_count
+from .methods.get_chat_admins_with_invite_links import get_chat_admins_with_invite_links
 from .methods.get_chat_history import get_chat_history
 from .methods.get_chat_history_count import get_chat_history_count
+from .methods.get_chat_invite_link import get_chat_invite_link
+from .methods.get_chat_invite_link_joiners import get_chat_invite_link_joiners
+from .methods.get_chat_invite_link_joiners_count import get_chat_invite_link_joiners_count
+from .methods.get_chat_join_requests import get_chat_join_requests
 from .methods.get_chat_member import get_chat_member
 from .methods.get_chat_members import get_chat_members
 from .methods.get_chat_members_count import get_chat_members_count
@@ -78,6 +94,7 @@ from .methods.read_chat_history import read_chat_history
 from .methods.resolve_peer import resolve_peer
 from .methods.restrict_chat_member import restrict_chat_member
 from .methods.retract_vote import retract_vote
+from .methods.revoke_chat_invite_link import revoke_chat_invite_link
 from .methods.run import _run_idle, run
 from .methods.search_global import search_global
 from .methods.search_global_count import search_global_count
@@ -266,6 +283,26 @@ class Client(ClientBase):
     get_send_as_chats = get_send_as_chats
     get_nearby_chats = get_nearby_chats
     set_chat_photo = set_chat_photo
+
+    # -- invite links ------------------------------------------------------------
+
+    create_chat_invite_link = create_chat_invite_link
+    edit_chat_invite_link = edit_chat_invite_link
+    revoke_chat_invite_link = revoke_chat_invite_link
+    export_chat_invite_link = export_chat_invite_link
+    get_chat_invite_link = get_chat_invite_link
+    delete_chat_invite_link = delete_chat_invite_link
+    delete_chat_admin_invite_links = delete_chat_admin_invite_links
+    get_chat_admin_invite_links = get_chat_admin_invite_links
+    get_chat_admin_invite_links_count = get_chat_admin_invite_links_count
+    get_chat_admins_with_invite_links = get_chat_admins_with_invite_links
+    get_chat_invite_link_joiners = get_chat_invite_link_joiners
+    get_chat_invite_link_joiners_count = get_chat_invite_link_joiners_count
+    get_chat_join_requests = get_chat_join_requests
+    approve_chat_join_request = approve_chat_join_request
+    decline_chat_join_request = decline_chat_join_request
+    approve_all_chat_join_requests = approve_all_chat_join_requests
+    decline_all_chat_join_requests = decline_all_chat_join_requests
 
     # Usable on an instance and on the class (plugins); see `decorators`.
 

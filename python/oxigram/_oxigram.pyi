@@ -55,6 +55,11 @@ class PyClient:
         Create a broadcast channel, or with `megagroup` a supergroup.
         Returns it as `chat` JSON.
         """
+    async def create_chat_invite_link(self, /, chat_id: int, name: str |None = None, expire_date: int |None = None, member_limit: int |None = None, creates_join_request: bool = False) -> str:
+        """
+        Create an additional invite link for a chat. Returns it as
+        `chat_invite_link` JSON.
+        """
     async def create_group(self, /, title: str, user_ids: Sequence[int]) -> str:
         """
         Create a basic group with the given users. Returns it as `chat` JSON.
@@ -62,6 +67,14 @@ class PyClient:
     async def delete_channel(self, /, chat_id: int) -> None:
         """
         Delete a channel or supergroup the account owns.
+        """
+    async def delete_chat_admin_invite_links(self, /, chat_id: int, admin_id: int) -> bool:
+        """
+        Delete every revoked invite link an admin made in a chat.
+        """
+    async def delete_chat_invite_link(self, /, chat_id: int, invite_link: str) -> bool:
+        """
+        Delete a revoked invite link of a chat.
         """
     async def delete_chat_photo(self, /, chat_id: int) -> None:
         """
@@ -91,6 +104,12 @@ class PyClient:
         written there and the path returned; without it the bytes are
         returned (Pyrogram's `in_memory=True`).
         """
+    async def edit_chat_invite_link(self, /, chat_id: int, invite_link: str, name: str |None = None, expire_date: int |None = None, member_limit: int |None = None, creates_join_request: bool |None = None, revoked: bool = False) -> str:
+        """
+        Edit an invite link of a chat, or with `revoked` revoke it. Returns
+        the resulting link (the replacement, for a revoked primary link) as
+        `chat_invite_link` JSON.
+        """
     async def edit_inline_message(self, /, inline_message_id: str, text: str |None = None, entities_json: str |None = None, link_preview: bool = True, media: Any |None = None, media_json: str |None = None, thumb: Any |None = None, reply_markup_json: str |None = None) -> bool:
         """
         Edit a message sent through inline mode, on the DC its id names:
@@ -116,6 +135,11 @@ class PyClient:
         """
         Edit the text of an existing message; returns the edited message JSON.
         """
+    async def export_chat_invite_link(self, /, chat_id: int) -> str:
+        """
+        Replace a chat's primary invite link with a new one, revoking the
+        old; returns the new link.
+        """
     async def forward_messages(self, /, chat_id: int, from_chat_id: int, message_ids: Sequence[int], disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False) -> str:
         """
         Forward messages from one chat to another. Returns the forwarded
@@ -129,6 +153,17 @@ class PyClient:
         `can_set_sticker_set`, `linked_chat` (groups/channels) and
         `pinned_message_id` (the Python layer fetches that message).
         """
+    async def get_chat_admin_invite_links(self, /, chat_id: int, admin_id: int, revoked: bool = False, limit: int = 100, offset_date: int |None = None, offset_link: str |None = None) -> str:
+        """
+        One page of the invite links an admin made in a chat, as
+        `{"count", "invite_links"}` JSON. The next page starts after the
+        previous page's last link (its date and URL).
+        """
+    async def get_chat_admins_with_invite_links(self, /, chat_id: int) -> str:
+        """
+        The admins of a chat who made invite links, with their link counts,
+        as a JSON array of `chat_admin_with_invite_links`.
+        """
     async def get_chat_history(self, /, chat_id: int, limit: int = 100, offset: int = 0, offset_id: int = 0, offset_date: int = 0) -> str:
         """
         One page of a chat's history as a JSON array of `message`, newest
@@ -140,6 +175,17 @@ class PyClient:
         The number of messages in a chat, read off a one-message
         `messages.getHistory` page. A `messages.messages` reply has no count
         field, so its page length is used (as Pyrogram does).
+        """
+    async def get_chat_invite_importers(self, /, chat_id: int, invite_link: str |None = None, requested: bool = False, query: str |None = None, limit: int = 100, offset_date: int = 0, offset_user: int |None = None) -> str:
+        """
+        One page of the users who joined a chat (by `invite_link`, or by any
+        link), or with `requested` who asked to join, as
+        `{"count", "joiners"}` JSON. The next page starts after the previous
+        page's last joiner (their join date and user id).
+        """
+    async def get_chat_invite_link(self, /, chat_id: int, invite_link: str) -> str:
+        """
+        One invite link of a chat as `chat_invite_link` JSON.
         """
     async def get_chat_member(self, /, chat_id: int, user_id: int) -> str:
         """
@@ -212,6 +258,15 @@ class PyClient:
     async def get_users(self, /, user_ids: Sequence[int]) -> str:
         """
         Fetch one or more users by marked id; returns a JSON array of `user`.
+        """
+    async def hide_all_chat_join_requests(self, /, chat_id: int, approved: bool, invite_link: str |None = None) -> None:
+        """
+        Approve or decline every pending request to join a chat, or only
+        those made through `invite_link`.
+        """
+    async def hide_chat_join_request(self, /, chat_id: int, user_id: int, approved: bool) -> None:
+        """
+        Approve or decline one user's request to join a chat.
         """
     async def is_authorized(self, /) -> bool:
         """

@@ -15,6 +15,12 @@ use crate::file_id::{
     FILE_TYPE_STICKER, FILE_TYPE_THUMBNAIL, FILE_TYPE_VIDEO, FILE_TYPE_VIDEO_NOTE, FILE_TYPE_VOICE,
 };
 
+mod invites;
+
+pub(crate) use invites::{
+    admin_with_invites_json, chat_joiner_json, exported_invite_json, invite_link_json,
+};
+
 pub(crate) const SCHEMA_VERSION: i32 = 1;
 
 // `Message.media` values (Pyrogram's `MessageMediaType`). Live locations
@@ -1835,7 +1841,7 @@ mod tests {
         })
     }
 
-    fn raw_user(photo: Option<tl::enums::UserProfilePhoto>) -> tl::enums::User {
+    pub(super) fn raw_user(photo: Option<tl::enums::UserProfilePhoto>) -> tl::enums::User {
         tl::enums::User::User(tl::types::User {
             is_self: false,
             contact: false,

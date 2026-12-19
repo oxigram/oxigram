@@ -240,6 +240,7 @@ def test_set_chat_photo_reads_file_objects_and_passes_the_rest(tmp_path):
         ),
         ("set_protected_content", (True,), {}, "set_chat_protected_content", (-1001, True), {}),
         ("unpin_all_messages", (), {}, "unpin_all_chat_messages", (-1001,), {}),
+        ("export_invite_link", (), {}, "export_chat_invite_link", (-1001,), {}),
     ],
 )
 def test_chat_bound_methods_delegate_with_the_chat_id(

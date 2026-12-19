@@ -175,6 +175,10 @@ class Chat(FromDict):
         """Turn content protection of this chat on or off."""
         return await self._bound_client().set_chat_protected_content(self._bound_id(), enabled)
 
+    async def export_invite_link(self) -> str:
+        """Renew this chat's primary invite link and return the new one."""
+        return await self._bound_client().export_chat_invite_link(self._bound_id())
+
     async def unpin_all_messages(self) -> bool:
         """Unpin every pinned message of this chat."""
         return await self._bound_client().unpin_all_chat_messages(self._bound_id())
