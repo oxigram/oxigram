@@ -919,3 +919,17 @@ def test_callback_query_bound_edits():
             await inline.edit_message_caption("c")
 
     asyncio.run(main())
+
+
+@pytest.mark.parametrize(
+    ("message_ids", "sent"),
+    [(7, [7]), ((7, 8), [7, 8]), (iter([9]), [9]), ([1, 2, 3], [1, 2, 3])],
+)
+def test_delete_messages_takes_any_iterable_and_returns_the_count(message_ids, sent):
+    app, native = _client()
+    native.replies["delete_messages"] = lambda params: len(params["message_ids"])
+
+    deleted = asyncio.run(app.delete_messages(111, message_ids, revoke=False))
+    assert deleted == len(sent)
+    call = native.last("delete_messages")
+    assert call.args == {"chat_id": 111, "message_ids": sent, "revoke": False}

@@ -52,12 +52,11 @@ class PyClient:
         rides `complete_login` inside). A wrong password raises
         `PASSWORD_HASH_INVALID`, matching Pyrogram's `BadRequest`.
         """
-    async def delete_messages(self, /, chat_id: int, message_ids: Sequence[int]) -> int:
+    async def delete_messages(self, /, chat_id: int, message_ids: Sequence[int], revoke: bool = True) -> int:
         """
-        Delete messages; returns the number actually deleted.
-        
-        Raw `messages.deleteMessages` / `channels.deleteMessages` — the same
-        calls grammers makes, but without the convenience layer in between.
+        Delete messages; returns the number actually deleted. `revoke`
+        deletes them for everyone in private chats and basic groups;
+        channel and supergroup deletions always are.
         """
     async def download_chunk(self, /, file_id: str, chunk_offset: int = 0, chunk_size: int = 524288) -> Any:
         """

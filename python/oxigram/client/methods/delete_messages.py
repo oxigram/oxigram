@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from collections.abc import Iterable
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from .. import Client
@@ -11,16 +12,12 @@ if TYPE_CHECKING:
 async def delete_messages(
     self: Client,
     chat_id: int | str,
-    message_ids: Any,
+    message_ids: int | Iterable[int],
     revoke: bool = True,
-) -> bool:
-    """Delete one or more messages. Returns True on success."""
-    if not isinstance(message_ids, list):
-        message_ids = [message_ids]
+) -> int:
+    """Delete one message or an iterable of messages; returns how many were
+    deleted. ``revoke=False`` deletes them only for yourself, which works in
+    private chats and basic groups only."""
+    ids = [message_ids] if isinstance(message_ids, int) else list(message_ids)
     resolved = await self._resolve_chat_id(chat_id)
-    await self._call(
-        self._require_client().delete_messages,
-        resolved,
-        [int(m) for m in message_ids],
-    )
-    return True
+    return await self._call(self._require_client().delete_messages, resolved, ids, revoke)

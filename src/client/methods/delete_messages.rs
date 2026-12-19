@@ -4,12 +4,16 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Delete messages; returns the number actually deleted.
-    ///
-    /// Raw `messages.deleteMessages` / `channels.deleteMessages` — the same
-    /// calls grammers makes, but without the convenience layer in between.
-    #[pyo3(signature = (chat_id, message_ids))]
-    async fn delete_messages(&self, chat_id: i64, message_ids: Vec<i32>) -> PyResult<usize> {
+    /// Delete messages; returns the number actually deleted. `revoke`
+    /// deletes them for everyone in private chats and basic groups;
+    /// channel and supergroup deletions always are.
+    #[pyo3(signature = (chat_id, message_ids, revoke = true))]
+    async fn delete_messages(
+        &self,
+        chat_id: i64,
+        message_ids: Vec<i32>,
+        revoke: bool,
+    ) -> PyResult<usize> {
         let client = self.client.clone();
         let session = Arc::clone(&self.session);
         let peers_full = Arc::clone(&self.peers_full);
@@ -36,7 +40,7 @@ impl PyClient {
                 } else {
                     client
                         .invoke(&tl::functions::messages::DeleteMessages {
-                            revoke: true,
+                            revoke,
                             id: message_ids.clone(),
                         })
                         .await

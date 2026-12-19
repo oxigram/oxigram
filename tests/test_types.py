@@ -156,7 +156,7 @@ class RecordingClient:
     fails the test. ``calls`` records each as a ``NativeCall`` (name plus
     every parameter by name, defaults applied)."""
 
-    _REPLIES: ClassVar[dict] = {"delete_messages": True}
+    _REPLIES: ClassVar[dict] = {"delete_messages": 1}
 
     def __init__(self):
         self.calls: list[NativeCall] = []
@@ -234,7 +234,7 @@ def test_delete_bound_method():
     client = RecordingClient()
     asyncio.run(_msg(client).delete())
     assert client.calls[-1].name == "delete_messages"
-    assert client.calls[-1]["message_ids"] == [7]
+    assert client.calls[-1]["message_ids"] == 7
 
 
 # -- photo media tier -----------------------------------------------------------

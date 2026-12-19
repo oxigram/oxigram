@@ -111,7 +111,8 @@ def test_send_edit_delete_roundtrip(tmp_path):
             assert edited.id == sent.id
             assert edited.text == "oxigram live test (edited)"
 
-            assert await app.delete_messages(chat_id, [sent.id]) is True
+            deleted = [sent.id]
+            assert await app.delete_messages(chat_id, deleted) == len(deleted)
 
     asyncio.run(main())
 
@@ -154,13 +155,15 @@ def test_reply_message_roundtrip(tmp_path):
             assert pair[1].reply_to_message.id == original.id
 
             # a deleted message comes back with Pyrogram's empty flag
-            assert await app.delete_messages(chat_id, [original.id]) is True
+            deleted = [original.id]
+            assert await app.delete_messages(chat_id, deleted) == len(deleted)
             deleted = await app.get_messages(chat_id, original.id)
             assert deleted is not None
             assert deleted.empty is True
             assert deleted.text is None
 
-            assert await app.delete_messages(chat_id, [reply.id]) is True
+            deleted = [reply.id]
+            assert await app.delete_messages(chat_id, deleted) == len(deleted)
 
     asyncio.run(main())
 
@@ -198,7 +201,8 @@ def test_send_photo_roundtrip(tmp_path):
             with pytest.raises(ValueError):
                 await app.send_photo(chat_id, "not-a-file-id")
 
-            assert await app.delete_messages(chat_id, [sent.id, replied.id, resent.id]) is True
+            deleted = [sent.id, replied.id, resent.id]
+            assert await app.delete_messages(chat_id, deleted) == len(deleted)
 
     asyncio.run(main())
 
@@ -259,7 +263,8 @@ def test_edit_media_roundtrip(tmp_path):
             with pytest.raises(ValueError):
                 await app.edit_message_media(chat_id, sent.id, InputMediaPhoto("not-a-file-id"))
 
-            assert await app.delete_messages(chat_id, [sent.id, other.id]) is True
+            deleted = [sent.id, other.id]
+            assert await app.delete_messages(chat_id, deleted) == len(deleted)
 
     asyncio.run(main())
 
@@ -314,7 +319,7 @@ def test_send_document_family_roundtrip(tmp_path):
             assert (video.video.width, video.video.height) == (64, 64)
             ids.append(video.id)
 
-            assert await app.delete_messages(chat_id, ids) is True
+            assert await app.delete_messages(chat_id, ids) == len(ids)
 
     asyncio.run(main())
 
@@ -409,7 +414,7 @@ def test_send_tier_roundtrip(tmp_path):
             except errors.RPCError:
                 pass
 
-            assert await app.delete_messages(chat_id, ids) is True
+            assert await app.delete_messages(chat_id, ids) == len(ids)
 
     asyncio.run(main())
 
@@ -452,7 +457,8 @@ def test_send_poll_roundtrip(tmp_path):
             assert replied.reply_to_message_id == poll.id
             assert replied.poll is not None
 
-            assert await app.delete_messages(chat_id, [poll.id, quiz.id, replied.id]) is True
+            deleted = [poll.id, quiz.id, replied.id]
+            assert await app.delete_messages(chat_id, deleted) == len(deleted)
 
     asyncio.run(main())
 
@@ -523,7 +529,8 @@ def test_download_media(tmp_path):
             chunks = [chunk async for chunk in app.get_file(file_id, chunk_size=65536)]
             assert b"".join(chunks) == payload
 
-            assert await app.delete_messages(chat_id, [photo.id]) is True
+            deleted = [photo.id]
+            assert await app.delete_messages(chat_id, deleted) == len(deleted)
 
     asyncio.run(main())
 
@@ -569,7 +576,8 @@ def test_parse_mode_entities_roundtrip(tmp_path):
             assert manual.text == "**not parsed**"
             assert [e.type for e in manual.entities or []] == ["italic"]
 
-            assert await app.delete_messages(chat_id, [sent.id, strict.id, manual.id]) is True
+            deleted = [sent.id, strict.id, manual.id]
+            assert await app.delete_messages(chat_id, deleted) == len(deleted)
 
     asyncio.run(main())
 
@@ -643,7 +651,8 @@ def test_resolve_peer(tmp_path):
             # the group echo carries the message; private chats answer
             # with updateShortSentMessage, where the id is at the top
             message_id = sent.updates[0].message.id if hasattr(sent, "updates") else sent.id
-            assert await app.delete_messages(chat_id, [message_id]) is True
+            deleted = [message_id]
+            assert await app.delete_messages(chat_id, deleted) == len(deleted)
 
     asyncio.run(main())
 
@@ -678,7 +687,8 @@ def test_get_chat_history_roundtrip(tmp_path):
             count = await app.get_chat_history_count(chat_id)
             assert isinstance(count, int) and count >= 1
 
-            assert await app.delete_messages(chat_id, [s.id for s in sent]) is True
+            deleted = [s.id for s in sent]
+            assert await app.delete_messages(chat_id, deleted) == len(deleted)
 
     asyncio.run(main())
 

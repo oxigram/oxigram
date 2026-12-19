@@ -830,10 +830,10 @@ class Message(Update):
             reply_markup=reply_markup,
         )
 
-    async def delete(self, revoke: bool = True) -> bool:
+    async def delete(self, revoke: bool = True) -> int:
         return await self.client.delete_messages(
             chat_id=self._bound_chat_id(),
-            message_ids=[self.id],
+            message_ids=self._bound_message_id(),
             revoke=revoke,
         )
 
