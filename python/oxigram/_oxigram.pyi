@@ -64,6 +64,13 @@ class PyClient:
         """
         Block a user (or, with `blocked` false, unblock them).
         """
+    async def check_chat_invite(self, /, invite_hash: str) -> str:
+        """
+        What an invite link's hash leads to: the chat's marked id when the
+        account can see the chat (`{"chat_id"}`), else a preview
+        (`{"preview": {"title", "type", "members_count", "photo",
+        "members"}}`).
+        """
     async def check_password(self, /, password: str) -> str:
         """
         Answer the 2FA password challenge; returns the signed-in user (JSON).

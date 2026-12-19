@@ -19,6 +19,7 @@ from .callback import CallbackQuery
 from .chat import Chat, ChatPermissions, ChatPrivileges
 from .chat_event import ChatEvent, ChatEventFilter
 from .chat_member import ChatMember, ChatMemberUpdated
+from .chat_preview import ChatPreview
 from .contact import Contact, InputPhoneContact
 from .dialog import Dialog
 from .dice import Dice
@@ -127,6 +128,7 @@ __all__ = [
     "ChatMemberUpdated",
     "ChatPermissions",
     "ChatPhoto",
+    "ChatPreview",
     "ChatPrivileges",
     "ChatReactions",
     "ChosenInlineResult",

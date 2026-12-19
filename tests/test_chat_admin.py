@@ -345,3 +345,30 @@ def test_chat_members_carry_pyrogram_fields():
     assert member.permissions.can_send_messages is True
     assert member.banned_rights is member.permissions
     assert member.chat is None
+
+
+def test_get_chat_by_invite_link_previews_or_resolves():
+    from oxigram import types
+
+    preview = {
+        "preview": {
+            "title": "Club",
+            "type": "supergroup",
+            "members_count": 12,
+            "photo": None,
+            "members": [{"id": 5, "first_name": "Ann"}],
+        }
+    }
+    app, native = _client(check_chat_invite=json.dumps(preview))
+    got = run(app.get_chat("https://t.me/+AbC"))
+    assert isinstance(got, types.ChatPreview)
+    assert (got.title, got.members_count) == ("Club", 12)
+    assert got.type.value == "supergroup"
+    assert got.members[0].first_name == "Ann"
+    assert native.last("check_chat_invite").args == {"invite_hash": "AbC"}
+
+    native.replies["check_chat_invite"] = json.dumps({"chat_id": -1001})
+    native.replies["get_chat"] = _chat_json()
+    chat = run(app.get_chat("t.me/joinchat/AbC"))
+    assert isinstance(chat, types.Chat)
+    assert native.last("get_chat").args == {"chat_id": -1001}

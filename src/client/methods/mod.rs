@@ -10,6 +10,7 @@ mod answer_inline_query;
 mod answer_web_app_query;
 mod ban_chat_member;
 mod block_user;
+mod check_chat_invite;
 mod check_password;
 mod create_channel;
 mod create_chat_invite_link;
