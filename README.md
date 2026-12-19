@@ -158,7 +158,7 @@ working user account (interactive login works too). Pyrogram does not store
 | `on_disconnect` fires once, when the client stops | grammers reconnects dropped connections itself, so there is no disconnect to report |
 | `proxy`, `test_mode` and `takeout` are accepted and ignored, with a warning | proxies need grammers' `proxy` feature (extra dependencies); test DCs and takeout sessions are not wired up |
 | command names with regex metacharacters match literally | Pyrogram splices them into a regex (and raises on invalid ones) |
-| MIME types are guessed by the `mime_guess` crate | same results for common extensions; rare ones can differ |
+| MIME types of uploads are guessed by the `mime_guess` crate, and `guess_mime_type`/`guess_extension` use Python's `mimetypes` without Pyrogram's extra table | same results for common extensions; rare ones can differ |
 | session files are `{name}.oxigram.session` (grammers' sqlite format) | convert Pyrogram sessions with `python -m oxigram.convert` |
 | `.html` of crossing entities (`<b>ab<i>c</b>d</i>`) is written tag by tag | Pyrogram's output for them is mangled; Telegram does not send crossing entities |
 

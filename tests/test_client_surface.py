@@ -1119,3 +1119,11 @@ def test_an_unknown_username_is_username_not_occupied():
 def test_positional_order_follows_pyrogram(method, positional):
     params = [name for name in inspect.signature(method).parameters if name != "self"]
     assert params[: len(positional)] == positional
+
+
+def test_mime_type_helpers():
+    app = Client("t_mime", api_id=1, api_hash="h")
+    assert app.guess_mime_type("photo.JPG") == "image/jpeg"
+    assert app.guess_mime_type("no-extension") is None
+    assert app.guess_extension("image/jpeg") == ".jpg"
+    assert app.guess_extension("application/x-not-a-thing") is None

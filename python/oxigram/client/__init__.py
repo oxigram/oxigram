@@ -113,6 +113,8 @@ from .methods.get_nearby_chats import get_nearby_chats
 from .methods.get_password_hint import get_password_hint
 from .methods.get_send_as_chats import get_send_as_chats
 from .methods.get_users import get_users
+from .methods.guess_extension import guess_extension
+from .methods.guess_mime_type import guess_mime_type
 from .methods.import_contacts import import_contacts
 from .methods.initialize import initialize
 from .methods.invoke import invoke
@@ -307,6 +309,8 @@ class Client(ClientBase):
     download_media = download_media
     get_file = get_file
     stream_media = stream_media
+    guess_mime_type = guess_mime_type
+    guess_extension = guess_extension
 
     # -- user accounts --------------------------------------------------------
 
