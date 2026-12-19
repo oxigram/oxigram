@@ -15,8 +15,8 @@ for py in "$@"; do
     venv="$(mktemp -d)/venv"
     uv venv -q -p "$py" "$venv"
     if [[ -d "$venv/Scripts" ]]; then bin="$venv/Scripts"; else bin="$venv/bin"; fi
-    uv pip install -q -p "$bin/python" pytest
-    uv pip install -q -p "$bin/python" --no-index --find-links "$dist" oxigram
+    uv pip install -q -p "$venv" pytest
+    uv pip install -q -p "$venv" --no-index --find-links "$dist" oxigram
     echo "== Python $py: $("$bin/python" -c 'import oxigram; print(oxigram.__version__)')"
     (cd "$venv" && "$bin/python" -m pytest -q -p no:cacheprovider "$root/tests")
 done
