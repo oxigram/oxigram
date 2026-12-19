@@ -52,26 +52,33 @@ def test_message_from_dict_text():
     assert m.date is not None
 
 
-def test_message_caption_routing():
+def test_link_preview_message_stays_a_text():
+    import asyncio
+
+    from oxigram import filters
+    from oxigram.enums import MessageMediaType
+
     m = Message._from_dict(
         None,
         {
             "id": 1,
-            "text": "look at this",
+            "text": "see https://example.com",
             "caption": None,
             "date": 0,
-            "outgoing": False,
-            "service": False,
             "chat": None,
-            "from_user": None,
-            "sender_chat": None,
-            "reply_to_message_id": None,
-            "media": True,
+            "media": "web_page",
+            "web_page": {"id": "77", "url": "https://example.com/", "title": "Example"},
+            "entities": [{"type": "url", "offset": 4, "length": 19}],
         },
     )
-    assert m.text is None
-    assert m.caption == "look at this"
-    assert bool(m.media) is True
+    assert m.text == "see https://example.com"
+    assert m.caption is None
+    assert m.media is MessageMediaType.WEB_PAGE
+    assert m.web_page.title == "Example"
+    assert m.entities[0].offset == 4
+    assert m.caption_entities is None
+    assert asyncio.run(filters.text(None, m))
+    assert asyncio.run(filters.web_page(None, m))
 
 
 def test_service_message():

@@ -34,6 +34,7 @@ from .sent_code import SentCode, TermsOfService
 from .update import Update
 from .user import User
 from .venue import Venue
+from .web_page import WebPage
 
 __all__ = [
     "Animation",
@@ -75,4 +76,5 @@ __all__ = [
     "Video",
     "VideoNote",
     "Voice",
+    "WebPage",
 ]

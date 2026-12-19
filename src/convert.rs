@@ -19,10 +19,10 @@ use crate::file_id::{
 
 pub const SCHEMA_VERSION: i32 = 1;
 
-/// The schema value of `Message.media` when the media is a photo —
-/// Pyrogram's `MessageMediaType.PHOTO` (`"photo"`). Other media kinds stay
-/// `true` (Pyrogram's unknown-media flag) until their tiers land.
+/// The schema values of `Message.media`: Pyrogram's `MessageMediaType`
+/// values, one per parsed kind.
 pub const MEDIA_KIND_PHOTO: &str = "photo";
+pub const MEDIA_KIND_WEB_PAGE: &str = "web_page";
 
 /// The schema values of `Message.media` for the document media tier —
 /// Pyrogram's `MessageMediaType` values, one per parsed kind.
@@ -366,6 +366,37 @@ fn b64_waveform(waveform: &[u8]) -> String {
     crate::file_id::b64_urlsafe_encode(waveform)
 }
 
+/// A link preview as schema `web_page`: Pyrogram's `WebPage` scalars.
+fn web_page_json(page: &tl::types::WebPage) -> Value {
+    versioned(json!({
+        "id": page.id.to_string(),
+        "url": page.url,
+        "display_url": page.display_url,
+        "type": page.r#type,
+        "site_name": page.site_name,
+        "title": page.title,
+        "description": page.description,
+        "embed_url": page.embed_url,
+        "embed_type": page.embed_type,
+        "embed_width": page.embed_width,
+        "embed_height": page.embed_height,
+        "duration": page.duration,
+        "author": page.author,
+    }))
+}
+
+/// Pyrogram's text/caption routing: a media message's body is its caption,
+/// except for link previews, which leave the message a text. Empty bodies
+/// are `None`.
+fn text_and_caption(media: &Value, raw_text: &str) -> (Option<String>, Option<String>) {
+    let body = (!raw_text.is_empty()).then(|| raw_text.to_string());
+    match media {
+        Value::Bool(false) | Value::Null => (body, None),
+        Value::String(kind) if kind == MEDIA_KIND_WEB_PAGE => (body, None),
+        _ => (None, body),
+    }
+}
+
 /// The media fields of a schema `message` — the `media` kind flag, the
 /// per-kind media object (`photo`, `video`, `audio`, …) and
 /// `has_media_spoiler` — mirroring the fields Pyrogram's `Message._parse`
@@ -390,6 +421,7 @@ pub fn media_object_fields(
         MEDIA_KIND_CONTACT,
         MEDIA_KIND_DICE,
         MEDIA_KIND_GAME,
+        MEDIA_KIND_WEB_PAGE,
     ] {
         fields.insert(kind.into(), Value::Null);
     }
@@ -432,7 +464,17 @@ pub fn media_object_fields(
             // document media, Pyrogram just has no typed object for it.
             None => (json!(true), Value::Null, d.spoiler),
         },
-        Some(_) => (json!(true), Value::Null, false),
+        // A link preview is media that keeps the message a text, like
+        // Pyrogram; a still-pending preview is no media at all.
+        Some(tl::enums::MessageMedia::WebPage(w)) => match &w.webpage {
+            tl::enums::WebPage::Page(page) => {
+                (json!(MEDIA_KIND_WEB_PAGE), web_page_json(page), false)
+            }
+            _ => (json!(false), Value::Null, false),
+        },
+        // Media Pyrogram has no type for: its `media` is `None` and the
+        // message stays a text.
+        Some(_) => (json!(false), Value::Null, false),
     };
 
     fields.insert("media".into(), media_kind.clone());
@@ -798,15 +840,11 @@ pub fn message_json(message: &Message) -> Value {
     let media = media_fields.get("media").cloned().unwrap_or(json!(false));
     let raw_text = message.text();
 
-    // Pyrogram contract: `text` for plain text, `caption` for media captions,
-    // `None` for both when this is a service message.
-    let nonempty = |text: &str| (!text.is_empty()).then(|| text.to_string());
+    // Service messages carry neither text nor caption.
     let (text, caption) = if service {
         (None, None)
-    } else if media != json!(false) {
-        (None, nonempty(raw_text))
     } else {
-        (nonempty(raw_text), None)
+        text_and_caption(&media, raw_text)
     };
 
     let (from_user, sender_chat) = match message.sender() {
@@ -1296,15 +1334,11 @@ fn raw_message_parts(
 ) -> Value {
     let media = media_fields.get("media").cloned().unwrap_or(json!(false));
 
-    // Pyrogram contract: `text` for plain text, `caption` for media captions,
-    // `None` for both when this is a service message.
-    let nonempty = |text: &str| (!text.is_empty()).then(|| text.to_string());
+    // Service messages carry neither text nor caption.
     let (text, caption) = if service {
         (None, None)
-    } else if media != json!(false) {
-        (None, nonempty(raw_text))
     } else {
-        (nonempty(raw_text), None)
+        text_and_caption(&media, raw_text)
     };
 
     let (from_user, sender_chat) = raw_sender_json(from_id, users, chats);
@@ -1467,12 +1501,7 @@ pub fn sent_message_json(
         })
         .unwrap_or(0);
 
-    let nonempty = |text: &str| (!text.is_empty()).then(|| text.to_string());
-    let (text, caption) = if media_kind.is_some() {
-        (None, nonempty(text))
-    } else {
-        (nonempty(text), None)
-    };
+    let (text, caption) = text_and_caption(&json!(media_kind), text);
     let media_fields = media_object_fields(None);
     let mut value = versioned(json!({
         "id": message_id,
@@ -1514,15 +1543,9 @@ pub fn short_sent_message_json(
     text: &str,
     reply_to_message_id: Option<i32>,
 ) -> Value {
-    // Pyrogram contract: `text` for plain text, `caption` for media captions.
     let media_fields = media_object_fields(short.media.as_ref());
     let media = media_fields.get("media").cloned().unwrap_or(json!(false));
-    let nonempty = |text: &str| (!text.is_empty()).then(|| text.to_string());
-    let (text, caption) = if media != json!(false) {
-        (None, nonempty(text))
-    } else {
-        (nonempty(text), None)
-    };
+    let (text, caption) = text_and_caption(&media, text);
 
     let mut value = versioned(json!({
         "id": short.id,
@@ -2026,11 +2049,105 @@ mod tests {
         let tl::enums::Message::Message(m) = &mut media else {
             unreachable!()
         };
-        m.media = Some(tl::enums::MessageMedia::Unsupported);
+        m.media = Some(tl::enums::MessageMedia::Dice(tl::types::MessageMediaDice {
+            value: 3,
+            emoticon: "🎲".into(),
+            game_outcome: None,
+        }));
         let with_media = raw_message_json(&media, &[], &[]);
         assert_eq!(with_media.pointer("/text"), Some(&Value::Null));
         assert_eq!(with_media.pointer("/caption"), Some(&json!("a photo")));
-        assert_eq!(with_media.pointer("/media"), Some(&json!(true)));
+        assert_eq!(with_media.pointer("/media"), Some(&json!("dice")));
+
+        // Media Pyrogram has no type for is no media: the text stays a text.
+        let tl::enums::Message::Message(m) = &mut media else {
+            unreachable!()
+        };
+        m.media = Some(tl::enums::MessageMedia::Unsupported);
+        let unknown = raw_message_json(&media, &[], &[]);
+        assert_eq!(unknown.pointer("/text"), Some(&json!("a photo")));
+        assert_eq!(unknown.pointer("/caption"), Some(&Value::Null));
+        assert_eq!(unknown.pointer("/media"), Some(&json!(false)));
+    }
+
+    fn web_page_media(webpage: tl::enums::WebPage) -> tl::enums::MessageMedia {
+        tl::enums::MessageMedia::WebPage(tl::types::MessageMediaWebPage {
+            force_large_media: false,
+            force_small_media: false,
+            manual: false,
+            safe: true,
+            webpage,
+        })
+    }
+
+    /// A link preview leaves the message a text (`filters.text` matches)
+    /// and rides along as `web_page`; a pending preview is no media.
+    #[test]
+    fn link_previews_keep_the_message_a_text() {
+        let mut message = tl_message(
+            5,
+            "see https://example.com",
+            tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 }),
+            None,
+            true,
+        );
+        let tl::enums::Message::Message(m) = &mut message else {
+            unreachable!()
+        };
+        m.media = Some(web_page_media(tl::enums::WebPage::Page(
+            tl::types::WebPage {
+                has_large_media: false,
+                video_cover_photo: false,
+                id: 77,
+                url: "https://example.com/".into(),
+                display_url: "example.com".into(),
+                hash: 0,
+                r#type: Some("article".into()),
+                site_name: Some("Example".into()),
+                title: Some("Example Domain".into()),
+                description: None,
+                photo: None,
+                embed_url: None,
+                embed_type: None,
+                embed_width: None,
+                embed_height: None,
+                duration: None,
+                author: None,
+                document: None,
+                cached_page: None,
+                attributes: None,
+            },
+        )));
+        let value = raw_message_json(&message, &[], &[]);
+        assert_eq!(
+            value.pointer("/text"),
+            Some(&json!("see https://example.com"))
+        );
+        assert_eq!(value.pointer("/caption"), Some(&Value::Null));
+        assert_eq!(value.pointer("/media"), Some(&json!("web_page")));
+        assert_eq!(value.pointer("/web_page/id"), Some(&json!("77")));
+        assert_eq!(
+            value.pointer("/web_page/title"),
+            Some(&json!("Example Domain"))
+        );
+
+        let tl::enums::Message::Message(m) = &mut message else {
+            unreachable!()
+        };
+        m.media = Some(web_page_media(tl::enums::WebPage::Pending(
+            tl::types::WebPagePending {
+                id: 77,
+                url: None,
+                date: 0,
+            },
+        )));
+        let value = raw_message_json(&message, &[], &[]);
+        assert_eq!(
+            value.pointer("/text"),
+            Some(&json!("see https://example.com"))
+        );
+        assert_eq!(value.pointer("/media"), Some(&json!(false)));
+        assert_eq!(value.pointer("/web_page"), Some(&Value::Null));
     }
 
     /// A message's inline keyboard rides along as the rows dialect the
@@ -2297,14 +2414,18 @@ mod tests {
             pts: 1,
             pts_count: 1,
             date: 60,
-            media: Some(tl::enums::MessageMedia::Unsupported),
+            media: Some(tl::enums::MessageMedia::Dice(tl::types::MessageMediaDice {
+                value: 3,
+                emoticon: "🎲".into(),
+                game_outcome: None,
+            })),
             entities: None,
             ttl_period: None,
         };
         let value = short_sent_message_json(&media, "a photo", None);
         assert_eq!(value.pointer("/text"), Some(&Value::Null));
         assert_eq!(value.pointer("/caption"), Some(&json!("a photo")));
-        assert_eq!(value.pointer("/media"), Some(&json!(true)));
+        assert_eq!(value.pointer("/media"), Some(&json!("dice")));
     }
 
     /// `sent_message_json` also routes the short echo through the envelope
@@ -2869,9 +2990,7 @@ mod tests {
             Some(&json!("video/mp4"))
         );
 
-        // Unknown media: `true` with no object (messageMediaUnsupported is
-        // Pyrogram's unknown-media case — no typed object, no text rerouting
-        // beyond the caption contract every media message follows).
+        // Unknown media: no media at all, like Pyrogram.
         let mut message = tl_message(
             5,
             "a thing",
@@ -2884,7 +3003,8 @@ mod tests {
         };
         m.media = Some(tl::enums::MessageMedia::Unsupported);
         let value = raw_message_json(&message, &[], &[]);
-        assert_eq!(value.pointer("/media"), Some(&json!(true)));
+        assert_eq!(value.pointer("/media"), Some(&json!(false)));
+        assert_eq!(value.pointer("/text"), Some(&json!("a thing")));
         assert_eq!(value.pointer("/document"), Some(&Value::Null));
     }
 

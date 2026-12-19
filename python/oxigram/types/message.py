@@ -21,6 +21,7 @@ from .poll import Poll
 from .update import Update
 from .user import User
 from .venue import Venue
+from .web_page import WebPage
 
 if TYPE_CHECKING:
     from ..client import Client
@@ -74,6 +75,7 @@ class Message(Update):
         self.contact: Contact | None = None
         self.dice: Dice | None = None
         self.game: Game | None = None
+        self.web_page: WebPage | None = None
         self.reply_markup: Any | None = None
         self.entities: Any | None = None
         self.caption_entities: Any | None = None
@@ -124,9 +126,8 @@ class Message(Update):
         self.from_user = User._from_dict(data.get("from_user"))
         self.sender_chat = Chat._from_dict(data.get("sender_chat"))
         self.reply_to_message_id = data.get("reply_to_message_id")
-        # The media tiers: `media` is a `MessageMediaType` for the kinds the
-        # core parses (Pyrogram's enum values) and `True` for other media,
-        # exactly Pyrogram's unknown-media flag.
+        # `media` is a `MessageMediaType`; `True` marks a document the core
+        # could not type (an empty document object).
         media = data.get("media") or None
         if isinstance(media, str):
             # an unknown kind stays the raw schema string
@@ -147,22 +148,18 @@ class Message(Update):
         self.contact = Contact._from_dict(data.get("contact"))
         self.dice = Dice._from_dict(data.get("dice"))
         self.game = Game._from_dict(data.get("game"))
+        self.web_page = WebPage._from_dict(data.get("web_page"))
         self.has_media_spoiler = bool(data.get("has_media_spoiler"))
-        # Entities route like text/caption: caption entities on media
-        # messages, text entities otherwise (Pyrogram's split).
+        # Entities follow the body: caption entities when the core routed
+        # the body to `caption`, text entities otherwise.
         entities = [MessageEntity(**entity) for entity in data.get("entities") or []] or None
-        if self.media:
+        if self.caption is not None:
             self.caption_entities = entities
         else:
             self.entities = entities
         # The inline keyboard rides along when the message carries one
         # (the rows dialect the native core echoes edits in).
         self.reply_markup = InlineKeyboardMarkup._from_dict(data.get("reply_markup"))
-        # Same routing rule as the Rust converter: a media message's raw text
-        # is its caption (defense in depth for hand-built dicts).
-        if self.media and self.text and self.caption is None:
-            self.caption = self.text
-            self.text = None
         self.command = None
         self.matches = None
         return self
