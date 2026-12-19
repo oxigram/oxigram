@@ -61,10 +61,9 @@ class PyClient:
     async def download_chunk(self, /, file_id: str, chunk_offset: int = 0, chunk_size: int = 524288) -> Any:
         """
         One chunk of a file_id's media, for streaming downloads
-        (`Client.get_file` in the Python layer — Pyrogram's `get_file`
-        generator counterpart). `chunk_offset` counts 512 KiB chunks back
-        from the start (the size MTProto wants); `chunk_size` is clamped to
-        the same 4 KiB..512 KiB bounds.
+        (`Client.get_file`). `chunk_offset` counts `chunk_size` chunks from
+        the start; MTProto requires the size to be a power of two between
+        4 KiB and 512 KiB, and anything else is an error.
         """
     async def download_media(self, /, file_id: str, file_path: str |None = None) -> Any:
         """

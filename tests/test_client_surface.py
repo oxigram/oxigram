@@ -421,8 +421,8 @@ def test_get_file_streams_chunks():
     app = _started(app)
 
     async def main():
-        chunks = [chunk async for chunk in app.get_file("FILEID", chunk_size=4)]
-        assert chunks == [b"xxxx", b"ab"]
+        chunks = [chunk async for chunk in app.get_file("FILEID", chunk_size=4096)]
+        assert chunks == [b"x" * 4096, b"ab"]
 
     asyncio.run(main())
 
