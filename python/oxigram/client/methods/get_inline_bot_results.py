@@ -42,6 +42,6 @@ async def get_inline_bot_results(
         )
     except errors.RPCError as e:
         # Telegram answers -503 "Timeout" when the bot is late.
-        if e.ID in ("TIMEOUT", "BOT_RESPONSE_TIMEOUT") or e.CODE == 503:
+        if e.ID == "BOT_RESPONSE_TIMEOUT" or e.CODE == 503:
             raise TimeoutError("The inline bot didn't answer in time") from None
         raise

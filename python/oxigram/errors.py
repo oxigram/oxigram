@@ -6,9 +6,9 @@ become the named class for their Telegram id when there is one
 (``PeerIdInvalid``, ``MessageNotModified``, … generated into
 ``_rpc_errors.py``), or else their code family (``BadRequest``, ``Forbidden``, …).
 
-Divergence from Pyrogram: unknown error ids map to their code-family class
-(an unrecognized 400 is a ``BadRequest``), so ``except BadRequest`` keeps
-working; Pyrogram raises ``UnknownError`` for ids missing from its table.
+As in Pyrogram, an id missing from the table is raised as its code family
+(an unrecognized 400 is a ``BadRequest``), and a code with no family as
+``UnknownError``.
 """
 
 from __future__ import annotations
@@ -49,18 +49,21 @@ def from_native(payload: str) -> BaseException:
 
     if kind == "rpc":
         # grammers strips the number out of ids like FLOOD_WAIT_31 into `value`
-        name = (data.get("name") or "").upper()
+        name = data.get("name") or ""
         value = data.get("value")
         rpc_name = data.get("rpc")
-        named = NAMED_ERRORS.get(name)
+        code = int(data.get("code") or 0)
+        named = NAMED_ERRORS.get(name.upper())
         if named is not None:
-            return named(value, rpc_name=rpc_name)
+            return named(value, rpc_name=rpc_name, is_signed=code < 0)
 
-        family = CODE_FAMILIES.get(abs(int(data.get("code") or 0)), UnknownError)
-        error = family(value, rpc_name=rpc_name, is_unknown=True)
-        error.ID = name or None
-        error.args = (error._text(),)
-        return error
+        # Pyrogram's value for these is the code and Telegram's message;
+        # grammers took the message's number out, so it goes back at the end
+        # (where Telegram puts it: FLOOD_PREMIUM_WAIT_5).
+        message = name if value is None else f"{name}_{value}"
+        return CODE_FAMILIES.get(abs(code), UnknownError)(
+            f"[{abs(code)} {message}]", rpc_name=rpc_name, is_unknown=True, is_signed=code < 0
+        )
 
     if kind in ("dropped", "io", "transport"):
         return ConnectionError(message)

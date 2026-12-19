@@ -87,10 +87,10 @@ def test_commonly_caught_errors_exist():
 
 def test_error_text_names_the_id_and_the_request():
     payload = json.dumps(
-        {"kind": "rpc", "code": 400, "name": "SOMETHING_NEW", "rpc": "messages.SendMessage"}
+        {"kind": "rpc", "code": 400, "name": "PEER_ID_INVALID", "rpc": "messages.SendMessage"}
     )
     error = errors.from_native(payload)
-    assert str(error).startswith("Telegram says: [400 SOMETHING_NEW]")
+    assert str(error).startswith("Telegram says: [400 PEER_ID_INVALID]")
     assert str(error).endswith('(caused by "messages.SendMessage")')
 
 
@@ -144,3 +144,17 @@ def test_ids_with_several_codes_raise_pyrogram_s_class(name, family):
 def test_ids_that_are_not_screaming_snake_case(name, cls):
     error = errors.from_native(_rpc_payload(-503, name))
     assert type(error) is cls
+
+
+def test_unknown_ids_render_like_pyrogram():
+    payload = json.loads(_rpc_payload(-500, "SOMETHING_NEW", 5))
+    payload["rpc"] = "messages.SendMessage"
+    error = errors.from_native(json.dumps(payload))
+    assert type(error) is errors.InternalServerError
+    assert error.ID is None
+    assert error.value == "[500 SOMETHING_NEW_5]"
+    assert error.is_unknown and error.is_signed
+    assert str(error) == (
+        "Telegram says: [-500 Internal Server Error] - [500 SOMETHING_NEW_5]"
+        ' (caused by "messages.SendMessage")'
+    )

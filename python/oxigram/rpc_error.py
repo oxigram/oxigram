@@ -1,7 +1,9 @@
 """Telegram RPC errors: the base class and one family class per error code.
 
 The named errors (``PeerIdInvalid``, ``FloodWait``, …) subclass these
-families and are generated into ``_rpc_errors.py``.
+families and are generated into ``_rpc_errors.py``. An error id missing from
+that table is raised as its family, as in Pyrogram: no ``ID``, and the code
+and id in ``value`` (``[400 SOMETHING_NEW]``).
 """
 
 from __future__ import annotations
@@ -45,62 +47,52 @@ class RPCError(Exception):
 
 class SeeOther(RPCError):
     CODE = 303
-    NAME = "SEE_OTHER"
-    MESSAGE = "The request must be repeated, but directed to a different data center"
+    NAME = "See Other"
 
 
 class BadRequest(RPCError):
     CODE = 400
-    NAME = "BAD_REQUEST"
-    MESSAGE = "The query contains errors"
+    NAME = "Bad Request"
 
 
 class Unauthorized(RPCError):
     CODE = 401
-    NAME = "UNAUTHORIZED"
-    MESSAGE = "The authorization key is invalid or not authorized"
+    NAME = "Unauthorized"
 
 
 class Forbidden(RPCError):
     CODE = 403
-    NAME = "FORBIDDEN"
-    MESSAGE = "Privacy violation or missing rights"
+    NAME = "Forbidden"
 
 
 class NotFound(RPCError):
     CODE = 404
-    NAME = "NOT_FOUND"
-    MESSAGE = "The requested object was not found"
+    NAME = "Not Found"
 
 
 class NotAcceptable(RPCError):
     CODE = 406
-    NAME = "NOT_ACCEPTABLE"
-    MESSAGE = "The request is not acceptable"
+    NAME = "Not Acceptable"
 
 
 class Flood(RPCError):
     CODE = 420
-    NAME = "FLOOD"
-    MESSAGE = "The maximum allowed number of attempts was exceeded"
+    NAME = "Flood"
 
 
 class InternalServerError(RPCError):
     CODE = 500
-    NAME = "INTERNAL_SERVER_ERROR"
-    MESSAGE = "An internal Telegram server error occurred"
+    NAME = "Internal Server Error"
 
 
 class ServiceUnavailable(RPCError):
     CODE = 503
-    NAME = "SERVICE_UNAVAILABLE"
-    MESSAGE = "The service is temporarily unavailable"
+    NAME = "Service Unavailable"
 
 
 class UnknownError(RPCError):
     CODE = 520
-    NAME = "UNKNOWN"
-    MESSAGE = "{value}"
+    NAME = "Unknown error"
 
 
 # error code -> family class (429 is Telegram's other flood code)
