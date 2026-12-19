@@ -15,8 +15,6 @@ from oxigram import (
     idle,
 )
 
-__version__ = __version__
-
 from . import enums, errors, filters, handlers, raw, types
 
 __all__ = [

@@ -346,19 +346,8 @@ def regex(pattern: str | Pattern, flags: int = 0) -> Filter:
 
 
 # noinspection PyPep8Naming
-class user(Filter, set):
+class user(Filter, set):  # type: ignore[misc]  # Filter's operators win the MRO
     """Filter messages coming from one or more users (ids or usernames)."""
-
-    # Filter and set both define __and__/__or__/__invert__; these explicit
-    # overrides pin the Filter algebra (the Pyrogram-compatible behavior).
-    def __and__(self, other: Any) -> Filter:  # type: ignore[override]
-        return Filter.__and__(self, other)
-
-    def __or__(self, other: Any) -> Filter:  # type: ignore[override]
-        return Filter.__or__(self, other)
-
-    def __invert__(self) -> Filter:
-        return Filter.__invert__(self)
 
     def __init__(self, users: int | str | list[int | str] | None = None) -> None:
         users = [] if users is None else users if isinstance(users, list) else [users]
@@ -380,18 +369,8 @@ class user(Filter, set):
 
 
 # noinspection PyPep8Naming
-class chat(Filter, set):
+class chat(Filter, set):  # type: ignore[misc]  # Filter's operators win the MRO
     """Filter messages coming from one or more chats (ids or usernames)."""
-
-    # see `user` for the override rationale
-    def __and__(self, other: Any) -> Filter:  # type: ignore[override]
-        return Filter.__and__(self, other)
-
-    def __or__(self, other: Any) -> Filter:  # type: ignore[override]
-        return Filter.__or__(self, other)
-
-    def __invert__(self) -> Filter:
-        return Filter.__invert__(self)
 
     def __init__(self, chats: int | str | list[int | str] | None = None) -> None:
         chats = [] if chats is None else chats if isinstance(chats, list) else [chats]

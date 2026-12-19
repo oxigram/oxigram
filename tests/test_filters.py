@@ -226,6 +226,17 @@ def test_chat_filter():
     assert matches(app, filters.chat(["test_chat", 5]), make_message("x"))
 
 
+@pytest.mark.parametrize("set_filter", [filters.user, filters.chat])
+def test_set_filters_combine_as_filters_not_sets(set_filter):
+    app = make_client()
+    a, b = set_filter(1), set_filter(2)
+    for combined in (a & b, a | b, ~a, a & filters.text, filters.text | a):
+        assert isinstance(combined, filters.Filter)
+        assert not isinstance(combined, set)
+    assert matches(app, ~set_filter(-1) & filters.text, make_message("x"))
+    assert not matches(app, set_filter(-1) | ~filters.text, make_message("x"))
+
+
 def test_custom_filter():
     app = make_client()
 
