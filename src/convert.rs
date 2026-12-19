@@ -835,8 +835,11 @@ fn poll_media_json(media: &tl::types::MessageMediaPoll) -> Value {
 
 /// A grammers `Message` as schema `message`, with chat and sender from
 /// grammers' peer map.
-fn message_json(message: &Message) -> Value {
-    let mut value = raw_message_json(&message.raw, &[], &[]);
+/// A live message: its own fields, with the users and chats it references
+/// (forward origin, `via_bot`, new members, …) resolved from the update's
+/// lists; its sender and chat come from grammers' peers.
+fn message_json(message: &Message, users: &[tl::enums::User], chats: &[tl::enums::Chat]) -> Value {
+    let mut value = raw_message_json(&message.raw, users, chats);
     let (from_user, sender_chat) = match message.sender() {
         Some(Peer::User(user)) => (user_json(user), Value::Null),
         // Anonymous admins and channel posts.
@@ -862,12 +865,12 @@ pub(crate) fn update_json(
     chats: &[tl::enums::Chat],
 ) -> Value {
     match update {
-        Update::NewMessage(message) => {
-            versioned(json!({"type": "new_message", "message": message_json(message)}))
-        }
-        Update::MessageEdited(message) => {
-            versioned(json!({"type": "edited_message", "message": message_json(message)}))
-        }
+        Update::NewMessage(message) => versioned(
+            json!({"type": "new_message", "message": message_json(message, users, chats)}),
+        ),
+        Update::MessageEdited(message) => versioned(
+            json!({"type": "edited_message", "message": message_json(message, users, chats)}),
+        ),
         Update::CallbackQuery(query) => versioned(json!({
             "type": "callback_query",
             "callback_query": callback_query_json(query),
