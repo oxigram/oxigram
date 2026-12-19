@@ -48,8 +48,12 @@ from .methods.get_chat_member import get_chat_member
 from .methods.get_chat_members import get_chat_members
 from .methods.get_chat_members_count import get_chat_members_count
 from .methods.get_chat_online_count import get_chat_online_count
+from .methods.get_custom_emoji_stickers import get_custom_emoji_stickers
 from .methods.get_dialogs import get_dialogs
 from .methods.get_dialogs_count import get_dialogs_count
+from .methods.get_discussion_message import get_discussion_message
+from .methods.get_discussion_replies import get_discussion_replies
+from .methods.get_discussion_replies_count import get_discussion_replies_count
 from .methods.get_file import get_file
 from .methods.get_me import get_me
 from .methods.get_media_group import get_media_group
@@ -183,6 +187,10 @@ class Client(ClientBase):
     vote_poll = vote_poll
     retract_vote = retract_vote
     stop_poll = stop_poll
+    get_discussion_message = get_discussion_message
+    get_discussion_replies = get_discussion_replies
+    get_discussion_replies_count = get_discussion_replies_count
+    get_custom_emoji_stickers = get_custom_emoji_stickers
 
     # -- callbacks and inline queries -------------------------------------------
 

@@ -244,31 +244,7 @@ fn document_media_json(media: &tl::types::MessageMediaDocument) -> Option<(&'sta
     let (kind, value) = if animated {
         (MEDIA_KIND_ANIMATION, animation_json(&parts))
     } else if let Some(sticker) = parts.sticker {
-        // Dimensions: the ImageSize attribute, else the Video one (video
-        // stickers), else 512 px.
-        let (w, h) = doc
-            .attributes
-            .iter()
-            .find_map(|a| match a {
-                tl::enums::DocumentAttribute::ImageSize(s) => Some((s.w, s.h)),
-                _ => None,
-            })
-            .or(parts.video.map(|v| (v.w, v.h)))
-            .unwrap_or((512, 512));
-        let mut map = document_common_json(&parts, FILE_TYPE_STICKER);
-        map.insert("width".into(), json!(w));
-        map.insert("height".into(), json!(h));
-        map.insert(
-            "is_animated".into(),
-            json!(doc.mime_type == "application/x-tgsticker"),
-        );
-        map.insert("is_video".into(), json!(doc.mime_type == "video/webm"));
-        map.insert(
-            "emoji".into(),
-            json!((!sticker.alt.is_empty()).then_some(&sticker.alt)),
-        );
-        map.insert("thumbs".into(), document_thumbs_json(&parts));
-        (MEDIA_KIND_STICKER, Value::Object(map))
+        (MEDIA_KIND_STICKER, sticker_json(doc, &parts, &sticker.alt))
     } else if let Some(video) = parts.video {
         if video.round_message {
             let mut map = document_common_json(&parts, FILE_TYPE_VIDEO_NOTE);
@@ -310,6 +286,50 @@ fn document_media_json(media: &tl::types::MessageMediaDocument) -> Option<(&'sta
         (MEDIA_KIND_DOCUMENT, Value::Object(map))
     };
     Some((kind, value))
+}
+
+/// A sticker document as schema `sticker`; `alt` is its emoji.
+fn sticker_json(doc: &tl::types::Document, parts: &DocumentParts<'_>, alt: &str) -> Value {
+    // Dimensions: the ImageSize attribute, else the Video one (video
+    // stickers), else 512 px.
+    let (w, h) = doc
+        .attributes
+        .iter()
+        .find_map(|a| match a {
+            tl::enums::DocumentAttribute::ImageSize(s) => Some((s.w, s.h)),
+            _ => None,
+        })
+        .or(parts.video.map(|v| (v.w, v.h)))
+        .unwrap_or((512, 512));
+    let mut map = document_common_json(parts, FILE_TYPE_STICKER);
+    map.insert("width".into(), json!(w));
+    map.insert("height".into(), json!(h));
+    map.insert(
+        "is_animated".into(),
+        json!(doc.mime_type == "application/x-tgsticker"),
+    );
+    map.insert("is_video".into(), json!(doc.mime_type == "video/webm"));
+    map.insert("emoji".into(), json!((!alt.is_empty()).then_some(alt)));
+    map.insert("thumbs".into(), document_thumbs_json(parts));
+    Value::Object(map)
+}
+
+/// A custom emoji document as schema `sticker`, its emoji from the custom
+/// emoji attribute.
+pub(crate) fn custom_emoji_sticker_json(document: &tl::enums::Document) -> Option<Value> {
+    let tl::enums::Document::Document(doc) = document else {
+        return None;
+    };
+    let alt = doc
+        .attributes
+        .iter()
+        .find_map(|a| match a {
+            tl::enums::DocumentAttribute::CustomEmoji(emoji) => Some(emoji.alt.as_str()),
+            tl::enums::DocumentAttribute::Sticker(sticker) => Some(sticker.alt.as_str()),
+            _ => None,
+        })
+        .unwrap_or("");
+    Some(sticker_json(doc, &document_parts(doc), alt))
 }
 
 /// An animated document as schema `animation`; its Video attribute, if any,

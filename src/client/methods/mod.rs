@@ -26,8 +26,11 @@ mod get_chat_member;
 mod get_chat_members;
 mod get_chat_members_count;
 mod get_chat_online_count;
+mod get_custom_emoji_stickers;
 mod get_dialogs;
 mod get_dialogs_count;
+mod get_discussion_message;
+mod get_discussion_replies;
 mod get_me;
 mod get_messages;
 mod get_nearby_chats;
@@ -131,10 +134,10 @@ use crate::client::peers::input_peer_json;
 use crate::client::updates::StreamGuard;
 use crate::client::PyClient;
 use crate::convert::{
-    channel_member_json, chat_member_json, dialog_json, edited_message_json,
-    first_new_message_json, messages_envelope_parts, messages_page_json, new_messages_json,
-    peer_json, raw_message_json, sent_message_json, update_json, updates_poll_json, user_json,
-    value_to_pyobject,
+    channel_member_json, chat_member_json, custom_emoji_sticker_json, dialog_json,
+    edited_message_json, first_new_message_json, messages_envelope_parts, messages_page_json,
+    new_messages_json, peer_json, raw_message_json, sent_message_json, update_json,
+    updates_poll_json, user_json, value_to_pyobject,
 };
 use crate::file_id::{
     unpack_file_id_of_type, unpack_sendable_file_id, FILE_TYPE_ANIMATION, FILE_TYPE_PHOTO,

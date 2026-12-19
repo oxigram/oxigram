@@ -306,3 +306,32 @@ def test_search_counts():
     assert native.last("search_messages")["limit"] == 1
     assert run(app.search_global_count("x", enums.MessagesFilter.URL)) == 42
     assert native.last("search_global")["filter"] == "url"
+
+
+def test_discussion_message_and_replies():
+    app, native = _client(
+        get_discussion_message=json.dumps(_message(50, chat_id=-1002, text="post")),
+        get_discussion_replies=_pages([[_message(61, text="c1"), _message(60, text="c0")]]),
+    )
+    assert run(app.get_discussion_message(-1001, 7)).id == 50
+    assert native.last("get_discussion_message").args == {"chat_id": -1001, "message_id": 7}
+
+    async def collect():
+        return [m.id async for m in app.get_discussion_replies(-1001, 7)]
+
+    assert run(collect()) == [61, 60]
+    calls = [c for c in native.calls if c.name == "get_discussion_replies"]
+    assert [c["offset"] for c in calls] == [0, 2]
+
+    native.replies["get_discussion_replies"] = _pages([[]])
+    assert run(app.get_discussion_replies_count(-1001, 7)) == 42
+    assert native.last("get_discussion_replies")["limit"] == 1
+
+
+def test_get_custom_emoji_stickers():
+    sticker = {"file_id": "S", "file_unique_id": "U", "width": 100, "height": 100, "emoji": "🙂"}
+    app, native = _client(get_custom_emoji_stickers=json.dumps([sticker]))
+    stickers = run(app.get_custom_emoji_stickers([5, 6]))
+    assert isinstance(stickers[0], types.Sticker)
+    assert stickers[0].emoji == "🙂"
+    assert native.last("get_custom_emoji_stickers").args == {"custom_emoji_ids": [5, 6]}

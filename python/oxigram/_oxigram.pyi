@@ -153,6 +153,10 @@ class PyClient:
         """
         How many members of a chat are online.
         """
+    async def get_custom_emoji_stickers(self, /, custom_emoji_ids: Sequence[int]) -> str:
+        """
+        The stickers behind custom emoji ids, as a JSON array of `sticker`.
+        """
     async def get_dialogs(self, /, offset_date: int = 0, offset_id: int = 0, offset_peer_id: int |None = None, limit: int = 100) -> str:
         """
         One page of the dialog list as a JSON array of `dialog`, newest
@@ -164,6 +168,16 @@ class PyClient:
         The number of dialogs (only pinned ones with `pinned_only`). A
         `messages.dialogs` reply has no count field, so its page length is
         used (as Pyrogram does).
+        """
+    async def get_discussion_message(self, /, chat_id: int, message_id: int) -> str:
+        """
+        The discussion-group copy of a channel post (where its comments
+        thread starts), as `message` JSON.
+        """
+    async def get_discussion_replies(self, /, chat_id: int, message_id: int, offset: int = 0, limit: int = 100) -> str:
+        """
+        One page of the replies to a message (a channel post's comments) as
+        `{"count", "messages"}` JSON, newest first, skipping `offset`.
         """
     async def get_me(self, /) -> str:
         """
