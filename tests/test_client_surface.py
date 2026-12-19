@@ -467,20 +467,19 @@ def test_sign_in_maps_the_sign_up_required_status():
     asyncio.run(main())
 
 
-def test_call_awaits_native_coroutines_and_plain_values():
-    """The bridge accepts both generations: pyo3 awaitables (mocked as
-    coroutines) and blocking results."""
+def test_call_awaits_native_coroutines_and_maps_native_errors():
+    from oxigram._oxigram import OxigramError
 
     app, native = _client()
     app = _started(app)
 
+    async def failing():
+        raise OxigramError(json.dumps({"kind": "rpc", "code": 400, "name": "PEER_ID_INVALID"}))
+
     async def main():
         assert await app._call(native.download_media, "F", None) == b"bytes"
-
-        def blocking():
-            return "plain"
-
-        assert await app._call(blocking) == "plain"
+        with pytest.raises(errors.PeerIdInvalid):
+            await app._call(failing)
 
     asyncio.run(main())
 

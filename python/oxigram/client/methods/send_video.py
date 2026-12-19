@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-import json
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from ...types import Message
+from ...enums import ParseMode
+from ...types import Message, MessageEntity
+from ...types.reply_keyboard import ReplyMarkup
 from ...utils import datetime_to_timestamp
 from ._inputs import _normalize_media_input, _normalize_thumb
 
@@ -19,8 +20,8 @@ async def send_video(
     chat_id: int | str,
     video: Any,
     caption: str = "",
-    parse_mode: Any | None = None,
-    caption_entities: Any | None = None,
+    parse_mode: ParseMode | None = None,
+    caption_entities: list[MessageEntity] | None = None,
     has_spoiler: bool | None = None,
     ttl_seconds: int | None = None,
     duration: int = 0,
@@ -33,7 +34,7 @@ async def send_video(
     reply_to_message_id: int | None = None,
     schedule_date: datetime | None = None,
     protect_content: bool | None = None,
-    reply_markup: Any | None = None,
+    reply_markup: ReplyMarkup | None = None,
     progress: Any | None = None,
     progress_args: tuple = (),
 ) -> Message:
@@ -43,25 +44,23 @@ async def send_video(
     caption, entities_json = await self._parse_text_entities(
         caption or "", parse_mode, caption_entities
     )
-    resolved = await self._resolve_chat_id(chat_id)
-    payload = await self._call(
+    return await self._send(
         self._require_client().send_video,
-        resolved,
+        chat_id,
         video,
         caption,
         entities_json,
         bool(has_spoiler),
-        int(ttl_seconds) if ttl_seconds else None,
-        float(duration or 0),
-        int(width or 0),
-        int(height or 0),
+        ttl_seconds or None,
+        duration or 0,
+        width or 0,
+        height or 0,
         thumb,
         file_name,
-        bool(supports_streaming),
+        supports_streaming,
         bool(disable_notification),
         datetime_to_timestamp(schedule_date),
         bool(protect_content),
         reply_to_message_id,
         await self._reply_markup_json(reply_markup),
     )
-    return await Message._parse(self, json.loads(payload))

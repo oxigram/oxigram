@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-import json
 import os
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ...types import Message
+from ...enums import ParseMode
+from ...types import Message, MessageEntity
+from ...types.reply_keyboard import ReplyMarkup
 from ...utils import datetime_to_timestamp
 
 if TYPE_CHECKING:
@@ -20,15 +21,15 @@ async def send_photo(
     chat_id: int | str,
     photo: Any,
     caption: str = "",
-    parse_mode: Any | None = None,
-    caption_entities: Any | None = None,
+    parse_mode: ParseMode | None = None,
+    caption_entities: list[MessageEntity] | None = None,
     has_spoiler: bool | None = None,
     ttl_seconds: int | None = None,
     disable_notification: bool | None = None,
     reply_to_message_id: int | None = None,
     schedule_date: datetime | None = None,
     protect_content: bool | None = None,
-    reply_markup: Any | None = None,
+    reply_markup: ReplyMarkup | None = None,
 ) -> Message:
     """Send a photo. Returns the sent Message.
 
@@ -52,15 +53,14 @@ async def send_photo(
     caption, entities_json = await self._parse_text_entities(
         caption or "", parse_mode, caption_entities
     )
-    resolved = await self._resolve_chat_id(chat_id)
-    payload = await self._call(
+    return await self._send(
         self._require_client().send_photo,
-        resolved,
+        chat_id,
         photo,
         file_name,
         caption,
         bool(has_spoiler),
-        int(ttl_seconds) if ttl_seconds else None,
+        ttl_seconds or None,
         bool(disable_notification),
         datetime_to_timestamp(schedule_date),
         bool(protect_content),
@@ -68,4 +68,3 @@ async def send_photo(
         await self._reply_markup_json(reply_markup),
         entities_json,
     )
-    return await Message._parse(self, json.loads(payload))

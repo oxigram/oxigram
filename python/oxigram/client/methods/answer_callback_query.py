@@ -21,8 +21,8 @@ async def answer_callback_query(
         self._require_client().answer_callback_query,
         int(callback_query_id),
         text,
-        bool(show_alert),
+        show_alert,
         url,
-        int(cache_time),
+        cache_time,
     )
     return True

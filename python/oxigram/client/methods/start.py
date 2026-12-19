@@ -25,13 +25,13 @@ async def start(self: Client, bot_token: str | None = None) -> Client:
         raise ValueError("api_id and api_hash are required (get yours at https://my.telegram.org)")
 
     self.loop = asyncio.get_running_loop()
-    self._native = bridge.load_native()
+    native = bridge.load_native()
 
     self.workdir.mkdir(parents=True, exist_ok=True)
     session_path = self.workdir / f"{self.name}.oxigram.session"
 
     try:
-        self._client = self._native.PyClient(self.api_id, self.api_hash, str(session_path))
+        self._client = native.PyClient(self.api_id, self.api_hash, str(session_path))
 
         token = bot_token or self.bot_token
         if not await self._call(self._require_client().is_authorized):

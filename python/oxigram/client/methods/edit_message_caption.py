@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
+from ...enums import ParseMode
 from ...types import Message, MessageEntity
+from ...types.reply_keyboard import ReplyMarkup
 
 if TYPE_CHECKING:
     from .. import Client
@@ -15,9 +17,9 @@ async def edit_message_caption(
     chat_id: int | str,
     message_id: int,
     caption: str,
-    parse_mode: Any | None = None,
+    parse_mode: ParseMode | None = None,
     caption_entities: list[MessageEntity] | None = None,
-    reply_markup: Any | None = None,
+    reply_markup: ReplyMarkup | None = None,
 ) -> Message:
     """Edit the caption of a media message. Returns the edited Message.
 

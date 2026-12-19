@@ -3,10 +3,13 @@ from __future__ import annotations
 import base64
 from typing import TYPE_CHECKING, Any
 
+from ..enums import ParseMode
 from .message import Message
 
 if TYPE_CHECKING:
     from ..client import Client
+    from .message_entity import MessageEntity
+    from .reply_keyboard import ReplyMarkup
 
 
 class CallbackQuery:
@@ -104,14 +107,14 @@ class CallbackQuery:
     async def edit_message_text(
         self,
         text: str,
-        parse_mode: Any | None = None,
-        entities: Any | None = None,
+        parse_mode: ParseMode | None = None,
+        entities: list[MessageEntity] | None = None,
         disable_web_page_preview: bool | None = None,
-        reply_markup: Any | None = None,
+        reply_markup: ReplyMarkup | None = None,
     ) -> Message:
         """Edit the text of the message that carried the pressed button.
 
-        Returns the edited Message, like Pyrogram.
+        Returns the edited Message.
         """
         message = self.message
         if message.chat is None or message.chat.id is None or message.id is None:
@@ -129,13 +132,13 @@ class CallbackQuery:
     async def edit_message_caption(
         self,
         caption: str,
-        parse_mode: Any | None = None,
-        reply_markup: Any | None = None,
+        parse_mode: ParseMode | None = None,
+        reply_markup: ReplyMarkup | None = None,
     ) -> Message:
         """Edit the caption of the media message that carried the pressed
         button.
 
-        Returns the edited Message, like Pyrogram.
+        Returns the edited Message.
         """
         message = self.message
         if message.chat is None or message.chat.id is None or message.id is None:
@@ -151,12 +154,12 @@ class CallbackQuery:
     async def edit_message_media(
         self,
         media: Any,
-        reply_markup: Any | None = None,
+        reply_markup: ReplyMarkup | None = None,
     ) -> Message:
         """Replace the media of the message that carried the pressed button
         (an :class:`~oxigram.types.InputMedia` descriptor).
 
-        Returns the edited Message, like Pyrogram.
+        Returns the edited Message.
         """
         message = self.message
         if message.chat is None or message.chat.id is None or message.id is None:
@@ -168,11 +171,11 @@ class CallbackQuery:
             reply_markup=reply_markup,
         )
 
-    async def edit_message_reply_markup(self, reply_markup: Any | None = None) -> Message:
+    async def edit_message_reply_markup(self, reply_markup: ReplyMarkup | None = None) -> Message:
         """Edit only the inline keyboard of the message that carried the
         pressed button.
 
-        Returns the edited Message, like Pyrogram.
+        Returns the edited Message.
         """
         message = self.message
         if message.chat is None or message.chat.id is None or message.id is None:

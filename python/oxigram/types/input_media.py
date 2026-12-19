@@ -11,6 +11,9 @@ from __future__ import annotations
 
 from typing import Any, BinaryIO, ClassVar
 
+from ..enums import ParseMode
+from .message_entity import MessageEntity
+
 
 class InputMedia:
     """The descriptor base: a media source plus the caption that travels
@@ -24,8 +27,8 @@ class InputMedia:
         self,
         media: str | BinaryIO | Any,
         caption: str | None = "",
-        parse_mode: Any | None = None,
-        caption_entities: list[Any] | None = None,
+        parse_mode: ParseMode | None = None,
+        caption_entities: list[MessageEntity] | None = None,
     ) -> None:
         self.media = media
         self.caption = caption
@@ -49,8 +52,8 @@ class InputMediaPhoto(InputMedia):
         self,
         media: str | BinaryIO | Any,
         caption: str | None = "",
-        parse_mode: Any | None = None,
-        caption_entities: list[Any] | None = None,
+        parse_mode: ParseMode | None = None,
+        caption_entities: list[MessageEntity] | None = None,
         has_spoiler: bool | None = None,
     ) -> None:
         super().__init__(media, caption, parse_mode, caption_entities)
@@ -70,8 +73,8 @@ class InputMediaVideo(InputMedia):
         media: str | BinaryIO | Any,
         thumb: str | BinaryIO | Any = None,
         caption: str | None = "",
-        parse_mode: Any | None = None,
-        caption_entities: list[Any] | None = None,
+        parse_mode: ParseMode | None = None,
+        caption_entities: list[MessageEntity] | None = None,
         width: int = 0,
         height: int = 0,
         duration: int = 0,
@@ -107,8 +110,8 @@ class InputMediaAudio(InputMedia):
         media: str | BinaryIO | Any,
         thumb: str | BinaryIO | Any = None,
         caption: str | None = "",
-        parse_mode: Any | None = None,
-        caption_entities: list[Any] | None = None,
+        parse_mode: ParseMode | None = None,
+        caption_entities: list[MessageEntity] | None = None,
         duration: int = 0,
         performer: str = "",
         title: str = "",
@@ -139,8 +142,8 @@ class InputMediaAnimation(InputMedia):
         media: str | BinaryIO | Any,
         thumb: str | BinaryIO | Any = None,
         caption: str | None = "",
-        parse_mode: Any | None = None,
-        caption_entities: list[Any] | None = None,
+        parse_mode: ParseMode | None = None,
+        caption_entities: list[MessageEntity] | None = None,
         width: int = 0,
         height: int = 0,
         duration: int = 0,
@@ -173,8 +176,8 @@ class InputMediaDocument(InputMedia):
         media: str | BinaryIO | Any,
         thumb: str | BinaryIO | Any = None,
         caption: str | None = "",
-        parse_mode: Any | None = None,
-        caption_entities: list[Any] | None = None,
+        parse_mode: ParseMode | None = None,
+        caption_entities: list[MessageEntity] | None = None,
     ) -> None:
         super().__init__(media, caption, parse_mode, caption_entities)
         self.thumb = thumb

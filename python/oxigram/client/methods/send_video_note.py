@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import json
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from ...types import Message
+from ...types.reply_keyboard import ReplyMarkup
 from ...utils import datetime_to_timestamp
 from ._inputs import _normalize_media_input, _normalize_thumb
 
@@ -25,7 +25,7 @@ async def send_video_note(
     reply_to_message_id: int | None = None,
     schedule_date: datetime | None = None,
     protect_content: bool | None = None,
-    reply_markup: Any | None = None,
+    reply_markup: ReplyMarkup | None = None,
     progress: Any | None = None,
     progress_args: tuple = (),
 ) -> Message:
@@ -34,19 +34,18 @@ async def send_video_note(
     ``video_note`` accepts a local file path (``str`` / ``Path``), a video
     note ``file_id``, or the raw bytes / a binary file object (its
     ``.name``, if any, names the upload). Sending video notes by a URL is
-    unsupported, like Pyrogram's.
+    unsupported.
 
     ``length`` is the video's width and height.
     """
     thumb = _normalize_thumb(thumb)
     video_note, file_name = _normalize_media_input(video_note, None, "video_note")
-    resolved = await self._resolve_chat_id(chat_id)
-    payload = await self._call(
+    return await self._send(
         self._require_client().send_video_note,
-        resolved,
+        chat_id,
         video_note,
-        int(duration or 0),
-        int(length or 0),
+        duration or 0,
+        length or 0,
         thumb,
         file_name,
         bool(disable_notification),
@@ -55,4 +54,3 @@ async def send_video_note(
         reply_to_message_id,
         await self._reply_markup_json(reply_markup),
     )
-    return await Message._parse(self, json.loads(payload))

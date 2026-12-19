@@ -22,7 +22,7 @@ import zlib
 
 import pytest
 from oxigram import Client
-from oxigram.enums import MessageMediaType
+from oxigram.enums import MessageMediaType, ParseMode
 from oxigram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
@@ -569,7 +569,9 @@ def test_parse_mode_entities_roundtrip(tmp_path, session_dir):
             assert any(e.type == "bold" for e in edited.entities or [])
 
             # the strict MARKDOWN mode neutralizes user HTML
-            strict = await app.send_message(chat_id, "<b>plain</b> **bold**", parse_mode="MARKDOWN")
+            strict = await app.send_message(
+                chat_id, "<b>plain</b> **bold**", parse_mode=ParseMode.MARKDOWN
+            )
             assert strict.text == "<b>plain</b> bold"
             assert [e.type for e in strict.entities or []] == ["bold"]
 
@@ -579,7 +581,7 @@ def test_parse_mode_entities_roundtrip(tmp_path, session_dir):
             manual = await app.send_message(
                 chat_id,
                 "**not parsed**",
-                parse_mode="DISABLED",
+                parse_mode=ParseMode.DISABLED,
                 entities=[MessageEntity(type="italic", offset=0, length=4)],
             )
             assert manual.text == "**not parsed**"

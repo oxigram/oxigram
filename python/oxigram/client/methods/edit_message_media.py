@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from ...types import InputMedia, Message
+from ...types.reply_keyboard import ReplyMarkup
 from ._inputs import _normalize_media_input, _normalize_thumb
 
 if TYPE_CHECKING:
@@ -17,13 +18,13 @@ async def edit_message_media(
     chat_id: int | str,
     message_id: int,
     media: InputMedia,
-    reply_markup: Any | None = None,
+    reply_markup: ReplyMarkup | None = None,
     file_name: str | None = None,
 ) -> Message:
     """Replace a message's animation/audio/document/photo/video.
 
-    ``media`` is one of the :class:`~oxigram.types.InputMedia` descriptors
-    (Pyrogram's contract); its ``media`` field accepts the same four input
+    ``media`` is one of the :class:`~oxigram.types.InputMedia` descriptors;
+    its ``media`` field accepts the same four input
     kinds every send method does — a local path, an HTTP(S) URL, a
     ``file_id``, or the raw bytes / a binary file object. A caption of
     ``None`` keeps the original (``""`` clears it). Returns the edited
@@ -44,11 +45,10 @@ async def edit_message_media(
             caption, media.parse_mode, media.caption_entities
         )
 
-    resolved = await self._resolve_chat_id(chat_id)
-    payload = await self._call(
+    return await self._send(
         self._require_client().edit_message_media,
-        resolved,
-        int(message_id),
+        chat_id,
+        message_id,
         value,
         json.dumps(meta),
         _normalize_thumb(getattr(media, "thumb", None)),
@@ -56,4 +56,3 @@ async def edit_message_media(
         entities_json,
         await self._reply_markup_json(reply_markup),
     )
-    return await Message._parse(self, json.loads(payload))

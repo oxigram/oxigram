@@ -12,24 +12,26 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import getpass
-import inspect
 import json
 import logging
 import os
 import re
 import signal
+from collections.abc import Awaitable
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, cast
+from typing import TYPE_CHECKING, Any, Callable, TypeVar, cast
 
-from .. import errors
+from .. import bridge, errors
 from ..dispatcher import Dispatcher
 from ..enums import ParseMode
 from ..parser import Parser
 from ..types import (
     ForceReply,
     InlineKeyboardMarkup,
+    Message,
+    MessageEntity,
     ReplyKeyboardMarkup,
     ReplyKeyboardRemove,
     User,
@@ -44,6 +46,8 @@ if TYPE_CHECKING:
     from . import Client
 
 log = logging.getLogger(__name__)
+
+_T = TypeVar("_T")
 
 
 WORKERS: int = min(32, (os.cpu_count() or 1) + 4)
@@ -136,7 +140,7 @@ class ClientBase:
         self.hide_password: bool = bool(kwargs.get("hide_password"))
         self.workers: int = kwargs.get("workers") or WORKERS
         self.workdir: Path = Path(kwargs.get("workdir") or ".")
-        self.parse_mode: Any = kwargs.get("parse_mode") or ParseMode.DEFAULT
+        self.parse_mode: ParseMode | None = kwargs.get("parse_mode") or ParseMode.DEFAULT
         self.no_updates: bool = bool(kwargs.get("no_updates"))
         self.plugins: dict | None = kwargs.get("plugins")
 
@@ -153,7 +157,6 @@ class ClientBase:
         self.message_cache: Cache = Cache(10000)
         # strong references to fire-and-forget tasks (block=False calls)
         self._background_tasks: set[asyncio.Task] = set()
-        self._native: Any = None
         self._client: _PyClient | None = None
 
     # -- lifecycle state --------------------------------------------------------
@@ -176,25 +179,23 @@ class ClientBase:
 
     # -- parse mode --------------------------------------------------------------
 
-    def set_parse_mode(self, parse_mode: Any) -> None:
+    def set_parse_mode(self, parse_mode: ParseMode | None) -> None:
         self.parse_mode = parse_mode
 
-    def _parse_mode_enum(self, parse_mode: Any) -> Any:
-        """The parse mode as our `ParseMode` for the dialect parser."""
-        mode = parse_mode or self.parse_mode
-        value = mode.value if hasattr(mode, "value") else mode
-        if value in ("html", ParseMode.HTML.value):
-            return ParseMode.HTML
-        if value in ("disabled", "none", ParseMode.DISABLED.value):
+    def _parse_mode_enum(self, parse_mode: ParseMode | None) -> ParseMode:
+        """``parse_mode``, else the client default, as a `ParseMode`. The
+        members' string values are accepted too (and ``"none"`` for
+        ``DISABLED``)."""
+        mode = parse_mode or self.parse_mode or ParseMode.DEFAULT
+        if mode == "none":
             return ParseMode.DISABLED
-        if value in ("markdown", ParseMode.MARKDOWN.value):
-            return ParseMode.MARKDOWN
-        if value in ("default", "", ParseMode.DEFAULT.value) or value is None:
-            return ParseMode.DEFAULT
-        raise ValueError(f"Invalid parse mode {mode!r}")
+        try:
+            return ParseMode(mode)
+        except ValueError:
+            raise ValueError(f"Invalid parse mode {mode!r}") from None
 
     async def _parse_text_entities(
-        self, text: str, parse_mode: Any, entities: Any
+        self, text: str, parse_mode: ParseMode | None, entities: list[MessageEntity] | None
     ) -> tuple[str, str | None]:
         """Pyrogram's `parse_text_entities` contract: an `entities` list
         overrides the parse mode (text verbatim); otherwise the parse-mode
@@ -203,7 +204,7 @@ class ClientBase:
         """
         if entities:
             serialized = [
-                entity._to_native_dict() if hasattr(entity, "_to_native_dict") else dict(entity)
+                entity._to_native_dict() if isinstance(entity, MessageEntity) else dict(entity)
                 for entity in entities
             ]
             return str(text), json.dumps(serialized)
@@ -252,44 +253,26 @@ class ClientBase:
 
     # -- native bridge ------------------------------------------------------------
 
-    async def _call(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
-        """Call a native method, bridging both bridge generations.
+    async def _call(self, fn: Callable[..., Awaitable[_T]], *args: Any, **kwargs: Any) -> _T:
+        """Await a native method, mapping its ``OxigramError`` onto the
+        Pyrogram error hierarchy."""
+        try:
+            return await fn(*args, **kwargs)
+        except bridge.load_native().OxigramError as e:
+            raise errors.from_native(str(e)) from e
 
-        The coroutine bridge returns pyo3 awaitables (driven by the tokio
-        runtime — zero threads per call); the few genuinely blocking calls
-        (the constructor, and anything a test mocks in) still run through
-        the executor. Awaiting an awaitable and awaiting an executor future
-        are the same from the caller's side.
-        """
-        try:
-            result = fn(*args, **kwargs)
-        except Exception as e:
-            if self._native is not None and isinstance(e, self._native.OxigramError):
-                raise errors.from_native(str(e)) from e
-            raise
-        if not inspect.isawaitable(result):
-            return result
-        try:
-            return await result
-        except Exception as e:
-            if self._native is not None and isinstance(e, self._native.OxigramError):
-                raise errors.from_native(str(e)) from e
-            raise
+    async def _send(
+        self, method: Callable[..., Awaitable[str]], chat_id: int | str, *args: Any
+    ) -> Message:
+        """Call a native send or edit with the resolved ``chat_id`` followed
+        by ``args``, and parse the message it returns."""
+        payload = await self._call(method, await self._resolve_chat_id(chat_id), *args)
+        return await Message._parse(cast("Client", self), json.loads(payload))
 
     async def _fetch_update(self) -> dict | None:
-        """The next update envelope.
-
-        The direct-dict hot path hands the schema v1 envelope over as a
-        dict (the same schema the JSON strings carried, without the
-        serialize/parse round trip); a JSON string (older cores, tests) is
-        decoded the same way.
-        """
-        raw = await self._call(self._require_client().next_update)
-        if raw is None:
-            return None
-        if isinstance(raw, dict):
-            return raw
-        return json.loads(raw)
+        """The next update envelope (a schema v1 dict), or ``None`` once the
+        core has stopped."""
+        return await self._call(self._require_client().next_update)
 
     # -- handler registry -----------------------------------------------------------
 

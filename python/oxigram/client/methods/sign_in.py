@@ -31,7 +31,7 @@ async def sign_in(
         self._require_client().sign_in_user,
         phone_number,
         phone_code_hash,
-        str(phone_code),
+        phone_code,
     )
     data = json.loads(payload)
     status = data.get("status")

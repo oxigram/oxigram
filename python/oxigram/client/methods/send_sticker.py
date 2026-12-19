@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import json
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from ...types import Message
+from ...types.reply_keyboard import ReplyMarkup
 from ...utils import datetime_to_timestamp
 from ._inputs import _normalize_media_input
 
@@ -22,7 +22,7 @@ async def send_sticker(
     reply_to_message_id: int | None = None,
     schedule_date: datetime | None = None,
     protect_content: bool | None = None,
-    reply_markup: Any | None = None,
+    reply_markup: ReplyMarkup | None = None,
     progress: Any | None = None,
     progress_args: tuple = (),
 ) -> Message:
@@ -35,10 +35,9 @@ async def send_sticker(
     the upload).
     """
     sticker, file_name = _normalize_media_input(sticker, None, "sticker")
-    resolved = await self._resolve_chat_id(chat_id)
-    payload = await self._call(
+    return await self._send(
         self._require_client().send_sticker,
-        resolved,
+        chat_id,
         sticker,
         file_name,
         bool(disable_notification),
@@ -47,4 +46,3 @@ async def send_sticker(
         reply_to_message_id,
         await self._reply_markup_json(reply_markup),
     )
-    return await Message._parse(self, json.loads(payload))

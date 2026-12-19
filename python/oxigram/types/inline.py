@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from ..enums import ParseMode
+
 if TYPE_CHECKING:
     from ..client import Client
 
@@ -120,7 +122,7 @@ class InputTextMessageContent:
     def __init__(
         self,
         message_text: str | None = None,
-        parse_mode: Any | None = None,
+        parse_mode: ParseMode | None = None,
         disable_web_page_preview: bool | None = None,
         **_extra: Any,
     ) -> None:

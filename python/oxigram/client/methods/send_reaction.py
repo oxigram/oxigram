@@ -17,7 +17,7 @@ async def send_reaction(
 ) -> bool:
     """Send a reaction to a message.
 
-    Returns ``True`` on success, like Pyrogram.
+    Returns ``True`` on success.
 
     Pass ``""`` as ``emoji`` (the default) to retract the reaction;
     ``big=True`` shows a bigger and longer animation.
@@ -27,8 +27,8 @@ async def send_reaction(
         await self._call(
             self._require_client().send_reaction,
             resolved,
-            int(message_id),
+            message_id,
             emoji,
-            bool(big),
+            big,
         )
     )

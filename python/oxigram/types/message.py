@@ -6,7 +6,7 @@ from datetime import datetime
 from io import BytesIO
 from typing import TYPE_CHECKING, Any
 
-from ..enums import ChatType, MessageMediaType, MessageServiceType, PollType
+from ..enums import ChatType, MessageMediaType, MessageServiceType, ParseMode, PollType
 from ..errors import ContinuePropagation, MessageIdsEmpty, StopPropagation
 from ..utils import timestamp_to_datetime
 from .chat import Chat
@@ -282,10 +282,6 @@ class Message(Update):
             )
         return self._client
 
-    @property
-    def _chat_id(self) -> int | None:
-        return self.chat.id if self.chat else None
-
     # -- bound methods --------------------------------------------------------
 
     def _bound_chat_id(self) -> int:
@@ -311,14 +307,14 @@ class Message(Update):
         self,
         text: str,
         quote: bool | None = None,
-        parse_mode: Any | None = None,
-        entities: Any | None = None,
+        parse_mode: ParseMode | None = None,
+        entities: list[MessageEntity] | None = None,
         disable_web_page_preview: bool | None = None,
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
         schedule_date: datetime | None = None,
         protect_content: bool | None = None,
-        reply_markup: Any | None = None,
+        reply_markup: ReplyMarkup | None = None,
     ) -> Message:
         """Reply with text; see :meth:`Client.send_message`."""
         return await self.client.send_message(
@@ -340,13 +336,13 @@ class Message(Update):
         photo: Any,
         quote: bool | None = None,
         caption: str = "",
-        parse_mode: Any | None = None,
-        caption_entities: Any | None = None,
+        parse_mode: ParseMode | None = None,
+        caption_entities: list[MessageEntity] | None = None,
         has_spoiler: bool | None = None,
         ttl_seconds: int | None = None,
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
-        reply_markup: Any | None = None,
+        reply_markup: ReplyMarkup | None = None,
         **kwargs: Any,
     ) -> Message:
         """Reply with a photo; see :meth:`Client.send_photo`."""
@@ -369,14 +365,14 @@ class Message(Update):
         quote: bool | None = None,
         thumb: Any | None = None,
         caption: str = "",
-        parse_mode: Any | None = None,
-        caption_entities: Any | None = None,
+        parse_mode: ParseMode | None = None,
+        caption_entities: list[MessageEntity] | None = None,
         file_name: str | None = None,
         force_document: bool | None = None,
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
         schedule_date: datetime | None = None,
-        reply_markup: Any | None = None,
+        reply_markup: ReplyMarkup | None = None,
         progress: Callable[..., Any] | None = None,
         progress_args: tuple = (),
         **kwargs: Any,
@@ -404,8 +400,8 @@ class Message(Update):
         video: Any,
         quote: bool | None = None,
         caption: str = "",
-        parse_mode: Any | None = None,
-        caption_entities: Any | None = None,
+        parse_mode: ParseMode | None = None,
+        caption_entities: list[MessageEntity] | None = None,
         has_spoiler: bool | None = None,
         ttl_seconds: int | None = None,
         duration: int = 0,
@@ -415,7 +411,7 @@ class Message(Update):
         supports_streaming: bool = True,
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
-        reply_markup: Any | None = None,
+        reply_markup: ReplyMarkup | None = None,
         progress: Callable[..., Any] | None = None,
         progress_args: tuple = (),
         **kwargs: Any,
@@ -446,15 +442,15 @@ class Message(Update):
         audio: Any,
         quote: bool | None = None,
         caption: str = "",
-        parse_mode: Any | None = None,
-        caption_entities: Any | None = None,
+        parse_mode: ParseMode | None = None,
+        caption_entities: list[MessageEntity] | None = None,
         duration: int = 0,
         performer: str | None = None,
         title: str | None = None,
         thumb: Any | None = None,
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
-        reply_markup: Any | None = None,
+        reply_markup: ReplyMarkup | None = None,
         progress: Callable[..., Any] | None = None,
         progress_args: tuple = (),
         **kwargs: Any,
@@ -482,12 +478,12 @@ class Message(Update):
         voice: Any,
         quote: bool | None = None,
         caption: str = "",
-        parse_mode: Any | None = None,
-        caption_entities: Any | None = None,
+        parse_mode: ParseMode | None = None,
+        caption_entities: list[MessageEntity] | None = None,
         duration: int = 0,
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
-        reply_markup: Any | None = None,
+        reply_markup: ReplyMarkup | None = None,
         progress: Callable[..., Any] | None = None,
         progress_args: tuple = (),
         **kwargs: Any,
@@ -512,15 +508,15 @@ class Message(Update):
         animation: Any,
         quote: bool | None = None,
         caption: str = "",
-        parse_mode: Any | None = None,
-        caption_entities: Any | None = None,
+        parse_mode: ParseMode | None = None,
+        caption_entities: list[MessageEntity] | None = None,
         has_spoiler: bool | None = None,
         duration: int = 0,
         width: int = 0,
         height: int = 0,
         thumb: Any | None = None,
         disable_notification: bool | None = None,
-        reply_markup: Any | None = None,
+        reply_markup: ReplyMarkup | None = None,
         reply_to_message_id: int | None = None,
         progress: Callable[..., Any] | None = None,
         progress_args: tuple = (),
@@ -554,8 +550,8 @@ class Message(Update):
         allows_multiple_answers: bool | None = None,
         correct_option_id: int | None = None,
         explanation: str | None = None,
-        explanation_parse_mode: Any | None = None,
-        explanation_entities: Any | None = None,
+        explanation_parse_mode: ParseMode | None = None,
+        explanation_entities: list[MessageEntity] | None = None,
         open_period: int | None = None,
         close_date: datetime | None = None,
         is_closed: bool | None = None,
@@ -564,7 +560,7 @@ class Message(Update):
         protect_content: bool | None = None,
         reply_to_message_id: int | None = None,
         schedule_date: datetime | None = None,
-        reply_markup: Any | None = None,
+        reply_markup: ReplyMarkup | None = None,
     ) -> Message:
         """Reply with a poll; see :meth:`Client.send_poll`."""
         return await self.client.send_poll(
@@ -593,7 +589,7 @@ class Message(Update):
         quote: bool | None = None,
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
-        reply_markup: Any | None = None,
+        reply_markup: ReplyMarkup | None = None,
         progress: Callable[..., Any] | None = None,
         progress_args: tuple = (),
         **kwargs: Any,
@@ -618,7 +614,7 @@ class Message(Update):
         thumb: Any | None = None,
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
-        reply_markup: Any | None = None,
+        reply_markup: ReplyMarkup | None = None,
         progress: Callable[..., Any] | None = None,
         progress_args: tuple = (),
         **kwargs: Any,
@@ -644,7 +640,7 @@ class Message(Update):
         quote: bool | None = None,
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
-        reply_markup: Any | None = None,
+        reply_markup: ReplyMarkup | None = None,
         **kwargs: Any,
     ) -> Message:
         """Reply with a location; see :meth:`Client.send_location`."""
@@ -668,7 +664,7 @@ class Message(Update):
         foursquare_type: str | None = None,
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
-        reply_markup: Any | None = None,
+        reply_markup: ReplyMarkup | None = None,
         **kwargs: Any,
     ) -> Message:
         """Reply with a venue; see :meth:`Client.send_venue`."""
@@ -694,7 +690,7 @@ class Message(Update):
         vcard: str | None = None,
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
-        reply_markup: Any | None = None,
+        reply_markup: ReplyMarkup | None = None,
         **kwargs: Any,
     ) -> Message:
         """Reply with a phone contact; see :meth:`Client.send_contact`."""
@@ -730,11 +726,11 @@ class Message(Update):
         file_id: str,
         quote: bool | None = None,
         caption: str = "",
-        parse_mode: Any | None = None,
-        caption_entities: Any | None = None,
+        parse_mode: ParseMode | None = None,
+        caption_entities: list[MessageEntity] | None = None,
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
-        reply_markup: Any | None = None,
+        reply_markup: ReplyMarkup | None = None,
         **kwargs: Any,
     ) -> Message:
         """Reply with media already on Telegram; see :meth:`Client.send_cached_media`."""
@@ -759,7 +755,7 @@ class Message(Update):
         quote: bool | None = None,
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
-        reply_markup: Any | None = None,
+        reply_markup: ReplyMarkup | None = None,
         **kwargs: Any,
     ) -> Message:
         """Reply with a game; see :meth:`Client.send_game`."""
@@ -792,14 +788,14 @@ class Message(Update):
     async def edit_text(
         self,
         text: str,
-        parse_mode: Any | None = None,
-        entities: Any | None = None,
+        parse_mode: ParseMode | None = None,
+        entities: list[MessageEntity] | None = None,
         disable_web_page_preview: bool | None = None,
-        reply_markup: Any | None = None,
+        reply_markup: ReplyMarkup | None = None,
     ) -> Message:
         """Edit this message's text. (Alias: ``edit``.)
 
-        Returns the edited Message, like Pyrogram.
+        Returns the edited Message.
         """
         return await self.client.edit_message_text(
             chat_id=self._bound_chat_id(),
@@ -816,13 +812,13 @@ class Message(Update):
     async def edit_caption(
         self,
         caption: str,
-        parse_mode: Any | None = None,
-        caption_entities: Any | None = None,
-        reply_markup: Any | None = None,
+        parse_mode: ParseMode | None = None,
+        caption_entities: list[MessageEntity] | None = None,
+        reply_markup: ReplyMarkup | None = None,
     ) -> Message:
         """Edit this media message's caption.
 
-        Returns the edited Message, like Pyrogram.
+        Returns the edited Message.
         """
         return await self.client.edit_message_caption(
             chat_id=self._bound_chat_id(),
@@ -833,11 +829,11 @@ class Message(Update):
             reply_markup=reply_markup,
         )
 
-    async def edit_media(self, media: Any, reply_markup: Any | None = None) -> Message:
+    async def edit_media(self, media: Any, reply_markup: ReplyMarkup | None = None) -> Message:
         """Replace this message's media (an :class:`~oxigram.types.InputMedia`
         descriptor).
 
-        Returns the edited Message, like Pyrogram.
+        Returns the edited Message.
         """
         return await self.client.edit_message_media(
             chat_id=self._bound_chat_id(),
@@ -846,10 +842,10 @@ class Message(Update):
             reply_markup=reply_markup,
         )
 
-    async def edit_reply_markup(self, reply_markup: Any | None = None) -> Message:
+    async def edit_reply_markup(self, reply_markup: ReplyMarkup | None = None) -> Message:
         """Edit only this message's inline keyboard.
 
-        Returns the edited Message, like Pyrogram.
+        Returns the edited Message.
         """
         return await self.client.edit_message_reply_markup(
             chat_id=self._bound_chat_id(),

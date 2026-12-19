@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-import json
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
-from ...types import Message
+from ...enums import ParseMode
+from ...types import Message, MessageEntity
+from ...types.reply_keyboard import ReplyMarkup
 from ...utils import datetime_to_timestamp
 
 if TYPE_CHECKING:
@@ -18,13 +19,13 @@ async def send_cached_media(
     chat_id: int | str,
     file_id: str,
     caption: str = "",
-    parse_mode: Any | None = None,
-    caption_entities: Any | None = None,
+    parse_mode: ParseMode | None = None,
+    caption_entities: list[MessageEntity] | None = None,
     disable_notification: bool | None = None,
     reply_to_message_id: int | None = None,
     schedule_date: datetime | None = None,
     protect_content: bool | None = None,
-    reply_markup: Any | None = None,
+    reply_markup: ReplyMarkup | None = None,
 ) -> Message:
     """Send any media stored on the Telegram servers using a ``file_id``.
 
@@ -33,16 +34,14 @@ async def send_cached_media(
     This convenience method works with any valid ``file_id`` only: it does
     the same as calling the relevant method for sending media using a
     ``file_id``, saving the hassle of using the correct method for the
-    media the ``file_id`` is pointing to. The kind is the one the
-    ``file_id`` decodes to — exactly Pyrogram's contract.
+    media the ``file_id`` is pointing to.
     """
     caption, entities_json = await self._parse_text_entities(
         caption or "", parse_mode, caption_entities
     )
-    resolved = await self._resolve_chat_id(chat_id)
-    payload = await self._call(
+    return await self._send(
         self._require_client().send_cached_media,
-        resolved,
+        chat_id,
         file_id,
         caption,
         entities_json,
@@ -52,4 +51,3 @@ async def send_cached_media(
         reply_to_message_id,
         await self._reply_markup_json(reply_markup),
     )
-    return await Message._parse(self, json.loads(payload))
