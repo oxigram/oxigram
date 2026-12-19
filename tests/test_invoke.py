@@ -111,3 +111,35 @@ def test_invoke_needs_a_started_client():
     app = Client("t_invoke", api_id=1, api_hash="h")
     with pytest.raises(ConnectionError):
         run(app.invoke(functions.Ping(ping_id=2)))
+
+
+def test_the_peers_of_a_reply_are_cached_as_in_pyrogram():
+    """Pyrogram caches every raw reply's users and chats, so an old bot can
+    resolve a peer it only met in an `invoke` reply; through the shim too."""
+    from pyrogram import Client as LegacyClient
+    from pyrogram.raw import types as legacy_types
+
+    user = legacy_types.User(id=42, access_hash=7, first_name="Ann")
+    channel = legacy_types.Channel(
+        id=1001, title="News", photo=legacy_types.ChatPhotoEmpty(), date=0, access_hash=9
+    )
+    reply = legacy_types.contacts.ResolvedPeer(
+        peer=legacy_types.PeerUser(user_id=42), users=[user], chats=[channel]
+    )
+
+    app = LegacyClient("t_invoke", api_id=1, api_hash="h")
+    native = NativeRecorder({"raw_invoke": (reply.ID, reply.write()[4:])})
+    object.__setattr__(app, "_client", native)
+    result = run(app.invoke(functions.contacts.ResolveUsername(username="ann")))
+
+    assert result.users[0].access_hash == 7
+    assert native.last("ingest_raw_peers").args == {
+        "users": [user.write()],
+        "chats": [channel.write()],
+    }
+
+
+def test_a_reply_without_peers_caches_nothing():
+    app, native = _client()
+    run(app.invoke(functions.Ping(ping_id=2)))
+    assert not any(call.name == "ingest_raw_peers" for call in native.calls)

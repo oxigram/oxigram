@@ -94,6 +94,7 @@ mod get_users;
 mod hide_all_chat_join_requests;
 mod hide_chat_join_request;
 mod increment_story_views;
+mod ingest_raw_peers;
 mod is_authorized;
 mod join_chat;
 mod leave_chat;
@@ -219,7 +220,7 @@ use crate::client::messaging::{
     generate_random_id, messages_filter, patch_short_sent_chat, resolve_mention_entities,
     tl_entities, web_page_media, Caption, Entity, SendOptions, SendOptionsArg, WebPageArg,
 };
-use crate::client::peers::{input_peer_json, updates_peer_lists};
+use crate::client::peers::{decode_peer_lists, input_peer_json, updates_peer_lists};
 use crate::client::stories::{
     music_from_file_id, tl_reactions, AreaArg, Areas, Privacy, ReactionArg, StoryMedia,
 };

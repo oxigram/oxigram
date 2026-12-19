@@ -217,10 +217,62 @@ pub(crate) fn updates_peer_lists(
     }
 }
 
+/// The peer lists of a raw reply as the Python `raw` layer serialized them
+/// (each a boxed `User` or `Chat`, constructor id first). An object the
+/// bundled schema cannot read (a newer layer's constructor) is skipped.
+pub(crate) fn decode_peer_lists(
+    users: &[Vec<u8>],
+    chats: &[Vec<u8>],
+) -> (Vec<tl::enums::User>, Vec<tl::enums::Chat>) {
+    fn decode<T: tl::Deserializable>(items: &[Vec<u8>]) -> Vec<T> {
+        items
+            .iter()
+            .filter_map(|bytes| T::from_bytes(bytes).ok())
+            .collect()
+    }
+    (decode(users), decode(chats))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use grammers_session::types::PeerAuth;
+
+    fn unhex(text: &str) -> Vec<u8> {
+        (0..text.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&text[i..i + 2], 16).unwrap())
+            .collect()
+    }
+
+    /// What `raw.types.User(id=42, access_hash=7, first_name="Ann")`,
+    /// `raw.types.Channel(id=1001, access_hash=9, …)` and
+    /// `raw.types.Chat(id=55, …)` write on the Python side decodes here;
+    /// bytes no constructor matches are dropped.
+    #[test]
+    fn decode_peer_lists_reads_what_python_raw_writes() {
+        let user = unhex("83ccb8b103000000000000002a00000000000000070000000000000003416e6e");
+        let channel = unhex(
+            "4052d17a0020000000000000e9030000000000000900000000000000044e6577730000001c01c13700000000",
+        );
+        let chat = unhex(
+            "56f2cb410000000037000000000000000547726f757000001c01c137020000000000000001000000",
+        );
+        let unknown = unhex("efbeadde");
+
+        let (users, chats) = decode_peer_lists(&[user, unknown.clone()], &[channel, chat, unknown]);
+        let [tl::enums::User::User(user)] = users.as_slice() else {
+            panic!("expected one user, got {users:?}");
+        };
+        assert_eq!((user.id, user.access_hash), (42, Some(7)));
+        assert_eq!(user.first_name.as_deref(), Some("Ann"));
+        let [tl::enums::Chat::Channel(channel), tl::enums::Chat::Chat(group)] = chats.as_slice()
+        else {
+            panic!("expected a channel and a group, got {chats:?}");
+        };
+        assert_eq!((channel.id, channel.access_hash), (1001, Some(9)));
+        assert_eq!(group.id, 55);
+    }
 
     /// Marked ids of every peer kind unwrap to the bare ids `InputPeer`s take.
     #[test]

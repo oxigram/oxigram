@@ -521,6 +521,13 @@ class PyClient:
         Count a view of stories the account watched (one call per story
         shown, as Telegram's apps do).
         """
+    async def ingest_raw_peers(self, /, users: SupportsGetItem[int, SupportsGetItem[int, SupportsIndex]], chats: SupportsGetItem[int, SupportsGetItem[int, SupportsIndex]]) -> None:
+        """
+        Cache the users and chats of a raw `invoke` reply (each a boxed TL
+        `User` or `Chat`, as `pyrogram.raw` writes it), as Pyrogram does
+        with every raw reply, so the peers resolve afterwards. Objects the
+        bundled schema cannot read are skipped.
+        """
     async def is_authorized(self, /) -> bool:
         """
         True if the session has a signed-in account.

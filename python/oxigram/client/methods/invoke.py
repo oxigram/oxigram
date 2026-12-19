@@ -33,7 +33,8 @@ async def invoke(
     client's by default) is slept through and the request sent again, and
     a request that times out after ``timeout`` seconds, loses its
     connection or meets a Telegram server error (500, 503) is sent again
-    up to ``retries`` times.
+    up to ``retries`` times. The ``users`` and ``chats`` a response carries
+    are cached, so those peers resolve afterwards.
 
     Raises:
         TimeoutError: no answer within ``timeout`` seconds, ``retries`` times over.
@@ -57,7 +58,9 @@ async def invoke(
             except asyncio.TimeoutError:
                 # asyncio's is not the builtin (an OSError) before Python 3.11
                 raise TimeoutError("Request timed out") from None
-            return _raw.read_object(response_id, body)
+            result = _raw.read_object(response_id, body)
+            await _cache_peers(self, result)
+            return result
         except errors.FloodWait as e:
             amount = e.value if isinstance(e.value, int) else 0
             if amount > sleep_threshold >= 0:
@@ -75,3 +78,19 @@ async def invoke(
             retries -= 1
             log.warning('[%s] Retrying "%s" due to: %s', self.name, name, e)
             await asyncio.sleep(RETRY_DELAY)
+
+
+async def _cache_peers(client: Client, result: Any) -> None:
+    """Hand the response's ``users`` and ``chats`` (raw ``User``/``Chat``
+    objects; some constructors use the names for plain ids) to the core's
+    peer cache."""
+
+    def serialized(field: str) -> list[bytes]:
+        items = getattr(result, field, None)
+        if not isinstance(items, list):
+            return []
+        return [item.write() for item in items if hasattr(item, "write")]
+
+    users, chats = serialized("users"), serialized("chats")
+    if users or chats:
+        await client._call(client._require_client().ingest_raw_peers, users, chats)
