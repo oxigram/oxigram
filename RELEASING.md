@@ -3,10 +3,10 @@
 Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`, which:
 
 1. checks that the tag matches the version in `Cargo.toml`;
-2. builds wheels for CPython 3.9–3.14 on Linux (manylinux and musllinux,
+2. builds wheels for CPython 3.11–3.15 on Linux (manylinux and musllinux,
    x86_64 and aarch64), macOS (x86_64 and arm64) and Windows (x64), plus the
    sdist;
-3. runs the unit tests against the built wheels (3.9 and 3.14, on every
+3. runs the unit tests against the built wheels (3.11 and 3.15, on every
    platform except musllinux);
 4. uploads everything to PyPI;
 5. opens a GitHub release with the files attached, build provenance

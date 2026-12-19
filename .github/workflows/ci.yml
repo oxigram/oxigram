@@ -49,7 +49,7 @@ jobs:
       - run: pyright
       - run: pytest
 
-  # The supported floor: the unit tests on Python 3.9.
+  # The supported floor: the unit tests on Python 3.11.
   python-floor:
     runs-on: ubuntu-latest
     steps:
@@ -57,10 +57,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: astral-sh/setup-uv@v7
-      # uv's own builds: setup-python has no 3.9 for current Ubuntu runners
       - name: Set up the venv
         run: |
-          uv venv --managed-python -p 3.9 .venv
+          uv venv --managed-python -p 3.11 .venv
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
           echo "VIRTUAL_ENV=$PWD/.venv" >> "$GITHUB_ENV"
       - run: uv pip install maturin pytest

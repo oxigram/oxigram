@@ -10,6 +10,7 @@ import inspect
 import json
 import os
 import struct
+from datetime import UTC
 
 import pytest
 from conftest import NativeRecorder
@@ -1014,7 +1015,7 @@ def test_get_chat_members_pages_through_the_core():
 
 
 def test_ban_and_restrict_take_a_datetime_until_date():
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     app, native = _client()
     native.default = None
@@ -1024,7 +1025,7 @@ def test_ban_and_restrict_take_a_datetime_until_date():
         "type": "supergroup",
         "title": "G",
     }
-    until = datetime(2031, 5, 6, tzinfo=timezone.utc)
+    until = datetime(2031, 5, 6, tzinfo=UTC)
     # no service message: True, as in Pyrogram
     assert app.ban_chat_member(-100123, 42, until) is True
     assert native.last("ban_chat_member")["until_date"] == int(until.timestamp())

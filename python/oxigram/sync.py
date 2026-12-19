@@ -20,8 +20,8 @@ from __future__ import annotations
 import asyncio
 import functools
 import inspect
-from collections.abc import AsyncIterator, Iterator
-from typing import Any, Callable
+from collections.abc import AsyncIterator, Callable, Iterator
+from typing import Any
 
 # The loop synchronous calls drive while no client owns one yet; a client
 # started synchronously keeps it as its own.

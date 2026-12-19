@@ -7,8 +7,9 @@ import inspect
 import io
 import mimetypes
 import os
+from collections.abc import Callable
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, Callable
+from typing import TYPE_CHECKING, Any
 
 from ...errors import StopTransmission
 from ..base import random_id

@@ -9,7 +9,8 @@ and class access, so type checkers see one clean signature.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Callable, Protocol
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any, Protocol
 
 from ..handlers import DisconnectHandler, Handler, RawUpdateHandler
 

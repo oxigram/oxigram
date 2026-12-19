@@ -6,7 +6,7 @@ native client standing in for the core (everything real is
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from conftest import NativeRecorder
 from oxigram import Client
@@ -202,7 +202,7 @@ def test_get_chat_history_chunk_marshals_offset_and_date():
     app, native = _client(history(6))
 
     async def main():
-        when = datetime(2024, 5, 4, tzinfo=timezone.utc)
+        when = datetime(2024, 5, 4, tzinfo=UTC)
         got = await _get_chunk(
             app,
             chat_id=111,

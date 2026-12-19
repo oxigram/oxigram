@@ -16,8 +16,8 @@ env:
   CARGO_TERM_COLOR: always
   # Every CPython the project supports (requires-python, the classifiers):
   # the manylinux images' interpreters on Linux, uv's builds on macOS and Windows.
-  INTERPRETERS: python3.9 python3.10 python3.11 python3.12 python3.13 python3.14
-  VERSIONS: "3.9 3.10 3.11 3.12 3.13 3.14"
+  INTERPRETERS: python3.11 python3.12 python3.13 python3.14 python3.15
+  VERSIONS: "3.11 3.12 3.13 3.14 3.15"
 
 jobs:
   verify:
@@ -85,7 +85,7 @@ jobs:
       - if: matrix.test
         name: Test the oldest and newest wheels
         shell: bash
-        run: scripts/test_wheels.sh dist 3.9 3.14
+        run: scripts/test_wheels.sh dist 3.11 3.15
 
   macos:
     needs: verify
@@ -98,7 +98,7 @@ jobs:
           - { runner: macos-latest, target: aarch64 }
     steps:
       - uses: actions/checkout@v6
-      # uv's own CPython builds: setup-python lacks 3.9 on some runners
+      # uv's own CPython builds, the same on every runner
       - uses: astral-sh/setup-uv@v7
       - name: Install the supported CPythons
         shell: bash
@@ -116,14 +116,14 @@ jobs:
           path: dist
       - name: Test the oldest and newest wheels
         shell: bash
-        run: scripts/test_wheels.sh dist 3.9 3.14
+        run: scripts/test_wheels.sh dist 3.11 3.15
 
   windows:
     needs: verify
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
-      # uv's own CPython builds: setup-python lacks 3.9 on some runners
+      # uv's own CPython builds, the same on every runner
       - uses: astral-sh/setup-uv@v7
       - name: Install the supported CPythons
         shell: bash
@@ -141,7 +141,7 @@ jobs:
           path: dist
       - name: Test the oldest and newest wheels
         shell: bash
-        run: scripts/test_wheels.sh dist 3.9 3.14
+        run: scripts/test_wheels.sh dist 3.11 3.15
 
   sdist:
     needs: verify

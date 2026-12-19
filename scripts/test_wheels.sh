@@ -4,7 +4,7 @@
 # from DIST, then the tests run from outside the checkout so nothing imports
 # python/ by accident. uv finds each Python, or downloads it.
 #
-#   scripts/test_wheels.sh dist 3.9 3.14
+#   scripts/test_wheels.sh dist 3.11 3.15
 set -euo pipefail
 
 dist=$(cd "$1" && pwd)

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+from datetime import UTC
 
 import pytest
 from conftest import NativeRecorder
@@ -614,10 +615,10 @@ def test_message_parses_the_geo_contact_media_fields():
     ],
 )
 def test_senders_forward_schedule_date_and_protect_content(method, args):
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     app, native = _client()
-    when = datetime(2030, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
+    when = datetime(2030, 1, 2, 3, 4, 5, tzinfo=UTC)
     _run(getattr(app, method)(*args, schedule_date=when, protect_content=True))
     call = native.last(method)
     assert call.options == {"schedule_date": int(when.timestamp()), "protect_content": True}

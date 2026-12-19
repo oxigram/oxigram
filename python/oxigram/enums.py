@@ -5,7 +5,8 @@ from __future__ import annotations
 from enum import Enum, auto
 
 
-class AutoName(str, Enum):
+# Not StrEnum: it changes str() and format() of members, which Pyrogram code sees.
+class AutoName(str, Enum):  # noqa: UP042
     """String enum whose value is the lowercased member name."""
 
     @staticmethod

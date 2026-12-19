@@ -117,7 +117,7 @@ def test_the_srp_proof_matches_the_servers_key():
     u = int.from_bytes(h(proof.A, g_b), "big")
     s_b = pow(g_a * pow(v, u, P), b, P)
     k_b = h(s_b.to_bytes(256, "big"))
-    h_p_xor_h_g = bytes(x ^ y for x, y in zip(h(algo.p), h(G.to_bytes(256, "big"))))
+    h_p_xor_h_g = bytes(x ^ y for x, y in zip(h(algo.p), h(G.to_bytes(256, "big")), strict=True))
     expected = h(h_p_xor_h_g, h(algo.salt1), h(algo.salt2), proof.A, g_b, k_b)
     assert expected == proof.M1
 

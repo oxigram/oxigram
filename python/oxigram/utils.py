@@ -7,7 +7,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import struct
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 
@@ -23,7 +23,7 @@ def timestamp_to_datetime(value: int | None) -> datetime | None:
 
 def zero_datetime() -> datetime:
     """The unix epoch, in UTC (Pyrogram's "no date", e.g. a ban forever)."""
-    return datetime.fromtimestamp(0, timezone.utc)
+    return datetime.fromtimestamp(0, UTC)
 
 
 # Marked (Bot API) ids: users are positive, basic groups negative, and
@@ -132,7 +132,7 @@ def sha256(data: bytes) -> bytes:
 
 
 def xor(a: bytes, b: bytes) -> bytes:
-    return bytes(left ^ right for left, right in zip(a, b))
+    return bytes(left ^ right for left, right in zip(a, b, strict=True))
 
 
 def compute_password_hash(algo: Any, password: str) -> bytes:

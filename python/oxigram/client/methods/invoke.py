@@ -55,7 +55,7 @@ async def invoke(
                 response_id, body = await asyncio.wait_for(
                     self._call(client.raw_invoke, request), timeout
                 )
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 # asyncio's is not the builtin (an OSError) before Python 3.11
                 raise TimeoutError("Request timed out") from None
             result = _raw.read_object(response_id, body)

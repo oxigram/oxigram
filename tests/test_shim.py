@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import UTC
+
 import pytest
 
 
@@ -162,7 +164,6 @@ def test_shims_export_every_public_name(package):
 @pytest.mark.parametrize("shim", ["pyrogram", "hydrogram"])
 def test_utils_and_sync_modules(shim):
     import importlib
-    from datetime import timezone
 
     utils = importlib.import_module(f"{shim}.utils")
     sync = importlib.import_module(f"{shim}.sync")
@@ -172,7 +173,7 @@ def test_utils_and_sync_modules(shim):
     assert utils.get_peer_id(raw.types.PeerChannel(channel_id=5)) == -1000000000005
     assert utils.get_peer_id(raw.types.PeerChat(chat_id=5)) == -5
     assert utils.get_raw_peer_id(raw.types.PeerUser(user_id=7)) == 7
-    assert utils.zero_datetime().tzinfo is timezone.utc
+    assert utils.zero_datetime().tzinfo is UTC
     assert utils.zero_datetime().timestamp() == 0
     for msg_id in (
         raw.types.InputBotInlineMessageID(dc_id=2, id=123456789, access_hash=-42),

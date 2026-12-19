@@ -8,7 +8,7 @@ Pyrogram drop-in Telegram client: a native Rust core (`src/`, PyO3 + grammers, b
 
 - Real Pyrogram/Hydrogram must be uninstalled (`pip uninstall pyrogram`) — the shim provides the same package name and only one can win the import.
 - Rust changes are invisible to Python until `maturin develop` rebuilds and reinstalls the extension.
-- Python floor is 3.9 (`requires-python`, ruff `target-version`) even though the dev venv is 3.14. Every module keeps `from __future__ import annotations` — ruff's pyupgrade rewrites depend on it.
+- Supported Pythons are the last five minor versions, 3.11–3.15: the floor is 3.11 (`requires-python`, ruff `target-version`) even though the dev venv is 3.14. Moving the window means `pyproject.toml` (floor and classifiers), both workflows and `RELEASING.md`. Every module keeps `from __future__ import annotations` — ruff's pyupgrade rewrites depend on it.
 
 ## Conventions an agent would miss
 

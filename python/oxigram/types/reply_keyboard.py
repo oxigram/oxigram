@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any, Union
+from typing import Any
 
 from .chat import ChatPrivileges
 from .inline_keyboard import InlineKeyboardMarkup, WebAppInfo
@@ -259,7 +259,7 @@ class ForceReply(Object):
         }
 
 
-ReplyMarkup = Union[InlineKeyboardMarkup, ReplyKeyboardMarkup, ReplyKeyboardRemove, ForceReply]
+ReplyMarkup = InlineKeyboardMarkup | ReplyKeyboardMarkup | ReplyKeyboardRemove | ForceReply
 
 
 def reply_markup_from_dict(data: dict[str, Any] | None) -> ReplyMarkup | None:
