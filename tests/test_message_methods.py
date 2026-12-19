@@ -335,3 +335,57 @@ def test_get_custom_emoji_stickers():
     assert isinstance(stickers[0], types.Sticker)
     assert stickers[0].emoji == "🙂"
     assert native.last("get_custom_emoji_stickers").args == {"custom_emoji_ids": [5, 6]}
+
+
+INLINE_ID = "AgAAABXNWwcAAAAA1v________8"
+
+
+def test_edit_inline_text_caption_and_markup():
+    from oxigram.types import InlineKeyboardButton, InlineKeyboardMarkup
+
+    app, native = _client(edit_inline_message=True)
+    assert run(app.edit_inline_text(INLINE_ID, "**hi**", disable_web_page_preview=True)) is True
+    call = native.last("edit_inline_message")
+    assert call["inline_message_id"] == INLINE_ID
+    assert call["text"] == "hi"
+    assert json.loads(call["entities_json"])[0]["type"] == "bold"
+    assert call["link_preview"] is False
+    assert call["media"] is None
+
+    run(app.edit_inline_caption(INLINE_ID, "cap"))
+    assert native.last("edit_inline_message")["text"] == "cap"
+
+    markup = InlineKeyboardMarkup([[InlineKeyboardButton("a", callback_data="a")]])
+    run(app.edit_inline_reply_markup(INLINE_ID, markup))
+    call = native.last("edit_inline_message")
+    assert call["text"] is None
+    assert call["reply_markup_json"] is not None
+
+
+def test_edit_inline_media_sends_the_descriptor():
+    app, native = _client(edit_inline_message=True)
+    media = types.InputMediaPhoto("AgACAgIAAx0", caption=None)
+    assert run(app.edit_inline_media(INLINE_ID, media)) is True
+    call = native.last("edit_inline_message")
+    assert call["media"] == "AgACAgIAAx0"
+    assert json.loads(call["media_json"])["kind"] == "photo"
+    assert call["text"] is None
+
+
+def test_callback_query_edits_inline_messages_inline():
+    from oxigram.types import CallbackQuery
+
+    app, native = _client(edit_inline_message=True)
+    query = CallbackQuery._from_dict(
+        app,
+        {
+            "id": "1",
+            "from_user": {"id": 5, "first_name": "A"},
+            "chat_instance": "9",
+            "inline_message_id": INLINE_ID,
+            "data": "x",
+        },
+    )
+    assert run(query.edit_message_text("new")) is True
+    assert native.last("edit_inline_message")["text"] == "new"
+    assert run(query.edit_message_reply_markup(None)) is True

@@ -15,6 +15,7 @@ mod delete_messages;
 mod delete_user_history;
 mod download_chunk;
 mod download_media;
+mod edit_inline_message;
 mod edit_message_media;
 mod edit_message_reply_markup;
 mod edit_message_text;
@@ -136,8 +137,8 @@ use crate::client::PyClient;
 use crate::convert::{
     channel_member_json, chat_member_json, custom_emoji_sticker_json, dialog_json,
     edited_message_json, first_new_message_json, messages_envelope_parts, messages_page_json,
-    new_messages_json, peer_json, raw_message_json, sent_message_json, update_json,
-    updates_poll_json, user_json, value_to_pyobject,
+    new_messages_json, peer_json, raw_message_json, sent_message_json, unpack_inline_message_id,
+    update_json, updates_poll_json, user_json, value_to_pyobject,
 };
 use crate::file_id::{
     unpack_file_id_of_type, unpack_sendable_file_id, FILE_TYPE_ANIMATION, FILE_TYPE_PHOTO,

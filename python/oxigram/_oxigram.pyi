@@ -91,6 +91,13 @@ class PyClient:
         written there and the path returned; without it the bytes are
         returned (Pyrogram's `in_memory=True`).
         """
+    async def edit_inline_message(self, /, inline_message_id: str, text: str |None = None, entities_json: str |None = None, link_preview: bool = True, media: Any |None = None, media_json: str |None = None, thumb: Any |None = None, reply_markup_json: str |None = None) -> bool:
+        """
+        Edit a message sent through inline mode, on the DC its id names:
+        its text (or caption) with `entities_json`, its media (as in
+        `edit_message_media`), and its inline keyboard. Returns whether
+        Telegram applied the edit.
+        """
     async def edit_message_media(self, /, chat_id: int, message_id: int, media: Any, media_json: str, thumb: Any |None = None, caption: str |None = None, entities_json: str |None = None, reply_markup_json: str |None = None) -> str:
         """
         Replace a message's media; returns the edited message JSON.

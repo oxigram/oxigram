@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import base64
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from ..enums import ParseMode
 from .message import Message
@@ -9,6 +9,7 @@ from .update import Update
 
 if TYPE_CHECKING:
     from ..client import Client
+    from .inline_keyboard import InlineKeyboardMarkup
     from .message_entity import MessageEntity
     from .reply_keyboard import ReplyMarkup
 
@@ -112,11 +113,20 @@ class CallbackQuery(Update):
         entities: list[MessageEntity] | None = None,
         disable_web_page_preview: bool | None = None,
         reply_markup: ReplyMarkup | None = None,
-    ) -> Message:
+    ) -> Message | bool:
         """Edit the text of the message that carried the pressed button.
 
-        Returns the edited Message.
+        Returns the edited Message, or for a message sent through inline mode
+        whether the edit was applied.
         """
+        if self.inline_message_id is not None:
+            return await self.client.edit_inline_text(
+                inline_message_id=self.inline_message_id,
+                text=text,
+                parse_mode=parse_mode,
+                disable_web_page_preview=disable_web_page_preview,
+                reply_markup=cast("InlineKeyboardMarkup | None", reply_markup),
+            )
         message = self.message
         if message.chat is None or message.chat.id is None or message.id is None:
             raise ValueError("this callback query did not come from a message")
@@ -135,12 +145,19 @@ class CallbackQuery(Update):
         caption: str,
         parse_mode: ParseMode | None = None,
         reply_markup: ReplyMarkup | None = None,
-    ) -> Message:
+    ) -> Message | bool:
         """Edit the caption of the media message that carried the pressed
         button.
 
-        Returns the edited Message.
+        Returns the edited Message (a bool for inline-mode messages).
         """
+        if self.inline_message_id is not None:
+            return await self.client.edit_inline_caption(
+                inline_message_id=self.inline_message_id,
+                caption=caption,
+                parse_mode=parse_mode,
+                reply_markup=cast("InlineKeyboardMarkup | None", reply_markup),
+            )
         message = self.message
         if message.chat is None or message.chat.id is None or message.id is None:
             raise ValueError("this callback query did not come from a message")
@@ -156,12 +173,18 @@ class CallbackQuery(Update):
         self,
         media: Any,
         reply_markup: ReplyMarkup | None = None,
-    ) -> Message:
+    ) -> Message | bool:
         """Replace the media of the message that carried the pressed button
         (an :class:`~oxigram.types.InputMedia` descriptor).
 
-        Returns the edited Message.
+        Returns the edited Message (a bool for inline-mode messages).
         """
+        if self.inline_message_id is not None:
+            return await self.client.edit_inline_media(
+                inline_message_id=self.inline_message_id,
+                media=media,
+                reply_markup=cast("InlineKeyboardMarkup | None", reply_markup),
+            )
         message = self.message
         if message.chat is None or message.chat.id is None or message.id is None:
             raise ValueError("this callback query did not come from a message")
@@ -172,12 +195,19 @@ class CallbackQuery(Update):
             reply_markup=reply_markup,
         )
 
-    async def edit_message_reply_markup(self, reply_markup: ReplyMarkup | None = None) -> Message:
+    async def edit_message_reply_markup(
+        self, reply_markup: ReplyMarkup | None = None
+    ) -> Message | bool:
         """Edit only the inline keyboard of the message that carried the
         pressed button.
 
-        Returns the edited Message.
+        Returns the edited Message (a bool for inline-mode messages).
         """
+        if self.inline_message_id is not None:
+            return await self.client.edit_inline_reply_markup(
+                inline_message_id=self.inline_message_id,
+                reply_markup=cast("InlineKeyboardMarkup | None", reply_markup),
+            )
         message = self.message
         if message.chat is None or message.chat.id is None or message.id is None:
             raise ValueError("this callback query did not come from a message")

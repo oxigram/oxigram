@@ -920,6 +920,32 @@ fn pack_inline_message_id(id: &tl::enums::InputBotInlineMessageId) -> String {
     b64_urlsafe_encode(&packed)
 }
 
+/// The inverse of `pack_inline_message_id`; `None` for a string that is not
+/// a packed inline message id.
+pub(crate) fn unpack_inline_message_id(packed: &str) -> Option<tl::enums::InputBotInlineMessageId> {
+    let bytes = crate::file_id::b64_urlsafe_decode(packed)?;
+    let i32_at = |at: usize| Some(i32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?));
+    let i64_at = |at: usize| Some(i64::from_le_bytes(bytes.get(at..at + 8)?.try_into().ok()?));
+    match bytes.len() {
+        20 => Some(tl::enums::InputBotInlineMessageId::Id(
+            tl::types::InputBotInlineMessageId {
+                dc_id: i32_at(0)?,
+                id: i64_at(4)?,
+                access_hash: i64_at(12)?,
+            },
+        )),
+        24 => Some(tl::enums::InputBotInlineMessageId::Id64(
+            tl::types::InputBotInlineMessageId64 {
+                dc_id: i32_at(0)?,
+                owner_id: i64_at(4)?,
+                id: i32_at(12)?,
+                access_hash: i64_at(16)?,
+            },
+        )),
+        _ => None,
+    }
+}
+
 /// An `InlineQuery` update as schema `inline_query`.
 fn inline_query_json(query: &InlineQuery) -> Value {
     let from_user = query.sender().map(user_json);
@@ -3752,6 +3778,15 @@ mod tests {
             pack_inline_message_id(&id64),
             "BAAAAAkDAAAAAAAANwAAAPf_________"
         );
+        for packed in [
+            "AgAAABXNWwcAAAAA1v________8",
+            "BAAAAAkDAAAAAAAANwAAAPf_________",
+        ] {
+            let unpacked = unpack_inline_message_id(packed).expect("a packed id");
+            assert_eq!(pack_inline_message_id(&unpacked), packed);
+        }
+        assert!(unpack_inline_message_id("AgAAAA").is_none());
+        assert!(unpack_inline_message_id("not base64!").is_none());
     }
 
     /// Forward, via-bot and grouping fields; users from the reply when

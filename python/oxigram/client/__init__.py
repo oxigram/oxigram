@@ -36,6 +36,10 @@ from .methods.delete_messages import delete_messages
 from .methods.delete_supergroup import delete_supergroup
 from .methods.delete_user_history import delete_user_history
 from .methods.download_media import download_media
+from .methods.edit_inline_caption import edit_inline_caption
+from .methods.edit_inline_media import edit_inline_media
+from .methods.edit_inline_reply_markup import edit_inline_reply_markup
+from .methods.edit_inline_text import edit_inline_text
 from .methods.edit_message_caption import edit_message_caption
 from .methods.edit_message_media import edit_message_media
 from .methods.edit_message_reply_markup import edit_message_reply_markup
@@ -191,6 +195,10 @@ class Client(ClientBase):
     get_discussion_replies = get_discussion_replies
     get_discussion_replies_count = get_discussion_replies_count
     get_custom_emoji_stickers = get_custom_emoji_stickers
+    edit_inline_text = edit_inline_text
+    edit_inline_caption = edit_inline_caption
+    edit_inline_media = edit_inline_media
+    edit_inline_reply_markup = edit_inline_reply_markup
 
     # -- callbacks and inline queries -------------------------------------------
 

@@ -1,0 +1,41 @@
+"""`Client.edit_inline_media` — replace the media of an inline-mode message."""
+
+from __future__ import annotations
+
+import json
+from typing import TYPE_CHECKING
+
+from ._inputs import _normalize_media_input, _normalize_thumb
+
+if TYPE_CHECKING:
+    from ...types import InlineKeyboardMarkup, InputMedia
+    from .. import Client
+
+
+async def edit_inline_media(
+    self: Client,
+    inline_message_id: str,
+    media: InputMedia,
+    reply_markup: InlineKeyboardMarkup | None = None,
+) -> bool:
+    """Replace the media of a message sent through inline mode (bots only);
+    ``media`` takes the same descriptors as :meth:`edit_message_media`."""
+    meta = media._to_native_meta()
+    value, name = _normalize_media_input(media.media, None, "media")
+    if name is not None:
+        meta["file_name"] = name
+    text, entities_json = None, None
+    if media.caption is not None:
+        text, entities_json = await self._parse_text_entities(
+            media.caption, media.parse_mode, media.caption_entities
+        )
+    return await self._call(
+        self._require_client().edit_inline_message,
+        inline_message_id,
+        text,
+        entities_json,
+        media=value,
+        media_json=json.dumps(meta),
+        thumb=_normalize_thumb(getattr(media, "thumb", None)),
+        reply_markup_json=await self._reply_markup_json(reply_markup),
+    )
