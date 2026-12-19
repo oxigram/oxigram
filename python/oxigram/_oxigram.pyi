@@ -350,6 +350,10 @@ class PyClient:
         The identities the account can send as in a chat, as a JSON list of
         `chat` objects.
         """
+    async def get_sticker_set_name(self, /, set_id: int, access_hash: int) -> str:
+        """
+        The short name of the sticker set `(set_id, access_hash)` names.
+        """
     async def get_user_photos(self, /, user_id: int, offset: int = 0, limit: int = 100) -> str:
         """
         One page of a user's profile photos as `{"count", "photos"}` JSON,

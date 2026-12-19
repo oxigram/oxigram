@@ -64,6 +64,7 @@ mod get_messages;
 mod get_nearby_chats;
 mod get_password_hint;
 mod get_send_as_chats;
+mod get_sticker_set_name;
 mod get_user_photos;
 mod get_users;
 mod hide_all_chat_join_requests;

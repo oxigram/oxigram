@@ -420,3 +420,36 @@ def test_stream_media_yields_mebibyte_chunks_from_two_parts():
     assert run(collect(message, offset=-1)) == [file[4 * part :]]
     with pytest.raises(ValueError, match="Negative offsets"):
         run(collect("FILEID", offset=-1))
+
+
+def test_sticker_set_names_are_looked_up_once_and_cached():
+    from oxigram import errors
+
+    types.Sticker._set_names.clear()
+    app, native = _client(get_sticker_set_name="Cats")
+
+    def sticker_message(set_ref):
+        return {
+            "v": 1,
+            "id": 3,
+            "chat": {"v": 1, "id": 5, "type": "private"},
+            "media": "sticker",
+            "sticker": {"file_id": "F", "file_unique_id": "U", "emoji": "😺", **set_ref},
+        }
+
+    first = run(types.Message._parse(app, sticker_message({"set_id": [10, 20]})))
+    second = run(types.Message._parse(app, sticker_message({"set_id": [10, 20]})))
+    assert (first.sticker.set_name, second.sticker.set_name) == ("Cats", "Cats")
+    assert [c.name for c in native.calls].count("get_sticker_set_name") == 1
+    assert native.last("get_sticker_set_name").args == {"set_id": 10, "access_hash": 20}
+
+    named = run(types.Message._parse(app, sticker_message({"set_name": "Dogs"})))
+    assert named.sticker.set_name == "Dogs"
+    assert [c.name for c in native.calls].count("get_sticker_set_name") == 1
+
+    def gone(_params):
+        raise errors.StickersetInvalid()
+
+    native.replies["get_sticker_set_name"] = gone
+    orphan = run(types.Message._parse(app, sticker_message({"set_id": [11, 0]})))
+    assert orphan.sticker.set_name is None

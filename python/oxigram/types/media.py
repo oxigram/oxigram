@@ -11,10 +11,13 @@ from __future__ import annotations
 
 import base64
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from .object import Object
 from .photo import Thumbnail
+
+if TYPE_CHECKING:
+    from ..client import Client
 
 
 class _DocumentMedia(Object):
@@ -154,10 +157,24 @@ class VideoNote(_DocumentMedia):
 
 class Sticker(_DocumentMedia):
     """A sticker — dimensions come from the image-size attribute and the
-    animation/video-ness from Telegram's mime conventions."""
+    animation/video-ness from Telegram's mime conventions. ``set_name`` is
+    the short name of its set, looked up (and cached) when a message is
+    parsed."""
+
+    # (set id, access hash) -> short name, the most recent 250 sets
+    _set_names: ClassVar[dict[tuple[int, int], str]] = {}
 
     def __init__(
-        self, *, width=0, height=0, is_animated=None, is_video=None, emoji=None, **kwargs
+        self,
+        *,
+        width=0,
+        height=0,
+        is_animated=None,
+        is_video=None,
+        emoji=None,
+        set_name: str | None = None,
+        set_id: list[int] | None = None,
+        **kwargs,
     ) -> None:
         super().__init__(**kwargs)
         self.width = width
@@ -165,6 +182,30 @@ class Sticker(_DocumentMedia):
         self.is_animated = bool(is_animated)
         self.is_video = bool(is_video)
         self.emoji = emoji
+        self.set_name = set_name
+        self._set_id: tuple[int, int] | None = (set_id[0], set_id[1]) if set_id else None
+
+    async def _resolve_set_name(self, client: Client) -> None:
+        """Fill ``set_name`` from the set's id, through the cache; a set
+        Telegram no longer knows leaves it None, as in Pyrogram."""
+        from ..errors import StickersetInvalid
+
+        if self.set_name is not None or self._set_id is None:
+            return
+        cache = Sticker._set_names
+        name = cache.get(self._set_id)
+        if name is None:
+            try:
+                name = await client._call(
+                    client._require_client().get_sticker_set_name, *self._set_id
+                )
+            except StickersetInvalid:
+                return
+            cache[self._set_id] = name
+            if len(cache) > 250:
+                for stale in list(cache)[:50]:
+                    del cache[stale]
+        self.set_name = name
 
     def json(self) -> dict[str, Any]:
         out = super().json()
@@ -175,6 +216,7 @@ class Sticker(_DocumentMedia):
                 "is_animated": self.is_animated,
                 "is_video": self.is_video,
                 "emoji": self.emoji,
+                "set_name": self.set_name,
             }
         )
         return out

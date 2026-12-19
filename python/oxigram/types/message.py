@@ -253,6 +253,8 @@ class Message(Update):
         service and empty messages are neither expanded nor cached.
         """
         self = cls._from_dict(client, data)
+        if self.sticker is not None and client is not None:
+            await self.sticker._resolve_set_name(client)
         if self.service is MessageServiceType.PINNED_MESSAGE and replies > 0:
             # the pinned message is the one this service message replies to
             self.pinned_message = await self._fetch_replied(client)

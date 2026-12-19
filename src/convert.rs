@@ -288,6 +288,22 @@ fn sticker_json(doc: &tl::types::Document, parts: &DocumentParts<'_>, alt: &str)
     map.insert("is_video".into(), json!(doc.mime_type == "video/webm"));
     map.insert("emoji".into(), json!((!alt.is_empty()).then_some(alt)));
     map.insert("thumbs".into(), document_thumbs_json(parts));
+    // The set: its short name when the document carries it, else the id
+    // and access hash Python resolves it from (`get_sticker_set_name`).
+    let set = doc.attributes.iter().find_map(|a| match a {
+        tl::enums::DocumentAttribute::Sticker(sticker) => Some(&sticker.stickerset),
+        tl::enums::DocumentAttribute::CustomEmoji(emoji) => Some(&emoji.stickerset),
+        _ => None,
+    });
+    match set {
+        Some(tl::enums::InputStickerSet::ShortName(set)) => {
+            map.insert("set_name".into(), json!(set.short_name));
+        }
+        Some(tl::enums::InputStickerSet::Id(set)) => {
+            map.insert("set_id".into(), json!([set.id, set.access_hash]));
+        }
+        _ => {}
+    }
     Value::Object(map)
 }
 
