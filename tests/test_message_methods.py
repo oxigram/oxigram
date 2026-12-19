@@ -389,3 +389,31 @@ def test_callback_query_edits_inline_messages_inline():
     assert run(query.edit_message_text("new")) is True
     assert native.last("edit_inline_message")["text"] == "new"
     assert run(query.edit_message_reply_markup(None)) is True
+
+
+def test_stream_media_yields_mebibyte_chunks_from_two_parts():
+    part = 512 * 1024
+    file = bytes(range(256)) * (part * 5 // 256) + b"tail"  # 2.5 MiB + 4 bytes
+
+    def chunk(params):
+        start = params["chunk_offset"] * params["chunk_size"]
+        return file[start : start + params["chunk_size"]]
+
+    app, _ = _client(download_chunk=chunk)
+
+    async def collect(target, **kwargs):
+        return [c async for c in app.stream_media(target, **kwargs)]
+
+    chunks = run(collect("FILEID"))
+    assert [len(c) for c in chunks] == [2 * part, 2 * part, part + 4]
+    assert b"".join(chunks) == file
+
+    assert run(collect("FILEID", limit=1, offset=1)) == [file[2 * part : 4 * part]]
+
+    message = types.Message._from_dict(
+        app,
+        _message(5, media="document", document={"file_id": "FILEID", "file_size": len(file)}),
+    )
+    assert run(collect(message, offset=-1)) == [file[4 * part :]]
+    with pytest.raises(ValueError, match="Negative offsets"):
+        run(collect("FILEID", offset=-1))

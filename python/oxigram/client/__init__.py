@@ -116,6 +116,7 @@ from .methods.sign_in import sign_in
 from .methods.start import start
 from .methods.stop import _do_stop, _hard_stop, stop
 from .methods.stop_poll import stop_poll
+from .methods.stream_media import stream_media
 from .methods.unarchive_chats import unarchive_chats
 from .methods.unban_chat_member import unban_chat_member
 from .methods.unpin_all_chat_messages import unpin_all_chat_messages
@@ -209,6 +210,7 @@ class Client(ClientBase):
 
     download_media = download_media
     get_file = get_file
+    stream_media = stream_media
 
     # -- user accounts --------------------------------------------------------
 
