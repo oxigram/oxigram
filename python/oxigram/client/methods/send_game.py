@@ -26,6 +26,7 @@ async def send_game(
     *,
     message_thread_id: int | None = None,
     reply_parameters: ReplyParameters | None = None,
+    message_effect_id: int | None = None,
 ) -> Message:
     """Send a game. Returns the sent Message.
 
@@ -39,6 +40,11 @@ async def send_game(
         bool(disable_notification),
         datetime_to_timestamp(schedule_date),
         bool(protect_content),
-        await self._send_options_json(reply_to_message_id, message_thread_id, reply_parameters),
+        await self._send_options_json(
+            reply_to_message_id,
+            message_thread_id,
+            reply_parameters,
+            message_effect_id=message_effect_id,
+        ),
         await self._reply_markup_json(reply_markup),
     )

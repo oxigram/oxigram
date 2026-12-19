@@ -314,13 +314,18 @@ class ClientBase:
         reply_to_message_id: int | None,
         message_thread_id: int | None = None,
         reply_parameters: ReplyParameters | None = None,
+        *,
+        message_effect_id: int | None = None,
     ) -> str | None:
         """A send's options as the core's ``send_options`` JSON (``None``
-        for a plain send): ``reply_to``, the reply target."""
+        for a plain send): ``reply_to``, the reply target, and
+        ``effect_id``, the message effect."""
         options: dict[str, Any] = {}
         reply = await self._reply_to(reply_to_message_id, message_thread_id, reply_parameters)
         if reply is not None:
             options["reply_to"] = reply
+        if message_effect_id:
+            options["effect_id"] = int(message_effect_id)
         return json.dumps(options) if options else None
 
     async def _reply_to(

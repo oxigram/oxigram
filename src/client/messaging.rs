@@ -25,11 +25,14 @@ pub(crate) struct SendOptions {
     pub noforwards: bool,
     /// What the message replies to, and the topic it goes to, if any.
     pub reply_to: Option<ReplyTo>,
+    /// The message effect to play (private chats only).
+    pub effect: Option<i64>,
 }
 
 impl SendOptions {
     /// The delivery flags plus the `options` JSON the Python layer builds
-    /// for every send: `reply_to` (see [`ReplyTo`]). `None` is a plain send.
+    /// for every send: `reply_to` (see [`ReplyTo`]) and `effect_id`. `None`
+    /// is a plain send.
     pub(crate) fn new(
         silent: bool,
         schedule_date: Option<i32>,
@@ -46,6 +49,7 @@ impl SendOptions {
             schedule_date,
             noforwards,
             reply_to: ReplyTo::from_value(&value["reply_to"])?,
+            effect: value["effect_id"].as_i64(),
         })
     }
 
@@ -459,6 +463,25 @@ mod tests {
             .map(|entity| entity["type"].as_str().unwrap())
             .collect();
         assert_eq!(types, kinds);
+    }
+
+    #[test]
+    fn send_options_carry_the_reply_and_the_effect() {
+        let plain = SendOptions::new(true, Some(9), false, None).unwrap();
+        assert!(plain.silent && plain.reply_to.is_none() && plain.effect.is_none());
+        assert_eq!(plain.schedule_date, Some(9));
+
+        let options = SendOptions::new(
+            false,
+            None,
+            true,
+            Some(r#"{"reply_to": {"message_id": 3}, "effect_id": 5104841245755180586}"#),
+        )
+        .unwrap();
+        assert_eq!(options.reply_to_message_id(), Some(3));
+        assert_eq!(options.effect, Some(5_104_841_245_755_180_586));
+        assert!(options.noforwards);
+        assert!(SendOptions::new(false, None, false, Some("{")).is_err());
     }
 
     fn reply(json: &str) -> Option<ReplyTo> {

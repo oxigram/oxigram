@@ -664,7 +664,7 @@ pub(crate) async fn send_media_and_echo(
             schedule_repeat_period: None,
             send_as: None,
             quick_reply_shortcut: None,
-            effect: None,
+            effect: options.effect,
             allow_paid_stars: None,
             suggested_post: None,
         })

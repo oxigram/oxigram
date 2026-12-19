@@ -53,7 +53,7 @@ impl PyClient {
                     update_stickersets_order: false,
                     invert_media: false,
                     quick_reply_shortcut: None,
-                    effect: None,
+                    effect: options.effect,
                     allow_paid_floodskip: false,
                     allow_paid_stars: None,
                     suggested_post: None,

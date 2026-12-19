@@ -117,7 +117,7 @@ impl PyClient {
                     schedule_date: options.schedule_date,
                     send_as: None,
                     quick_reply_shortcut: None,
-                    effect: None,
+                    effect: options.effect,
                     allow_paid_stars: None,
                 })
                 .await

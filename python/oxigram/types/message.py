@@ -145,6 +145,7 @@ class Message(Update):
         self.is_topic_message: bool | None = None
         self.quote: TextQuote | None = None
         self.story: Story | None = None
+        self.effect_id: int | None = None
         self.forum_topic_created: ForumTopicCreated | None = None
         self.forum_topic_edited: ForumTopicEdited | None = None
         self.forum_topic_closed: ForumTopicClosed | None = None
@@ -237,6 +238,7 @@ class Message(Update):
         self.message_thread_id = data.get("message_thread_id")
         self.is_topic_message = data.get("is_topic_message")
         self.quote = TextQuote._from_dict(data.get("quote"))
+        self.effect_id = data.get("effect_id")
         for key, service_cls in TOPIC_SERVICE_TYPES.items():
             value = data.get(key)
             setattr(self, key, service_cls(**value) if value is not None else None)
@@ -405,8 +407,10 @@ class Message(Update):
         schedule_date: datetime | None = None,
         protect_content: bool | None = None,
         reply_markup: ReplyMarkup | None = None,
+        **kwargs: Any,
     ) -> Message:
-        """Reply with text; see :meth:`Client.send_message`."""
+        """Reply with text; see :meth:`Client.send_message` (``kwargs`` are
+        its keyword-only options)."""
         return await self.client.send_message(
             **self._reply_args(quote, reply_to_message_id),
             text=text,
@@ -417,6 +421,7 @@ class Message(Update):
             schedule_date=schedule_date,
             protect_content=protect_content,
             reply_markup=reply_markup,
+            **kwargs,
         )
 
     reply = reply_text
@@ -655,8 +660,10 @@ class Message(Update):
         reply_to_message_id: int | None = None,
         schedule_date: datetime | None = None,
         reply_markup: ReplyMarkup | None = None,
+        **kwargs: Any,
     ) -> Message:
-        """Reply with a poll; see :meth:`Client.send_poll`."""
+        """Reply with a poll; see :meth:`Client.send_poll` (``kwargs`` are
+        its keyword-only options)."""
         return await self.client.send_poll(
             **self._reply_args(quote, reply_to_message_id),
             question=question,
@@ -675,6 +682,7 @@ class Message(Update):
             protect_content=protect_content,
             schedule_date=schedule_date,
             reply_markup=reply_markup,
+            **kwargs,
         )
 
     async def reply_sticker(

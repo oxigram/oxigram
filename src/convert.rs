@@ -1554,6 +1554,7 @@ fn message_extra_fields(
     set("edit_date", json!(m.edit_date));
     set("views", json!(m.views));
     set("forwards", json!(m.forwards));
+    set("effect_id", json!(m.effect));
     set(
         "reactions",
         m.reactions
@@ -2192,6 +2193,19 @@ mod tests {
             json!({"text": "log in",
                    "login_url": {"url": "https://l", "forward_text": "fw", "button_id": 7}})
         );
+    }
+
+    #[test]
+    fn messages_carry_their_effect() {
+        let mut message = bare_message(4, 42, "boom", false);
+        message.effect = Some(5_104_841_245_755_180_586);
+        let raw = tl::enums::Message::Message(message);
+        assert_eq!(
+            raw_message_json(&raw, &[], &[])["effect_id"],
+            5_104_841_245_755_180_586_i64
+        );
+        let plain = tl::enums::Message::Message(bare_message(4, 42, "plain", false));
+        assert!(raw_message_json(&plain, &[], &[])["effect_id"].is_null());
     }
 
     #[test]
