@@ -497,8 +497,11 @@ class ClientBase:
 
     async def _fetch_update(self) -> dict | None:
         """The next update envelope (a schema v1 dict), or ``None`` once the
-        core has stopped."""
-        return await self._call(self._require_client().next_update)
+        core has stopped. It carries the raw TL only while a raw handler is
+        registered."""
+        return await self._call(
+            self._require_client().next_update, with_raw=self.dispatcher.wants_raw
+        )
 
     # -- handler registry -----------------------------------------------------------
 

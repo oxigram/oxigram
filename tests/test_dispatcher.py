@@ -387,6 +387,45 @@ def test_on_raw_update_registers_on_instances_and_plugins():
     assert plugin.handlers == [(RawUpdateHandler, plugin, None, 1)]
 
 
+def test_raw_tl_is_requested_only_while_a_raw_handler_is_registered():
+    from conftest import NativeRecorder
+
+    app = make_client()
+    native = NativeRecorder({"next_update": None})
+    object.__setattr__(app, "_client", native)
+
+    def fetch():
+        asyncio.run(app._fetch_update())
+        return native.last("next_update")["with_raw"]
+
+    assert fetch() is False
+    app.add_handler(MessageHandler(lambda c, m: None))
+    assert fetch() is False
+    handler = RawUpdateHandler(lambda c, u, users, chats: None)
+    app.add_handler(handler, 2)
+    assert fetch() is True
+    app.remove_handler(handler, 2)
+    assert fetch() is False
+
+
+def test_raw_handlers_skip_envelopes_fetched_without_raw_tl():
+    """An update fetched before the first raw handler was registered has no
+    raw TL: raw handlers sit it out instead of getting ``None``."""
+    app = make_client()
+    seen = []
+
+    async def raw_h(client, update, users, chats):
+        seen.append("raw")
+
+    async def message_h(client, message):
+        seen.append(message.text)
+
+    app.add_handler(RawUpdateHandler(raw_h), 0)
+    app.add_handler(MessageHandler(message_h), 1)
+    process(app, envelope("hi"))
+    assert seen == ["hi"]
+
+
 @pytest.mark.parametrize("sequential", [False, True])
 def test_compose_starts_idles_and_stops_every_client(monkeypatch, sequential):
     import pyrogram

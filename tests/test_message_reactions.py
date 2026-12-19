@@ -82,6 +82,7 @@ def test_reaction_counts_reach_their_handler_through_the_decorator():
 
 def test_shim_clients_keep_getting_them_as_raw_updates_only():
     import pyrogram
+    from oxigram import raw
 
     app = pyrogram.Client("t_reactions", api_id=1, api_hash="h", workers=1)
     seen = []
@@ -91,8 +92,11 @@ def test_shim_clients_keep_getting_them_as_raw_updates_only():
 
     app.add_handler(RawUpdateHandler(raw_callback))
     app.add_handler(pyrogram.handlers.MessageHandler(raw_callback))
-    process(app, REACTION)
-    process(app, COUNTS)
+    # The core attaches the raw TL while a raw handler is registered; any
+    # update serves as a stand-in here.
+    raw_tl = {"raw": raw.types.UpdateConfig().write()}
+    process(app, {**REACTION, **raw_tl})
+    process(app, {**COUNTS, **raw_tl})
     assert len(seen) == 2  # the raw handler, once each; no message handler
     assert not hasattr(pyrogram.handlers, "MessageReactionUpdatedHandler")
 

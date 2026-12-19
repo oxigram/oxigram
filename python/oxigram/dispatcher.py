@@ -68,7 +68,7 @@ def _raw_update_args(envelope: dict) -> tuple[Any, dict[int, Any], dict[int, Any
     """What a raw handler gets after the client, as in Pyrogram: the raw TL
     update and the users and chats it arrived with, keyed by their bare
     ids."""
-    update = _read_tl(envelope["raw"]) if envelope.get("raw") else None
+    update = _read_tl(envelope["raw"])
     users = [_read_tl(data) for data in envelope.get("users") or ()]
     chats = [_read_tl(data) for data in envelope.get("chats") or ()]
     return update, {user.id: user for user in users}, {chat.id: chat for chat in chats}
@@ -123,6 +123,16 @@ class Dispatcher:
         if group not in self.groups:
             raise ValueError(f"Group {group} does not exist. Handler was not removed.")
         self.groups[group].remove(handler)
+
+    @property
+    def wants_raw(self) -> bool:
+        """Whether a raw handler is registered, so fetched envelopes must
+        carry the raw TL; without one the core skips serializing it."""
+        return any(
+            isinstance(handler, RawUpdateHandler)
+            for group in self.groups.values()
+            for handler in group
+        )
 
     # -- lifecycle -------------------------------------------------------------
 
@@ -214,6 +224,10 @@ class Dispatcher:
                         continue
 
                 elif isinstance(handler, RawUpdateHandler):
+                    # Fetched before any raw handler was registered: the
+                    # envelope carries no raw TL to hand over.
+                    if "raw" not in raw:
+                        continue
                     if raw_args is None:
                         raw_args = _raw_update_args(raw)
                     args = raw_args

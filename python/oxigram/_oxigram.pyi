@@ -539,14 +539,15 @@ class PyClient:
         """
         Mark a dialog as unread.
         """
-    async def next_update(self, /) -> Any | None:
+    async def next_update(self, /, with_raw: bool = True) -> Any | None:
         """
         Wait for the next update and return its envelope as a dict (built
         directly, not via JSON), or `None` once `stop()` has been called.
 
-        Besides the schema fields, the envelope carries the update as raw TL
-        for raw handlers: `raw` (the serialized update) and `users`/`chats`
-        (the serialized peers it arrived with).
+        With `with_raw`, the envelope also carries the update as raw TL for
+        raw handlers: `raw` (the serialized update) and `users`/`chats` (the
+        serialized peers it arrived with). Without it those keys are absent
+        and nothing is re-serialized.
         """
     async def pin_chat_message(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, disable_notification: bool = False, both_sides: bool = False) -> Any | None:
         """
