@@ -41,7 +41,7 @@ impl PyClient {
                         let seen: Vec<Peer> = peers.iter().map(|(_, peer)| peer.clone()).collect();
                         ctx.remember_peers(&seen).await;
                         let (users, chats) = peer_map_lists(&peers);
-                        let _ = ctx.session.record_peers(&users, &chats);
+                        ctx.session.record_peers(&users, &chats, &[]);
                         let raw_bytes = with_raw.then(|| raw.to_bytes());
                         let update = Update::from_raw(&ctx.client, raw, state, peers);
                         if let Update::NewMessage(message) | Update::MessageEdited(message) =

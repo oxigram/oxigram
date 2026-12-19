@@ -104,28 +104,35 @@ impl Ctx {
         users: Vec<tl::enums::User>,
         chats: Vec<tl::enums::Chat>,
     ) -> Vec<Peer> {
-        let _ = self.session.record_peers(&users, &chats);
         let peers: Vec<Peer> = users
-            .into_iter()
+            .iter()
+            .cloned()
             .map(|user| Peer::User(User::from_raw(&self.client, user)))
             .chain(
                 chats
-                    .into_iter()
+                    .iter()
+                    .cloned()
                     .map(|chat| Peer::from_raw(&self.client, chat)),
             )
             .collect();
-        self.ingest_peers(&peers).await;
+        // Pyrogram's rows and grammers' views of the same peers, written
+        // together.
+        self.session
+            .record_peers(&users, &chats, &persisted_infos(&peers));
+        self.remember_refs(&peers).await;
         peers
     }
 
     /// Cache peers in both `Ctx` maps, and persist those with an access
     /// hash to the session so they still resolve after a restart.
     pub(crate) async fn ingest_peers(&self, peers: &[Peer]) {
+        self.session.record_peers(&[], &[], &persisted_infos(peers));
+        self.remember_refs(peers).await;
+    }
+
+    /// Cache the peers that have a ref in both `Ctx` maps.
+    async fn remember_refs(&self, peers: &[Peer]) {
         for peer in peers {
-            let info = PeerInfo::from(peer);
-            if info.auth().is_some() {
-                let _ = self.session.cache_peer(info).await;
-            }
             if let Ok(Some(peer_ref)) = peer.to_ref().await {
                 if let Some(id) = peer_ref.id.bot_api_dialog_id() {
                     self.cache_full_peer(peer);
@@ -239,6 +246,15 @@ pub(crate) fn decode_peer_lists(
             .collect()
     }
     (decode(users), decode(chats))
+}
+
+/// The session's view of the `peers` that carry an access hash.
+fn persisted_infos(peers: &[Peer]) -> Vec<PeerInfo> {
+    peers
+        .iter()
+        .map(PeerInfo::from)
+        .filter(|info| info.auth().is_some())
+        .collect()
 }
 
 #[cfg(test)]

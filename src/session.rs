@@ -18,12 +18,17 @@
 //!
 //! The same code backs in-memory sessions (`in_memory`, `session_string`),
 //! on an in-memory sqlite database.
+//!
+//! Peer writes are committed by a thread of their own, and skipped when
+//! they would change nothing (`writer`).
+
+mod writer;
 
 use std::collections::HashMap;
 use std::fmt;
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddrV4, SocketAddrV6};
 use std::path::Path;
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use grammers_session::types::{
@@ -33,6 +38,8 @@ use grammers_session::types::{
 use grammers_session::{BoxFuture, Session};
 use grammers_tl_types as tl;
 use rusqlite::{params, Connection, OptionalExtension};
+
+use writer::{Op, Writer};
 
 /// The Pyrogram schema version this module writes and reads.
 pub(crate) const SCHEMA_VERSION: i64 = 3;
@@ -224,11 +231,10 @@ struct State {
 
 /// A Pyrogram session (see the module docs).
 pub struct PyrogramSession {
-    db: Mutex<Connection>,
+    db: Arc<Mutex<Connection>>,
     state: Mutex<State>,
-    /// Whether `peers` has Pyrogram's `username`/`phone_number` columns (a
-    /// session file of another Pyrogram fork may not).
-    lookup_columns: bool,
+    /// Commits the peer cache (its own thread).
+    writer: Writer,
 }
 
 impl PyrogramSession {
@@ -297,20 +303,29 @@ impl PyrogramSession {
         })?;
         home.auth_key = row.auth_key.as_deref().and_then(|key| key.try_into().ok());
 
+        // A session file of another Pyrogram fork may lack the lookup columns.
         let lookup_columns = has_columns(&db, "peers", &["username", "phone_number"])?;
+        let db = Arc::new(Mutex::new(db));
         Ok(Self {
-            db: Mutex::new(db),
+            writer: Writer::start(Arc::clone(&db), lookup_columns)?,
+            db,
             state: Mutex::new(State {
                 home_dc: row.dc_id,
                 dcs,
                 user_id: row.user_id,
                 is_bot: row.is_bot,
             }),
-            lookup_columns,
         })
     }
 
+    /// The database, once every queued peer write is in it.
     fn db(&self) -> MutexGuard<'_, Connection> {
+        self.writer.flush();
+        self.db_now()
+    }
+
+    /// The database as it is, queued writes or not.
+    fn db_now(&self) -> MutexGuard<'_, Connection> {
         self.db.lock().unwrap_or_else(|e| e.into_inner())
     }
 
@@ -339,42 +354,26 @@ impl PyrogramSession {
 
     /// Cache the users and chats of a reply the way Pyrogram does: every
     /// non-min peer replaces its row, with its lowercased (first) username
-    /// and, for users, phone number.
-    pub fn record_peers(&self, users: &[tl::enums::User], chats: &[tl::enums::Chat]) -> Result<()> {
-        let rows: Vec<PeerRow> = users
+    /// and, for users, phone number. `peers` (grammers' views of the same
+    /// reply) are cached as `cache_peers` does, in the same transaction.
+    ///
+    /// The writes are queued (see `writer`); this does not wait for them.
+    pub fn record_peers(
+        &self,
+        users: &[tl::enums::User],
+        chats: &[tl::enums::Chat],
+        peers: &[PeerInfo],
+    ) {
+        let mut ops: Vec<Op> = users
             .iter()
             .filter_map(user_row)
             .chain(chats.iter().filter_map(chat_row))
+            .map(Op::Replace)
             .collect();
-        if rows.is_empty() {
-            return Ok(());
+        for peer in peers {
+            self.peer_ops(peer, &mut ops);
         }
-        let mut db = self.db();
-        let tx = db.transaction()?;
-        {
-            let sql = if self.lookup_columns {
-                "REPLACE INTO peers (id, access_hash, type, username, phone_number) \
-                 VALUES (?1, ?2, ?3, ?4, ?5)"
-            } else {
-                "REPLACE INTO peers (id, access_hash, type) VALUES (?1, ?2, ?3)"
-            };
-            let mut stmt = tx.prepare_cached(sql)?;
-            for row in rows {
-                if self.lookup_columns {
-                    stmt.execute(params![
-                        row.id,
-                        row.access_hash,
-                        row.kind,
-                        row.username,
-                        row.phone
-                    ])?;
-                } else {
-                    stmt.execute(params![row.id, row.access_hash, row.kind])?;
-                }
-            }
-        }
-        tx.commit()?;
-        Ok(())
+        self.writer.submit(ops);
     }
 
     /// The `PeerInfo` of a peers row.
@@ -382,8 +381,9 @@ impl PyrogramSession {
         let Some(marked) = id.bot_api_dialog_id() else {
             return Ok(None);
         };
+        self.writer.wait_for(marked);
         let row: Option<(Option<i64>, Option<String>)> = self
-            .db()
+            .db_now()
             .prepare_cached("SELECT access_hash, type FROM peers WHERE id = ?1")?
             .query_row([marked], |r| Ok((r.get(0)?, r.get(1)?)))
             .optional()?;
@@ -415,11 +415,11 @@ impl PyrogramSession {
         }))
     }
 
-    /// Write one `PeerInfo` (grammers' view of a peer, without username or
-    /// phone): the access hash and type of its row, keeping what it does not
-    /// know. A peer without an access hash (a min peer) only marks the
-    /// signed-in account.
-    fn store_peer(&self, db: &Connection, peer: &PeerInfo) -> Result<()> {
+    /// The writes of one `PeerInfo` (grammers' view of a peer, without
+    /// username or phone): the access hash and type of its row, keeping what
+    /// it does not know. A peer without an access hash (a min peer) only
+    /// marks the signed-in account.
+    fn peer_ops(&self, peer: &PeerInfo, ops: &mut Vec<Op>) {
         let (marked, access_hash, kind, default_kind) = match *peer {
             PeerInfo::User {
                 id,
@@ -429,12 +429,15 @@ impl PyrogramSession {
             } => {
                 if is_self == Some(true) {
                     let mut state = self.state();
-                    state.user_id = Some(id);
-                    state.is_bot = bot.or(state.is_bot);
-                    db.execute(
-                        "UPDATE sessions SET user_id = ?1, is_bot = ?2",
-                        params![id, state.is_bot],
-                    )?;
+                    let is_bot = bot.or(state.is_bot);
+                    if state.user_id != Some(id) || state.is_bot != is_bot {
+                        state.user_id = Some(id);
+                        state.is_bot = is_bot;
+                        ops.push(Op::SetSelf {
+                            user_id: id,
+                            is_bot,
+                        });
+                    }
                 }
                 let kind = bot.map(|bot| if bot { "bot" } else { "user" });
                 (
@@ -458,21 +461,14 @@ impl PyrogramSession {
                 )
             }
         };
-        let Some(access_hash) = access_hash else {
-            return Ok(());
-        };
-        db.prepare_cached(
-            "INSERT INTO peers (id, access_hash, type) VALUES (?1, ?2, COALESCE(?3, ?4)) \
-             ON CONFLICT (id) DO UPDATE SET access_hash = excluded.access_hash, \
-             type = COALESCE(?3, peers.type)",
-        )?
-        .execute(params![
-            marked.bot_api_dialog_id_unchecked(),
-            access_hash,
-            kind,
-            default_kind
-        ])?;
-        Ok(())
+        if let Some(access_hash) = access_hash {
+            ops.push(Op::Upsert {
+                id: marked.bot_api_dialog_id_unchecked(),
+                access_hash,
+                kind,
+                default_kind,
+            });
+        }
     }
 }
 
@@ -695,21 +691,15 @@ impl Session for PyrogramSession {
         })
     }
 
+    /// Queued, as `record_peers` is.
     fn cache_peer(&self, peer: PeerInfo) -> BoxFuture<'_, Result<()>> {
-        Box::pin(async move {
-            let db = self.db();
-            self.store_peer(&db, &peer)
-        })
+        self.cache_peers(vec![peer])
     }
 
+    /// Queued, as `record_peers` is.
     fn cache_peers(&self, peers: Vec<PeerInfo>) -> BoxFuture<'_, Result<()>> {
         Box::pin(async move {
-            let mut db = self.db();
-            let tx = db.transaction()?;
-            for peer in &peers {
-                self.store_peer(&tx, peer)?;
-            }
-            tx.commit()?;
+            self.record_peers(&[], &[], &peers);
             Ok(())
         })
     }
@@ -966,12 +956,11 @@ mod tests {
         };
         channel.access_hash = Some(99);
         channel.username = Some("Chatty".into());
-        session
-            .record_peers(
-                &[user(42, Some(4242), false), user(43, Some(1), true)],
-                &[channel.into(), tl_group(55, "Group")],
-            )
-            .unwrap();
+        session.record_peers(
+            &[user(42, Some(4242), false), user(43, Some(1), true)],
+            &[channel.into(), tl_group(55, "Group")],
+            &[],
+        );
         assert_eq!(
             peer_rows(&session),
             [
@@ -1076,5 +1065,66 @@ mod tests {
                 .unwrap();
             assert_eq!(session.updates_state().await.unwrap().pts, 0);
         });
+    }
+
+    fn total_changes(session: &PyrogramSession) -> i64 {
+        session
+            .db()
+            .query_row("SELECT total_changes()", [], |r| r.get(0))
+            .unwrap()
+    }
+
+    /// A write that would leave its row as it is is not made: neither a
+    /// reply's peers seen again, nor grammers' view of a row just written,
+    /// nor the signed-in account marked again.
+    #[test]
+    fn unchanged_peers_are_not_written_again() {
+        let session = memory();
+        let me = PeerInfo::User {
+            id: 42,
+            auth: Some(PeerAuth::from_hash(4242)),
+            bot: Some(false),
+            is_self: Some(true),
+        };
+        session.record_peers(
+            &[user(42, Some(4242), false)],
+            &[],
+            std::slice::from_ref(&me),
+        );
+        let written = total_changes(&session);
+
+        session.record_peers(
+            &[user(42, Some(4242), false)],
+            &[],
+            std::slice::from_ref(&me),
+        );
+        runtime().block_on(session.cache_peer(me)).unwrap();
+        assert_eq!(total_changes(&session), written);
+
+        // a new access hash is written
+        session.record_peers(&[user(42, Some(1), false)], &[], &[]);
+        assert_eq!(total_changes(&session), written + 1);
+        assert_eq!(peer_rows(&session)[0].1, Some(1));
+    }
+
+    /// Queued writes reach the file when the session is dropped.
+    #[test]
+    fn dropping_the_session_writes_the_queue() {
+        let dir = std::env::temp_dir().join(format!("oxigram-session-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("drop.session");
+        let _ = std::fs::remove_file(&path);
+
+        let session = PyrogramSession::open(Some(&path), 1, false, None).unwrap();
+        session.record_peers(&[user(42, Some(4242), false)], &[], &[]);
+        drop(session);
+
+        let reopened = PyrogramSession::open(Some(&path), 1, false, None).unwrap();
+        assert_eq!(
+            peer_rows(&reopened),
+            [(42, Some(4242), "user".into(), Some("alice".into()))]
+        );
+        drop(reopened);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
