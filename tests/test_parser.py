@@ -131,3 +131,42 @@ def test_send_message_passes_disable_notification():
     call = native.calls[0]
     assert call.name == "send_message"
     assert (call["chat_id"], call["text"], call["disable_notification"]) == (111, "hi", True)
+
+
+def _client_knowing(*user_ids):
+    from oxigram import Client, errors, raw
+
+    app = Client("t_mentions", api_id=1, api_hash="h", workers=1)
+
+    async def resolve_peer(peer_id):
+        if peer_id not in user_ids:
+            raise errors.PeerIdInvalid()
+        return raw.types.InputPeerUser(user_id=peer_id, access_hash=1)
+
+    app.resolve_peer = resolve_peer
+    return app
+
+
+def test_mentions_of_unknown_users_are_dropped():
+    app = _client_knowing(1)
+    text, entities = asyncio.run(
+        app._parse_text_entities(
+            "[known](tg://user?id=1) <a href='tg://user?id=2'>unknown</a> **b**", None, None
+        )
+    )
+    assert text == "known unknown b"
+    assert [(e["type"], e["offset"]) for e in json.loads(entities or "[]")] == [
+        ("text_mention", 0),
+        ("bold", 14),
+    ]
+    _, only_unknown = asyncio.run(app._parse_text_entities("[x](tg://user?id=2)", None, None))
+    assert only_unknown is None
+
+
+def test_given_mentions_of_unknown_users_raise():
+    from oxigram import errors
+
+    app = _client_knowing(1)
+    entity = MessageEntity(type="text_mention", offset=0, length=1, user_id=2)
+    with pytest.raises(errors.PeerIdInvalid):
+        asyncio.run(app._parse_text_entities("x", None, [entity]))

@@ -411,12 +411,33 @@ class Parser:
         mode = mode or (self.client.parse_mode if self.client else None) or ParseMode.DEFAULT
 
         if mode in _MODE_MARKDOWN:
-            return await self.markdown.parse(text, strict=mode == ParseMode.MARKDOWN)
-        if mode == ParseMode.HTML:
-            return await self.html.parse(text)
-        if mode == ParseMode.DISABLED:
+            parsed = await self.markdown.parse(text, strict=mode == ParseMode.MARKDOWN)
+        elif mode == ParseMode.HTML:
+            parsed = await self.html.parse(text)
+        elif mode == ParseMode.DISABLED:
             return {"message": text, "entities": None}
-        raise ValueError(f'Invalid parse mode "{mode}"')
+        else:
+            raise ValueError(f'Invalid parse mode "{mode}"')
+        if self.client is not None and parsed["entities"]:
+            parsed["entities"] = await self._known_mentions(parsed["entities"]) or None
+        return parsed
+
+    async def _known_mentions(self, entities: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """``entities`` without the mentions of users the session cannot
+        resolve: Telegram would reject the message for them, so Pyrogram
+        drops them and keeps their text plain."""
+        from .errors import PeerIdInvalid
+
+        assert self.client is not None
+        kept = []
+        for entity in entities:
+            if entity["type"] == "text_mention":
+                try:
+                    await self.client.resolve_peer(entity["user_id"])
+                except PeerIdInvalid:
+                    continue
+            kept.append(entity)
+        return kept
 
     @staticmethod
     def unparse(text: str, entities: list[MessageEntity] | None, is_html: bool) -> str:

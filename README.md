@@ -161,7 +161,6 @@ working user account (interactive login works too). Pyrogram does not store
 | MIME types are guessed by the `mime_guess` crate | same results for common extensions; rare ones can differ |
 | session files are `{name}.oxigram.session` (grammers' sqlite format) | convert Pyrogram sessions with `python -m oxigram.convert` |
 | `.html` of crossing entities (`<b>ab<i>c</b>d</i>`) is written tag by tag | Pyrogram's output for them is mangled; Telegram does not send crossing entities |
-| `text_mention` entities for users the session never saw go out with access hash 0 | Telegram rejects them; Pyrogram drops the entity silently |
 
 ## Development
 

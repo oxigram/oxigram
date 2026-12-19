@@ -262,12 +262,18 @@ class ClientBase:
     ) -> tuple[str, str | None]:
         """The text and its entities as JSON (``None`` for plain text). An
         ``entities`` list overrides the parse mode and keeps the text verbatim,
-        as in Pyrogram's `parse_text_entities`."""
+        as in Pyrogram's `parse_text_entities`. Parsed mentions of users the
+        session cannot resolve are dropped; given ones raise PeerIdInvalid."""
         if entities:
             serialized = [
                 entity._to_native_dict() if isinstance(entity, MessageEntity) else dict(entity)
                 for entity in entities
             ]
+            for entity in serialized:
+                # as in Pyrogram, mentioning a user the session never saw
+                # raises PeerIdInvalid
+                if entity.get("type") == "text_mention" and entity.get("user_id") is not None:
+                    await cast("Client", self).resolve_peer(entity["user_id"])
             return str(text), json.dumps(serialized)
         parsed = await Parser(cast("Client", self)).parse(text, self._parse_mode_enum(parse_mode))
         if parsed["entities"]:
