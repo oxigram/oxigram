@@ -1129,6 +1129,49 @@ mod tests {
         assert_eq!(peer_rows(&session)[0].1, Some(1));
     }
 
+    /// A file session in a fresh directory, and a second connection to its
+    /// file that can lock it.
+    fn locked_file(name: &str) -> (std::path::PathBuf, PyrogramSession, Connection) {
+        let dir = std::env::temp_dir().join(format!("oxigram-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("locked.session");
+        let session = PyrogramSession::open(Some(&path), 1, false, None).unwrap();
+        session.db_now().busy_timeout(Duration::ZERO).unwrap();
+        let other = Connection::open(&path).unwrap();
+        other.execute_batch("BEGIN EXCLUSIVE").unwrap();
+        (dir, session, other)
+    }
+
+    /// A write the database refuses while another process holds the file
+    /// is tried again until it goes through.
+    #[test]
+    fn refused_writes_are_tried_again() {
+        let (dir, session, other) = locked_file("retry");
+        session.record_peers(&[user(42, Some(4242), false)], &[], &[]);
+        std::thread::sleep(writer::RETRY_DELAYS[0] / 3);
+        other.execute_batch("COMMIT").unwrap();
+        assert_eq!(peer_rows(&session).len(), 1);
+        drop(session);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A write refused on every attempt is dropped without holding up
+    /// readers, and written again the next time it is made.
+    #[test]
+    fn writes_refused_for_good_are_dropped() {
+        let (dir, session, other) = locked_file("give-up");
+        session.record_peers(&[user(42, Some(4242), false)], &[], &[]);
+        session.writer.flush();
+        other.execute_batch("COMMIT").unwrap();
+        assert!(peer_rows(&session).is_empty());
+
+        session.record_peers(&[user(42, Some(4242), false)], &[], &[]);
+        assert_eq!(peer_rows(&session).len(), 1);
+        drop(session);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     /// Queued writes reach the file when the session is dropped.
     #[test]
     fn dropping_the_session_writes_the_queue() {

@@ -13,6 +13,10 @@
 //! Reads wait for the writes they could see: a peer lookup for the
 //! pending writes of that peer, anything else for the whole queue
 //! (`flush`). The session never reads back an older row than it wrote.
+//!
+//! A batch the database refuses (another process holding the file locked
+//! past the busy timeout, a full disk) is tried again a few times, then
+//! dropped. Both are logged to Python's `oxigram.session` logger.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -29,6 +33,18 @@ use super::{PeerRow, Result, SessionError};
 /// `last_update_on`, and Pyrogram stops trusting a username lookup 8 hours
 /// after that.
 const REFRESH: Duration = Duration::from_secs(60 * 60);
+
+/// The pauses between attempts at a batch the database refused; each
+/// attempt also waits out the connection's busy timeout. After the last
+/// the batch is dropped, and readers waiting for it go on without it.
+#[cfg(not(test))]
+const RETRY_DELAYS: [Duration; 3] = [
+    Duration::from_millis(100),
+    Duration::from_millis(500),
+    Duration::from_secs(2),
+];
+#[cfg(test)]
+pub(super) const RETRY_DELAYS: [Duration; 3] = [Duration::from_millis(50); 3];
 
 /// One write to the session file.
 pub(super) enum Op {
@@ -296,7 +312,7 @@ fn run(shared: &Shared) {
             }
             (std::mem::take(&mut queue.ops), queue.submitted)
         };
-        let written = apply(shared, &ops);
+        let written = write(shared, &ops);
         let mut queue = shared.queue();
         if written.is_err() {
             // The rows may not hold what the memo says: write them again.
@@ -306,6 +322,56 @@ fn run(shared: &Shared) {
         queue.pending.retain(|_, batch| *batch > upto);
         shared.changed.notify_all();
     }
+}
+
+/// Commit `ops`, trying again after `RETRY_DELAYS` while the database
+/// refuses them.
+fn write(shared: &Shared, ops: &[Op]) -> rusqlite::Result<()> {
+    let mut delays = RETRY_DELAYS.iter();
+    loop {
+        let Err(e) = apply(shared, ops) else {
+            return Ok(());
+        };
+        let Some(delay) = delays.next() else {
+            warn(format!(
+                "gave up on {} session file writes after {} attempts: {e}",
+                ops.len(),
+                RETRY_DELAYS.len() + 1
+            ));
+            return Err(e);
+        };
+        if delays.len() == RETRY_DELAYS.len() - 1 {
+            warn(format!(
+                "the session file refused {} writes, retrying: {e}",
+                ops.len()
+            ));
+        }
+        std::thread::sleep(*delay);
+    }
+}
+
+/// Log `message` as a warning on Python's `oxigram.session` logger.
+///
+/// From a thread of its own: the writer must never wait for the GIL, as a
+/// thread holding it may be waiting for the writer (a flush, or dropping
+/// the session). Nothing is logged without a running interpreter.
+fn warn(message: String) -> Option<JoinHandle<()>> {
+    use pyo3::prelude::*;
+
+    std::thread::Builder::new()
+        .name("oxigram-session-log".into())
+        .spawn(move || {
+            pyo3::Python::try_attach(|py| {
+                let logged = py
+                    .import("logging")
+                    .and_then(|logging| logging.call_method1("getLogger", ("oxigram.session",)))
+                    .and_then(|logger| logger.call_method1("warning", (message,)));
+                if let Err(e) = logged {
+                    e.write_unraisable(py, None);
+                }
+            });
+        })
+        .ok()
 }
 
 /// Commit `ops` in one transaction.
@@ -447,6 +513,37 @@ mod tests {
         assert!(memo.changes(&row(2), now), "the row's type changed back");
         assert!(!memo.changes(&row(2), now + REFRESH / 2));
         assert!(memo.changes(&row(2), now + REFRESH));
+    }
+
+    /// Warnings reach Python's `oxigram.session` logger.
+    #[test]
+    fn warnings_go_to_the_python_logger() {
+        use pyo3::prelude::*;
+
+        pyo3::Python::initialize();
+        let seen = pyo3::Python::attach(|py| {
+            let globals = pyo3::types::PyDict::new(py);
+            py.run(
+                c"import logging
+seen = []
+class Collect(logging.Handler):
+    def emit(self, record):
+        seen.append((record.levelname, record.getMessage()))
+logging.getLogger('oxigram.session').addHandler(Collect())",
+                Some(&globals),
+                None,
+            )
+            .unwrap();
+            globals.get_item("seen").unwrap().unwrap().unbind()
+        });
+        warn("the disk is full".into()).unwrap().join().unwrap();
+        let seen: Vec<(String, String)> =
+            pyo3::Python::attach(|py| seen.bind(py).extract().unwrap());
+        // Other tests log their refused writes here too.
+        assert!(
+            seen.contains(&("WARNING".into(), "the disk is full".into())),
+            "{seen:?}"
+        );
     }
 
     fn state(user_id: i64, update: UpdateState) -> Op {
