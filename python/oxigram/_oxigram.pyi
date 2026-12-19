@@ -77,21 +77,14 @@ class PyClient:
     async def edit_message_media(self, /, chat_id: int, message_id: int, media: Any, media_json: str, thumb: Any |None = None, caption: str |None = None, entities_json: str |None = None, reply_markup_json: str |None = None) -> str:
         """
         Replace a message's media (Pyrogram's `edit_message_media`); returns
-        the edited message JSON (schema `message`), new media included.
+        the edited message JSON (schema `message`).
         
-        `media` is one of Pyrogram's four input kinds — a local file path,
-        raw bytes, an HTTP(S) URL (fetched by Telegram) or an existing
-        `file_id` — resolved in exactly Pyrogram's order (existing file,
-        then URL, then file_id). `media_json` carries the `InputMedia*`
-        descriptor: the kind and its per-kind fields (dimensions, duration,
-        `has_spoiler`, performer/title, the upload `file_name`).
-        
-        A `caption` of `None` keeps the original caption — the wire's way
-        of leaving the message text unset (Pyrogram's own contract: only
-        an explicit caption is written, `""` included, which clears it).
-        Local files and bytes follow Pyrogram's edit flow: they upload
-        through `messages.uploadMedia` and the echoed id is what the raw
-        `messages.editMessage` references.
+        `media` is a local path, raw bytes, an HTTP(S) URL or a `file_id`,
+        resolved in Pyrogram's order; `media_json` is the `InputMedia*`
+        descriptor (kind, dimensions, duration, `has_spoiler`,
+        performer/title, `file_name`). A `caption` of `None` keeps the
+        original caption; `""` clears it. Local files and bytes go up
+        through `messages.uploadMedia` and the edit references the echoed id.
         """
     async def edit_message_reply_markup(self, /, chat_id: int, message_id: int, reply_markup_json: str |None = None) -> str:
         """
@@ -314,18 +307,11 @@ class PyClient:
         """
     async def send_cached_media(self, /, chat_id: int, file_id: str, caption: str = "", entities_json: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
-        Send any media stored on Telegram's servers using a `file_id` —
-        Pyrogram's `send_cached_media` / `get_input_media_from_file_id` with
-        no expected type: photo-family ids answer an `inputMediaPhoto`,
-        document-family ids an `inputMediaDocument` (whichever send method
-        the media belongs to, done for you); thumbnails and chat photos are
-        refused as download-only. Returns the sent message JSON (schema
-        `message`), the media included.
-        
-        The caption parses like every send's — the entity list the Python
-        layer's parser produced overrides the parse mode — and the send goes
-        through the shared media core, so the echo's peer lists are ingested
-        and the message JSON is built from what the wire echoed.
+        Send any media stored on Telegram's servers by `file_id`, whatever
+        its type (Pyrogram's `send_cached_media`): photo ids re-send as
+        `inputMediaPhoto`, document ids as `inputMediaDocument`; thumbnail
+        and chat-photo ids are refused as download-only. Returns the sent
+        message JSON (schema `message`).
         """
     async def send_chat_action(self, /, chat_id: int, action: str) -> bool:
         """
@@ -400,25 +386,19 @@ class PyClient:
         """
     async def send_media_group(self, /, chat_id: int, items: Sequence[tuple[Any, Any |None, str]], disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None) -> str:
         """
-        Send a group of photos or videos as an album — Pyrogram's
-        `send_media_group` over the raw `messages.sendMultiMedia`: each
-        `InputMedia*` member is resolved like Pyrogram does (local files,
-        bytes and URLs round-trip through `messages.uploadMedia` and the
-        fresh id is what the album references; `file_id`s re-send
-        statelessly), and every member's caption rides its own
-        `inputSingleMedia` with the entity list the Python layer's parser
-        produced.
+        Send an album (Pyrogram's `send_media_group`) through the raw
+        `messages.sendMultiMedia`, each member carrying its own caption and
+        entities.
         
-        `items` carries one `(media, thumb, meta_json)` tuple per member —
-        `meta_json` is the descriptor: `kind` (photo/video/audio/document),
-        `has_spoiler`, dimensions/duration, `supports_streaming`,
-        performer/title, the upload `file_name`, and the parsed caption
-        (`caption` + `entities_json`).
+        `items` holds one `(media, thumb, meta_json)` tuple per member;
+        `meta_json` is the `InputMedia*` descriptor (`kind` of
+        photo/video/audio/document, `has_spoiler`, dimensions/duration,
+        `supports_streaming`, performer/title, `file_name`, and the parsed
+        `caption` + `entities_json`).
         
-        Returns the sent messages as a JSON list (schema `message`, in
-        send order), the echo's peer lists ingested. Telegram judges the
-        member count (2–10) and lengths — invalid groups come back as the
-        mapped RPC errors.
+        Returns the sent messages as a JSON list (schema `message`, in send
+        order). Telegram judges member count and lengths; invalid groups
+        come back as the mapped RPC errors.
         """
     async def send_message(self, /, chat_id: int, text: str, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, link_preview: bool = True, reply_markup_json: str |None = None, entities_json: str |None = None) -> str:
         """
@@ -431,18 +411,9 @@ class PyClient:
         """
     async def send_photo(self, /, chat_id: int, photo: Any, file_name: str |None = None, caption: str = "", has_spoiler: bool = False, ttl_seconds: int |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None, entities_json: str |None = None) -> str:
         """
-        Send a photo; `photo` is one of Pyrogram's four input kinds — a
-        local file path, raw bytes (uploaded under `file_name`), an HTTP(S)
-        URL (fetched by Telegram), or an existing photo `file_id` — resolved
-        in exactly Pyrogram's order (existing file, then URL, then file_id).
-        Returns the sent message JSON (schema `message`), photo media included.
-        
-        Same raw-wire policy as `send_message`: only the upload mechanics go
-        through grammers' `upload_stream` (chunking, md5, parallel big-file
-        parts — its replies are bare bools, nothing schema-visible is
-        dropped); the send itself is a raw `messages.sendMedia`, so the
-        reply envelope's peer lists are ingested and the message JSON is
-        built from what the wire echoed.
+        Send a photo: a local path, raw bytes (uploaded under `file_name`),
+        an HTTP(S) URL or a photo `file_id`, resolved in Pyrogram's order.
+        Returns the sent message JSON (schema `message`).
         """
     async def send_poll(self, /, chat_id: int, question: str, options_json: str, is_anonymous: bool = True, quiz: bool = False, allows_multiple_answers: bool = False, correct_option_id: int |None = None, solution: str |None = None, solution_entities_json: str |None = None, open_period: int |None = None, close_date: int |None = None, is_closed: bool = False, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
@@ -474,14 +445,10 @@ class PyClient:
         """
     async def send_sticker(self, /, chat_id: int, sticker: Any, file_name: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
-        Send a static `.webp` or animated `.tgs` sticker — the document
-        family's sticker tier, Pyrogram's exact mapping: a plain uploaded
-        document with just a filename attribute (Telegram marks it a
-        sticker from the mime, `image/webp` as the fallback), URLs fetched
-        by Telegram, and sticker `file_id`s re-sent statelessly. Pyrogram's
-        signature carries no caption and no spoiler — the wire message is
-        empty. Returns the sent message JSON (schema `message`), the
-        sticker media included.
+        Send a static `.webp` or animated `.tgs` sticker, uploaded as a
+        plain document with a filename attribute (Telegram recognizes it
+        from the mime type). Returns the sent message JSON (schema
+        `message`).
         """
     async def send_venue(self, /, chat_id: int, latitude: float, longitude: float, title: str, address: str, foursquare_id: str = "", foursquare_type: str = "", disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
@@ -500,15 +467,10 @@ class PyClient:
         """
     async def send_video_note(self, /, chat_id: int, video_note: Any, duration: int = 0, length: int = 1, thumb: Any |None = None, file_name: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
-        Send a round video note — the document family's video-note tier,
-        Pyrogram's exact mapping: the `round_message` video attribute with
-        `duration` and `length` (the square side, both dimensions), a thumb
-        when one is given, and no filename attribute. URLs are rejected the
-        way Pyrogram's sender effectively does — its resolution order has
-        no URL branch for video notes, so an HTTP(S) string reaches the
-        file-id decoder and fails to decode. Video-note `file_id`s re-send
-        statelessly. Returns the sent message JSON (schema `message`), the
-        video-note media included.
+        Send a round video note: the `round_message` video attribute with
+        `length` as both dimensions, an optional thumb, and no filename
+        attribute. URLs are rejected, as in Pyrogram. Returns the sent
+        message JSON (schema `message`).
         """
     async def send_voice(self, /, chat_id: int, voice: Any, caption: str = "", entities_json: str |None = None, duration: int = 0, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """

@@ -1,5 +1,3 @@
-//! `PyClient::send_video` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
@@ -27,21 +25,23 @@ impl PyClient {
         reply_to_message_id: Option<i32>,
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
-        self.send_document_family(
+        self.send_media_message(
             chat_id,
             MediaKind::Video { supports_streaming },
-            FILE_TYPE_VIDEO,
-            DocumentSend {
+            MediaSend {
                 thumb,
-                file_name,
                 caption: caption.to_string(),
                 entities_json,
-                spoiler: has_spoiler,
-                ttl_seconds,
-                duration,
-                width,
-                height,
-                ..DocumentSend::new(video)
+                fields: MediaFields {
+                    file_name,
+                    spoiler: has_spoiler,
+                    ttl_seconds,
+                    duration,
+                    width,
+                    height,
+                    ..MediaFields::default()
+                },
+                ..MediaSend::new(video)
             },
             SendOptions {
                 silent: disable_notification,

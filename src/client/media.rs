@@ -1,7 +1,8 @@
-//! The media tiers: upload machinery (grammers'
-//! `upload_stream`), Pyrogram's four input kinds, the document-family
-//! attribute sets, and the shared `messages.sendMedia` core every media
-//! sender funnels through.
+//! Media sending: Pyrogram's input kinds, the one table of per-kind upload
+//! defaults and attributes, the upload helpers (grammers' `upload_stream`),
+//! and the `messages.sendMedia` core every media sender funnels through.
+
+use std::path::PathBuf;
 
 use grammers_client::client::Client;
 use grammers_client::InvocationError;
@@ -10,7 +11,7 @@ use pyo3::prelude::*;
 use pyo3::types::PyAny;
 use serde_json::Value;
 
-use crate::client::bridge::{config_err, err_payload, invocation_payload, CoreResult};
+use crate::client::bridge::{config_err, err_payload, invocation_payload, to_py_err, CoreResult};
 use crate::client::context::Ctx;
 use crate::client::markup::reply_markup_from_json;
 use crate::client::messaging::{
@@ -19,159 +20,52 @@ use crate::client::messaging::{
 };
 use crate::client::PyClient;
 use crate::convert::sent_message_json;
-use crate::file_id::unpack_file_id_of_type;
+use crate::file_id::{
+    unpack_file_id_of_type, FILE_TYPE_ANIMATION, FILE_TYPE_AUDIO, FILE_TYPE_DOCUMENT,
+    FILE_TYPE_PHOTO, FILE_TYPE_STICKER, FILE_TYPE_VIDEO, FILE_TYPE_VIDEO_NOTE, FILE_TYPE_VOICE,
+};
 
-/// The `inputMediaUploadedPhoto` for a to-be-uploaded photo — grammers'
-/// `upload_stream` does the multipart mechanics (chunking, md5, parallel
-/// parts for big files), and its `bool` replies carry nothing schema-visible.
-/// RPC faults surface wrapped in `io::Error`s; the original error keeps its
-/// classification when it survives inside.
-pub(crate) async fn uploaded_photo(
-    client: &Client,
-    data: Vec<u8>,
-    name: String,
-    spoiler: bool,
-    ttl_seconds: Option<i32>,
-) -> Result<tl::enums::InputMedia, Value> {
-    let size = data.len();
-    let mut stream = data.as_slice();
-    let uploaded = client
-        .upload_stream(&mut stream, size, name)
-        .await
-        .map_err(|e| {
-            e.get_ref()
-                .and_then(|inner| inner.downcast_ref::<InvocationError>())
-                .map(invocation_payload)
-                .unwrap_or_else(|| err_payload("io", e.to_string()))
-        })?;
-    Ok(tl::enums::InputMedia::UploadedPhoto(
-        tl::types::InputMediaUploadedPhoto {
-            spoiler,
-            live_photo: false,
-            file: uploaded.raw,
-            stickers: None,
-            ttl_seconds,
-            video: None,
-        },
-    ))
-}
-
-/// The `inputMediaUploadedDocument` for a to-be-uploaded document — the same
-/// upload mechanics as photos (a video, audio file, voice note, animation or
-/// plain document are all documents on the wire; only the attributes
-/// differ). `mime_type` is guessed the way Pyrogram's senders do (from the
-/// file name, with the method's own default as the fallback).
-#[allow(clippy::too_many_arguments)]
-pub(crate) async fn uploaded_document(
-    client: &Client,
-    data: Vec<u8>,
-    name: String,
-    mime_fallback: &str,
-    force_file: bool,
-    spoiler: bool,
-    ttl_seconds: Option<i32>,
-    thumb: Option<tl::enums::InputFile>,
-    attributes: Vec<tl::enums::DocumentAttribute>,
-) -> Result<tl::enums::InputMedia, Value> {
-    let mime_type = mime_guess::from_path(&name)
-        .first()
-        .map(|mime| mime.essence_str().to_string())
-        .unwrap_or_else(|| mime_fallback.to_string());
-
-    let size = data.len();
-    let mut stream = data.as_slice();
-    let uploaded = client
-        .upload_stream(&mut stream, size, name)
-        .await
-        .map_err(|e| {
-            e.get_ref()
-                .and_then(|inner| inner.downcast_ref::<InvocationError>())
-                .map(invocation_payload)
-                .unwrap_or_else(|| err_payload("io", e.to_string()))
-        })?;
-
-    Ok(tl::enums::InputMedia::UploadedDocument(
-        tl::types::InputMediaUploadedDocument {
-            nosound_video: false,
-            force_file,
-            spoiler,
-            file: uploaded.raw,
-            thumb,
-            mime_type,
-            attributes,
-            stickers: None,
-            video_cover: None,
-            video_timestamp: None,
-            ttl_seconds,
-        },
-    ))
-}
-
-/// Upload a thumbnail (path or bytes — Pyrogram accepts the same file kinds
-/// for thumbs as for the media itself).
-pub(crate) async fn uploaded_thumb(
-    client: &Client,
-    input: MediaInput,
-) -> Result<Option<tl::enums::InputFile>, Value> {
-    let (data, name) = match input {
-        MediaInput::File(path) => {
-            let path = std::path::PathBuf::from(path);
-            let data = std::fs::read(&path).map_err(|e| {
-                err_payload(
-                    "io",
-                    format!("failed to read thumb {}: {e}", path.display()),
-                )
-            })?;
-            let name = path
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_else(|| "thumb.jpg".to_string());
-            (data, name)
-        }
-        MediaInput::Bytes(data) => (data, "thumb.jpg".to_string()),
-        // Telegram fetches URL/file-id thumbs itself — not an upload path.
-        _ => return Ok(None),
-    };
-    let size = data.len();
-    let mut stream = data.as_slice();
-    let uploaded = client
-        .upload_stream(&mut stream, size, name)
-        .await
-        .map_err(|e| {
-            e.get_ref()
-                .and_then(|inner| inner.downcast_ref::<InvocationError>())
-                .map(invocation_payload)
-                .unwrap_or_else(|| err_payload("io", e.to_string()))
-        })?;
-    Ok(Some(uploaded.raw))
-}
-
-/// One of Pyrogram's four media input kinds, in its resolution order: a
-/// path that exists on disk is uploaded, an HTTP(S) URL is fetched by
-/// Telegram, any other string is a file_id, and bytes are uploaded as-is.
-#[derive(Clone)]
-pub(crate) enum MediaInput {
-    File(String),
-    Url(String),
-    FileId(String),
+/// Media that has to be uploaded: a file on disk or bytes from Python.
+pub(crate) enum Payload {
+    Path(PathBuf),
     Bytes(Vec<u8>),
 }
 
+impl Payload {
+    /// The caller's `file_name`, else the file's own name; `None` for
+    /// unnamed bytes.
+    fn name(&self, file_name: Option<String>) -> Option<String> {
+        file_name.or_else(|| match self {
+            Payload::Path(path) => path.file_name().map(|n| n.to_string_lossy().into_owned()),
+            Payload::Bytes(_) => None,
+        })
+    }
+}
+
+/// One of Pyrogram's media input kinds, in its resolution order: a path
+/// that exists on disk or raw bytes are uploaded, an HTTP(S) URL is
+/// fetched by Telegram, and any other string is a file_id.
+pub(crate) enum MediaInput {
+    Local(Payload),
+    Url(String),
+    FileId(String),
+}
+
 impl MediaInput {
-    /// Classify a Python value (`str` / `bytes`) into the four kinds.
+    /// Classify a Python value (`str` / `bytes`).
     pub(crate) fn classify(value: &Py<PyAny>, what: &str) -> PyResult<Self> {
         Python::attach(|py| {
             let bound = value.bind(py);
             if let Ok(text) = bound.extract::<String>() {
                 if std::path::Path::new(&text).is_file() {
-                    Ok(Self::File(text))
+                    Ok(Self::Local(Payload::Path(text.into())))
                 } else if text.starts_with("http://") || text.starts_with("https://") {
                     Ok(Self::Url(text))
                 } else {
                     Ok(Self::FileId(text))
                 }
             } else if let Ok(data) = bound.extract::<Vec<u8>>() {
-                Ok(Self::Bytes(data))
+                Ok(Self::Local(Payload::Bytes(data)))
             } else {
                 Err(config_err(format!(
                     "{what} must be a local path, raw bytes, an HTTP(S) URL or a file_id"
@@ -179,12 +73,459 @@ impl MediaInput {
             }
         })
     }
+
+    pub(crate) fn classify_opt(value: Option<Py<PyAny>>, what: &str) -> PyResult<Option<Self>> {
+        value.map(|value| Self::classify(&value, what)).transpose()
+    }
 }
 
-/// Send a media through the raw `messages.sendMedia` and build the echo —
-/// the shared core of every media send (`send_photo` and the document
-/// family alike): peers ingested, message built from the echo, the
-/// private-send short echo patched with the cached chat.
+/// What kind of media a send or edit carries. Every per-kind default —
+/// echo kind, file-id type, mime fallback, unnamed-upload name, wire
+/// attributes — lives on this one type.
+#[derive(Clone, Copy)]
+pub(crate) enum MediaKind {
+    Photo,
+    Document,
+    Video {
+        supports_streaming: bool,
+    },
+    Audio,
+    Voice,
+    Animation,
+    /// Pyrogram uploads a sticker as a plain document with a filename
+    /// attribute; Telegram recognizes it from the mime type.
+    Sticker,
+    VideoNote,
+}
+
+impl MediaKind {
+    /// The kind an `InputMedia*` descriptor names (`edit_message_media`,
+    /// `send_media_group`).
+    pub(crate) fn from_input_media(meta: &Value) -> Option<Self> {
+        Some(match meta["kind"].as_str()? {
+            "photo" => Self::Photo,
+            "video" => Self::Video {
+                // InputMediaVideo defaults it to True.
+                supports_streaming: meta["supports_streaming"].as_bool().unwrap_or(true),
+            },
+            "audio" => Self::Audio,
+            "animation" => Self::Animation,
+            "document" => Self::Document,
+            _ => return None,
+        })
+    }
+
+    /// The kind whose file ids carry `file_type`.
+    pub(crate) fn from_file_type(file_type: i32) -> Option<Self> {
+        [
+            Self::Photo,
+            Self::Document,
+            Self::Video {
+                supports_streaming: false,
+            },
+            Self::Audio,
+            Self::Voice,
+            Self::Animation,
+            Self::Sticker,
+            Self::VideoNote,
+        ]
+        .into_iter()
+        .find(|kind| kind.file_type() == file_type)
+    }
+
+    /// The `Message.media` value of the echo; also the input's name in
+    /// error messages.
+    pub(crate) fn kind_string(self) -> &'static str {
+        match self {
+            Self::Photo => crate::convert::MEDIA_KIND_PHOTO,
+            Self::Document => crate::convert::MEDIA_KIND_DOCUMENT,
+            Self::Video { .. } => crate::convert::MEDIA_KIND_VIDEO,
+            Self::Audio => crate::convert::MEDIA_KIND_AUDIO,
+            Self::Voice => crate::convert::MEDIA_KIND_VOICE,
+            Self::Animation => crate::convert::MEDIA_KIND_ANIMATION,
+            Self::Sticker => crate::convert::MEDIA_KIND_STICKER,
+            Self::VideoNote => crate::convert::MEDIA_KIND_VIDEO_NOTE,
+        }
+    }
+
+    /// The packed file-id type this kind re-sends, checked with Pyrogram's
+    /// "Expected X, got Y file id instead" error.
+    fn file_type(self) -> i32 {
+        match self {
+            Self::Photo => FILE_TYPE_PHOTO,
+            Self::Document => FILE_TYPE_DOCUMENT,
+            Self::Video { .. } => FILE_TYPE_VIDEO,
+            Self::Audio => FILE_TYPE_AUDIO,
+            Self::Voice => FILE_TYPE_VOICE,
+            Self::Animation => FILE_TYPE_ANIMATION,
+            Self::Sticker => FILE_TYPE_STICKER,
+            Self::VideoNote => FILE_TYPE_VIDEO_NOTE,
+        }
+    }
+
+    /// Pyrogram's mime type when the name gives no hint.
+    fn mime_fallback(self) -> &'static str {
+        match self {
+            Self::Photo => "image/jpeg",
+            Self::Document => "application/zip",
+            Self::Video { .. } | Self::Animation | Self::VideoNote => "video/mp4",
+            Self::Audio | Self::Voice => "audio/mpeg",
+            Self::Sticker => "image/webp",
+        }
+    }
+
+    /// The name unnamed bytes upload under. Photo, video, audio and
+    /// document are the defaults of Pyrogram's `send_media_group`; its
+    /// other senders require a named file object, so the rest follow the
+    /// same pattern with the extension of the mime fallback.
+    fn default_name(self) -> &'static str {
+        match self {
+            Self::Photo => "photo.jpg",
+            Self::Document => "file.zip",
+            Self::Video { .. } => "video.mp4",
+            Self::Audio => "audio.mp3",
+            Self::Voice => "voice.mp3",
+            Self::Animation => "animation.mp4",
+            Self::Sticker => "sticker.webp",
+            Self::VideoNote => "video_note.mp4",
+        }
+    }
+
+    /// Whether Pyrogram passes `has_spoiler` through for this kind in
+    /// `edit_message_media` and `send_media_group` (its audio and document
+    /// branches drop it).
+    fn takes_spoiler(self) -> bool {
+        matches!(self, Self::Photo | Self::Video { .. } | Self::Animation)
+    }
+
+    /// Pyrogram's attribute set for this kind, in its order.
+    fn attributes(
+        self,
+        fields: &MediaFields,
+        file_name: &str,
+    ) -> Vec<tl::enums::DocumentAttribute> {
+        let video = |round_message, supports_streaming| {
+            tl::enums::DocumentAttribute::Video(tl::types::DocumentAttributeVideo {
+                round_message,
+                supports_streaming,
+                nosound: false,
+                duration: fields.duration,
+                w: fields.width,
+                h: fields.height,
+                preload_prefix_size: None,
+                video_start_ts: None,
+                video_codec: None,
+            })
+        };
+        let mut attributes = Vec::new();
+        match self {
+            Self::Photo | Self::Document | Self::Sticker => {}
+            Self::Video { supports_streaming } => attributes.push(video(false, supports_streaming)),
+            // Pyrogram's send_animation hardcodes streaming on.
+            Self::Animation => attributes.push(video(false, true)),
+            // `length` is the square side, passed as both dimensions.
+            Self::VideoNote => attributes.push(video(true, false)),
+            Self::Audio | Self::Voice => attributes.push(tl::enums::DocumentAttribute::Audio(
+                tl::types::DocumentAttributeAudio {
+                    voice: matches!(self, Self::Voice),
+                    duration: fields.duration as i32,
+                    title: fields.title.clone(),
+                    performer: fields.performer.clone(),
+                    waveform: None,
+                },
+            )),
+        }
+        if !matches!(self, Self::Voice | Self::VideoNote) {
+            attributes.push(tl::enums::DocumentAttribute::Filename(
+                tl::types::DocumentAttributeFilename {
+                    file_name: file_name.to_string(),
+                },
+            ));
+        }
+        if matches!(self, Self::Animation) {
+            attributes.push(tl::enums::DocumentAttribute::Animated);
+        }
+        attributes
+    }
+}
+
+/// The per-send fields of an upload; each caller fills the ones its
+/// Pyrogram signature has.
+#[derive(Default)]
+pub(crate) struct MediaFields {
+    pub file_name: Option<String>,
+    pub spoiler: bool,
+    pub ttl_seconds: Option<i32>,
+    pub force_file: bool,
+    pub duration: f64,
+    pub width: i32,
+    pub height: i32,
+    pub performer: Option<String>,
+    pub title: Option<String>,
+}
+
+impl MediaFields {
+    /// The fields of an `InputMedia*` descriptor, the spoiler dropped for
+    /// kinds Pyrogram drops it on.
+    pub(crate) fn from_descriptor(meta: &Value, kind: MediaKind) -> Self {
+        Self {
+            file_name: meta["file_name"].as_str().map(str::to_string),
+            spoiler: kind.takes_spoiler() && meta["has_spoiler"].as_bool().unwrap_or(false),
+            duration: meta["duration"].as_f64().unwrap_or_default(),
+            width: meta["width"].as_i64().unwrap_or(0) as i32,
+            height: meta["height"].as_i64().unwrap_or(0) as i32,
+            performer: meta["performer"].as_str().map(str::to_string),
+            title: meta["title"].as_str().map(str::to_string),
+            ..Self::default()
+        }
+    }
+}
+
+/// Map an `upload_stream` failure: RPC faults arrive wrapped in
+/// `io::Error`, and keep their classification when they are.
+fn upload_error(e: std::io::Error) -> Value {
+    e.get_ref()
+        .and_then(|inner| inner.downcast_ref::<InvocationError>())
+        .map(invocation_payload)
+        .unwrap_or_else(|| err_payload("io", e.to_string()))
+}
+
+/// Stream a payload through grammers' `upload_stream`: files are read
+/// asynchronously in parts, never whole into memory.
+async fn upload(
+    client: &Client,
+    payload: Payload,
+    name: String,
+    what: &str,
+) -> Result<tl::enums::InputFile, Value> {
+    let uploaded = match payload {
+        Payload::Path(path) => {
+            let read_err = |e: std::io::Error| {
+                err_payload(
+                    "io",
+                    format!("failed to read {what} {}: {e}", path.display()),
+                )
+            };
+            let mut file = tokio::fs::File::open(&path).await.map_err(read_err)?;
+            let size = file.metadata().await.map_err(read_err)?.len() as usize;
+            client.upload_stream(&mut file, size, name).await
+        }
+        Payload::Bytes(data) => {
+            let mut reader = data.as_slice();
+            client.upload_stream(&mut reader, data.len(), name).await
+        }
+    };
+    uploaded.map(|u| u.raw).map_err(upload_error)
+}
+
+/// Upload a thumbnail; Telegram fetches URL and file-id thumbs itself, so
+/// those upload nothing.
+async fn upload_thumb(
+    client: &Client,
+    thumb: Option<MediaInput>,
+) -> Result<Option<tl::enums::InputFile>, Value> {
+    let Some(MediaInput::Local(payload)) = thumb else {
+        return Ok(None);
+    };
+    let name = payload
+        .name(None)
+        .unwrap_or_else(|| "thumb.jpg".to_string());
+    upload(client, payload, name, "thumb").await.map(Some)
+}
+
+/// Upload a payload as `kind`: an `inputMediaUploadedPhoto`, or an
+/// `inputMediaUploadedDocument` with the kind's attributes, mime type and
+/// thumb.
+pub(crate) async fn uploaded_media(
+    client: &Client,
+    kind: MediaKind,
+    payload: Payload,
+    thumb: Option<MediaInput>,
+    mut fields: MediaFields,
+) -> Result<tl::enums::InputMedia, Value> {
+    let what = kind.kind_string();
+    let given_name = payload.name(fields.file_name.take());
+
+    if let MediaKind::Photo = kind {
+        let name = given_name.unwrap_or_else(|| kind.default_name().to_string());
+        let file = upload(client, payload, name, what).await?;
+        return Ok(tl::enums::InputMedia::UploadedPhoto(
+            tl::types::InputMediaUploadedPhoto {
+                spoiler: fields.spoiler,
+                live_photo: false,
+                file,
+                stickers: None,
+                ttl_seconds: fields.ttl_seconds,
+                video: None,
+            },
+        ));
+    }
+
+    // The mime is guessed from a real name only; a defaulted one would
+    // just echo the fallback.
+    let mime_type = given_name
+        .as_deref()
+        .and_then(|name| mime_guess::from_path(name).first())
+        .map(|mime| mime.essence_str().to_string())
+        .unwrap_or_else(|| kind.mime_fallback().to_string());
+    let name = given_name.unwrap_or_else(|| kind.default_name().to_string());
+    let attributes = kind.attributes(&fields, &name);
+    let thumb = upload_thumb(client, thumb).await?;
+    let file = upload(client, payload, name, what).await?;
+
+    Ok(tl::enums::InputMedia::UploadedDocument(
+        tl::types::InputMediaUploadedDocument {
+            nosound_video: false,
+            force_file: fields.force_file,
+            spoiler: fields.spoiler,
+            file,
+            thumb,
+            mime_type,
+            attributes,
+            stickers: None,
+            video_cover: None,
+            video_timestamp: None,
+            ttl_seconds: fields.ttl_seconds,
+        },
+    ))
+}
+
+pub(crate) fn input_photo_media(
+    id: i64,
+    access_hash: i64,
+    file_reference: Vec<u8>,
+    spoiler: bool,
+    ttl_seconds: Option<i32>,
+) -> tl::enums::InputMedia {
+    tl::enums::InputMedia::Photo(tl::types::InputMediaPhoto {
+        spoiler,
+        live_photo: false,
+        id: tl::enums::InputPhoto::Photo(tl::types::InputPhoto {
+            id,
+            access_hash,
+            file_reference,
+        }),
+        ttl_seconds,
+        video: None,
+    })
+}
+
+pub(crate) fn input_document_media(
+    id: i64,
+    access_hash: i64,
+    file_reference: Vec<u8>,
+    spoiler: bool,
+    ttl_seconds: Option<i32>,
+) -> tl::enums::InputMedia {
+    tl::enums::InputMedia::Document(tl::types::InputMediaDocument {
+        spoiler,
+        id: tl::enums::InputDocument::Document(tl::types::InputDocument {
+            id,
+            access_hash,
+            file_reference,
+        }),
+        video_cover: None,
+        video_timestamp: None,
+        ttl_seconds,
+        query: None,
+    })
+}
+
+/// The stateless re-send of a packed file_id, checked against the type
+/// `kind` accepts.
+pub(crate) fn file_id_media(
+    file_id: &str,
+    kind: MediaKind,
+    spoiler: bool,
+    ttl_seconds: Option<i32>,
+) -> Result<tl::enums::InputMedia, Value> {
+    let (id, access_hash, file_reference) = unpack_file_id_of_type(file_id, kind.file_type())?;
+    Ok(match kind {
+        MediaKind::Photo => {
+            input_photo_media(id, access_hash, file_reference, spoiler, ttl_seconds)
+        }
+        _ => input_document_media(id, access_hash, file_reference, spoiler, ttl_seconds),
+    })
+}
+
+/// A URL Telegram fetches itself.
+pub(crate) fn external_media(
+    kind: MediaKind,
+    url: String,
+    spoiler: bool,
+    ttl_seconds: Option<i32>,
+) -> tl::enums::InputMedia {
+    match kind {
+        MediaKind::Photo => {
+            tl::enums::InputMedia::PhotoExternal(tl::types::InputMediaPhotoExternal {
+                spoiler,
+                url,
+                ttl_seconds,
+            })
+        }
+        _ => tl::enums::InputMedia::DocumentExternal(tl::types::InputMediaDocumentExternal {
+            spoiler,
+            url,
+            ttl_seconds,
+            video_cover: None,
+            video_timestamp: None,
+        }),
+    }
+}
+
+/// Pyrogram's edit and album flow: hand `input` to `messages.uploadMedia`
+/// and reference the photo or document the wire echoes back.
+pub(crate) async fn reupload_reference(
+    client: &Client,
+    peer: &tl::enums::InputPeer,
+    input: tl::enums::InputMedia,
+    spoiler: bool,
+) -> Result<tl::enums::InputMedia, Value> {
+    let reply = client
+        .invoke(&tl::functions::messages::UploadMedia {
+            business_connection_id: None,
+            peer: peer.clone(),
+            media: input,
+        })
+        .await
+        .map_err(|e| invocation_payload(&e))?;
+
+    let empty = |what: &str| {
+        err_payload(
+            "media_invalid",
+            format!("the uploaded {what} came back empty"),
+        )
+    };
+    match reply {
+        tl::enums::MessageMedia::Photo(p) => match p.photo {
+            Some(tl::enums::Photo::Photo(photo)) => Ok(input_photo_media(
+                photo.id,
+                photo.access_hash,
+                photo.file_reference,
+                spoiler,
+                None,
+            )),
+            _ => Err(empty("photo")),
+        },
+        tl::enums::MessageMedia::Document(d) => match d.document {
+            Some(tl::enums::Document::Document(document)) => Ok(input_document_media(
+                document.id,
+                document.access_hash,
+                document.file_reference,
+                spoiler,
+                None,
+            )),
+            _ => Err(empty("document")),
+        },
+        _ => Err(err_payload(
+            "media_invalid",
+            "the upload replied with no usable media",
+        )),
+    }
+}
+
+/// Send a media through the raw `messages.sendMedia` and build the message
+/// JSON from the echo.
 pub(crate) async fn send_media_and_echo(
     ctx: &Ctx,
     chat_id: i64,
@@ -196,7 +537,7 @@ pub(crate) async fn send_media_and_echo(
 ) -> CoreResult<Value> {
     // A never-seen peer is resolved as a full object once: that yields the
     // ref to send with *and* caches the chat metadata the short-sent patch
-    // below may need — no second fetch.
+    // below may need.
     let peer_ref = ctx.peer_ref(chat_id).await?;
 
     let entities = resolve_mention_entities(&ctx.session, caption.entities).await;
@@ -230,9 +571,7 @@ pub(crate) async fn send_media_and_echo(
         .await
         .map_err(|e| invocation_payload(&e))?;
 
-    // Everything the reply carried: peers ingested, message built from the
-    // echo (short-sent private sends carry no peer list — the patch fills
-    // the chat).
+    // Short-sent private echoes carry no peer list; the patch fills the chat.
     ctx.ingest_updates(&updates).await;
     let mut message_value = sent_message_json(
         &updates,
@@ -247,307 +586,68 @@ pub(crate) async fn send_media_and_echo(
     Ok(message_value)
 }
 
-/// The document family a send method targets — it picks the wire
-/// attributes and the media kind of the echo.
-#[derive(Clone, Copy)]
-pub(crate) enum MediaKind {
-    Document,
-    Video {
-        supports_streaming: bool,
-    },
-    Audio,
-    Voice,
-    Animation,
-    /// A sticker — Pyrogram's `send_sticker` uploads it as a plain document
-    /// with just a filename attribute (Telegram marks it a sticker from the
-    /// mime type); its file ids pack with the STICKER type.
-    Sticker,
-    /// A round video note — the `round_message` video attribute with
-    /// `length` as both sides, and no filename attribute (Pyrogram's
-    /// `send_video_note` attaches none).
-    VideoNote,
-}
-
-impl MediaKind {
-    /// The wire attributes Pyrogram's senders attach, in its order
-    /// (`send_animation` puts Animated last).
-    fn attributes(
-        self,
-        duration: f64,
-        width: i32,
-        height: i32,
-        performer: Option<String>,
-        title: Option<String>,
-        file_name: Option<&str>,
-    ) -> Vec<tl::enums::DocumentAttribute> {
-        let mut attributes = Vec::new();
-        match self {
-            MediaKind::Document | MediaKind::Sticker => {}
-            MediaKind::Video { .. } | MediaKind::Animation => {
-                // send_animation hardcodes supports_streaming=true.
-                let streaming = match self {
-                    MediaKind::Animation => true,
-                    MediaKind::Video { supports_streaming } => supports_streaming,
-                    _ => false,
-                };
-                attributes.push(tl::enums::DocumentAttribute::Video(
-                    tl::types::DocumentAttributeVideo {
-                        round_message: false,
-                        supports_streaming: streaming,
-                        nosound: false,
-                        duration,
-                        w: width,
-                        h: height,
-                        preload_prefix_size: None,
-                        video_start_ts: None,
-                        video_codec: None,
-                    },
-                ));
-            }
-            MediaKind::Audio | MediaKind::Voice => {
-                attributes.push(tl::enums::DocumentAttribute::Audio(
-                    tl::types::DocumentAttributeAudio {
-                        voice: matches!(self, MediaKind::Voice),
-                        duration: duration as i32,
-                        title,
-                        performer,
-                        waveform: None,
-                    },
-                ));
-            }
-            MediaKind::VideoNote => {
-                // `round_message` is what makes the wire treat it as a video
-                // note; `length` is the square side, both dimensions.
-                attributes.push(tl::enums::DocumentAttribute::Video(
-                    tl::types::DocumentAttributeVideo {
-                        round_message: true,
-                        // Pyrogram's send_video_note leaves streaming unset.
-                        supports_streaming: false,
-                        nosound: false,
-                        duration,
-                        w: width,
-                        h: height,
-                        preload_prefix_size: None,
-                        video_start_ts: None,
-                        video_codec: None,
-                    },
-                ));
-            }
-        }
-        // Voice notes and video notes carry no filename attribute —
-        // Pyrogram's senders never add one.
-        if !matches!(self, MediaKind::Voice | MediaKind::VideoNote) {
-            attributes.push(tl::enums::DocumentAttribute::Filename(
-                tl::types::DocumentAttributeFilename {
-                    file_name: file_name.unwrap_or_default().to_string(),
-                },
-            ));
-        }
-        if matches!(self, MediaKind::Animation) {
-            attributes.push(tl::enums::DocumentAttribute::Animated);
-        }
-        attributes
-    }
-
-    fn kind_string(self) -> &'static str {
-        match self {
-            MediaKind::Document => crate::convert::MEDIA_KIND_DOCUMENT,
-            MediaKind::Video { .. } => crate::convert::MEDIA_KIND_VIDEO,
-            MediaKind::Audio => crate::convert::MEDIA_KIND_AUDIO,
-            MediaKind::Voice => crate::convert::MEDIA_KIND_VOICE,
-            MediaKind::Animation => crate::convert::MEDIA_KIND_ANIMATION,
-            MediaKind::Sticker => crate::convert::MEDIA_KIND_STICKER,
-            MediaKind::VideoNote => crate::convert::MEDIA_KIND_VIDEO_NOTE,
-        }
-    }
-
-    /// Pyrogram's mime fallback when the file name carries no hint.
-    fn mime_fallback(self) -> &'static str {
-        match self {
-            MediaKind::Document => "application/zip",
-            MediaKind::Video { .. } | MediaKind::Animation | MediaKind::VideoNote => "video/mp4",
-            MediaKind::Audio | MediaKind::Voice => "audio/mpeg",
-            // Pyrogram's send_sticker defaults webp when the name has no hint.
-            MediaKind::Sticker => "image/webp",
-        }
-    }
-}
-
-/// What a document-family sender hands `send_document_family`: the media
-/// and thumb (Pyrogram's input kinds, classified there), the caption, and
-/// the attribute inputs — each sender fills only the ones its Python
-/// signature has.
-pub(crate) struct DocumentSend {
+/// The Python arguments of a single-media sender.
+pub(crate) struct MediaSend {
     pub media: Py<PyAny>,
     pub thumb: Option<Py<PyAny>>,
-    pub file_name: Option<String>,
     pub caption: String,
     pub entities_json: Option<String>,
-    pub spoiler: bool,
-    pub ttl_seconds: Option<i32>,
-    pub duration: f64,
-    pub width: i32,
-    pub height: i32,
-    pub performer: Option<String>,
-    pub title: Option<String>,
-    pub force_file: bool,
+    pub fields: MediaFields,
 }
 
-impl DocumentSend {
-    /// The media alone, every other input at its empty default.
+impl MediaSend {
     pub(crate) fn new(media: Py<PyAny>) -> Self {
         Self {
             media,
             thumb: None,
-            file_name: None,
             caption: String::new(),
             entities_json: None,
-            spoiler: false,
-            ttl_seconds: None,
-            duration: 0.0,
-            width: 0,
-            height: 0,
-            performer: None,
-            title: None,
-            force_file: false,
+            fields: MediaFields::default(),
         }
     }
 }
 
 impl PyClient {
-    /// The shared core of the document-family senders (the media tier):
-    /// classify the input, upload path/bytes through `upload_stream`, or
-    /// hand Telegram the URL / packed file_id (checked against
-    /// `expected_file_type`); attach the kind's attributes (Pyrogram's
-    /// exact per-method sets); send through the common
-    /// `send_media_and_echo`.
-    pub(crate) async fn send_document_family(
+    /// The shared body of the single-media senders: upload a path or
+    /// bytes, hand Telegram a URL, or re-send a file_id of the kind's type.
+    pub(crate) async fn send_media_message(
         &self,
         chat_id: i64,
         kind: MediaKind,
-        expected_file_type: i32,
-        doc: DocumentSend,
+        doc: MediaSend,
         options: SendOptions,
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
-        let DocumentSend {
+        let MediaSend {
             media,
             thumb,
-            file_name,
             caption,
             entities_json,
-            spoiler,
-            ttl_seconds,
-            duration,
-            width,
-            height,
-            performer,
-            title,
-            force_file,
+            fields,
         } = doc;
         let what = kind.kind_string();
         let input = MediaInput::classify(&media, what)?;
-        let thumb_input = match thumb {
-            Some(value) => Some(MediaInput::classify(&value, "thumb")?),
-            None => None,
-        };
+        // Pyrogram's video-note resolution has no URL branch: the URL
+        // reaches its file-id decoder and fails there.
+        if let (MediaKind::VideoNote, MediaInput::Url(_)) = (kind, &input) {
+            return Err(to_py_err(err_payload(
+                "invalid_file_id",
+                "Failed to decode the video_note. The value does not represent an existing \
+                 local file or valid file id.",
+            )));
+        }
+        let thumb = MediaInput::classify_opt(thumb, "thumb")?;
         let entities = entities_from_json(entities_json.as_deref())?;
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
 
         self.run(move |ctx| async move {
-            let client = &ctx.client;
-            let thumb_file = match thumb_input {
-                Some(input) => uploaded_thumb(client, input).await?,
-                None => None,
-            };
-
+            let (spoiler, ttl_seconds) = (fields.spoiler, fields.ttl_seconds);
             let media = match input {
-                MediaInput::File(path) => {
-                    let path = std::path::PathBuf::from(path);
-                    let data = std::fs::read(&path).map_err(|e| {
-                        err_payload(
-                            "io",
-                            format!("failed to read {what} {}: {e}", path.display()),
-                        )
-                    })?;
-                    let name = path
-                        .file_name()
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_default();
-                    let attributes = kind.attributes(
-                        duration,
-                        width,
-                        height,
-                        performer,
-                        title,
-                        Some(file_name.as_deref().unwrap_or(&name)),
-                    );
-                    uploaded_document(
-                        client,
-                        data,
-                        file_name.unwrap_or(name),
-                        kind.mime_fallback(),
-                        force_file,
-                        spoiler,
-                        ttl_seconds,
-                        thumb_file,
-                        attributes,
-                    )
-                    .await?
+                MediaInput::Local(payload) => {
+                    uploaded_media(&ctx.client, kind, payload, thumb, fields).await?
                 }
-                MediaInput::Bytes(data) => {
-                    let name = file_name.clone().unwrap_or_else(|| "file.bin".to_string());
-                    let attributes = kind.attributes(
-                        duration,
-                        width,
-                        height,
-                        performer,
-                        title,
-                        file_name.as_deref(),
-                    );
-                    uploaded_document(
-                        client,
-                        data,
-                        name,
-                        kind.mime_fallback(),
-                        force_file,
-                        spoiler,
-                        ttl_seconds,
-                        thumb_file,
-                        attributes,
-                    )
-                    .await?
-                }
-                // Telegram fetches the file itself; the echo carries
-                // whatever it produced.
-                MediaInput::Url(url) => {
-                    tl::enums::InputMedia::DocumentExternal(tl::types::InputMediaDocumentExternal {
-                        spoiler,
-                        url,
-                        ttl_seconds,
-                        video_cover: None,
-                        video_timestamp: None,
-                    })
-                }
-                // The stateless re-send: the packed file_id carries the
-                // document's identity — checked against the type this
-                // method accepts, exactly Pyrogram's error.
-                MediaInput::FileId(file_id) => {
-                    let (id, access_hash, file_reference) =
-                        unpack_file_id_of_type(&file_id, expected_file_type)?;
-                    tl::enums::InputMedia::Document(tl::types::InputMediaDocument {
-                        spoiler,
-                        id: tl::enums::InputDocument::Document(tl::types::InputDocument {
-                            id,
-                            access_hash,
-                            file_reference,
-                        }),
-                        video_cover: None,
-                        video_timestamp: None,
-                        ttl_seconds,
-                        query: None,
-                    })
-                }
+                MediaInput::Url(url) => external_media(kind, url, spoiler, ttl_seconds),
+                MediaInput::FileId(file_id) => file_id_media(&file_id, kind, spoiler, ttl_seconds)?,
             };
 
             send_media_and_echo(
@@ -566,5 +666,90 @@ impl PyClient {
         })
         .await
         .map(|message| message.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tl::enums::DocumentAttribute as Attr;
+
+    fn attributes(kind: MediaKind) -> Vec<Attr> {
+        let fields = MediaFields {
+            duration: 3.0,
+            width: 240,
+            height: 240,
+            ..MediaFields::default()
+        };
+        kind.attributes(&fields, "clip.mp4")
+    }
+
+    #[test]
+    fn animation_streams_and_ends_with_animated() {
+        match attributes(MediaKind::Animation).as_slice() {
+            [Attr::Video(video), Attr::Filename(name), Attr::Animated] => {
+                assert!(video.supports_streaming && !video.round_message);
+                assert_eq!(name.file_name, "clip.mp4");
+            }
+            other => panic!("unexpected attributes: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn voice_and_video_notes_carry_no_filename() {
+        match attributes(MediaKind::Voice).as_slice() {
+            [Attr::Audio(audio)] => assert!(audio.voice && audio.duration == 3),
+            other => panic!("unexpected attributes: {other:?}"),
+        }
+        match attributes(MediaKind::VideoNote).as_slice() {
+            [Attr::Video(video)] => {
+                assert!(video.round_message && !video.supports_streaming);
+                assert_eq!((video.w, video.h), (240, 240));
+            }
+            other => panic!("unexpected attributes: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn documents_and_stickers_carry_only_the_filename() {
+        for kind in [MediaKind::Document, MediaKind::Sticker] {
+            assert!(matches!(attributes(kind).as_slice(), [Attr::Filename(_)]));
+        }
+    }
+
+    #[test]
+    fn file_types_map_back_to_their_kind() {
+        for kind in [
+            MediaKind::Photo,
+            MediaKind::Document,
+            MediaKind::Audio,
+            MediaKind::Voice,
+            MediaKind::Animation,
+            MediaKind::Sticker,
+            MediaKind::VideoNote,
+        ] {
+            let back = MediaKind::from_file_type(kind.file_type()).map(MediaKind::kind_string);
+            assert_eq!(back, Some(kind.kind_string()));
+        }
+        assert_eq!(
+            MediaKind::from_file_type(-1).map(MediaKind::kind_string),
+            None
+        );
+    }
+
+    #[test]
+    fn descriptor_drops_spoiler_where_pyrogram_does() {
+        let meta = serde_json::json!({"kind": "audio", "has_spoiler": true});
+        let kind = MediaKind::from_input_media(&meta).unwrap();
+        assert!(!MediaFields::from_descriptor(&meta, kind).spoiler);
+        let meta = serde_json::json!({"kind": "video", "has_spoiler": true});
+        let kind = MediaKind::from_input_media(&meta).unwrap();
+        assert!(matches!(
+            kind,
+            MediaKind::Video {
+                supports_streaming: true
+            }
+        ));
+        assert!(MediaFields::from_descriptor(&meta, kind).spoiler);
     }
 }

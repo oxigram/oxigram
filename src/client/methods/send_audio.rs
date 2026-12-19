@@ -1,5 +1,3 @@
-//! `PyClient::send_audio` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
@@ -24,19 +22,21 @@ impl PyClient {
         reply_to_message_id: Option<i32>,
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
-        self.send_document_family(
+        self.send_media_message(
             chat_id,
             MediaKind::Audio,
-            FILE_TYPE_AUDIO,
-            DocumentSend {
+            MediaSend {
                 thumb,
-                file_name,
                 caption: caption.to_string(),
                 entities_json,
-                duration: f64::from(duration),
-                performer,
-                title,
-                ..DocumentSend::new(audio)
+                fields: MediaFields {
+                    file_name,
+                    duration: f64::from(duration),
+                    performer,
+                    title,
+                    ..MediaFields::default()
+                },
+                ..MediaSend::new(audio)
             },
             SendOptions {
                 silent: disable_notification,

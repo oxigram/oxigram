@@ -1,18 +1,11 @@
-//! `PyClient::send_video_note` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Send a round video note — the document family's video-note tier,
-    /// Pyrogram's exact mapping: the `round_message` video attribute with
-    /// `duration` and `length` (the square side, both dimensions), a thumb
-    /// when one is given, and no filename attribute. URLs are rejected the
-    /// way Pyrogram's sender effectively does — its resolution order has
-    /// no URL branch for video notes, so an HTTP(S) string reaches the
-    /// file-id decoder and fails to decode. Video-note `file_id`s re-send
-    /// statelessly. Returns the sent message JSON (schema `message`), the
-    /// video-note media included.
+    /// Send a round video note: the `round_message` video attribute with
+    /// `length` as both dimensions, an optional thumb, and no filename
+    /// attribute. URLs are rejected, as in Pyrogram. Returns the sent
+    /// message JSON (schema `message`).
     #[allow(clippy::too_many_arguments)]
     #[pyo3(signature = (chat_id, video_note, duration = 0, length = 1, thumb = None, file_name = None, disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None, reply_markup_json = None))]
     async fn send_video_note(
@@ -29,31 +22,20 @@ impl PyClient {
         reply_to_message_id: Option<i32>,
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
-        // Pyrogram's resolution order for video notes: a file on disk, or a
-        // file_id — never a URL ("Sending video notes by a URL is currently
-        // unsupported"). Fail the URL the way its file-id decoder failure
-        // surfaces: a ValueError-mapped payload.
-        if let MediaInput::Url(_) = MediaInput::classify(&video_note, "video_note")? {
-            return Err(to_py_err(err_payload(
-                "invalid_file_id",
-                "Failed to decode the video_note. The value does not represent an existing \
-                 local file or valid file id.",
-            )));
-        }
-
-        // Pyrogram's send_video_note sends no caption; `length` is the square
-        // side — both dimensions, Pyrogram's w/h.
-        self.send_document_family(
+        // Pyrogram's send_video_note takes no caption.
+        self.send_media_message(
             chat_id,
             MediaKind::VideoNote,
-            FILE_TYPE_VIDEO_NOTE,
-            DocumentSend {
+            MediaSend {
                 thumb,
-                file_name,
-                duration: f64::from(duration),
-                width: length,
-                height: length,
-                ..DocumentSend::new(video_note)
+                fields: MediaFields {
+                    file_name,
+                    duration: f64::from(duration),
+                    width: length,
+                    height: length,
+                    ..MediaFields::default()
+                },
+                ..MediaSend::new(video_note)
             },
             SendOptions {
                 silent: disable_notification,

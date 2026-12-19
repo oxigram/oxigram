@@ -94,8 +94,8 @@ use crate::client::bridge::{
 use crate::client::downloads::{download_location, DownloadOutcome};
 use crate::client::markup::reply_markup_from_json;
 use crate::client::media::{
-    send_media_and_echo, uploaded_document, uploaded_photo, uploaded_thumb, DocumentSend,
-    MediaInput, MediaKind,
+    external_media, file_id_media, input_document_media, input_photo_media, reupload_reference,
+    send_media_and_echo, uploaded_media, MediaFields, MediaInput, MediaKind, MediaSend,
 };
 use crate::client::messaging::{
     entities_from_json, generate_random_id, input_reply_to, patch_short_sent_chat,
@@ -109,9 +109,5 @@ use crate::convert::{
     first_new_message_json, messages_envelope_parts, peer_json, raw_message_json,
     sent_message_json, update_json, user_json, value_to_pyobject,
 };
-use crate::file_id::{
-    unpack_file_id_of_type, unpack_sendable_file_id, FILE_TYPE_ANIMATION, FILE_TYPE_AUDIO,
-    FILE_TYPE_DOCUMENT, FILE_TYPE_PHOTO, FILE_TYPE_STICKER, FILE_TYPE_VIDEO, FILE_TYPE_VIDEO_NOTE,
-    FILE_TYPE_VOICE,
-};
+use crate::file_id::{unpack_file_id_of_type, unpack_sendable_file_id, FILE_TYPE_ANIMATION};
 use crate::runtime::runtime;

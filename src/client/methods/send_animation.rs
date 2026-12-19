@@ -1,5 +1,3 @@
-//! `PyClient::send_animation` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
@@ -27,21 +25,22 @@ impl PyClient {
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
         let message = self
-            .send_document_family(
+            .send_media_message(
                 chat_id,
                 MediaKind::Animation,
-                FILE_TYPE_ANIMATION,
-                // animations carry no ttl
-                DocumentSend {
+                MediaSend {
                     thumb,
-                    file_name,
                     caption: caption.to_string(),
                     entities_json,
-                    spoiler: has_spoiler,
-                    duration,
-                    width,
-                    height,
-                    ..DocumentSend::new(animation)
+                    fields: MediaFields {
+                        file_name,
+                        spoiler: has_spoiler,
+                        duration,
+                        width,
+                        height,
+                        ..MediaFields::default()
+                    },
+                    ..MediaSend::new(animation)
                 },
                 SendOptions {
                     silent: disable_notification,

@@ -1,5 +1,3 @@
-//! `PyClient::send_document` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
@@ -25,17 +23,19 @@ impl PyClient {
         reply_to_message_id: Option<i32>,
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
-        self.send_document_family(
+        self.send_media_message(
             chat_id,
             MediaKind::Document,
-            FILE_TYPE_DOCUMENT,
-            DocumentSend {
+            MediaSend {
                 thumb,
-                file_name,
                 caption: caption.to_string(),
                 entities_json,
-                force_file: force_document,
-                ..DocumentSend::new(document)
+                fields: MediaFields {
+                    file_name,
+                    force_file: force_document,
+                    ..MediaFields::default()
+                },
+                ..MediaSend::new(document)
             },
             SendOptions {
                 silent: disable_notification,

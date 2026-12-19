@@ -1,5 +1,3 @@
-//! `PyClient::send_voice` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
@@ -20,17 +18,18 @@ impl PyClient {
         reply_to_message_id: Option<i32>,
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
-        // No thumb and no filename attribute on voice notes (Pyrogram's
-        // send_voice has neither).
-        self.send_document_family(
+        // Pyrogram's send_voice takes no thumb.
+        self.send_media_message(
             chat_id,
             MediaKind::Voice,
-            FILE_TYPE_VOICE,
-            DocumentSend {
+            MediaSend {
                 caption: caption.to_string(),
                 entities_json,
-                duration: f64::from(duration),
-                ..DocumentSend::new(voice)
+                fields: MediaFields {
+                    duration: f64::from(duration),
+                    ..MediaFields::default()
+                },
+                ..MediaSend::new(voice)
             },
             SendOptions {
                 silent: disable_notification,
