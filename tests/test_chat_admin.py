@@ -4,6 +4,7 @@ Pyrogram arguments onto the native call and answers what Pyrogram does."""
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 
 import pytest
@@ -18,8 +19,10 @@ def _client(**replies) -> tuple[Client, NativeRecorder]:
     return app, native
 
 
-def run(coro):
-    return asyncio.run(coro)
+def run(value):
+    """Await a coroutine; a method called outside a loop already ran
+    synchronously (see `oxigram.sync`) and is its own result."""
+    return asyncio.run(value) if inspect.iscoroutine(value) else value
 
 
 @pytest.mark.parametrize(

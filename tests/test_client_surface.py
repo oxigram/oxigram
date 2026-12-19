@@ -374,12 +374,12 @@ def test_download_media_names_files_after_the_media(tmp_path):
 
     # a media object works as well as its message
     for target in (message, document):
-        path = asyncio.run(app.download_media(target, file_name=f"{tmp_path}/"))
+        path = app.download_media(target, file_name=f"{tmp_path}/")
         assert path == str(tmp_path / "report.pdf")
         assert native.last("download_media")["file_id"] == "DOC"
 
     voice = types.Voice(file_id="V", mime_type="audio/ogg")
-    path = asyncio.run(app.download_media(types.Message(voice=voice), file_name=f"{tmp_path}/"))
+    path = app.download_media(types.Message(voice=voice), file_name=f"{tmp_path}/")
     assert os.path.basename(path).startswith("voice_")
     assert path.endswith(".oga") or path.endswith(".ogg")
 
@@ -391,13 +391,11 @@ def test_download_media_reports_progress_chunk_by_chunk(tmp_path):
     ]
     seen = []
     document = types.Document(file_id="DOC", file_name="big.bin", file_size=524292)
-    path = asyncio.run(
-        app.download_media(
-            document,
-            file_name=f"{tmp_path}/",
-            progress=lambda current, total, tag: seen.append((current, total, tag)),
-            progress_args=("t",),
-        )
+    path = app.download_media(
+        document,
+        file_name=f"{tmp_path}/",
+        progress=lambda current, total, tag: seen.append((current, total, tag)),
+        progress_args=("t",),
     )
     assert seen == [(524288, 524292, "t"), (524292, 524292, "t")]
     assert os.path.getsize(path) == 524292
@@ -954,7 +952,7 @@ def test_delete_messages_takes_any_iterable_and_returns_the_count(message_ids, s
     app, native = _client()
     native.replies["delete_messages"] = lambda params: len(params["message_ids"])
 
-    deleted = asyncio.run(app.delete_messages(111, message_ids, revoke=False))
+    deleted = app.delete_messages(111, message_ids, revoke=False)
     assert deleted == len(sent)
     call = native.last("delete_messages")
     assert call.args == {"chat_id": 111, "message_ids": sent, "revoke": False}
@@ -972,7 +970,7 @@ def test_pin_chat_message_follows_pyrogram():
     )
 
     # positional order is Pyrogram's: disable_notification, then both_sides
-    message = asyncio.run(app.pin_chat_message(111, 5, True, True))
+    message = app.pin_chat_message(111, 5, True, True)
     assert isinstance(message, types.Message)
     assert message.id == 9
     assert native.last("pin_chat_message").args == {
@@ -983,13 +981,13 @@ def test_pin_chat_message_follows_pyrogram():
     }
 
     native.replies["pin_chat_message"] = None
-    assert asyncio.run(app.pin_chat_message(111, 5)) is None
+    assert app.pin_chat_message(111, 5) is None
     assert native.last("pin_chat_message")["both_sides"] is False
 
 
 def test_unpin_chat_message_defaults_to_the_latest_pin():
     app, native = _client()
-    assert asyncio.run(app.unpin_chat_message(111)) is True
+    assert app.unpin_chat_message(111) is True
     assert native.last("unpin_chat_message").args == {"chat_id": 111, "message_id": 0}
 
 
@@ -1031,9 +1029,9 @@ def test_ban_and_restrict_take_a_datetime_until_date():
     )
     until = datetime(2031, 5, 6, tzinfo=timezone.utc)
     # no service message: True, as in Pyrogram
-    assert asyncio.run(app.ban_chat_member(-100123, 42, until)) is True
+    assert app.ban_chat_member(-100123, 42, until) is True
     assert native.last("ban_chat_member")["until_date"] == int(until.timestamp())
-    chat = asyncio.run(app.restrict_chat_member(-100123, 42, types.ChatPermissions(), until))
+    chat = app.restrict_chat_member(-100123, 42, types.ChatPermissions(), until)
     assert isinstance(chat, types.Chat)
     assert chat.id == -100123
     assert native.last("restrict_chat_member")["until_date"] == int(until.timestamp())
@@ -1045,7 +1043,7 @@ def test_ban_and_restrict_take_a_datetime_until_date():
             "chat": {"v": 1, "id": -100123, "type": "supergroup"},
         }
     )
-    kicked = asyncio.run(app.ban_chat_member(-100123, 42))
+    kicked = app.ban_chat_member(-100123, 42)
     assert isinstance(kicked, types.Message)
     assert native.last("ban_chat_member")["until_date"] is None
 
@@ -1058,9 +1056,9 @@ def test_get_users_takes_usernames_me_and_iterables():
         [{"id": user_id, "first_name": f"u{user_id}"} for user_id in params["user_ids"]]
     )
 
-    assert asyncio.run(app.get_users("@Someone")).id == 7
+    assert app.get_users("@Someone").id == 7
     assert native.last("resolve_username")["username"] == "someone"
-    users = asyncio.run(app.get_users(("me", 5)))
+    users = app.get_users(("me", 5))
     assert [user.id for user in users] == [1, 5]
     assert native.last("get_users")["user_ids"] == [1, 5]
 

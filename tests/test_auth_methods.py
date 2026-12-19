@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import inspect
 import json
 import os
 
@@ -21,8 +22,10 @@ def _client(**replies) -> tuple[Client, NativeRecorder]:
     return app, native
 
 
-def run(coro):
-    return asyncio.run(coro)
+def run(value):
+    """Await a coroutine; a method called outside a loop already ran
+    synchronously (see `oxigram.sync`) and is its own result."""
+    return asyncio.run(value) if inspect.iscoroutine(value) else value
 
 
 USER = json.dumps({"v": 1, "id": 5, "first_name": "Ann", "is_self": True})

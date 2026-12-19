@@ -90,7 +90,6 @@ def test_inline_query_parses():
 
 
 def test_inline_article_text_is_parsed_client_side():
-    import asyncio
     import json
 
     from oxigram.enums import ParseMode
@@ -110,7 +109,7 @@ def test_inline_article_text_is_parsed_client_side():
             ),
         ),
     ]
-    asyncio.run(app.answer_inline_query("5", results))
+    app.answer_inline_query("5", results)
 
     call = native.calls[0]
     assert call.name == "answer_inline_query"
@@ -149,7 +148,6 @@ def test_callback_query_keeps_binary_data_and_inline_ids():
 
 
 def test_answers_use_pyrogram_parameter_names():
-    import asyncio
 
     from conftest import NativeRecorder
 
@@ -158,12 +156,12 @@ def test_answers_use_pyrogram_parameter_names():
     app._client = native
 
     cq = CallbackQuery._from_dict(app, callback_envelope()["callback_query"])
-    asyncio.run(cq.answer("done", show_alert=True))
+    cq.answer("done", show_alert=True)
     assert native.last("answer_callback_query")["query_id"] == 77
     assert native.last("answer_callback_query")["show_alert"] is True
 
     iq = InlineQuery._from_dict(app, inline_envelope()["inline_query"])
-    asyncio.run(iq.answer([], is_gallery=True))
+    iq.answer([], is_gallery=True)
     call = native.last("answer_inline_query")
     assert (call["query_id"], call["cache_time"], call["is_gallery"]) == (88, 300, True)
 
@@ -188,13 +186,12 @@ def test_queries_are_updates_with_propagation_control():
 
 
 def _answer(results):
-    import asyncio
     import json
 
     app = make_client()
     native = NativeRecorder()
     app._client = native
-    asyncio.run(app.answer_inline_query("5", results))
+    app.answer_inline_query("5", results)
     return json.loads(native.calls[0]["results_json"])
 
 

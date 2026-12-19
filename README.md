@@ -66,6 +66,8 @@ top of it, including the parse-mode parser and the dispatcher, is Python.
   `pyrogram.raw` / `oxigram.raw` / `hydrogram.raw`, and `Client.invoke`.
 - **Plugins**: `plugins={"root": ..., "exclude": [...]}` and the
   class-level `@Client.on_*` decorators.
+- **Sync use**: as in Pyrogram, every method also works without `await`:
+  `with app:`, plain scripts, and plain `def` handlers.
 
 `python/hydrogram` exposes the same implementation under Hydrogram's import
 paths, with its `helpers` (`ikb`, `kb`, …) and `raw.all.layer`, so Hydrogram
@@ -155,7 +157,6 @@ working user account (interactive login works too). Pyrogram does not store
 | upload `progress` callbacks are not called | uploads stream inside the native core; download progress works |
 | `login_url` buttons raise `NotImplementedError` | they need the bot as an input user |
 | `on_disconnect` fires once, when the client stops | grammers reconnects dropped connections itself, so there is no disconnect to report |
-| no sync `with app:` (use `async with` / `run()`) | Pyrogram wraps every method for sync use; oxigram does not |
 | `Client.invoke` sends requests verbatim, with no flood-wait retry | raw callers get raw behavior; the typed methods sleep through flood waits up to `sleep_threshold` |
 | `proxy`, `test_mode` and `takeout` are accepted and ignored, with a warning | proxies need grammers' `proxy` feature (extra dependencies); test DCs and takeout sessions are not wired up |
 | command names with regex metacharacters match literally | Pyrogram splices them into a regex (and raises on invalid ones) |

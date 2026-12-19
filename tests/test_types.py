@@ -256,17 +256,17 @@ def test_reply_text_quote_defaults():
     client = RecordingClient()
 
     # private chat: quote defaults to False
-    asyncio.run(_msg(client).reply_text("pong"))
+    _msg(client).reply_text("pong")
     assert client.calls[-1]["reply_to_message_id"] is None
 
     # group: quote defaults to True
-    asyncio.run(_msg(client, "supergroup").reply_text("pong"))
+    _msg(client, "supergroup").reply_text("pong")
     assert client.calls[-1]["reply_to_message_id"] == 7
 
     # explicit quote overrides
-    asyncio.run(_msg(client).reply_text("pong", quote=True))
+    _msg(client).reply_text("pong", quote=True)
     assert client.calls[-1]["reply_to_message_id"] == 7
-    asyncio.run(_msg(client, "supergroup").reply_text("pong", quote=False))
+    _msg(client, "supergroup").reply_text("pong", quote=False)
     assert client.calls[-1]["reply_to_message_id"] is None
     assert {call.name for call in client.calls} == {"send_message"}
 
@@ -310,7 +310,7 @@ _REPLY_CASES = [
 )
 def test_reply_methods_forward_with_quote_rule(method, args, send, chat_type, kwargs, expected):
     client = RecordingClient()
-    asyncio.run(getattr(_msg(client, chat_type), method)(*args, **kwargs))
+    getattr(_msg(client, chat_type), method)(*args, **kwargs)
     (call,) = client.calls
     assert call.name == send
     assert call["chat_id"] == 111
@@ -328,9 +328,9 @@ def test_reply_methods_only_take_what_send_accepts(method, args, send):
 
 def test_reply_methods_forward_extra_send_kwargs():
     client = RecordingClient()
-    asyncio.run(_msg(client).reply_photo("p.jpg", protect_content=True))
+    _msg(client).reply_photo("p.jpg", protect_content=True)
     assert client.calls[-1]["protect_content"] is True
-    asyncio.run(_msg(client).reply_animation("a.gif", unsave=True, file_name="x.gif"))
+    _msg(client).reply_animation("a.gif", unsave=True, file_name="x.gif")
     assert client.calls[-1]["unsave"] is True
     assert client.calls[-1]["file_name"] == "x.gif"
 
@@ -340,14 +340,14 @@ def test_reply_text_takes_schedule_date_and_protect_content():
 
     when = datetime(2030, 1, 1)
     client = RecordingClient()
-    asyncio.run(_msg(client).reply_text("later", schedule_date=when, protect_content=True))
+    _msg(client).reply_text("later", schedule_date=when, protect_content=True)
     assert client.calls[-1]["schedule_date"] == when
     assert client.calls[-1]["protect_content"] is True
 
 
 def test_reply_document_takes_thumb_and_file_name_in_pyrogram_order():
     client = RecordingClient()
-    asyncio.run(_msg(client).reply_document("d.pdf", True, "t.jpg", "cap", file_name="r.pdf"))
+    _msg(client).reply_document("d.pdf", True, "t.jpg", "cap", file_name="r.pdf")
     call = client.calls[-1]
     assert call["reply_to_message_id"] == 7
     assert call["thumb"] == "t.jpg"
@@ -360,7 +360,7 @@ def test_reply_video_takes_supports_streaming_and_progress():
         pass
 
     client = RecordingClient()
-    asyncio.run(_msg(client).reply_video("v.mp4", supports_streaming=False, progress=progress))
+    _msg(client).reply_video("v.mp4", supports_streaming=False, progress=progress)
     call = client.calls[-1]
     assert call["supports_streaming"] is False
     assert call["progress"] is progress
@@ -368,7 +368,7 @@ def test_reply_video_takes_supports_streaming_and_progress():
 
 def test_delete_bound_method():
     client = RecordingClient()
-    asyncio.run(_msg(client).delete())
+    _msg(client).delete()
     assert client.calls[-1].name == "delete_messages"
     assert client.calls[-1]["message_ids"] == 7
 
@@ -486,21 +486,21 @@ def test_reply_photo_quote_defaults():
     client = RecordingClient()
 
     # private chat: quote defaults to False
-    asyncio.run(_msg(client).reply_photo(b"png"))
+    _msg(client).reply_photo(b"png")
     assert client.calls[-1]["reply_to_message_id"] is None
 
     # group: quote defaults to True
-    asyncio.run(_msg(client, "supergroup").reply_photo(b"png"))
+    _msg(client, "supergroup").reply_photo(b"png")
     assert client.calls[-1]["reply_to_message_id"] == 7
 
     # explicit quote overrides
-    asyncio.run(_msg(client).reply_photo(b"png", quote=True))
+    _msg(client).reply_photo(b"png", quote=True)
     assert client.calls[-1]["reply_to_message_id"] == 7
-    asyncio.run(_msg(client, "supergroup").reply_photo(b"png", quote=False))
+    _msg(client, "supergroup").reply_photo(b"png", quote=False)
     assert client.calls[-1]["reply_to_message_id"] is None
 
     # the photo and the caption ride along
-    asyncio.run(_msg(client).reply_photo("/tmp/pic.jpg", caption="hi"))
+    _msg(client).reply_photo("/tmp/pic.jpg", caption="hi")
     assert client.calls[-1]["photo"] == "/tmp/pic.jpg"
     assert client.calls[-1]["caption"] == "hi"
     assert {call.name for call in client.calls} == {"send_photo"}
@@ -652,15 +652,15 @@ def test_reply_poll_quote_defaults():
     client = RecordingClient()
 
     # private chat: quote defaults to False
-    asyncio.run(_msg(client).reply_poll("Q?", ["Yes", "No"]))
+    _msg(client).reply_poll("Q?", ["Yes", "No"])
     assert client.calls[-1]["reply_to_message_id"] is None
 
     # group: quote defaults to True
-    asyncio.run(_msg(client, "supergroup").reply_poll("Q?", ["Yes", "No"]))
+    _msg(client, "supergroup").reply_poll("Q?", ["Yes", "No"])
     assert client.calls[-1]["reply_to_message_id"] == 7
 
     # the question, the options and the flags ride along
-    asyncio.run(_msg(client).reply_poll("Q?", ["Yes", "No"], is_anonymous=False))
+    _msg(client).reply_poll("Q?", ["Yes", "No"], is_anonymous=False)
     assert client.calls[-1]["question"] == "Q?"
     assert client.calls[-1]["options"] == ["Yes", "No"]
     assert client.calls[-1]["is_anonymous"] is False

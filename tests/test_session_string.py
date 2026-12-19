@@ -43,7 +43,7 @@ def test_a_session_string_round_trips_through_a_session_file(tmp_path):
     app.me = types.User(id=777, is_bot=True)
     try:
         assert native.export_auth_key() == (2, key)
-        assert asyncio.run(app.export_session_string()) == original
+        assert app.export_session_string() == original
     finally:
         asyncio.run(native.stop(False))
 

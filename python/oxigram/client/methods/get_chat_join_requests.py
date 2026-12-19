@@ -12,9 +12,10 @@ if TYPE_CHECKING:
     from .. import Client
 
 
-def get_chat_join_requests(
+async def get_chat_join_requests(
     self: Client, chat_id: int | str, limit: int = 0, query: str = ""
 ) -> AsyncIterator[ChatJoiner]:
     """Iterate over the pending requests to join a chat, optionally only
     those whose user matches ``query``. ``limit`` 0 means all of them."""
-    return _joiners(self, chat_id, limit, requested=True, query=query or None)
+    async for joiner in _joiners(self, chat_id, limit, requested=True, query=query or None):
+        yield joiner

@@ -221,7 +221,7 @@ def test_the_disconnect_handler_runs_when_the_client_stops():
     assert app.disconnect_handler is disconnected
     assert app.dispatcher.groups == {}
     object.__setattr__(app, "_client", NativeRecorder())
-    asyncio.run(app.stop())
+    app.stop()
     assert seen == [app]
 
     app.remove_handler(DisconnectHandler(disconnected))

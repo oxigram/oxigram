@@ -22,6 +22,7 @@ from ..handlers import (
     PollHandler,
     UserStatusHandler,
 )
+from ..sync import resolve
 from .base import WORKERS, ClientBase, ainput, compose, idle, random_id
 from .decorators import _DisconnectHybridDecorator, _HybridDecorator, _RawHybridDecorator
 from .methods.accept_terms_of_service import accept_terms_of_service
@@ -214,6 +215,13 @@ class Client(ClientBase):
     restart = restart
     stop_transmission = stop_transmission
     export_session_string = export_session_string
+
+    def __enter__(self) -> Client:
+        return resolve(self.start(), (self,))
+
+    def __exit__(self, *args: Any) -> None:
+        with contextlib.suppress(ConnectionError):
+            resolve(self.stop(), (self,))
 
     async def __aenter__(self) -> Client:
         return await self.start()

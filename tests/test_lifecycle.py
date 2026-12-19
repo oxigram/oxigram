@@ -80,7 +80,7 @@ def test_the_split_lifecycle(native, tmp_path):
 def test_initialize_needs_a_connection(tmp_path):
     app = make_client(tmp_path)
     with pytest.raises(ConnectionError, match="disconnected"):
-        asyncio.run(app.initialize())
+        app.initialize()
 
 
 def test_start_stop_and_restart_compose_the_steps(native, tmp_path):
@@ -116,7 +116,7 @@ def test_stop_transmission_aborts_a_download(tmp_path):
         seen.append(current)
         app.stop_transmission()
 
-    result = asyncio.run(app.download_media("AgACAgIAAx0", progress=progress, in_memory=True))
+    result = app.download_media("AgACAgIAAx0", progress=progress, in_memory=True)
     assert result is None
     assert seen == [524288]
     with pytest.raises(StopTransmission):
@@ -135,7 +135,7 @@ def test_connection_settings_reach_the_core(native, tmp_path):
         ipv6=True,
         sleep_threshold=30,
     )
-    asyncio.run(app.connect())
+    app.connect()
     assert native.params == {
         "device_model": "Bot Box",
         "system_version": Client.SYSTEM_VERSION,
@@ -146,6 +146,6 @@ def test_connection_settings_reach_the_core(native, tmp_path):
     }
 
     defaults = make_client(tmp_path)
-    asyncio.run(defaults.connect())
+    defaults.connect()
     assert native.params["app_version"].startswith("Oxigram ")
     assert native.params["sleep_threshold"] == 10

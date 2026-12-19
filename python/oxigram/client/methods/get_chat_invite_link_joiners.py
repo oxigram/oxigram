@@ -69,9 +69,10 @@ async def _joiners(
                 return
 
 
-def get_chat_invite_link_joiners(
+async def get_chat_invite_link_joiners(
     self: Client, chat_id: int | str, invite_link: str, limit: int = 0
 ) -> AsyncIterator[ChatJoiner]:
     """Iterate over the users who joined a chat by ``invite_link``, latest
     first. ``limit`` 0 means all of them."""
-    return _joiners(self, chat_id, limit, invite_link=invite_link)
+    async for joiner in _joiners(self, chat_id, limit, invite_link=invite_link):
+        yield joiner

@@ -5,6 +5,7 @@ mock native client (the wire itself is ``test_live_telegram.py``)."""
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 
 import pytest
@@ -44,8 +45,10 @@ def _client() -> tuple[Client, NativeRecorder]:
     return app, native
 
 
-def _run(coro):
-    return asyncio.run(coro)
+def _run(value):
+    """Await a coroutine; a method called outside a loop already ran
+    synchronously (see `oxigram.sync`) and is its own result."""
+    return asyncio.run(value) if inspect.iscoroutine(value) else value
 
 
 # -- geo, contact and dice ----------------------------------------------------------

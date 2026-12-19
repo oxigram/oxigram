@@ -408,5 +408,5 @@ def test_compose_starts_idles_and_stops_every_client(monkeypatch, sequential):
         log.append(("idle",))
 
     monkeypatch.setattr(base, "idle", no_idle)
-    asyncio.run(pyrogram.compose([FakeClient("a"), FakeClient("b")], sequential=sequential))
+    pyrogram.compose([FakeClient("a"), FakeClient("b")], sequential=sequential)
     assert log == [("start", "a"), ("start", "b"), ("idle",), ("stop", "a"), ("stop", "b")]
