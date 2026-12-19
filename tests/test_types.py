@@ -838,3 +838,16 @@ def test_scheduled_messages_are_flagged():
     assert message().scheduled is False
     assert asyncio.run(filters.scheduled(None, message(scheduled=True)))
     assert not asyncio.run(filters.scheduled(None, message()))
+
+
+def test_pyrogram_defaults_of_hand_built_types():
+    from oxigram.types import ChatPermissions, InlineQueryResultDocument
+
+    assert InlineQueryResultDocument("https://f", "t").mime_type == "application/zip"
+    # rights left out stay None, so they print like Pyrogram's (omitted)
+    permissions = ChatPermissions(can_send_messages=True)
+    assert permissions.can_send_polls is None
+    assert '"can_send_polls"' not in str(permissions)
+    # received ones carry every right
+    received = ChatPermissions._from_dict({"can_send_messages": True})
+    assert received is not None and received.can_send_polls is False

@@ -310,18 +310,19 @@ class ChatPrivileges(FromDict):
 
 
 class ChatPermissions(FromDict):
-    """What a member is allowed to do in a chat (all False == fully muted)."""
+    """What a member is allowed to do in a chat. A right left out (None) is
+    not granted: ``ChatPermissions()`` mutes."""
 
     def __init__(
         self,
-        can_send_messages: bool = False,
-        can_send_media_messages: bool = False,
-        can_send_other_messages: bool = False,
-        can_send_polls: bool = False,
-        can_add_web_page_previews: bool = False,
-        can_change_info: bool = False,
-        can_invite_users: bool = False,
-        can_pin_messages: bool = False,
+        can_send_messages: bool | None = None,
+        can_send_media_messages: bool | None = None,
+        can_send_other_messages: bool | None = None,
+        can_send_polls: bool | None = None,
+        can_add_web_page_previews: bool | None = None,
+        can_change_info: bool | None = None,
+        can_invite_users: bool | None = None,
+        can_pin_messages: bool | None = None,
         **_extra: Any,
     ) -> None:
         self.can_send_messages = can_send_messages
@@ -334,20 +335,27 @@ class ChatPermissions(FromDict):
         self.can_pin_messages = can_pin_messages
         self.__dict__.update(_extra)
 
+    _RIGHTS = (
+        "can_send_messages",
+        "can_send_media_messages",
+        "can_send_other_messages",
+        "can_send_polls",
+        "can_add_web_page_previews",
+        "can_change_info",
+        "can_invite_users",
+        "can_pin_messages",
+    )
+
+    @classmethod
+    def _from_dict(cls, data: dict[str, Any] | None) -> ChatPermissions | None:
+        """Telegram's rights for a chat or member: every right is a bool
+        (the core leaves out the ones not granted)."""
+        if data is None:
+            return None
+        return cls(**{**dict.fromkeys(cls._RIGHTS, False), **data})
+
     def _to_dict(self) -> dict[str, bool]:
-        return {
-            k: bool(getattr(self, k))
-            for k in (
-                "can_send_messages",
-                "can_send_media_messages",
-                "can_send_other_messages",
-                "can_send_polls",
-                "can_add_web_page_previews",
-                "can_change_info",
-                "can_invite_users",
-                "can_pin_messages",
-            )
-        }
+        return {k: bool(getattr(self, k)) for k in self._RIGHTS}
 
     def __repr__(self) -> str:
         granted = [k for k, v in self._to_dict().items() if v]

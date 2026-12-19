@@ -415,7 +415,7 @@ class InlineQueryResultDocument(_CaptionedResult):
         self,
         document_url: str,
         title: str,
-        mime_type: str = "text/html",
+        mime_type: str = "application/zip",
         id: str | None = None,
         caption: str = "",
         parse_mode: ParseMode | None = None,
