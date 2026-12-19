@@ -80,7 +80,7 @@ def _join_request(client: Client, data: dict) -> ChatJoinRequest:
     chat = Chat._from_dict(data["chat"]) or Chat()
     return ChatJoinRequest(
         chat=chat._bind(client),
-        from_user=User._from_dict(data["from_user"]) or User(),
+        from_user=User._parse(client, data["from_user"]) or User(),
         date=timestamp_to_datetime(data.get("date")),
         bio=data.get("bio"),
         invite_link=ChatInviteLink(**data["invite_link"]) if data.get("invite_link") else None,
@@ -246,7 +246,7 @@ class Dispatcher:
         if update_type == "deleted_messages":
             return _deleted_messages(client, raw["deleted_messages"]), DeletedMessagesHandler
         if update_type == "user_status":
-            return User._from_dict(raw["user"]), UserStatusHandler
+            return User._parse(client, raw["user"]), UserStatusHandler
         if update_type == "poll":
             return Poll._from_dict(raw["poll"]), PollHandler
         if update_type == "chat_member_updated":

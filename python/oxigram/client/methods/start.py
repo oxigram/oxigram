@@ -45,7 +45,7 @@ async def start(self: Client, bot_token: str | None = None) -> Client:
         if not self.no_updates:
             await self._call(self._require_client().start_updates, True)
 
-        self.me = User._from_dict(json.loads(await self._call(self._require_client().get_me)))
+        self.me = User._parse(self, json.loads(await self._call(self._require_client().get_me)))
 
         # Plugins load before the dispatcher starts consuming updates, so
         # no early update is lost.

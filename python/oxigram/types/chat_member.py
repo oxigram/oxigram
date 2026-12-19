@@ -101,7 +101,7 @@ class ChatMemberUpdated(Update):
         chat = Chat._from_dict(data.get("chat"))
         return cls(
             chat=chat._bind(client) if chat else None,
-            from_user=User._from_dict(data.get("from_user")),
+            from_user=User._parse(client, data.get("from_user")),
             date=timestamp_to_datetime(data.get("date")),
             old_chat_member=member(data.get("old_chat_member")),
             new_chat_member=member(data.get("new_chat_member")),

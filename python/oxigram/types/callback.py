@@ -52,7 +52,7 @@ class CallbackQuery(Update):
             payload = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4))
         self = cls(
             id=data.get("id"),
-            from_user=User._from_dict(data.get("from_user")),
+            from_user=User._parse(client, data.get("from_user")),
             chat_instance=data.get("chat_instance"),
             chat=Chat._from_dict(data.get("chat")),
             message_id=data.get("message_id"),

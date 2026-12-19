@@ -34,7 +34,7 @@ class InlineQuery(Update):
 
         self = cls(
             id=data.get("id"),
-            from_user=User._from_dict(data.get("from_user")),
+            from_user=User._parse(client, data.get("from_user")),
             query=data.get("query"),
             offset=data.get("offset"),
         )
@@ -103,7 +103,7 @@ class ChosenInlineResult(Update):
 
         return cls(
             result_id=data["result_id"],
-            from_user=User._from_dict(data["from_user"]) or User(),
+            from_user=User._parse(client, data["from_user"]) or User(),
             query=data.get("query") or "",
             location=Location._from_dict(data.get("location")),
             inline_message_id=data.get("inline_message_id"),

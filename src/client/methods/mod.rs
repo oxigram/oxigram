@@ -3,10 +3,12 @@
 //! the imports below through `use super::*;`.
 
 mod add_chat_members;
+mod add_contact;
 mod answer_callback_query;
 mod answer_inline_query;
 mod answer_web_app_query;
 mod ban_chat_member;
+mod block_user;
 mod check_password;
 mod create_channel;
 mod create_chat_invite_link;
@@ -16,7 +18,9 @@ mod delete_channel;
 mod delete_chat_admin_invite_links;
 mod delete_chat_invite_link;
 mod delete_chat_photo;
+mod delete_contacts;
 mod delete_messages;
+mod delete_profile_photos;
 mod delete_user_history;
 mod download_chunk;
 mod download_media;
@@ -41,7 +45,11 @@ mod get_chat_members;
 mod get_chat_members_count;
 mod get_chat_menu_button;
 mod get_chat_online_count;
+mod get_chat_photos_count;
+mod get_common_chats;
+mod get_contacts;
 mod get_custom_emoji_stickers;
+mod get_default_emoji_statuses;
 mod get_dialogs;
 mod get_dialogs_count;
 mod get_discussion_message;
@@ -52,6 +60,7 @@ mod get_messages;
 mod get_nearby_chats;
 mod get_password_hint;
 mod get_send_as_chats;
+mod get_user_photos;
 mod get_users;
 mod hide_all_chat_join_requests;
 mod hide_chat_join_request;
@@ -102,9 +111,12 @@ mod set_chat_protected_content;
 mod set_chat_title;
 mod set_chat_username;
 mod set_chats_folder;
+mod set_emoji_status;
 mod set_game_score;
+mod set_profile_photo;
 mod set_send_as_chat;
 mod set_slow_mode;
+mod set_username;
 mod sign_in_bot;
 mod sign_in_user;
 mod sign_out;
@@ -114,6 +126,7 @@ mod stop_poll;
 mod unban_chat_member;
 mod unpin_all_chat_messages;
 mod unpin_chat_message;
+mod update_profile;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -155,16 +168,17 @@ use crate::client::messaging::{
     entities_from_json, generate_random_id, input_reply_to, messages_filter, patch_short_sent_chat,
     resolve_mention_entities, Caption, SendOptions,
 };
-use crate::client::peers::input_peer_json;
+use crate::client::peers::{input_peer_json, updates_peer_lists};
 use crate::client::updates::{peer_map_lists, StreamGuard};
 use crate::client::PyClient;
 use crate::convert::{
     admin_rights_json, admin_with_invites_json, channel_member_json, chat_joiner_json,
     chat_member_json, custom_emoji_sticker_json, dialog_json, edited_message_json,
-    exported_invite_json, first_new_message_json, invite_link_json, messages_envelope_parts,
-    messages_page_json, new_messages_json, pack_inline_message_id, peer_json, raw_message_json,
-    sent_message_json, unpack_inline_message_id, update_json, updates_edited_message_json,
-    updates_poll_json, user_json, value_to_pyobject,
+    emoji_status_json, exported_invite_json, first_new_message_json, invite_link_json,
+    messages_envelope_parts, messages_page_json, new_messages_json, pack_inline_message_id,
+    peer_json, photo_json_from_photo, raw_message_json, raw_user_json, sent_message_json,
+    unpack_inline_message_id, update_json, updates_edited_message_json, updates_poll_json,
+    user_json, value_to_pyobject,
 };
 use crate::file_id::{
     unpack_file_id_of_type, unpack_sendable_file_id, FILE_TYPE_ANIMATION, FILE_TYPE_PHOTO,

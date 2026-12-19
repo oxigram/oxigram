@@ -1,11 +1,18 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ..enums import UserStatus
 from ..utils import timestamp_to_datetime
 from ._from_dict import FromDict
+from .profile import ChatPhoto, EmojiStatus
+from .profile import restrictions as _restrictions
+
+if TYPE_CHECKING:
+    from ..client import Client
+    from .chat import Chat
+    from .profile import Restriction
 
 
 class User(FromDict):
@@ -26,6 +33,17 @@ class User(FromDict):
         status: str | UserStatus | None = None,
         last_online_date: int | datetime | None = None,
         next_offline_date: int | datetime | None = None,
+        is_contact: bool | None = None,
+        is_mutual_contact: bool | None = None,
+        is_restricted: bool | None = None,
+        is_scam: bool | None = None,
+        is_fake: bool | None = None,
+        is_support: bool | None = None,
+        is_premium: bool | None = None,
+        emoji_status: dict[str, Any] | EmojiStatus | None = None,
+        phone_number: str | None = None,
+        photo: dict[str, Any] | ChatPhoto | None = None,
+        restrictions: list[dict[str, Any]] | list[Restriction] | None = None,
         **_extra: Any,
     ) -> None:
         self.id = id
@@ -49,6 +67,60 @@ class User(FromDict):
             if isinstance(next_offline_date, int)
             else next_offline_date
         )
+        self.is_contact = is_contact
+        self.is_mutual_contact = is_mutual_contact
+        self.is_restricted = is_restricted
+        self.is_scam = is_scam
+        self.is_fake = is_fake
+        self.is_support = is_support
+        self.is_premium = is_premium
+        self.emoji_status = (
+            EmojiStatus(**emoji_status) if isinstance(emoji_status, dict) else emoji_status
+        )
+        self.phone_number = phone_number
+        self.photo = ChatPhoto(**photo) if isinstance(photo, dict) else photo
+        self.restrictions: list[Restriction] | None = (
+            _restrictions(restrictions) if restrictions else None
+        )
+        self._client: Client | None = None
+
+    @classmethod
+    def _parse(cls, client: Client | None, data: dict[str, Any] | None) -> User | None:
+        """``_from_dict`` with the user bound to ``client``."""
+        user = cls._from_dict(data)
+        if user is not None:
+            user._client = client
+        return user
+
+    def _bound(self) -> tuple[Client, int]:
+        if self._client is None or self.id is None:
+            raise ConnectionError("this User is not bound to a client")
+        return self._client, self.id
+
+    async def archive(self) -> bool:
+        """Move the chat with this user to the archive."""
+        client, user_id = self._bound()
+        return await client.archive_chats(user_id)
+
+    async def unarchive(self) -> bool:
+        """Move the chat with this user out of the archive."""
+        client, user_id = self._bound()
+        return await client.unarchive_chats(user_id)
+
+    async def block(self) -> bool:
+        """Block this user."""
+        client, user_id = self._bound()
+        return await client.block_user(user_id)
+
+    async def unblock(self) -> bool:
+        """Unblock this user."""
+        client, user_id = self._bound()
+        return await client.unblock_user(user_id)
+
+    async def get_common_chats(self) -> list[Chat]:
+        """The groups and channels the account shares with this user."""
+        client, user_id = self._bound()
+        return await client.get_common_chats(user_id)
 
     @property
     def name(self) -> str:

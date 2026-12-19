@@ -160,7 +160,7 @@ class Message(Update):
         self.chat = Chat._from_dict(data.get("chat"))
         if self.chat is not None and client is not None:
             self.chat._bind(client)
-        self.from_user = User._from_dict(data.get("from_user"))
+        self.from_user = User._parse(client, data.get("from_user"))
         self.sender_chat = Chat._from_dict(data.get("sender_chat"))
         if self.sender_chat is not None and client is not None:
             self.sender_chat._bind(client)
@@ -173,17 +173,19 @@ class Message(Update):
         self.edit_date = timestamp_to_datetime(data.get("edit_date"))
         self.views = data.get("views")
         self.forwards = data.get("forwards")
-        self.via_bot = User._from_dict(data.get("via_bot"))
-        self.forward_from = User._from_dict(data.get("forward_from"))
+        self.via_bot = User._parse(client, data.get("via_bot"))
+        self.forward_from = User._parse(client, data.get("forward_from"))
         self.forward_sender_name = data.get("forward_sender_name")
         self.forward_from_chat = Chat._from_dict(data.get("forward_from_chat"))
         self.forward_from_message_id = data.get("forward_from_message_id")
         self.forward_signature = data.get("forward_signature")
         self.forward_date = timestamp_to_datetime(data.get("forward_date"))
         self.new_chat_members = [
-            User(**user) for user in data.get("new_chat_members") or []
+            user
+            for member in data.get("new_chat_members") or []
+            if (user := User._parse(client, member)) is not None
         ] or None
-        self.left_chat_member = User._from_dict(data.get("left_chat_member"))
+        self.left_chat_member = User._parse(client, data.get("left_chat_member"))
         self.new_chat_title = data.get("new_chat_title")
         self.new_chat_photo = Photo._from_dict(data.get("new_chat_photo"))
         self.delete_chat_photo = data.get("delete_chat_photo")

@@ -25,6 +25,7 @@ from ..handlers import (
 from .base import WORKERS, ClientBase, ainput, compose, idle, random_id
 from .decorators import _DisconnectHybridDecorator, _HybridDecorator, _RawHybridDecorator
 from .methods.add_chat_members import add_chat_members
+from .methods.add_contact import add_contact
 from .methods.answer_callback_query import answer_callback_query
 from .methods.answer_inline_query import answer_inline_query
 from .methods.answer_web_app_query import answer_web_app_query
@@ -33,6 +34,7 @@ from .methods.approve_chat_join_request import approve_chat_join_request
 from .methods.archive_chats import archive_chats
 from .methods.authorize import _authorize
 from .methods.ban_chat_member import ban_chat_member
+from .methods.block_user import block_user
 from .methods.check_password import check_password
 from .methods.copy_media_group import copy_media_group
 from .methods.copy_message import copy_message
@@ -47,7 +49,9 @@ from .methods.delete_channel import delete_channel
 from .methods.delete_chat_admin_invite_links import delete_chat_admin_invite_links
 from .methods.delete_chat_invite_link import delete_chat_invite_link
 from .methods.delete_chat_photo import delete_chat_photo
+from .methods.delete_contacts import delete_contacts
 from .methods.delete_messages import delete_messages
+from .methods.delete_profile_photos import delete_profile_photos
 from .methods.delete_supergroup import delete_supergroup
 from .methods.delete_user_history import delete_user_history
 from .methods.download_media import download_media
@@ -79,7 +83,13 @@ from .methods.get_chat_members import get_chat_members
 from .methods.get_chat_members_count import get_chat_members_count
 from .methods.get_chat_menu_button import get_chat_menu_button
 from .methods.get_chat_online_count import get_chat_online_count
+from .methods.get_chat_photos import get_chat_photos
+from .methods.get_chat_photos_count import get_chat_photos_count
+from .methods.get_common_chats import get_common_chats
+from .methods.get_contacts import get_contacts
+from .methods.get_contacts_count import get_contacts_count
 from .methods.get_custom_emoji_stickers import get_custom_emoji_stickers
+from .methods.get_default_emoji_statuses import get_default_emoji_statuses
 from .methods.get_dialogs import get_dialogs
 from .methods.get_dialogs_count import get_dialogs_count
 from .methods.get_discussion_message import get_discussion_message
@@ -95,6 +105,7 @@ from .methods.get_nearby_chats import get_nearby_chats
 from .methods.get_password_hint import get_password_hint
 from .methods.get_send_as_chats import get_send_as_chats
 from .methods.get_users import get_users
+from .methods.import_contacts import import_contacts
 from .methods.invoke import invoke
 from .methods.join_chat import join_chat
 from .methods.leave_chat import leave_chat
@@ -145,9 +156,12 @@ from .methods.set_chat_photo import set_chat_photo
 from .methods.set_chat_protected_content import set_chat_protected_content
 from .methods.set_chat_title import set_chat_title
 from .methods.set_chat_username import set_chat_username
+from .methods.set_emoji_status import set_emoji_status
 from .methods.set_game_score import set_game_score
+from .methods.set_profile_photo import set_profile_photo
 from .methods.set_send_as_chat import set_send_as_chat
 from .methods.set_slow_mode import set_slow_mode
+from .methods.set_username import set_username
 from .methods.sign_in import sign_in
 from .methods.start import start
 from .methods.stop import _do_stop, _hard_stop, stop
@@ -155,8 +169,10 @@ from .methods.stop_poll import stop_poll
 from .methods.stream_media import stream_media
 from .methods.unarchive_chats import unarchive_chats
 from .methods.unban_chat_member import unban_chat_member
+from .methods.unblock_user import unblock_user
 from .methods.unpin_all_chat_messages import unpin_all_chat_messages
 from .methods.unpin_chat_message import unpin_chat_message
+from .methods.update_profile import update_profile
 from .methods.vote_poll import vote_poll
 
 __all__ = ["WORKERS", "Client", "ainput", "compose", "idle", "random_id"]
@@ -236,6 +252,17 @@ class Client(ClientBase):
     edit_inline_caption = edit_inline_caption
     edit_inline_media = edit_inline_media
     edit_inline_reply_markup = edit_inline_reply_markup
+    block_user = block_user
+    unblock_user = unblock_user
+    delete_profile_photos = delete_profile_photos
+    get_chat_photos = get_chat_photos
+    get_chat_photos_count = get_chat_photos_count
+    get_common_chats = get_common_chats
+    get_default_emoji_statuses = get_default_emoji_statuses
+    set_emoji_status = set_emoji_status
+    set_profile_photo = set_profile_photo
+    set_username = set_username
+    update_profile = update_profile
 
     # -- callbacks and inline queries -------------------------------------------
 
@@ -338,6 +365,14 @@ class Client(ClientBase):
     get_inline_bot_results = get_inline_bot_results
     send_inline_bot_result = send_inline_bot_result
     request_callback_answer = request_callback_answer
+
+    # -- contacts ----------------------------------------------------------------
+
+    add_contact = add_contact
+    delete_contacts = delete_contacts
+    get_contacts = get_contacts
+    get_contacts_count = get_contacts_count
+    import_contacts = import_contacts
 
     # Usable on an instance and on the class (plugins); see `decorators`.
 

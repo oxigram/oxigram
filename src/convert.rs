@@ -4,7 +4,7 @@
 use grammers_client::message::Message;
 use grammers_client::peer::{Peer, User};
 use grammers_client::update::{CallbackQuery, InlineQuery, Update};
-use grammers_session::types::{PeerId, PeerKind};
+use grammers_session::types::PeerId;
 use grammers_tl_types as tl;
 use pyo3::prelude::*;
 use serde_json::{json, Value};
@@ -16,7 +16,11 @@ use crate::file_id::{
 };
 
 mod invites;
+mod profile;
 mod updates;
+
+pub(crate) use profile::emoji_status_json;
+use updates::user_status_fields;
 
 pub(crate) use invites::{
     admin_with_invites_json, chat_joiner_json, exported_invite_json, invite_link_json,
@@ -94,54 +98,16 @@ pub(crate) fn value_to_pyobject(py: Python<'_>, value: &Value) -> PyResult<Py<Py
 
 /// A `Peer::User` as schema `user`.
 pub(crate) fn user_json(user: &User) -> Value {
-    versioned(json!({
-        "id": user.id().bot_api_dialog_id().unwrap_or(0),
-        "is_bot": user.is_bot(),
-        "is_self": user.is_self(),
-        "first_name": user.first_name(),
-        "last_name": user.last_name(),
-        "username": user.username(),
-        "language_code": user.lang_code(),
-        // Pyrogram's `dc_id` is the profile photo's DC: unknown without one.
-        "dc_id": user.photo().map(|photo| photo.dc_id),
-    }))
+    raw_user_json(&user.raw)
 }
 
 /// Any `Peer` as schema `chat` (pyrogram `ChatType` values).
 pub(crate) fn peer_json(peer: &Peer) -> Value {
-    let chat_type = match peer {
-        Peer::User(user) => {
-            if user.is_bot() {
-                "bot"
-            } else {
-                "private"
-            }
-        }
-        Peer::Group(group) => {
-            if group.id().kind() == PeerKind::Channel {
-                // channel-backed "group" == megagroup == supergroup
-                "supergroup"
-            } else {
-                "group"
-            }
-        }
-        Peer::Channel(_) => "channel",
-    };
-
-    let (title, username, first_name, last_name) = match peer {
-        Peer::User(user) => (None, user.username(), user.first_name(), user.last_name()),
-        Peer::Group(group) => (group.title(), group.username(), None, None),
-        Peer::Channel(channel) => (Some(channel.title()), channel.username(), None, None),
-    };
-
-    versioned(json!({
-        "id": peer.id().bot_api_dialog_id().unwrap_or(0),
-        "type": chat_type,
-        "title": title,
-        "username": username,
-        "first_name": first_name,
-        "last_name": last_name,
-    }))
+    match peer {
+        Peer::User(user) => raw_user_chat_json(&user.raw),
+        Peer::Group(group) => raw_chat_json(&group.raw),
+        Peer::Channel(channel) => raw_chat_json(&tl::enums::Chat::Channel(channel.raw.clone())),
+    }
 }
 
 /// A document and the attributes the per-kind builders read.
@@ -614,7 +580,10 @@ pub(crate) fn entities_value(entities: Option<&[tl::enums::MessageEntity]>) -> V
 /// A raw TL photo as schema `photo`, as Pyrogram's `Photo._parse` builds it:
 /// the largest size's dimensions and `file_id`, plus thumbnails. `None` when
 /// no size has dimensions. Used for message photos and game covers.
-fn photo_json_from_photo(photo: &tl::types::Photo, ttl_seconds: Option<i32>) -> Option<Value> {
+pub(crate) fn photo_json_from_photo(
+    photo: &tl::types::Photo,
+    ttl_seconds: Option<i32>,
+) -> Option<Value> {
     let size_char = |r#type: &str| r#type.chars().next().unwrap_or('x');
 
     // The main size is the largest; progressive sizes count at their
@@ -994,23 +963,44 @@ fn inline_query_json(query: &InlineQuery) -> Value {
 }
 
 /// A raw TL user as schema `user`.
-fn raw_user_json(user: &tl::enums::User) -> Value {
+pub(crate) fn raw_user_json(user: &tl::enums::User) -> Value {
     match user {
         tl::enums::User::User(u) => {
             let dc_id = u.photo.as_ref().and_then(|photo| match photo {
                 tl::enums::UserProfilePhoto::Photo(photo) => Some(photo.dc_id),
                 tl::enums::UserProfilePhoto::Empty => None,
             });
+            // Pyrogram leaves bots without a status.
+            let (status, last_online_date, next_offline_date) = if u.bot {
+                (None, None, None)
+            } else {
+                user_status_fields(u.status.as_ref())
+            };
             versioned(json!({
                 "id": u.id,
-                "is_bot": u.bot,
+                "is_self": u.is_self,
+                "is_contact": u.contact,
+                "is_mutual_contact": u.mutual_contact,
                 "is_deleted": u.deleted,
+                "is_bot": u.bot,
+                "is_verified": u.verified,
+                "is_restricted": u.restricted,
+                "is_scam": u.scam,
+                "is_fake": u.fake,
+                "is_support": u.support,
+                "is_premium": u.premium,
                 "first_name": u.first_name,
                 "last_name": u.last_name,
+                "status": status,
+                "last_online_date": last_online_date,
+                "next_offline_date": next_offline_date,
                 "username": u.username,
                 "language_code": u.lang_code,
-                "is_verified": u.verified,
+                "emoji_status": profile::emoji_status_json(u.emoji_status.as_ref()),
                 "dc_id": dc_id,
+                "phone_number": u.phone,
+                "photo": profile::user_photo_json(u),
+                "restrictions": profile::restrictions_json(u.restriction_reason.as_deref()),
             }))
         }
         tl::enums::User::Empty(empty) => versioned(json!({
@@ -1100,55 +1090,101 @@ pub(crate) fn chat_json_stub(id: i64, chat_type: &str) -> Value {
 
 /// A raw TL user as schema `chat` (a private conversation).
 fn raw_user_chat_json(user: &tl::enums::User) -> Value {
-    let (id, is_bot, username, first_name, last_name) = match user {
-        tl::enums::User::User(u) => (
-            marked_user_id(u.id),
-            u.bot,
-            u.username.clone(),
-            u.first_name.clone(),
-            u.last_name.clone(),
-        ),
-        tl::enums::User::Empty(u) => (marked_user_id(u.id), false, None, None, None),
+    let tl::enums::User::User(u) = user else {
+        let tl::enums::User::Empty(empty) = user else {
+            unreachable!("users are full or empty")
+        };
+        return chat_json_stub(marked_user_id(empty.id), "private");
     };
+    let dc_id = u.photo.as_ref().and_then(|photo| match photo {
+        tl::enums::UserProfilePhoto::Photo(photo) => Some(photo.dc_id),
+        tl::enums::UserProfilePhoto::Empty => None,
+    });
     versioned(json!({
-        "id": id,
-        "type": if is_bot { "bot" } else { "private" },
+        "id": marked_user_id(u.id),
+        "type": if u.bot { "bot" } else { "private" },
+        "is_verified": u.verified,
+        "is_restricted": u.restricted,
+        "is_scam": u.scam,
+        "is_fake": u.fake,
+        "is_support": u.support,
         "title": None::<String>,
-        "username": username,
-        "first_name": first_name,
-        "last_name": last_name,
+        "username": u.username,
+        "first_name": u.first_name,
+        "last_name": u.last_name,
+        "photo": profile::user_photo_json(u),
+        "restrictions": profile::restrictions_json(u.restriction_reason.as_deref()),
+        "dc_id": dc_id,
     }))
 }
 
 /// A raw TL chat (basic group, channel, supergroup) as schema `chat`.
 fn raw_chat_json(chat: &tl::enums::Chat) -> Value {
-    let (id, chat_type, title, username): (i64, &str, Option<String>, Option<String>) = match chat {
-        tl::enums::Chat::Chat(c) => (marked_chat_id(c.id), "group", Some(c.title.clone()), None),
-        tl::enums::Chat::Forbidden(c) => {
-            (marked_chat_id(c.id), "group", Some(c.title.clone()), None)
-        }
-        tl::enums::Chat::Empty(c) => (marked_chat_id(c.id), "group", None, None),
-        tl::enums::Chat::Channel(c) => (
-            marked_channel_id(c.id),
-            if c.megagroup { "supergroup" } else { "channel" },
-            Some(c.title.clone()),
-            c.username.clone(),
-        ),
-        tl::enums::Chat::ChannelForbidden(c) => (
-            marked_channel_id(c.id),
-            if c.megagroup { "supergroup" } else { "channel" },
-            Some(c.title.clone()),
-            None,
-        ),
+    let photo_dc = |photo: &tl::enums::ChatPhoto| match photo {
+        tl::enums::ChatPhoto::Photo(photo) => Some(photo.dc_id),
+        tl::enums::ChatPhoto::Empty => None,
     };
-    versioned(json!({
-        "id": id,
-        "type": chat_type,
-        "title": title,
-        "username": username,
-        "first_name": None::<String>,
-        "last_name": None::<String>,
-    }))
+    let permissions = |rights: &Option<tl::enums::ChatBannedRights>| {
+        rights.as_ref().map_or(Value::Null, banned_rights_json)
+    };
+    match chat {
+        tl::enums::Chat::Chat(c) => {
+            let id = marked_chat_id(c.id);
+            versioned(json!({
+                "id": id,
+                "type": "group",
+                "title": c.title,
+                "is_creator": c.creator,
+                "photo": profile::group_photo_json(&c.photo, id, 0),
+                "permissions": permissions(&c.default_banned_rights),
+                "members_count": c.participants_count,
+                "dc_id": photo_dc(&c.photo),
+                "has_protected_content": c.noforwards,
+                "username": None::<String>,
+                "first_name": None::<String>,
+                "last_name": None::<String>,
+            }))
+        }
+        tl::enums::Chat::Channel(c) => {
+            let id = marked_channel_id(c.id);
+            versioned(json!({
+                "id": id,
+                "type": if c.megagroup { "supergroup" } else { "channel" },
+                "is_verified": c.verified,
+                "is_restricted": c.restricted,
+                "is_creator": c.creator,
+                "is_scam": c.scam,
+                "is_fake": c.fake,
+                "title": c.title,
+                "username": c.username,
+                "photo": profile::group_photo_json(&c.photo, id, c.access_hash.unwrap_or(0)),
+                "restrictions": profile::restrictions_json(c.restriction_reason.as_deref()),
+                "permissions": permissions(&c.default_banned_rights),
+                "members_count": c.participants_count,
+                "dc_id": photo_dc(&c.photo),
+                "has_protected_content": c.noforwards,
+                "first_name": None::<String>,
+                "last_name": None::<String>,
+            }))
+        }
+        tl::enums::Chat::Forbidden(c) => versioned(json!({
+            "id": marked_chat_id(c.id),
+            "type": "group",
+            "title": c.title,
+            "username": None::<String>,
+            "first_name": None::<String>,
+            "last_name": None::<String>,
+        })),
+        tl::enums::Chat::ChannelForbidden(c) => versioned(json!({
+            "id": marked_channel_id(c.id),
+            "type": if c.megagroup { "supergroup" } else { "channel" },
+            "title": c.title,
+            "username": None::<String>,
+            "first_name": None::<String>,
+            "last_name": None::<String>,
+        })),
+        tl::enums::Chat::Empty(c) => chat_json_stub(marked_chat_id(c.id), "group"),
+    }
 }
 
 /// A raw message's chat, looked up in the reply's user/chat lists (a stub
@@ -1935,6 +1971,35 @@ mod tests {
             bot_verification_icon: None,
             send_paid_messages_stars: None,
         })
+    }
+
+    /// Users carry Pyrogram's profile fields; bots have no status.
+    #[test]
+    fn raw_users_carry_profile_fields() {
+        let mut user = raw_user(Some(avatar_photo(4)));
+        if let tl::enums::User::User(u) = &mut user {
+            u.premium = true;
+            u.phone = Some("123".into());
+            u.access_hash = Some(77);
+            u.status = Some(tl::enums::UserStatus::Offline(
+                tl::types::UserStatusOffline { was_online: 5 },
+            ));
+        }
+        let value = raw_user_json(&user);
+        assert_eq!(value["is_premium"], true);
+        assert_eq!(value["phone_number"], "123");
+        assert_eq!(value["status"], "offline");
+        assert_eq!(value["last_online_date"], 5);
+        assert_eq!(
+            value["photo"]["big_file_id"],
+            crate::file_id::pack_chat_photo_file_id(0x1234, 4, 42, 77, true)
+        );
+        assert!(value["restrictions"].is_null());
+
+        if let tl::enums::User::User(u) = &mut user {
+            u.bot = true;
+        }
+        assert!(raw_user_json(&user)["status"].is_null());
     }
 
     /// `dc_id` is the profile photo's DC, `null` without a photo.

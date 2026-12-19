@@ -43,9 +43,12 @@ top of it, including the parse-mode parser and the dispatcher, is Python.
   `ForceReply`.
 - **History and dialogs**: `get_chat_history` / `get_dialogs` generators and
   their counts (user accounts only, as in Telegram).
-- **Chats**: `get_chat`, `get_chat_member`, the `get_chat_members`
-  generator, `ban/unban/restrict/promote_chat_member`, and the bound
+- **Chats**: `get_chat`, members and their rights, creating, joining,
+  leaving and archiving chats, titles, descriptions, photos, permissions,
+  slow mode, invite links and join requests, and the bound
   `Chat`/`Message`/`CallbackQuery` methods.
+- **Accounts**: profiles and profile photos, usernames, emoji statuses,
+  blocking, contacts.
 - **Updates**: new and edited messages, deleted messages, callback and
   inline queries (`answer_*`), chosen inline results, user statuses, polls,
   chat member changes, join requests, disconnects, and raw updates (raw TL

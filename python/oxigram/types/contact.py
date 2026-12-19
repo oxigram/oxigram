@@ -61,3 +61,19 @@ class Contact(FromDict):
 
 
 __all__ = ["Contact"]
+
+
+class InputPhoneContact:
+    """A phone contact for :meth:`Client.import_contacts`. Like Pyrogram's,
+    constructing one gives the raw ``InputPhoneContact`` it describes."""
+
+    def __new__(cls, phone: str, first_name: str, last_name: str = "") -> Any:  # type: ignore[misc]
+        from .. import raw
+        from ..client.base import random_id
+
+        return raw.types.InputPhoneContact(
+            client_id=random_id(),
+            phone="+" + phone.strip("+"),
+            first_name=first_name,
+            last_name=last_name,
+        )

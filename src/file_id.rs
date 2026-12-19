@@ -67,6 +67,8 @@ const FILE_REFERENCE_FLAG: i32 = 1 << 25;
 
 // Pyrogram's `ThumbnailSource` values.
 const THUMBNAIL_SOURCE_THUMBNAIL: i32 = 1;
+const THUMBNAIL_SOURCE_CHAT_PHOTO_SMALL: i32 = 2;
+const THUMBNAIL_SOURCE_CHAT_PHOTO_BIG: i32 = 3;
 
 // The `[minor, major]` version trailer; 30 is Pyrogram 2.0.106's minor.
 const FILE_ID_MINOR: u8 = 30;
@@ -279,6 +281,37 @@ pub fn pack_thumbnail_file_id(
     b64_urlsafe_encode(&rle_encode(&buf))
 }
 
+/// A user's or chat's profile photo `file_id`, small or big, as Pyrogram's
+/// `ChatPhoto._parse` packs it: type CHAT_PHOTO, DC, the photo id, a zero
+/// access hash and `volume_id`, then the chat-photo source (size, the
+/// photo's marked chat id and that chat's access hash, a zero `local_id`).
+pub fn pack_chat_photo_file_id(
+    photo_id: i64,
+    dc_id: i32,
+    chat_id: i64,
+    chat_access_hash: i64,
+    big: bool,
+) -> String {
+    let mut buf: Vec<u8> = Vec::with_capacity(48);
+    buf.extend_from_slice(&FILE_TYPE_CHAT_PHOTO.to_le_bytes());
+    buf.extend_from_slice(&dc_id.to_le_bytes());
+    buf.extend_from_slice(&photo_id.to_le_bytes());
+    buf.extend_from_slice(&0i64.to_le_bytes()); // access_hash
+    buf.extend_from_slice(&0i64.to_le_bytes()); // volume_id
+    let source = if big {
+        THUMBNAIL_SOURCE_CHAT_PHOTO_BIG
+    } else {
+        THUMBNAIL_SOURCE_CHAT_PHOTO_SMALL
+    };
+    buf.extend_from_slice(&source.to_le_bytes());
+    buf.extend_from_slice(&chat_id.to_le_bytes());
+    buf.extend_from_slice(&chat_access_hash.to_le_bytes());
+    buf.extend_from_slice(&0i32.to_le_bytes()); // local_id
+    buf.push(FILE_ID_MINOR);
+    buf.push(FILE_ID_MAJOR);
+    b64_urlsafe_encode(&rle_encode(&buf))
+}
+
 // ---------------------------------------------------------------------------
 // file_unique_id
 
@@ -446,32 +479,63 @@ fn unpack_raw_file_id(file_id: &str) -> Result<RawFileId, Value> {
     })
 }
 
-/// The size letter (`thumb_size`) in a photo-layout file_id. Only the
-/// `THUMBNAIL` thumbnail source, which Bot API photo ids use, is accepted.
-fn unpack_photo_location(file_id: &str, decoded: &RawFileId) -> Result<String, Value> {
+/// Where a photo-layout file_id's bytes are: a size of a photo
+/// (`THUMBNAIL` source, which Bot API photo ids use), or a chat's profile
+/// photo.
+enum PhotoLocation {
+    Size(String),
+    ChatPhoto(ChatPhotoSource),
+}
+
+/// A profile photo's owner, as a chat-photo file_id records it.
+#[derive(Debug, PartialEq)]
+pub struct ChatPhotoSource {
+    /// The owner's marked (Bot API) id.
+    pub chat_id: i64,
+    pub chat_access_hash: i64,
+    pub big: bool,
+}
+
+/// Read the location fields of a photo-layout file_id.
+fn unpack_photo_location(file_id: &str, decoded: &RawFileId) -> Result<PhotoLocation, Value> {
     let invalid = || undecodable_file_id(file_id);
     let body = &decoded.body;
     let ids_end = decoded.location_offset;
+    let i32_at = |at: usize| -> Result<i32, Value> {
+        Ok(i32::from_le_bytes(
+            body.get(at..at + 4)
+                .ok_or_else(invalid)?
+                .try_into()
+                .expect("4 bytes"),
+        ))
+    };
+    let i64_at = |at: usize| -> Result<i64, Value> {
+        Ok(i64::from_le_bytes(
+            body.get(at..at + 8)
+                .ok_or_else(invalid)?
+                .try_into()
+                .expect("8 bytes"),
+        ))
+    };
 
-    // volume_id (8) + thumbnail_source (4) + the THUMBNAIL source triple
-    // (file type, size letter, local id — 12 bytes).
-    if body.len() < ids_end + 8 + 4 + 12 {
-        return Err(invalid());
+    // volume_id (8), then the thumbnail source and its own fields.
+    let source_at = ids_end + 8;
+    match i32_at(source_at)? {
+        // file type, size letter, local id
+        THUMBNAIL_SOURCE_THUMBNAIL => {
+            let size = i32_at(source_at + 8)?;
+            Ok(PhotoLocation::Size((size as u8 as char).to_string()))
+        }
+        // chat id, chat access hash, local id
+        source @ (THUMBNAIL_SOURCE_CHAT_PHOTO_SMALL | THUMBNAIL_SOURCE_CHAT_PHOTO_BIG) => {
+            Ok(PhotoLocation::ChatPhoto(ChatPhotoSource {
+                chat_id: i64_at(source_at + 4)?,
+                chat_access_hash: i64_at(source_at + 12)?,
+                big: source == THUMBNAIL_SOURCE_CHAT_PHOTO_BIG,
+            }))
+        }
+        _ => Err(invalid()),
     }
-    let source = i32::from_le_bytes(
-        body[ids_end + 8..ids_end + 12]
-            .try_into()
-            .expect("checked length"),
-    );
-    if source != THUMBNAIL_SOURCE_THUMBNAIL {
-        return Err(invalid());
-    }
-    let size = i32::from_le_bytes(
-        body[ids_end + 16..ids_end + 20]
-            .try_into()
-            .expect("checked length"),
-    );
-    Ok((size as u8 as char).to_string())
 }
 
 /// A file_id decoded for `send_cached_media`: its identity and whether it
@@ -511,13 +575,15 @@ pub fn unpack_sendable_file_id(file_id: &str) -> Result<SendableFileId, Value> {
 }
 
 /// What `upload.getFile` needs to locate a file_id's bytes. `thumb_size` is
-/// empty for documents, meaning the file itself.
+/// empty for documents, meaning the file itself; `chat_photo` is set for a
+/// profile photo, whose `id` is the photo's.
 pub struct DownloadFileId {
     pub file_type: i32,
     pub id: i64,
     pub access_hash: i64,
     pub file_reference: Vec<u8>,
     pub thumb_size: String,
+    pub chat_photo: Option<ChatPhotoSource>,
 }
 
 /// Decode any file_id into its download location, thumbnails and chat
@@ -525,10 +591,13 @@ pub struct DownloadFileId {
 pub fn unpack_download_file_id(file_id: &str) -> Result<DownloadFileId, Value> {
     let decoded = unpack_raw_file_id(file_id)?;
 
-    let thumb_size = if is_photo_file_type(decoded.file_type) {
-        unpack_photo_location(file_id, &decoded)?
+    let (thumb_size, chat_photo) = if is_photo_file_type(decoded.file_type) {
+        match unpack_photo_location(file_id, &decoded)? {
+            PhotoLocation::Size(size) => (size, None),
+            PhotoLocation::ChatPhoto(source) => (String::new(), Some(source)),
+        }
     } else {
-        String::new()
+        (String::new(), None)
     };
 
     Ok(DownloadFileId {
@@ -537,6 +606,7 @@ pub fn unpack_download_file_id(file_id: &str) -> Result<DownloadFileId, Value> {
         access_hash: decoded.access_hash,
         file_reference: decoded.file_reference,
         thumb_size,
+        chat_photo,
     })
 }
 
@@ -583,6 +653,56 @@ mod tests {
             pack_photo_file_id(-1, -2, 3, b"", "w"),
             "AgADAwAD___________-_________wAIAQADAgADdwAHHgQ"
         );
+    }
+
+    /// Profile photo ids, pinned by vectors from Pyrogram's own `FileId`;
+    /// they decode back to the owner and size the download needs.
+    #[test]
+    fn chat_photo_file_ids_match_pyrogram_and_decode() {
+        let cases = [
+            (
+                5253894098511084693,
+                2,
+                123456789,
+                -7539493366264245473,
+                false,
+                "AQADAgADlTxGpdiU6UgAEAIAAxXNWwcABB_TZ7W6Vl6XAAQeBA",
+            ),
+            (
+                5253894098511084693,
+                2,
+                123456789,
+                -7539493366264245473,
+                true,
+                "AQADAgADlTxGpdiU6UgAEAMAAxXNWwcABB_TZ7W6Vl6XAAQeBA",
+            ),
+            (
+                42,
+                4,
+                -1001234567890,
+                77,
+                true,
+                "AQADBAADKgAXAwADLu3E4Rb___9NAAseBA",
+            ),
+            (42, 1, -12345, 0, false, "AQADAQADKgAXAgADx8________8ADB4E"),
+        ];
+        for (photo_id, dc_id, chat_id, chat_access_hash, big, packed) in cases {
+            assert_eq!(
+                pack_chat_photo_file_id(photo_id, dc_id, chat_id, chat_access_hash, big),
+                packed
+            );
+            let decoded = unpack_download_file_id(packed).expect("decodable");
+            assert_eq!(decoded.id, photo_id);
+            assert_eq!(
+                decoded.chat_photo,
+                Some(ChatPhotoSource {
+                    chat_id,
+                    chat_access_hash,
+                    big
+                })
+            );
+        }
+        assert!(unpack_sendable_file_id(cases[0].5).is_err());
     }
 
     /// The unique id is pinned too (Pyrogram's `FileUniqueId` with the

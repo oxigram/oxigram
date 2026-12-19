@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 
 async def get_me(self: Client) -> User:
-    me = User._from_dict(json.loads(await self._call(self._require_client().get_me)))
+    me = User._parse(self, json.loads(await self._call(self._require_client().get_me)))
     if me is None:
         raise errors.OxigramError("the native core returned an empty user")
     return me

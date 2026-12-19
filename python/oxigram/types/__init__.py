@@ -18,7 +18,7 @@ from .bots import (
 from .callback import CallbackQuery
 from .chat import Chat, ChatPermissions, ChatPrivileges
 from .chat_member import ChatMember, ChatMemberUpdated
-from .contact import Contact
+from .contact import Contact, InputPhoneContact
 from .dialog import Dialog
 from .dice import Dice
 from .game import Game
@@ -81,6 +81,7 @@ from .message import Message
 from .message_entity import MessageEntity
 from .photo import Photo, Thumbnail
 from .poll import Poll, PollOption
+from .profile import ChatPhoto, EmojiStatus, Restriction
 from .reply_keyboard import ForceReply, KeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove
 from .sent_code import SentCode, TermsOfService
 from .update import Update
@@ -110,12 +111,14 @@ __all__ = [
     "ChatMember",
     "ChatMemberUpdated",
     "ChatPermissions",
+    "ChatPhoto",
     "ChatPrivileges",
     "ChosenInlineResult",
     "Contact",
     "Dialog",
     "Dice",
     "Document",
+    "EmojiStatus",
     "ForceReply",
     "Game",
     "GameHighScore",
@@ -147,6 +150,7 @@ __all__ = [
     "InputMediaPhoto",
     "InputMediaVideo",
     "InputMessageContent",
+    "InputPhoneContact",
     "InputTextMessageContent",
     "InviteLinkImporter",
     "KeyboardButton",
@@ -163,6 +167,7 @@ __all__ = [
     "PollOption",
     "ReplyKeyboardMarkup",
     "ReplyKeyboardRemove",
+    "Restriction",
     "SentCode",
     "SentWebAppMessage",
     "Sticker",

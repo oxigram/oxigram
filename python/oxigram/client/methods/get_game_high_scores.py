@@ -25,7 +25,7 @@ async def get_game_high_scores(
     )
     return [
         GameHighScore(
-            user=User._from_dict(row["user"]) or User(),
+            user=User._parse(self, row["user"]) or User(),
             score=row["score"],
             position=row["position"],
         )

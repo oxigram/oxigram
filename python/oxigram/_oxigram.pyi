@@ -31,6 +31,11 @@ class PyClient:
         Add users to a group or channel. Basic groups take one user per
         request and show new members up to `forward_limit` old messages.
         """
+    async def add_contact(self, /, user_id: int, first_name: str, last_name: str = ..., phone_number: str = ..., share_phone_number: bool = False) -> str:
+        """
+        Add a user to the account's contacts under a name. Returns the user
+        as `user` JSON.
+        """
     async def answer_callback_query(self, /, query_id: int, text: str |None = None, show_alert: bool = False, url: str |None = None, cache_time: int = 0) -> None:
         """
         Answer an inline callback button press.
@@ -50,6 +55,10 @@ class PyClient:
     async def ban_chat_member(self, /, chat_id: int, user_id: int, until_date: int |None = None) -> None:
         """
         Ban (and kick) a member. `until_date` is a unix timestamp, if any.
+        """
+    async def block_user(self, /, user_id: int, blocked: bool = True) -> bool:
+        """
+        Block a user (or, with `blocked` false, unblock them).
         """
     async def check_password(self, /, password: str) -> str:
         """
@@ -90,11 +99,20 @@ class PyClient:
         """
         Remove the photo of a group or channel; a user raises `ValueError`.
         """
+    async def delete_contacts(self, /, user_ids: Sequence[int]) -> str:
+        """
+        Remove users from the account's contacts. Returns the removed users
+        as a JSON array of `user` (empty when none was a contact).
+        """
     async def delete_messages(self, /, chat_id: int, message_ids: Sequence[int], revoke: bool = True) -> int:
         """
         Delete messages; returns the number actually deleted. `revoke`
         deletes them for everyone in private chats and basic groups;
         channel and supergroup deletions always are.
+        """
+    async def delete_profile_photos(self, /, photo_ids: Sequence[str]) -> bool:
+        """
+        Delete the account's profile photos by their photo file ids.
         """
     async def delete_user_history(self, /, chat_id: int, user_id: int) -> bool:
         """
@@ -231,9 +249,28 @@ class PyClient:
         """
         How many members of a chat are online.
         """
+    async def get_chat_photos_count(self, /, chat_id: int) -> int:
+        """
+        How many profile photos a user has, or how many photo changes a
+        group or channel had.
+        """
+    async def get_common_chats(self, /, user_id: int) -> str:
+        """
+        The groups and channels the account shares with a user, as a JSON
+        array of `chat`; anything but a user raises `ValueError`.
+        """
+    async def get_contacts(self, /) -> str:
+        """
+        The account's contacts as a JSON array of `user`.
+        """
     async def get_custom_emoji_stickers(self, /, custom_emoji_ids: Sequence[int]) -> str:
         """
         The stickers behind custom emoji ids, as a JSON array of `sticker`.
+        """
+    async def get_default_emoji_statuses(self, /) -> str:
+        """
+        Telegram's suggested emoji statuses, as a JSON array of
+        `{"custom_emoji_id", "until_date"}`.
         """
     async def get_dialogs(self, /, offset_date: int = 0, offset_id: int = 0, offset_peer_id: int |None = None, limit: int = 100) -> str:
         """
@@ -284,6 +321,11 @@ class PyClient:
         """
         The identities the account can send as in a chat, as a JSON list of
         `chat` objects.
+        """
+    async def get_user_photos(self, /, user_id: int, offset: int = 0, limit: int = 100) -> str:
+        """
+        One page of a user's profile photos as `{"count", "photos"}` JSON,
+        newest first, skipping `offset`.
         """
     async def get_users(self, /, user_ids: Sequence[int]) -> str:
         """
@@ -535,10 +577,20 @@ class PyClient:
         """
         Move dialogs to a folder: 1 is the archive, 0 the main list.
         """
+    async def set_emoji_status(self, /, custom_emoji_id: int |None = None, until_date: int |None = None) -> None:
+        """
+        Set the account's emoji status (a custom emoji id, optionally until
+        a date), or with no emoji clear it.
+        """
     async def set_game_score(self, /, user_id: int, score: int, chat_id: int, message_id: int, force: bool = False, edit_message: bool = True) -> str |None:
         """
         Set a user's score in the game of a message. Returns the edited game
         message as `message` JSON, or `None` when the message was not edited.
+        """
+    async def set_profile_photo(self, /, photo: Any |None = None, video: Any |None = None) -> bool:
+        """
+        Upload a new profile photo (or animated video) for the account; each
+        is a local path or bytes.
         """
     async def set_send_as_chat(self, /, chat_id: int, send_as_chat_id: int) -> bool:
         """
@@ -548,6 +600,10 @@ class PyClient:
     async def set_slow_mode(self, /, chat_id: int, seconds: int) -> None:
         """
         Set a supergroup's slow-mode delay in seconds (0 turns it off).
+        """
+    async def set_username(self, /, username: str) -> None:
+        """
+        Set the account's username (an empty one removes it).
         """
     async def sign_in_bot(self, /, token: str) -> str |None:
         """
@@ -592,6 +648,10 @@ class PyClient:
     async def unpin_chat_message(self, /, chat_id: int, message_id: int = 0) -> None:
         """
         Unpin one message.
+        """
+    async def update_profile(self, /, first_name: str |None = None, last_name: str |None = None, bio: str |None = None) -> None:
+        """
+        Change the account's name and bio; `None` keeps a field.
         """
 
 def build_session(target: str, home_dc_id: int, auth_key: "bytes", self_json: str |None, peers_json: str) -> str:

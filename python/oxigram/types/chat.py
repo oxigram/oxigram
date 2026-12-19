@@ -4,6 +4,8 @@ from typing import TYPE_CHECKING, Any
 
 from ..enums import ChatMembersFilter, ChatType
 from ._from_dict import FromDict
+from .profile import ChatPhoto
+from .profile import restrictions as _restrictions
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Iterable
@@ -12,6 +14,7 @@ if TYPE_CHECKING:
     from ..client import Client
     from .chat_member import ChatMember
     from .message import Message
+    from .profile import Restriction
 
 
 class Chat(FromDict):
@@ -42,6 +45,17 @@ class Chat(FromDict):
         linked_chat: Chat | dict[str, Any] | None = None,
         pinned_message: Message | None = None,
         distance: int | None = None,
+        is_verified: bool | None = None,
+        is_restricted: bool | None = None,
+        is_creator: bool | None = None,
+        is_scam: bool | None = None,
+        is_fake: bool | None = None,
+        is_support: bool | None = None,
+        photo: dict[str, Any] | ChatPhoto | None = None,
+        restrictions: list[dict[str, Any]] | list[Restriction] | None = None,
+        permissions: dict[str, Any] | ChatPermissions | None = None,
+        available_reactions: Any | None = None,
+        send_as_chat: Chat | None = None,
         **_extra: Any,
     ) -> None:
         self.id = id
@@ -63,6 +77,23 @@ class Chat(FromDict):
         )
         self.pinned_message: Message | None = pinned_message
         self.distance = distance
+        self.is_verified = is_verified
+        self.is_restricted = is_restricted
+        self.is_creator = is_creator
+        self.is_scam = is_scam
+        self.is_fake = is_fake
+        self.is_support = is_support
+        self.photo = ChatPhoto(**photo) if isinstance(photo, dict) else photo
+        self.restrictions: list[Restriction] | None = (
+            _restrictions(restrictions) if restrictions else None
+        )
+        self.permissions: ChatPermissions | None = (
+            ChatPermissions._from_dict(permissions)
+            if isinstance(permissions, dict)
+            else permissions
+        )
+        self.available_reactions = available_reactions
+        self.send_as_chat = send_as_chat
         self._client: Client | None = None
 
     # -- client binding ------------------------------------------------------

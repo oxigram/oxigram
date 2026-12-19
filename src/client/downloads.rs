@@ -18,7 +18,15 @@ impl Downloadable for FileIdDownloadable {
 /// Build the download location a file_id points at.
 pub(crate) fn download_location(file_id: &str) -> Result<FileIdDownloadable, Value> {
     let decoded = unpack_download_file_id(file_id)?;
-    let location = if crate::file_id::is_photo_file_type(decoded.file_type) {
+    let location = if let Some(source) = &decoded.chat_photo {
+        tl::enums::InputFileLocation::InputPeerPhotoFileLocation(
+            tl::types::InputPeerPhotoFileLocation {
+                big: source.big,
+                peer: marked_input_peer(source.chat_id, source.chat_access_hash),
+                photo_id: decoded.id,
+            },
+        )
+    } else if crate::file_id::is_photo_file_type(decoded.file_type) {
         tl::enums::InputFileLocation::InputPhotoFileLocation(tl::types::InputPhotoFileLocation {
             id: decoded.id,
             access_hash: decoded.access_hash,
@@ -38,8 +46,66 @@ pub(crate) fn download_location(file_id: &str) -> Result<FileIdDownloadable, Val
     Ok(FileIdDownloadable(location))
 }
 
+/// The input peer of a marked (Bot API) chat id and its access hash.
+fn marked_input_peer(chat_id: i64, access_hash: i64) -> tl::enums::InputPeer {
+    const CHANNEL_OFFSET: i64 = -1_000_000_000_000;
+    if chat_id > 0 {
+        tl::enums::InputPeer::User(tl::types::InputPeerUser {
+            user_id: chat_id,
+            access_hash,
+        })
+    } else if chat_id > CHANNEL_OFFSET {
+        tl::enums::InputPeer::Chat(tl::types::InputPeerChat { chat_id: -chat_id })
+    } else {
+        tl::enums::InputPeer::Channel(tl::types::InputPeerChannel {
+            channel_id: CHANNEL_OFFSET - chat_id,
+            access_hash,
+        })
+    }
+}
+
 /// What `download_media` produced: the path written to, or the bytes.
 pub(crate) enum DownloadOutcome {
     Path(String),
     Bytes(Vec<u8>),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn marked_ids_map_to_their_input_peer() {
+        assert!(matches!(
+            marked_input_peer(42, 7),
+            tl::enums::InputPeer::User(tl::types::InputPeerUser {
+                user_id: 42,
+                access_hash: 7
+            })
+        ));
+        assert!(matches!(
+            marked_input_peer(-42, 0),
+            tl::enums::InputPeer::Chat(tl::types::InputPeerChat { chat_id: 42 })
+        ));
+        assert!(matches!(
+            marked_input_peer(-1001234567890, 9),
+            tl::enums::InputPeer::Channel(tl::types::InputPeerChannel {
+                channel_id: 1234567890,
+                access_hash: 9
+            })
+        ));
+    }
+
+    #[test]
+    fn chat_photo_ids_download_from_the_peer_photo() {
+        let packed = crate::file_id::pack_chat_photo_file_id(5, 2, -1001234567890, 9, true);
+        let location = download_location(&packed).expect("a location");
+        let Some(tl::enums::InputFileLocation::InputPeerPhotoFileLocation(location)) =
+            location.to_raw_input_location()
+        else {
+            panic!("a peer photo location");
+        };
+        assert!(location.big);
+        assert_eq!(location.photo_id, 5);
+    }
 }
