@@ -6,7 +6,7 @@ from datetime import datetime
 from io import BytesIO
 from typing import TYPE_CHECKING, Any
 
-from ..enums import ChatType, MessageMediaType
+from ..enums import ChatType, MessageMediaType, PollType
 from ..errors import ContinuePropagation, MessageIdsEmpty, StopPropagation
 from .chat import Chat
 from .contact import Contact
@@ -24,6 +24,8 @@ from .venue import Venue
 from .web_page import WebPage
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from ..client import Client
 
 
@@ -245,6 +247,15 @@ class Message(Update):
             raise ValueError("this message has no id; it cannot be edited or deleted")
         return self.id
 
+    def _reply_args(self, quote: bool | None, reply_to_message_id: int | None) -> dict[str, Any]:
+        """Target chat and reply id for a ``reply_*`` call, applying the quote rule."""
+        if reply_to_message_id is None:
+            if quote is None:
+                quote = self.chat is not None and self.chat.type != ChatType.PRIVATE
+            if quote:
+                reply_to_message_id = self.id
+        return {"chat_id": self._bound_chat_id(), "reply_to_message_id": reply_to_message_id}
+
     async def reply_text(
         self,
         text: str,
@@ -254,34 +265,24 @@ class Message(Update):
         disable_web_page_preview: bool | None = None,
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
+        schedule_date: datetime | None = None,
+        protect_content: bool | None = None,
         reply_markup: Any | None = None,
     ) -> Message:
-        """Send a text message in this message's chat.
-
-        Like Pyrogram: ``quote`` defaults to False in private chats and True
-        everywhere else; ``reply`` is an alias of this method.
-        """
-        if reply_to_message_id is None:
-            reply_to_message_id = self._quote_reply_id(quote)
-
+        """Reply with text; see :meth:`Client.send_message`."""
         return await self.client.send_message(
-            chat_id=self._bound_chat_id(),
+            **self._reply_args(quote, reply_to_message_id),
             text=text,
             parse_mode=parse_mode,
             entities=entities,
             disable_web_page_preview=disable_web_page_preview,
             disable_notification=disable_notification,
-            reply_to_message_id=reply_to_message_id,
+            schedule_date=schedule_date,
+            protect_content=protect_content,
             reply_markup=reply_markup,
         )
 
     reply = reply_text
-
-    def _quote_reply_id(self, quote: bool | None) -> int | None:
-        """Pyrogram's quote defaulting: False in private chats, True else."""
-        if quote is None:
-            quote = self.chat is not None and self.chat.type != ChatType.PRIVATE
-        return self.id if quote else None
 
     async def reply_photo(
         self,
@@ -295,18 +296,11 @@ class Message(Update):
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
         reply_markup: Any | None = None,
+        **kwargs: Any,
     ) -> Message:
-        """Send a photo in this message's chat.
-
-        Like Pyrogram: ``quote`` defaults to False in private chats and True
-        everywhere else; ``photo`` accepts the same inputs as
-        :meth:`Client.send_photo`.
-        """
-        if reply_to_message_id is None:
-            reply_to_message_id = self._quote_reply_id(quote)
-
+        """Reply with a photo; see :meth:`Client.send_photo`."""
         return await self.client.send_photo(
-            chat_id=self._bound_chat_id(),
+            **self._reply_args(quote, reply_to_message_id),
             photo=photo,
             caption=caption,
             parse_mode=parse_mode,
@@ -314,36 +308,44 @@ class Message(Update):
             has_spoiler=has_spoiler,
             ttl_seconds=ttl_seconds,
             disable_notification=disable_notification,
-            reply_to_message_id=reply_to_message_id,
             reply_markup=reply_markup,
+            **kwargs,
         )
 
     async def reply_document(
         self,
         document: Any,
         quote: bool | None = None,
+        thumb: Any | None = None,
         caption: str = "",
         parse_mode: Any | None = None,
         caption_entities: Any | None = None,
+        file_name: str | None = None,
         force_document: bool | None = None,
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
+        schedule_date: datetime | None = None,
         reply_markup: Any | None = None,
+        progress: Callable[..., Any] | None = None,
+        progress_args: tuple = (),
+        **kwargs: Any,
     ) -> Message:
-        """Send a document in this message's chat (see :meth:`Client.send_document`)."""
-        if reply_to_message_id is None:
-            reply_to_message_id = self._quote_reply_id(quote)
-
+        """Reply with a document; see :meth:`Client.send_document`."""
         return await self.client.send_document(
-            chat_id=self._bound_chat_id(),
+            **self._reply_args(quote, reply_to_message_id),
             document=document,
+            thumb=thumb,
             caption=caption,
             parse_mode=parse_mode,
             caption_entities=caption_entities,
+            file_name=file_name,
             force_document=force_document,
             disable_notification=disable_notification,
-            reply_to_message_id=reply_to_message_id,
+            schedule_date=schedule_date,
             reply_markup=reply_markup,
+            progress=progress,
+            progress_args=progress_args,
+            **kwargs,
         )
 
     async def reply_video(
@@ -358,18 +360,18 @@ class Message(Update):
         duration: int = 0,
         width: int = 0,
         height: int = 0,
-        thumb: Any = None,
-        file_name: str | None = None,
+        thumb: Any | None = None,
+        supports_streaming: bool = True,
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
         reply_markup: Any | None = None,
+        progress: Callable[..., Any] | None = None,
+        progress_args: tuple = (),
+        **kwargs: Any,
     ) -> Message:
-        """Send a video in this message's chat (see :meth:`Client.send_video`)."""
-        if reply_to_message_id is None:
-            reply_to_message_id = self._quote_reply_id(quote)
-
+        """Reply with a video; see :meth:`Client.send_video`."""
         return await self.client.send_video(
-            chat_id=self._bound_chat_id(),
+            **self._reply_args(quote, reply_to_message_id),
             video=video,
             caption=caption,
             parse_mode=parse_mode,
@@ -380,10 +382,12 @@ class Message(Update):
             width=width,
             height=height,
             thumb=thumb,
-            file_name=file_name,
+            supports_streaming=supports_streaming,
             disable_notification=disable_notification,
-            reply_to_message_id=reply_to_message_id,
             reply_markup=reply_markup,
+            progress=progress,
+            progress_args=progress_args,
+            **kwargs,
         )
 
     async def reply_audio(
@@ -396,18 +400,17 @@ class Message(Update):
         duration: int = 0,
         performer: str | None = None,
         title: str | None = None,
-        thumb: Any = None,
-        file_name: str | None = None,
+        thumb: Any | None = None,
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
         reply_markup: Any | None = None,
+        progress: Callable[..., Any] | None = None,
+        progress_args: tuple = (),
+        **kwargs: Any,
     ) -> Message:
-        """Send an audio file in this message's chat (see :meth:`Client.send_audio`)."""
-        if reply_to_message_id is None:
-            reply_to_message_id = self._quote_reply_id(quote)
-
+        """Reply with an audio file; see :meth:`Client.send_audio`."""
         return await self.client.send_audio(
-            chat_id=self._bound_chat_id(),
+            **self._reply_args(quote, reply_to_message_id),
             audio=audio,
             caption=caption,
             parse_mode=parse_mode,
@@ -416,10 +419,11 @@ class Message(Update):
             performer=performer,
             title=title,
             thumb=thumb,
-            file_name=file_name,
             disable_notification=disable_notification,
-            reply_to_message_id=reply_to_message_id,
             reply_markup=reply_markup,
+            progress=progress,
+            progress_args=progress_args,
+            **kwargs,
         )
 
     async def reply_voice(
@@ -433,21 +437,23 @@ class Message(Update):
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
         reply_markup: Any | None = None,
+        progress: Callable[..., Any] | None = None,
+        progress_args: tuple = (),
+        **kwargs: Any,
     ) -> Message:
-        """Send a voice note in this message's chat (see :meth:`Client.send_voice`)."""
-        if reply_to_message_id is None:
-            reply_to_message_id = self._quote_reply_id(quote)
-
+        """Reply with a voice note; see :meth:`Client.send_voice`."""
         return await self.client.send_voice(
-            chat_id=self._bound_chat_id(),
+            **self._reply_args(quote, reply_to_message_id),
             voice=voice,
             caption=caption,
             parse_mode=parse_mode,
             caption_entities=caption_entities,
             duration=duration,
             disable_notification=disable_notification,
-            reply_to_message_id=reply_to_message_id,
             reply_markup=reply_markup,
+            progress=progress,
+            progress_args=progress_args,
+            **kwargs,
         )
 
     async def reply_animation(
@@ -455,28 +461,25 @@ class Message(Update):
         animation: Any,
         quote: bool | None = None,
         caption: str = "",
-        unsave: bool = False,
         parse_mode: Any | None = None,
         caption_entities: Any | None = None,
         has_spoiler: bool | None = None,
         duration: int = 0,
         width: int = 0,
         height: int = 0,
-        thumb: Any = None,
-        file_name: str | None = None,
+        thumb: Any | None = None,
         disable_notification: bool | None = None,
-        reply_to_message_id: int | None = None,
         reply_markup: Any | None = None,
+        reply_to_message_id: int | None = None,
+        progress: Callable[..., Any] | None = None,
+        progress_args: tuple = (),
+        **kwargs: Any,
     ) -> Message:
-        """Send an animation in this message's chat (see :meth:`Client.send_animation`)."""
-        if reply_to_message_id is None:
-            reply_to_message_id = self._quote_reply_id(quote)
-
+        """Reply with an animation; see :meth:`Client.send_animation`."""
         return await self.client.send_animation(
-            chat_id=self._bound_chat_id(),
+            **self._reply_args(quote, reply_to_message_id),
             animation=animation,
             caption=caption,
-            unsave=unsave,
             parse_mode=parse_mode,
             caption_entities=caption_entities,
             has_spoiler=has_spoiler,
@@ -484,10 +487,11 @@ class Message(Update):
             width=width,
             height=height,
             thumb=thumb,
-            file_name=file_name,
             disable_notification=disable_notification,
-            reply_to_message_id=reply_to_message_id,
             reply_markup=reply_markup,
+            progress=progress,
+            progress_args=progress_args,
+            **kwargs,
         )
 
     async def reply_poll(
@@ -495,32 +499,25 @@ class Message(Update):
         question: str,
         options: list[str],
         is_anonymous: bool = True,
-        type: Any | None = None,
+        type: Any = PollType.REGULAR,
         allows_multiple_answers: bool | None = None,
         correct_option_id: int | None = None,
         explanation: str | None = None,
         explanation_parse_mode: Any | None = None,
         explanation_entities: Any | None = None,
         open_period: int | None = None,
-        close_date: Any | None = None,
+        close_date: datetime | None = None,
         is_closed: bool | None = None,
         quote: bool | None = None,
         disable_notification: bool | None = None,
         protect_content: bool | None = None,
         reply_to_message_id: int | None = None,
-        schedule_date: Any | None = None,
+        schedule_date: datetime | None = None,
         reply_markup: Any | None = None,
     ) -> Message:
-        """Send a poll in this message's chat (see :meth:`Client.send_poll`).
-
-        Like Pyrogram: ``quote`` defaults to False in private chats and True
-        everywhere else.
-        """
-        if reply_to_message_id is None:
-            reply_to_message_id = self._quote_reply_id(quote)
-
+        """Reply with a poll; see :meth:`Client.send_poll`."""
         return await self.client.send_poll(
-            chat_id=self._bound_chat_id(),
+            **self._reply_args(quote, reply_to_message_id),
             question=question,
             options=options,
             is_anonymous=is_anonymous,
@@ -535,7 +532,6 @@ class Message(Update):
             is_closed=is_closed,
             disable_notification=disable_notification,
             protect_content=protect_content,
-            reply_to_message_id=reply_to_message_id,
             schedule_date=schedule_date,
             reply_markup=reply_markup,
         )
@@ -547,18 +543,19 @@ class Message(Update):
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
         reply_markup: Any | None = None,
+        progress: Callable[..., Any] | None = None,
+        progress_args: tuple = (),
+        **kwargs: Any,
     ) -> Message:
-        """Send a sticker in this message's chat (see
-        :meth:`Client.send_sticker`)."""
-        if reply_to_message_id is None:
-            reply_to_message_id = self._quote_reply_id(quote)
-
+        """Reply with a sticker; see :meth:`Client.send_sticker`."""
         return await self.client.send_sticker(
-            chat_id=self._bound_chat_id(),
+            **self._reply_args(quote, reply_to_message_id),
             sticker=sticker,
             disable_notification=disable_notification,
-            reply_to_message_id=reply_to_message_id,
             reply_markup=reply_markup,
+            progress=progress,
+            progress_args=progress_args,
+            **kwargs,
         )
 
     async def reply_video_note(
@@ -571,21 +568,22 @@ class Message(Update):
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
         reply_markup: Any | None = None,
+        progress: Callable[..., Any] | None = None,
+        progress_args: tuple = (),
+        **kwargs: Any,
     ) -> Message:
-        """Send a video note in this message's chat (see
-        :meth:`Client.send_video_note`)."""
-        if reply_to_message_id is None:
-            reply_to_message_id = self._quote_reply_id(quote)
-
+        """Reply with a video note; see :meth:`Client.send_video_note`."""
         return await self.client.send_video_note(
-            chat_id=self._bound_chat_id(),
+            **self._reply_args(quote, reply_to_message_id),
             video_note=video_note,
             duration=duration,
             length=length,
             thumb=thumb,
             disable_notification=disable_notification,
-            reply_to_message_id=reply_to_message_id,
             reply_markup=reply_markup,
+            progress=progress,
+            progress_args=progress_args,
+            **kwargs,
         )
 
     async def reply_location(
@@ -596,19 +594,16 @@ class Message(Update):
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
         reply_markup: Any | None = None,
+        **kwargs: Any,
     ) -> Message:
-        """Send a location in this message's chat (see
-        :meth:`Client.send_location`)."""
-        if reply_to_message_id is None:
-            reply_to_message_id = self._quote_reply_id(quote)
-
+        """Reply with a location; see :meth:`Client.send_location`."""
         return await self.client.send_location(
-            chat_id=self._bound_chat_id(),
+            **self._reply_args(quote, reply_to_message_id),
             latitude=latitude,
             longitude=longitude,
             disable_notification=disable_notification,
-            reply_to_message_id=reply_to_message_id,
             reply_markup=reply_markup,
+            **kwargs,
         )
 
     async def reply_venue(
@@ -623,13 +618,11 @@ class Message(Update):
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
         reply_markup: Any | None = None,
+        **kwargs: Any,
     ) -> Message:
-        """Send a venue in this message's chat (see :meth:`Client.send_venue`)."""
-        if reply_to_message_id is None:
-            reply_to_message_id = self._quote_reply_id(quote)
-
+        """Reply with a venue; see :meth:`Client.send_venue`."""
         return await self.client.send_venue(
-            chat_id=self._bound_chat_id(),
+            **self._reply_args(quote, reply_to_message_id),
             latitude=latitude,
             longitude=longitude,
             title=title,
@@ -637,8 +630,8 @@ class Message(Update):
             foursquare_id=foursquare_id,
             foursquare_type=foursquare_type,
             disable_notification=disable_notification,
-            reply_to_message_id=reply_to_message_id,
             reply_markup=reply_markup,
+            **kwargs,
         )
 
     async def reply_contact(
@@ -651,21 +644,18 @@ class Message(Update):
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
         reply_markup: Any | None = None,
+        **kwargs: Any,
     ) -> Message:
-        """Send a phone contact in this message's chat (see
-        :meth:`Client.send_contact`)."""
-        if reply_to_message_id is None:
-            reply_to_message_id = self._quote_reply_id(quote)
-
+        """Reply with a phone contact; see :meth:`Client.send_contact`."""
         return await self.client.send_contact(
-            chat_id=self._bound_chat_id(),
+            **self._reply_args(quote, reply_to_message_id),
             phone_number=phone_number,
             first_name=first_name,
             last_name=last_name,
             vcard=vcard,
             disable_notification=disable_notification,
-            reply_to_message_id=reply_to_message_id,
             reply_markup=reply_markup,
+            **kwargs,
         )
 
     async def reply_media_group(
@@ -674,17 +664,14 @@ class Message(Update):
         quote: bool | None = None,
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
+        **kwargs: Any,
     ) -> list[Message]:
-        """Send a media group in this message's chat (see
-        :meth:`Client.send_media_group`)."""
-        if reply_to_message_id is None:
-            reply_to_message_id = self._quote_reply_id(quote)
-
+        """Reply with an album; see :meth:`Client.send_media_group`."""
         return await self.client.send_media_group(
-            chat_id=self._bound_chat_id(),
+            **self._reply_args(quote, reply_to_message_id),
             media=media,
             disable_notification=disable_notification,
-            reply_to_message_id=reply_to_message_id,
+            **kwargs,
         )
 
     async def reply_cached_media(
@@ -697,30 +684,23 @@ class Message(Update):
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
         reply_markup: Any | None = None,
+        **kwargs: Any,
     ) -> Message:
-        """Send any media stored on Telegram's servers in this message's
-        chat (see :meth:`Client.send_cached_media`)."""
-        if reply_to_message_id is None:
-            reply_to_message_id = self._quote_reply_id(quote)
-
+        """Reply with media already on Telegram; see :meth:`Client.send_cached_media`."""
         return await self.client.send_cached_media(
-            chat_id=self._bound_chat_id(),
+            **self._reply_args(quote, reply_to_message_id),
             file_id=file_id,
             caption=caption,
             parse_mode=parse_mode,
             caption_entities=caption_entities,
             disable_notification=disable_notification,
-            reply_to_message_id=reply_to_message_id,
             reply_markup=reply_markup,
+            **kwargs,
         )
 
     async def reply_chat_action(self, action: Any) -> bool:
-        """Tell the other party something is happening on our side (see
-        :meth:`Client.send_chat_action`)."""
-        return await self.client.send_chat_action(
-            chat_id=self._bound_chat_id(),
-            action=action,
-        )
+        """Send a chat action to this message's chat; see :meth:`Client.send_chat_action`."""
+        return await self.client.send_chat_action(chat_id=self._bound_chat_id(), action=action)
 
     async def reply_game(
         self,
@@ -729,17 +709,15 @@ class Message(Update):
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
         reply_markup: Any | None = None,
+        **kwargs: Any,
     ) -> Message:
-        """Send a game in this message's chat (see :meth:`Client.send_game`)."""
-        if reply_to_message_id is None:
-            reply_to_message_id = self._quote_reply_id(quote)
-
+        """Reply with a game; see :meth:`Client.send_game`."""
         return await self.client.send_game(
-            chat_id=self._bound_chat_id(),
+            **self._reply_args(quote, reply_to_message_id),
             game_short_name=game_short_name,
             disable_notification=disable_notification,
-            reply_to_message_id=reply_to_message_id,
             reply_markup=reply_markup,
+            **kwargs,
         )
 
     async def download(

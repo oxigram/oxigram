@@ -4,6 +4,7 @@ import asyncio
 import inspect
 from typing import ClassVar
 
+import pytest
 from conftest import NativeCall
 from oxigram.enums import ChatType, MessageMediaType, ParseMode, PollType
 from oxigram.types import Chat, Message, Photo, Poll, PollOption, Thumbnail
@@ -228,6 +229,97 @@ def test_reply_text_quote_defaults():
 
 def test_reply_is_alias_of_reply_text():
     assert Message.reply is Message.reply_text
+
+
+# (reply method, positional args, send method it forwards to)
+_REPLY_CASES = [
+    ("reply_text", ("pong",), "send_message"),
+    ("reply_photo", ("p.jpg",), "send_photo"),
+    ("reply_document", ("d.pdf",), "send_document"),
+    ("reply_video", ("v.mp4",), "send_video"),
+    ("reply_audio", ("a.mp3",), "send_audio"),
+    ("reply_voice", ("v.ogg",), "send_voice"),
+    ("reply_animation", ("a.gif",), "send_animation"),
+    ("reply_sticker", ("s.webp",), "send_sticker"),
+    ("reply_video_note", ("n.mp4",), "send_video_note"),
+    ("reply_location", (1.5, 2.5), "send_location"),
+    ("reply_venue", (1.5, 2.5, "Cafe", "Main St"), "send_venue"),
+    ("reply_contact", ("+1555", "Ann"), "send_contact"),
+    ("reply_poll", ("Q?", ["a", "b"]), "send_poll"),
+    ("reply_media_group", ([],), "send_media_group"),
+    ("reply_cached_media", ("FILEID",), "send_cached_media"),
+    ("reply_game", ("tetris",), "send_game"),
+]
+
+
+@pytest.mark.parametrize(("method", "args", "send"), _REPLY_CASES)
+@pytest.mark.parametrize(
+    ("chat_type", "kwargs", "expected"),
+    [
+        ("private", {}, None),
+        ("supergroup", {}, 7),
+        ("private", {"quote": True}, 7),
+        ("supergroup", {"quote": False}, None),
+        ("private", {"reply_to_message_id": 3}, 3),
+        ("supergroup", {"quote": False, "reply_to_message_id": 3}, 3),
+    ],
+)
+def test_reply_methods_forward_with_quote_rule(method, args, send, chat_type, kwargs, expected):
+    client = RecordingClient()
+    asyncio.run(getattr(_msg(client, chat_type), method)(*args, **kwargs))
+    (call,) = client.calls
+    assert call.name == send
+    assert call["chat_id"] == 111
+    assert call["reply_to_message_id"] == expected
+
+
+@pytest.mark.parametrize(("method", "args", "send"), _REPLY_CASES)
+def test_reply_methods_only_take_what_send_accepts(method, args, send):
+    from oxigram import Client
+
+    reply_params = set(inspect.signature(getattr(Message, method)).parameters)
+    send_params = set(inspect.signature(getattr(Client, send)).parameters)
+    assert reply_params - {"self", "quote", "kwargs"} <= send_params
+
+
+def test_reply_methods_forward_extra_send_kwargs():
+    client = RecordingClient()
+    asyncio.run(_msg(client).reply_photo("p.jpg", protect_content=True))
+    assert client.calls[-1]["protect_content"] is True
+    asyncio.run(_msg(client).reply_animation("a.gif", unsave=True, file_name="x.gif"))
+    assert client.calls[-1]["unsave"] is True
+    assert client.calls[-1]["file_name"] == "x.gif"
+
+
+def test_reply_text_takes_schedule_date_and_protect_content():
+    from datetime import datetime
+
+    when = datetime(2030, 1, 1)
+    client = RecordingClient()
+    asyncio.run(_msg(client).reply_text("later", schedule_date=when, protect_content=True))
+    assert client.calls[-1]["schedule_date"] == when
+    assert client.calls[-1]["protect_content"] is True
+
+
+def test_reply_document_takes_thumb_and_file_name_in_pyrogram_order():
+    client = RecordingClient()
+    asyncio.run(_msg(client).reply_document("d.pdf", True, "t.jpg", "cap", file_name="r.pdf"))
+    call = client.calls[-1]
+    assert call["reply_to_message_id"] == 7
+    assert call["thumb"] == "t.jpg"
+    assert call["caption"] == "cap"
+    assert call["file_name"] == "r.pdf"
+
+
+def test_reply_video_takes_supports_streaming_and_progress():
+    def progress(current, total):
+        pass
+
+    client = RecordingClient()
+    asyncio.run(_msg(client).reply_video("v.mp4", supports_streaming=False, progress=progress))
+    call = client.calls[-1]
+    assert call["supports_streaming"] is False
+    assert call["progress"] is progress
 
 
 def test_delete_bound_method():
