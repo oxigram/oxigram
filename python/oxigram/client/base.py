@@ -16,6 +16,7 @@ import inspect
 import json
 import logging
 import os
+import re
 import signal
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
@@ -228,19 +229,24 @@ class ClientBase:
         return json.dumps(native)
 
     async def _resolve_chat_id(self, chat_id: int | str) -> int:
-        if isinstance(chat_id, str):
-            if chat_id in ("me", "self"):
-                if self.me is None or self.me.id is None:
-                    raise ValueError("'me' cannot be used before the client is started")
-                return int(self.me.id)
-            username = chat_id.strip().lstrip("@")
-            if not username:
-                raise ValueError("empty username")
-            chat = await self._call(self._require_client().resolve_username, username)
-            if chat is None:
-                raise ValueError(f"username @{username} not found")
-            return json.loads(chat)["id"]
-        return int(chat_id)
+        """A chat argument as its marked id. Strings are cleaned like
+        Pyrogram's ``resolve_peer``: ``"me"``/``"self"`` is the account, a
+        number left over is a phone number (which oxigram cannot look up,
+        so ``PeerIdInvalid`` like an unknown one in Pyrogram), anything else
+        a username."""
+        if not isinstance(chat_id, str):
+            return int(chat_id)
+        if chat_id in ("me", "self"):
+            if self.me is None or self.me.id is None:
+                raise ValueError("'me' cannot be used before the client is started")
+            return int(self.me.id)
+        username = re.sub(r"[@+\s]", "", chat_id.lower())
+        if not username or username.lstrip("-").isdigit():
+            raise errors.PeerIdInvalid()
+        chat = await self._call(self._require_client().resolve_username, username)
+        if chat is None:
+            raise errors.UsernameNotOccupied()
+        return json.loads(chat)["id"]
 
     # -- native bridge ------------------------------------------------------------
 

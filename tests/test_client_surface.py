@@ -1016,3 +1016,32 @@ def test_ban_and_restrict_take_a_datetime_until_date():
     assert native.last("restrict_chat_member")["until_date"] == int(until.timestamp())
     asyncio.run(app.ban_chat_member(-100123, 42))
     assert native.last("ban_chat_member")["until_date"] is None
+
+
+def test_get_users_takes_usernames_me_and_iterables():
+    app, native = _client()
+    app.me = types.User(id=1, first_name="Me")
+    native.replies["resolve_username"] = json.dumps({"id": 7})
+    native.replies["get_users"] = lambda params: json.dumps(
+        [{"id": user_id, "first_name": f"u{user_id}"} for user_id in params["user_ids"]]
+    )
+
+    assert asyncio.run(app.get_users("@Someone")).id == 7
+    assert native.last("resolve_username")["username"] == "someone"
+    users = asyncio.run(app.get_users(("me", 5)))
+    assert [user.id for user in users] == [1, 5]
+    assert native.last("get_users")["user_ids"] == [1, 5]
+
+
+@pytest.mark.parametrize("chat_id", ["+1 555 0100", "-100123", ""])
+def test_numeric_and_empty_strings_are_not_usernames(chat_id):
+    app, _native = _client()
+    with pytest.raises(errors.PeerIdInvalid):
+        asyncio.run(app._resolve_chat_id(chat_id))
+
+
+def test_an_unknown_username_is_username_not_occupied():
+    app, native = _client()
+    native.replies["resolve_username"] = None
+    with pytest.raises(errors.UsernameNotOccupied):
+        asyncio.run(app._resolve_chat_id("nobody_here"))

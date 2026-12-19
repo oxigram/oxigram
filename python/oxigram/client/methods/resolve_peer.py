@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 from typing import TYPE_CHECKING, Any
 
 from ... import errors
@@ -35,24 +34,8 @@ async def resolve_peer(self: Client, peer_id: int | str) -> Any:
 
     self._require_client()
 
-    if isinstance(peer_id, str):
-        # Pyrogram's contract: the "self"/"me" strings are the
-        # logged-in account.
-        if peer_id in ("self", "me"):
-            return _raw.types.InputPeerSelf()
-
-        # Pyrogram's cleaning: @, + and whitespace stripped, then
-        # lowercased. A digit string left over is a phone number;
-        # those are resolved from Pyrogram's own session storage,
-        # which oxigram does not keep, so the lookup misses the same
-        # way Pyrogram's does for an unknown number.
-        cleaned = re.sub(r"[@+\s]", "", peer_id.lower())
-        try:
-            int(cleaned)
-        except ValueError:
-            peer_id = cleaned  # a username — resolved below
-        else:
-            raise errors.PeerIdInvalid()
+    if peer_id in ("self", "me"):
+        return _raw.types.InputPeerSelf()
 
     resolved = await self._resolve_chat_id(peer_id)
     payload = json.loads(await self._call(self._require_client().resolve_peer, resolved))

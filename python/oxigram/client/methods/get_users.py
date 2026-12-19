@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from typing import TYPE_CHECKING, overload
 
 from ... import errors
@@ -13,25 +14,25 @@ if TYPE_CHECKING:
 
 
 @overload
-async def get_users(self: Client, user_ids: int) -> User: ...
+async def get_users(self: Client, user_ids: int | str) -> User: ...
 
 
 @overload
-async def get_users(self: Client, user_ids: list[int]) -> list[User]: ...
+async def get_users(
+    self: Client, user_ids: list[int | str] | tuple[int | str, ...]
+) -> list[User]: ...
 
 
-async def get_users(self: Client, user_ids: int | list[int]) -> User | list[User]:
-    """Fetch one or more users by id.
-
-    A single id returns one User; a list of ids returns a list
-    (Pyrogram semantics).
-    """
-    single = not isinstance(user_ids, list)
-    ids = [int(u) for u in user_ids] if isinstance(user_ids, list) else [int(user_ids)]
+async def get_users(self: Client, user_ids: int | str | Iterable[int | str]) -> User | list[User]:
+    """Fetch users by id, username or ``"me"``: one User for a single
+    identifier, a list for an iterable of them."""
+    single = isinstance(user_ids, (int, str))
+    wanted = [user_ids] if isinstance(user_ids, (int, str)) else list(user_ids)
+    ids = [await self._resolve_chat_id(user_id) for user_id in wanted]
     payload = await self._call(self._require_client().get_users, ids)
-    users = [User._from_dict(user) or User() for user in json.loads(payload)]
+    users = [User(**user) for user in json.loads(payload) if user is not None]
     if not single:
         return users
     if not users:
-        raise errors.OxigramError(f"the native core returned no user for id {ids[0]}")
+        raise errors.PeerIdInvalid()
     return users[0]
