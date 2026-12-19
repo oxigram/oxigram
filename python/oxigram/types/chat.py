@@ -274,6 +274,11 @@ class ChatPrivileges(FromDict):
         can_edit_messages: bool = False,
         can_pin_messages: bool = False,
         is_anonymous: bool = False,
+        *,
+        can_manage_topics: bool = False,
+        can_post_stories: bool = False,
+        can_edit_stories: bool = False,
+        can_delete_stories: bool = False,
         **_extra: Any,
     ) -> None:
         self.can_manage_chat = can_manage_chat
@@ -287,6 +292,11 @@ class ChatPrivileges(FromDict):
         self.can_edit_messages = can_edit_messages
         self.can_pin_messages = can_pin_messages
         self.is_anonymous = is_anonymous
+        # past Pyrogram 2.0.106
+        self.can_manage_topics = can_manage_topics
+        self.can_post_stories = can_post_stories
+        self.can_edit_stories = can_edit_stories
+        self.can_delete_stories = can_delete_stories
         self.__dict__.update(_extra)
 
     def _to_dict(self) -> dict[str, bool]:
@@ -304,6 +314,10 @@ class ChatPrivileges(FromDict):
                 "can_edit_messages",
                 "can_pin_messages",
                 "is_anonymous",
+                "can_manage_topics",
+                "can_post_stories",
+                "can_edit_stories",
+                "can_delete_stories",
             )
         }
 
@@ -314,7 +328,13 @@ class ChatPrivileges(FromDict):
 
 class ChatPermissions(FromDict):
     """What a member is allowed to do in a chat. A right left out (None) is
-    not granted: ``ChatPermissions()`` mutes."""
+    not granted: ``ChatPermissions()`` mutes.
+
+    Past Pyrogram 2.0.106, the keyword-only media kinds grant media one by
+    one (``can_send_photos``, ``can_send_videos``, ``can_send_video_notes``,
+    ``can_send_audios``, ``can_send_voice_notes``, ``can_send_documents``);
+    a kind left out follows ``can_send_media_messages``. ``can_manage_topics``
+    lets members create forum topics; left out, it stays as it was."""
 
     def __init__(
         self,
@@ -326,6 +346,14 @@ class ChatPermissions(FromDict):
         can_change_info: bool | None = None,
         can_invite_users: bool | None = None,
         can_pin_messages: bool | None = None,
+        *,
+        can_send_photos: bool | None = None,
+        can_send_videos: bool | None = None,
+        can_send_video_notes: bool | None = None,
+        can_send_audios: bool | None = None,
+        can_send_voice_notes: bool | None = None,
+        can_send_documents: bool | None = None,
+        can_manage_topics: bool | None = None,
         **_extra: Any,
     ) -> None:
         self.can_send_messages = can_send_messages
@@ -336,7 +364,25 @@ class ChatPermissions(FromDict):
         self.can_change_info = can_change_info
         self.can_invite_users = can_invite_users
         self.can_pin_messages = can_pin_messages
+        self.can_send_photos = can_send_photos
+        self.can_send_videos = can_send_videos
+        self.can_send_video_notes = can_send_video_notes
+        self.can_send_audios = can_send_audios
+        self.can_send_voice_notes = can_send_voice_notes
+        self.can_send_documents = can_send_documents
+        self.can_manage_topics = can_manage_topics
         self.__dict__.update(_extra)
+
+    # rights past Pyrogram 2.0.106; None (left out) travels as nothing
+    _NEW_RIGHTS = (
+        "can_send_photos",
+        "can_send_videos",
+        "can_send_video_notes",
+        "can_send_audios",
+        "can_send_voice_notes",
+        "can_send_documents",
+        "can_manage_topics",
+    )
 
     _RIGHTS = (
         "can_send_messages",
@@ -358,7 +404,12 @@ class ChatPermissions(FromDict):
         return cls(**{**dict.fromkeys(cls._RIGHTS, False), **data})
 
     def _to_dict(self) -> dict[str, bool]:
-        return {k: bool(getattr(self, k)) for k in self._RIGHTS}
+        rights = {k: bool(getattr(self, k)) for k in self._RIGHTS}
+        for key in self._NEW_RIGHTS:
+            value = getattr(self, key, None)
+            if value is not None:
+                rights[key] = bool(value)
+        return rights
 
     def __repr__(self) -> str:
         granted = [k for k, v in self._to_dict().items() if v]

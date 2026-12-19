@@ -38,19 +38,47 @@ pub(crate) fn all_allowed_banned_rights() -> tl::types::ChatBannedRights {
     }
 }
 
+/// The media kinds `ChatPermissions` grants one by one (past Pyrogram
+/// 2.0.106), each with the banned-rights flag that denies it.
+const MEDIA_RIGHTS: [&str; 6] = [
+    "can_send_photos",
+    "can_send_videos",
+    "can_send_video_notes",
+    "can_send_audios",
+    "can_send_voice_notes",
+    "can_send_documents",
+];
+
 /// Banned rights from a Pyrogram `ChatPermissions` object (`true` means
-/// allowed; a missing key counts as not allowed).
+/// allowed; a missing key counts as not allowed). The media kinds given one
+/// by one fall back to `can_send_media_messages` when left out; with none
+/// given, the wire is Pyrogram's. `can_manage_topics` denies topics only
+/// when it is given as false.
 pub(crate) fn banned_rights_from_permissions(permissions: &Value) -> tl::types::ChatBannedRights {
-    let denied = |key: &str| {
-        !permissions
-            .get(key)
-            .and_then(Value::as_bool)
-            .unwrap_or(false)
-    };
+    let given = |key: &str| permissions.get(key).and_then(Value::as_bool);
+    let denied = |key: &str| !given(key).unwrap_or(false);
     let other = denied("can_send_other_messages");
+    let media = !denied("can_send_media_messages");
+    let mut send_media = !media;
+    let mut kinds = [false; 6];
+    if MEDIA_RIGHTS.iter().any(|key| given(key).is_some()) {
+        for (kind, key) in kinds.iter_mut().zip(MEDIA_RIGHTS) {
+            *kind = !given(key).unwrap_or(media);
+        }
+        // denied as a whole only when every kind is
+        send_media = kinds.iter().all(|&denied| denied);
+    }
+    let [send_photos, send_videos, send_roundvideos, send_audios, send_voices, send_docs] = kinds;
     tl::types::ChatBannedRights {
         send_messages: denied("can_send_messages"),
-        send_media: denied("can_send_media_messages"),
+        send_media,
+        send_photos,
+        send_videos,
+        send_roundvideos,
+        send_audios,
+        send_voices,
+        send_docs,
+        manage_topics: given("can_manage_topics") == Some(false),
         send_stickers: other,
         send_gifs: other,
         send_games: other,
@@ -85,6 +113,10 @@ pub(crate) fn admin_rights_from_privileges(privileges: &Value) -> tl::types::Cha
         anonymous: enabled("is_anonymous"),
         manage_call: enabled("can_manage_video_chats"),
         other: enabled("can_manage_chat"),
+        manage_topics: enabled("can_manage_topics"),
+        post_stories: enabled("can_post_stories"),
+        edit_stories: enabled("can_edit_stories"),
+        delete_stories: enabled("can_delete_stories"),
         ..no_admin_rights()
     }
 }
@@ -232,5 +264,27 @@ mod tests {
         // never a ban, never expiring
         assert!(!rights.view_messages);
         assert_eq!(rights.until_date, 0);
+        // Pyrogram's wire: no media kind flags, and topics left alone
+        assert!(!rights.send_photos && !rights.send_docs && !rights.manage_topics);
+    }
+
+    #[test]
+    fn media_kinds_fall_back_to_media_messages() {
+        let rights = banned_rights_from_permissions(&json!({
+            "can_send_media_messages": true,
+            "can_send_videos": false,
+            "can_manage_topics": false,
+        }));
+        assert!(rights.send_videos && rights.manage_topics);
+        assert!(!rights.send_photos && !rights.send_docs && !rights.send_voices);
+        assert!(!rights.send_media);
+
+        let only_photos = banned_rights_from_permissions(&json!({"can_send_photos": true}));
+        assert!(!only_photos.send_photos && !only_photos.send_media);
+        assert!(only_photos.send_videos && only_photos.send_roundvideos);
+        assert!(only_photos.send_audios && only_photos.send_voices && only_photos.send_docs);
+
+        let none = banned_rights_from_permissions(&json!({"can_send_photos": false}));
+        assert!(none.send_media && none.send_photos && none.send_docs);
     }
 }

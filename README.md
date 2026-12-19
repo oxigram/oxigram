@@ -123,6 +123,12 @@ what the shims show instead):
   `send_video`, `send_animation`, `send_cached_media`, the `InputMedia`
   descriptors (albums and `edit_message_media`) and the caption edits;
   `Message.show_caption_above_media` on received messages.
+- **Rights**: `ChatPermissions` grants media kinds one by one
+  (`can_send_photos`, `can_send_videos`, `can_send_video_notes`,
+  `can_send_audios`, `can_send_voice_notes`, `can_send_documents`; a kind
+  left out follows `can_send_media_messages`) and `can_manage_topics`;
+  `ChatPrivileges` adds `can_manage_topics`, `can_post_stories`,
+  `can_edit_stories` and `can_delete_stories`. All keyword-only.
 - **Reactions**: `send_reaction` and `Message.react` also take a custom
   emoji id (`int`) or a list of reactions, and `add_to_recent`;
   `get_available_reactions` lists the emoji reactions Telegram offers

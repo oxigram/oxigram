@@ -1227,6 +1227,10 @@ pub(crate) fn admin_rights_json(rights: &tl::enums::ChatAdminRights) -> Value {
         "can_promote_members": rights.add_admins,
         "is_anonymous": rights.anonymous,
         "can_manage_video_chats": rights.manage_call,
+        "can_manage_topics": rights.manage_topics,
+        "can_post_stories": rights.post_stories,
+        "can_edit_stories": rights.edit_stories,
+        "can_delete_stories": rights.delete_stories,
     })
 }
 
@@ -1248,6 +1252,14 @@ pub(crate) fn banned_rights_json(rights: &tl::enums::ChatBannedRights) -> Value 
         "can_change_info": !rights.change_info,
         "can_invite_users": !rights.invite_users,
         "can_pin_messages": !rights.pin_messages,
+        // past Pyrogram 2.0.106: media kinds one by one, and topics
+        "can_send_photos": !(rights.send_media || rights.send_photos),
+        "can_send_videos": !(rights.send_media || rights.send_videos),
+        "can_send_video_notes": !(rights.send_media || rights.send_roundvideos),
+        "can_send_audios": !(rights.send_media || rights.send_audios),
+        "can_send_voice_notes": !(rights.send_media || rights.send_voices),
+        "can_send_documents": !(rights.send_media || rights.send_docs),
+        "can_manage_topics": !rights.manage_topics,
     })
 }
 
