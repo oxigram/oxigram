@@ -1,11 +1,15 @@
-.venv/
+# build and tool output
 target/
+dist/
 __pycache__/
 *.pyc
-*.oxigram.session*
-dist/
-.pytest_cache/
-.dmypy.json
-python/**/*.so
 *.so
-tests/data/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# session files hold auth keys: oxigram's and Pyrogram's (`*.session`)
+*.session
+*.session-journal
+*.oxigram.session*

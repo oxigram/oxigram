@@ -1,17 +1,29 @@
 [build-system]
-requires = ["maturin>=1.7,<2"]
+# 1.9.4 is the first to set PYO3_BUILD_EXTENSION_MODULE (see Cargo.toml)
+requires = ["maturin>=1.9.4,<2"]
 build-backend = "maturin"
 
 [project]
 name = "oxigram"
 version = "0.1.0"
 description = "Pyrogram-compatible Telegram MTProto client library, powered by grammers (Rust)"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+license-files = ["NOTICE.md"]
 requires-python = ">=3.9"
 dependencies = []
 classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: AsyncIO",
+    "Intended Audience :: Developers",
     "Programming Language :: Rust",
     "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Communications :: Chat",
+    "Typing :: Typed",
 ]
+
+[dependency-groups]
+dev = ["maturin>=1.9.4,<2", "pytest", "ruff", "mypy", "pyright"]
 
 [tool.maturin]
 python-source = "python"

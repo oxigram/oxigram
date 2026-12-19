@@ -2,6 +2,7 @@
 name = "oxigram-core"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.85"
 description = "Native MTProto engine for oxigram, powered by grammers"
 license = "MIT OR Apache-2.0"
 

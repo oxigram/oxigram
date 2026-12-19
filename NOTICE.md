@@ -19,8 +19,9 @@ Third-party components shipped in the built wheel:
   grammers-tl-types, grammers-crypto) — MIT OR Apache-2.0, © Lonami
 - pyo3 — MIT OR Apache-2.0
 - tokio (and the Rust ecosystem it pulls in) — MIT OR Apache-2.0
-- libsql (sqlite storage backend used by grammers-session) — MIT
-- mime_guess — Apache-2.0
+- libsql (sqlite storage backend used by grammers-session) — MIT; it bundles
+  SQLite, which is in the public domain
+- mime_guess — MIT
 
 Vendored data files:
 
