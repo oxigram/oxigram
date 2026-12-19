@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from ...types import Chat, ChatPermissions
@@ -19,6 +18,6 @@ async def set_chat_permissions(
     payload = await self._call(
         self._require_client().set_chat_permissions,
         resolved,
-        json.dumps(permissions._to_dict()),
+        permissions._to_dict(),
     )
     return self._chat(payload)

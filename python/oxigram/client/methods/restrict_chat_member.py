@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -30,7 +29,7 @@ async def restrict_chat_member(
         self._require_client().restrict_chat_member,
         resolved,
         resolved_user,
-        json.dumps(permissions._to_dict()),
+        permissions._to_dict(),
         datetime_to_timestamp(until_date),
     )
     return self._chat(payload)

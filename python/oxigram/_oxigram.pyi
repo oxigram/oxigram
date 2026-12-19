@@ -555,9 +555,9 @@ class PyClient:
         the pin (schema `message`), or `None` when Telegram sends
         none.
         """
-    async def promote_chat_member(self, /, chat_id: SupportsIndex, user_id: SupportsIndex, privileges_json: str) -> None:
+    async def promote_chat_member(self, /, chat_id: SupportsIndex, user_id: SupportsIndex, privileges: "dict[str, Any]") -> None:
         """
-        Promote or demote a member. `privileges_json` is a pyrogram
+        Promote or demote a member. `privileges` is a pyrogram
         `ChatPrivileges` object (all false == demote).
         """
     async def raw_invoke(self, /, request: SupportsGetItem[int, SupportsIndex]) -> tuple[int, bytes]:
@@ -606,9 +606,9 @@ class PyClient:
         Resolve a username (without the @) into chat, or `None` if it
         is not taken.
         """
-    async def restrict_chat_member(self, /, chat_id: SupportsIndex, user_id: SupportsIndex, permissions_json: str, until_date: SupportsIndex | None = None) -> Any:
+    async def restrict_chat_member(self, /, chat_id: SupportsIndex, user_id: SupportsIndex, permissions: "dict[str, Any]", until_date: SupportsIndex | None = None) -> Any:
         """
-        Restrict a member. `permissions_json` is a pyrogram `ChatPermissions`
+        Restrict a member. `permissions` is a pyrogram `ChatPermissions`
         object (true == allowed). Returns the chat as `chat`.
         """
     async def save_file(self, /, media: Any, file_name: str | None = None, progress: Any | None = None) -> bytes:
@@ -781,10 +781,10 @@ class PyClient:
         Set the bot's command list (`[{"command", "description"}]`) for a
         scope and language.
         """
-    async def set_bot_default_privileges(self, /, privileges_json: str, for_channels: bool = False) -> bool:
+    async def set_bot_default_privileges(self, /, privileges: "dict[str, Any]", for_channels: bool = False) -> bool:
         """
         Set the admin rights the bot suggests when added to groups, or with
-        `for_channels` to channels (`privileges_json` is a pyrogram
+        `for_channels` to channels (`privileges` is a pyrogram
         `ChatPrivileges` object).
         """
     async def set_chat_description(self, /, chat_id: SupportsIndex, description: str) -> None:
@@ -797,9 +797,9 @@ class PyClient:
         Set the bot's menu button in one private chat, or (no `chat_id`) the
         default for every chat.
         """
-    async def set_chat_permissions(self, /, chat_id: SupportsIndex, permissions_json: str) -> Any:
+    async def set_chat_permissions(self, /, chat_id: SupportsIndex, permissions: "dict[str, Any]") -> Any:
         """
-        Set the default member permissions of a group (`permissions_json` is
+        Set the default member permissions of a group (`permissions` is
         a pyrogram `ChatPermissions` object). Returns the chat as `chat`.
         """
     async def set_chat_photo(self, /, chat_id: SupportsIndex, photo: Any | None = None, video: Any | None = None, video_start_ts: SupportsFloat | SupportsIndex | None = None) -> None:

@@ -96,7 +96,7 @@ def test_default_privileges():
     privileges = types.ChatPrivileges(can_delete_messages=True)
     assert run(app.set_bot_default_privileges(privileges, for_channels=True)) is True
     call = native.last("set_bot_default_privileges")
-    assert json.loads(call["privileges_json"])["can_delete_messages"] is True
+    assert call["privileges"]["can_delete_messages"] is True
     assert call["for_channels"] is True
 
     got = run(app.get_bot_default_privileges())

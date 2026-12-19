@@ -2,18 +2,17 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Restrict a member. `permissions_json` is a pyrogram `ChatPermissions`
+    /// Restrict a member. `permissions` is a pyrogram `ChatPermissions`
     /// object (true == allowed). Returns the chat as `chat`.
-    #[pyo3(signature = (chat_id, user_id, permissions_json, until_date = None))]
+    #[pyo3(signature = (chat_id, user_id, permissions: "dict[str, Any]", until_date = None))]
     async fn restrict_chat_member(
         &self,
         chat_id: i64,
         user_id: i64,
-        permissions_json: String,
+        permissions: Arg<Permissions>,
         until_date: Option<i32>,
     ) -> PyResult<Schema> {
-        let permissions: Value = serde_json::from_str(&permissions_json)
-            .map_err(|e| config_err(format!("invalid chat permissions: {e}")))?;
+        let Arg(permissions) = permissions;
         self.run(move |ctx| async move {
             let chat_ref = ctx.peer_ref(chat_id).await?;
             let user_ref = ctx.peer_ref(user_id).await?;

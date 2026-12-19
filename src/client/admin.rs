@@ -2,7 +2,7 @@
 
 use grammers_session::types::{PeerKind, PeerRef};
 use grammers_tl_types as tl;
-use serde_json::Value;
+use serde::Deserialize;
 
 use crate::client::bridge::{invocation_payload, peer_id_invalid, rpc_payload_name, CoreResult};
 use crate::client::context::Ctx;
@@ -38,39 +38,67 @@ pub(crate) fn all_allowed_banned_rights() -> tl::types::ChatBannedRights {
     }
 }
 
-/// The media kinds `ChatPermissions` grants one by one (past Pyrogram
-/// 2.0.106), each with the banned-rights flag that denies it.
-const MEDIA_RIGHTS: [&str; 6] = [
-    "can_send_photos",
-    "can_send_videos",
-    "can_send_video_notes",
-    "can_send_audios",
-    "can_send_voice_notes",
-    "can_send_documents",
-];
+/// A Pyrogram `ChatPermissions` as the Python layer passes it: `true`
+/// allows, and a missing or null permission was not given.
+#[derive(Deserialize, Default)]
+#[serde(default)]
+pub(crate) struct Permissions {
+    can_send_messages: Option<bool>,
+    can_send_media_messages: Option<bool>,
+    can_send_other_messages: Option<bool>,
+    can_send_polls: Option<bool>,
+    can_add_web_page_previews: Option<bool>,
+    can_change_info: Option<bool>,
+    can_invite_users: Option<bool>,
+    can_pin_messages: Option<bool>,
+    can_manage_topics: Option<bool>,
+    can_send_photos: Option<bool>,
+    can_send_videos: Option<bool>,
+    can_send_video_notes: Option<bool>,
+    can_send_audios: Option<bool>,
+    can_send_voice_notes: Option<bool>,
+    can_send_documents: Option<bool>,
+}
 
-/// Banned rights from a Pyrogram `ChatPermissions` object (`true` means
-/// allowed; a missing key counts as not allowed). The media kinds given one
-/// by one fall back to `can_send_media_messages` when left out; with none
-/// given, the wire is Pyrogram's. `can_manage_topics` denies topics only
-/// when it is given as false.
-pub(crate) fn banned_rights_from_permissions(permissions: &Value) -> tl::types::ChatBannedRights {
-    let given = |key: &str| permissions.get(key).and_then(Value::as_bool);
-    let denied = |key: &str| !given(key).unwrap_or(false);
-    let other = denied("can_send_other_messages");
-    let media = !denied("can_send_media_messages");
+impl Permissions {
+    /// The media kinds `ChatPermissions` grants one by one (past Pyrogram
+    /// 2.0.106), in the order of their banned-rights flags.
+    fn media_kinds(&self) -> [Option<bool>; 6] {
+        [
+            self.can_send_photos,
+            self.can_send_videos,
+            self.can_send_video_notes,
+            self.can_send_audios,
+            self.can_send_voice_notes,
+            self.can_send_documents,
+        ]
+    }
+}
+
+/// Banned rights from a Pyrogram `ChatPermissions` (a permission not given
+/// counts as not allowed). The media kinds given one by one fall back to
+/// `can_send_media_messages` when left out; with none given, the wire is
+/// Pyrogram's. `can_manage_topics` denies topics only when it is given as
+/// false.
+pub(crate) fn banned_rights_from_permissions(
+    permissions: &Permissions,
+) -> tl::types::ChatBannedRights {
+    let denied = |given: Option<bool>| !given.unwrap_or(false);
+    let other = denied(permissions.can_send_other_messages);
+    let media = !denied(permissions.can_send_media_messages);
     let mut send_media = !media;
     let mut kinds = [false; 6];
-    if MEDIA_RIGHTS.iter().any(|key| given(key).is_some()) {
-        for (kind, key) in kinds.iter_mut().zip(MEDIA_RIGHTS) {
-            *kind = !given(key).unwrap_or(media);
+    let given = permissions.media_kinds();
+    if given.iter().any(Option::is_some) {
+        for (kind, given) in kinds.iter_mut().zip(given) {
+            *kind = !given.unwrap_or(media);
         }
         // denied as a whole only when every kind is
         send_media = kinds.iter().all(|&denied| denied);
     }
     let [send_photos, send_videos, send_roundvideos, send_audios, send_voices, send_docs] = kinds;
     tl::types::ChatBannedRights {
-        send_messages: denied("can_send_messages"),
+        send_messages: denied(permissions.can_send_messages),
         send_media,
         send_photos,
         send_videos,
@@ -78,45 +106,61 @@ pub(crate) fn banned_rights_from_permissions(permissions: &Value) -> tl::types::
         send_audios,
         send_voices,
         send_docs,
-        manage_topics: given("can_manage_topics") == Some(false),
+        manage_topics: permissions.can_manage_topics == Some(false),
         send_stickers: other,
         send_gifs: other,
         send_games: other,
         send_inline: other,
-        send_polls: denied("can_send_polls"),
-        embed_links: denied("can_add_web_page_previews"),
-        change_info: denied("can_change_info"),
-        invite_users: denied("can_invite_users"),
-        pin_messages: denied("can_pin_messages"),
+        send_polls: denied(permissions.can_send_polls),
+        embed_links: denied(permissions.can_add_web_page_previews),
+        change_info: denied(permissions.can_change_info),
+        invite_users: denied(permissions.can_invite_users),
+        pin_messages: denied(permissions.can_pin_messages),
         ..all_allowed_banned_rights()
     }
 }
 
-/// Admin rights from a Pyrogram `ChatPrivileges` object (a missing key is a
-/// right not granted).
-pub(crate) fn admin_rights_from_privileges(privileges: &Value) -> tl::types::ChatAdminRights {
-    let enabled = |key: &str| {
-        privileges
-            .get(key)
-            .and_then(Value::as_bool)
-            .unwrap_or(false)
-    };
+/// A Pyrogram `ChatPrivileges` as the Python layer passes it; a missing or
+/// null right is not granted.
+#[derive(Deserialize, Default)]
+#[serde(default)]
+pub(crate) struct Privileges {
+    can_change_info: Option<bool>,
+    can_post_messages: Option<bool>,
+    can_edit_messages: Option<bool>,
+    can_delete_messages: Option<bool>,
+    can_restrict_members: Option<bool>,
+    can_invite_users: Option<bool>,
+    can_pin_messages: Option<bool>,
+    can_promote_members: Option<bool>,
+    is_anonymous: Option<bool>,
+    can_manage_video_chats: Option<bool>,
+    can_manage_chat: Option<bool>,
+    can_manage_topics: Option<bool>,
+    can_post_stories: Option<bool>,
+    can_edit_stories: Option<bool>,
+    can_delete_stories: Option<bool>,
+}
+
+/// Admin rights from a Pyrogram `ChatPrivileges`.
+pub(crate) fn admin_rights_from_privileges(privileges: &Privileges) -> tl::types::ChatAdminRights {
+    let on = |right: Option<bool>| right.unwrap_or(false);
     tl::types::ChatAdminRights {
-        change_info: enabled("can_change_info"),
-        post_messages: enabled("can_post_messages"),
-        edit_messages: enabled("can_edit_messages"),
-        delete_messages: enabled("can_delete_messages"),
-        ban_users: enabled("can_restrict_members"),
-        invite_users: enabled("can_invite_users"),
-        pin_messages: enabled("can_pin_messages"),
-        add_admins: enabled("can_promote_members"),
-        anonymous: enabled("is_anonymous"),
-        manage_call: enabled("can_manage_video_chats"),
-        other: enabled("can_manage_chat"),
-        manage_topics: enabled("can_manage_topics"),
-        post_stories: enabled("can_post_stories"),
-        edit_stories: enabled("can_edit_stories"),
-        delete_stories: enabled("can_delete_stories"),
+        change_info: on(privileges.can_change_info),
+        post_messages: on(privileges.can_post_messages),
+        edit_messages: on(privileges.can_edit_messages),
+        delete_messages: on(privileges.can_delete_messages),
+        ban_users: on(privileges.can_restrict_members),
+        invite_users: on(privileges.can_invite_users),
+        pin_messages: on(privileges.can_pin_messages),
+        add_admins: on(privileges.can_promote_members),
+        anonymous: on(privileges.is_anonymous),
+        manage_call: on(privileges.can_manage_video_chats),
+        other: on(privileges.can_manage_chat),
+        manage_topics: on(privileges.can_manage_topics),
+        post_stories: on(privileges.can_post_stories),
+        edit_stories: on(privileges.can_edit_stories),
+        delete_stories: on(privileges.can_delete_stories),
         ..no_admin_rights()
     }
 }
@@ -244,11 +288,15 @@ pub(crate) async fn edit_admin_raw(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use serde_json::{json, Value};
+
+    fn banned(permissions: Value) -> tl::types::ChatBannedRights {
+        banned_rights_from_permissions(&serde_json::from_value(permissions).unwrap())
+    }
 
     #[test]
     fn permissions_map_onto_banned_rights() {
-        let rights = banned_rights_from_permissions(&json!({
+        let rights = banned(json!({
             "can_send_messages": true,
             "can_send_other_messages": false,
             "can_pin_messages": true,
@@ -270,7 +318,7 @@ mod tests {
 
     #[test]
     fn media_kinds_fall_back_to_media_messages() {
-        let rights = banned_rights_from_permissions(&json!({
+        let rights = banned(json!({
             "can_send_media_messages": true,
             "can_send_videos": false,
             "can_manage_topics": false,
@@ -279,12 +327,12 @@ mod tests {
         assert!(!rights.send_photos && !rights.send_docs && !rights.send_voices);
         assert!(!rights.send_media);
 
-        let only_photos = banned_rights_from_permissions(&json!({"can_send_photos": true}));
+        let only_photos = banned(json!({"can_send_photos": true}));
         assert!(!only_photos.send_photos && !only_photos.send_media);
         assert!(only_photos.send_videos && only_photos.send_roundvideos);
         assert!(only_photos.send_audios && only_photos.send_voices && only_photos.send_docs);
 
-        let none = banned_rights_from_permissions(&json!({"can_send_photos": false}));
+        let none = banned(json!({"can_send_photos": false}));
         assert!(none.send_media && none.send_photos && none.send_docs);
     }
 }

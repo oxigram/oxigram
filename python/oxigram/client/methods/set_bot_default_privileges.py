@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -19,7 +18,7 @@ async def set_bot_default_privileges(
     return bool(
         await self._call(
             self._require_client().set_bot_default_privileges,
-            json.dumps(rights),
+            rights,
             bool(for_channels),
         )
     )

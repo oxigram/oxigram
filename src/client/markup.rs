@@ -315,8 +315,9 @@ fn chat_peer_type(request: &Value) -> tl::enums::RequestPeerType {
         request
             .get(name)
             .filter(|value| value.is_object())
+            .and_then(|privileges| serde_json::from_value(privileges.clone()).ok())
             .map(|privileges| {
-                tl::enums::ChatAdminRights::Rights(admin_rights_from_privileges(privileges))
+                tl::enums::ChatAdminRights::Rights(admin_rights_from_privileges(&privileges))
             })
     };
     if flag("chat_is_channel") {

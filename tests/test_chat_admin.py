@@ -117,7 +117,7 @@ def test_set_chat_permissions_sends_the_permissions_and_returns_the_chat():
     assert chat._client is app
     call = native.last("set_chat_permissions")
     assert call["chat_id"] == -1001
-    assert json.loads(call["permissions_json"])["can_send_messages"] is True
+    assert call["permissions"]["can_send_messages"] is True
 
 
 @pytest.mark.parametrize(

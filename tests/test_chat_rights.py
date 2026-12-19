@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-import json
 
 import oxigram
 import pyrogram
@@ -41,7 +40,7 @@ def _client(cls=oxigram.Client):
 def test_pyrogram_permissions_travel_as_they_did():
     app, native = _client(pyrogram.Client)
     run(app.set_chat_permissions(-1007, pyrogram.types.ChatPermissions(can_send_messages=True)))
-    sent = json.loads(native.last("set_chat_permissions")["permissions_json"])
+    sent = native.last("set_chat_permissions")["permissions"]
     assert set(sent) == PYROGRAM_PERMISSIONS
 
 
@@ -51,7 +50,7 @@ def test_media_kinds_travel_when_given():
         can_send_messages=True, can_send_photos=True, can_manage_topics=False
     )
     run(app.set_chat_permissions(-1007, permissions))
-    sent = json.loads(native.last("set_chat_permissions")["permissions_json"])
+    sent = native.last("set_chat_permissions")["permissions"]
     assert sent["can_send_photos"] is True
     assert sent["can_manage_topics"] is False
     assert "can_send_videos" not in sent  # left out: follows media messages

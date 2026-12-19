@@ -3,16 +3,15 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Set the admin rights the bot suggests when added to groups, or with
-    /// `for_channels` to channels (`privileges_json` is a pyrogram
+    /// `for_channels` to channels (`privileges` is a pyrogram
     /// `ChatPrivileges` object).
-    #[pyo3(signature = (privileges_json, for_channels = false))]
+    #[pyo3(signature = (privileges: "dict[str, Any]", for_channels = false))]
     async fn set_bot_default_privileges(
         &self,
-        privileges_json: String,
+        privileges: Arg<Privileges>,
         for_channels: bool,
     ) -> PyResult<bool> {
-        let privileges: Value = serde_json::from_str(&privileges_json)
-            .map_err(|e| config_err(format!("invalid chat privileges: {e}")))?;
+        let Arg(privileges) = privileges;
         self.run(move |ctx| async move {
             let admin_rights =
                 tl::enums::ChatAdminRights::Rights(admin_rights_from_privileges(&privileges));

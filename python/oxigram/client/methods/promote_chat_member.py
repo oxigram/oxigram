@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from ...types import ChatPrivileges
@@ -26,6 +25,6 @@ async def promote_chat_member(
         self._require_client().promote_chat_member,
         resolved,
         resolved_user,
-        json.dumps(privileges._to_dict()),
+        privileges._to_dict(),
     )
     return True

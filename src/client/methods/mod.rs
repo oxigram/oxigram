@@ -197,7 +197,7 @@ use tokio::sync::oneshot;
 
 use crate::client::admin::{
     admin_rights_from_privileges, all_allowed_banned_rights, banned_rights_from_permissions,
-    edit_admin_raw, edit_banned_raw, no_admin_rights,
+    edit_admin_raw, edit_banned_raw, no_admin_rights, Permissions, Privileges,
 };
 use crate::client::auth::{complete_user_login, sent_code_json};
 use crate::client::bots::{command_scope, menu_button, menu_button_json};
