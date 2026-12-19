@@ -39,6 +39,7 @@ async def send_message(
         self._require_client().send_message,
         resolved,
         message,
+        bool(disable_notification),
         reply_to_message_id,
         not bool(disable_web_page_preview),
         self._reply_markup_json(reply_markup),

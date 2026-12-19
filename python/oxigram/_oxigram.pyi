@@ -417,7 +417,7 @@ class PyClient:
         member count (2–10) and lengths — invalid groups come back as the
         mapped RPC errors.
         """
-    async def send_message(self, /, chat_id: int, text: str, reply_to_message_id: int |None = None, link_preview: bool = True, reply_markup_json: str |None = None, entities_json: str |None = None) -> str:
+    async def send_message(self, /, chat_id: int, text: str, disable_notification: bool = False, reply_to_message_id: int |None = None, link_preview: bool = True, reply_markup_json: str |None = None, entities_json: str |None = None) -> str:
         """
         Send a text message with the entity list the Python layer parsed;
         `reply_markup_json` is the serialized inline keyboard, if any.

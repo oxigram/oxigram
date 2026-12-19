@@ -111,3 +111,19 @@ def test_text_without_entities_reaches_the_core_verbatim(text, mode, sent):
     assert (chat_id, sent_text) == (111, sent)
     assert rest[-1] is None  # entities_json
     assert not any(arg in ("markdown", "html", "none") for arg in rest)
+
+
+def test_send_message_passes_disable_notification():
+    from oxigram.client import Client
+
+    calls = []
+
+    class Native:
+        async def send_message(self, *args):
+            calls.append(args)
+            return json.dumps({"v": 1, "id": 1, "chat": None, "text": args[1]})
+
+    app = Client("t_silent", api_id=1, api_hash="h", workers=1)
+    app._client = Native()
+    asyncio.run(app.send_message(111, "hi", disable_notification=True))
+    assert calls[0][:3] == (111, "hi", True)
