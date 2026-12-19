@@ -6,7 +6,7 @@ from ..enums import ChatMembersFilter, ChatType
 from ._from_dict import FromDict
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    from collections.abc import AsyncIterator, Iterable
     from datetime import datetime
 
     from ..client import Client
@@ -126,6 +126,58 @@ class Chat(FromDict):
     ) -> bool:
         """Promote (or demote, with all-false privileges) a member."""
         return await self._bound_client().promote_chat_member(self._bound_id(), user_id, privileges)
+
+    async def add_members(
+        self, user_ids: int | str | Iterable[int | str], forward_limit: int = 100
+    ) -> bool:
+        """Add one user or several to this chat."""
+        return await self._bound_client().add_chat_members(
+            self._bound_id(), user_ids, forward_limit
+        )
+
+    async def join(self) -> Chat:
+        """Join this chat (by username when it has one)."""
+        return await self._bound_client().join_chat(self.username or self._bound_id())
+
+    async def leave(self) -> bool:
+        """Leave this chat."""
+        return await self._bound_client().leave_chat(self._bound_id())
+
+    async def archive(self) -> bool:
+        """Move this chat to the archive."""
+        return await self._bound_client().archive_chats(self._bound_id())
+
+    async def unarchive(self) -> bool:
+        """Move this chat out of the archive."""
+        return await self._bound_client().unarchive_chats(self._bound_id())
+
+    async def mark_unread(self) -> bool:
+        """Mark this chat as unread."""
+        return await self._bound_client().mark_chat_unread(self._bound_id())
+
+    async def set_title(self, title: str) -> bool:
+        """Rename this chat."""
+        return await self._bound_client().set_chat_title(self._bound_id(), title)
+
+    async def set_description(self, description: str) -> bool:
+        """Change this chat's description."""
+        return await self._bound_client().set_chat_description(self._bound_id(), description)
+
+    async def set_photo(
+        self, *, photo: Any = None, video: Any = None, video_start_ts: float | None = None
+    ) -> bool:
+        """Change this chat's photo (see :meth:`Client.set_chat_photo`)."""
+        return await self._bound_client().set_chat_photo(
+            self._bound_id(), photo=photo, video=video, video_start_ts=video_start_ts
+        )
+
+    async def set_protected_content(self, enabled: bool) -> bool:
+        """Turn content protection of this chat on or off."""
+        return await self._bound_client().set_chat_protected_content(self._bound_id(), enabled)
+
+    async def unpin_all_messages(self) -> bool:
+        """Unpin every pinned message of this chat."""
+        return await self._bound_client().unpin_all_chat_messages(self._bound_id())
 
     # -- misc -------------------------------------------------------------------
 

@@ -217,3 +217,47 @@ def test_set_chat_photo_reads_file_objects_and_passes_the_rest(tmp_path):
         "video": b"mp4",
         "video_start_ts": 1.5,
     }
+
+
+@pytest.mark.parametrize(
+    ("bound", "args", "kwargs", "method", "expected_args", "expected_kwargs"),
+    [
+        ("add_members", ([1, 2],), {}, "add_chat_members", (-1001, [1, 2], 100), {}),
+        ("join", (), {}, "join_chat", ("grp",), {}),
+        ("leave", (), {}, "leave_chat", (-1001,), {}),
+        ("archive", (), {}, "archive_chats", (-1001,), {}),
+        ("unarchive", (), {}, "unarchive_chats", (-1001,), {}),
+        ("mark_unread", (), {}, "mark_chat_unread", (-1001,), {}),
+        ("set_title", ("T",), {}, "set_chat_title", (-1001, "T"), {}),
+        ("set_description", ("D",), {}, "set_chat_description", (-1001, "D"), {}),
+        (
+            "set_photo",
+            (),
+            {"photo": "p.jpg"},
+            "set_chat_photo",
+            (-1001,),
+            {"photo": "p.jpg", "video": None, "video_start_ts": None},
+        ),
+        ("set_protected_content", (True,), {}, "set_chat_protected_content", (-1001, True), {}),
+        ("unpin_all_messages", (), {}, "unpin_all_chat_messages", (-1001,), {}),
+    ],
+)
+def test_chat_bound_methods_delegate_with_the_chat_id(
+    bound, args, kwargs, method, expected_args, expected_kwargs
+):
+    from oxigram.types import Chat
+
+    calls = []
+
+    class Recorder:
+        def __getattr__(self, name):
+            async def call(*a, **kw):
+                calls.append((name, a, kw))
+                return "ok"
+
+            return call
+
+    chat = Chat._from_dict({"id": -1001, "type": "supergroup", "username": "grp"})
+    chat._bind(Recorder())  # type: ignore[arg-type]
+    assert run(getattr(chat, bound)(*args, **kwargs)) == "ok"
+    assert calls == [(method, expected_args, expected_kwargs)]
