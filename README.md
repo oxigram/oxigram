@@ -24,9 +24,11 @@ top of it, including the parse-mode parser and the dispatcher, is Python.
 ## Features
 
 - **Sign-in and sessions**: bot tokens and interactive user login
-  (`send_code` / `sign_in` / `check_password` / `log_out`), sqlite sessions
-  (`{name}.oxigram.session`), and Pyrogram's login errors
-  (`SessionPasswordNeeded`, `PhoneCodeInvalid`, …).
+  (`send_code` / `sign_in` / `check_password` / `sign_up`, password
+  recovery, `log_out`), cloud passwords, sqlite sessions
+  (`{name}.oxigram.session`), Pyrogram session strings
+  (`session_string=`, `export_session_string`), `in_memory` sessions, and
+  Pyrogram's login errors (`SessionPasswordNeeded`, `PhoneCodeInvalid`, …).
 - **Messages**: `send_message`, `edit_message_text/caption/media/reply_markup`,
   `delete_messages`, `get_messages` (with reply chains), `pin_chat_message`;
   replies resolve `reply_to_message` from a 10 000-entry message cache or

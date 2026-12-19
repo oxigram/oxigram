@@ -24,3 +24,6 @@ async def disconnect(self: Client) -> None:
         with contextlib.suppress(Exception):
             await self._call(self._client.stop, False)
     self._client = None
+    if self._memory_dir is not None:
+        self._memory_dir.cleanup()
+        self._memory_dir = None

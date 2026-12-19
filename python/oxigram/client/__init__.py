@@ -70,6 +70,7 @@ from .methods.edit_message_reply_markup import edit_message_reply_markup
 from .methods.edit_message_text import edit_message_text
 from .methods.enable_cloud_password import enable_cloud_password
 from .methods.export_chat_invite_link import export_chat_invite_link
+from .methods.export_session_string import export_session_string
 from .methods.forward_messages import forward_messages
 from .methods.get_bot_commands import get_bot_commands
 from .methods.get_bot_default_privileges import get_bot_default_privileges
@@ -210,6 +211,7 @@ class Client(ClientBase):
     disconnect = disconnect
     restart = restart
     stop_transmission = stop_transmission
+    export_session_string = export_session_string
 
     async def __aenter__(self) -> Client:
         return await self.start()

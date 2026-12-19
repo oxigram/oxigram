@@ -17,6 +17,7 @@ import logging
 import os
 import re
 import signal
+import tempfile
 from collections.abc import Awaitable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
@@ -82,6 +83,8 @@ _KNOWN_KWARGS = {
     "max_concurrent_transmissions",
 }
 _IGNORED_KWARGS = _KNOWN_KWARGS - {
+    "session_string",
+    "in_memory",
     "bot_token",
     "phone_number",
     "phone_code",
@@ -151,6 +154,9 @@ class ClientBase:
         self.parse_mode: ParseMode | None = kwargs.get("parse_mode") or ParseMode.DEFAULT
         self.no_updates: bool = bool(kwargs.get("no_updates"))
         self.plugins: dict | None = kwargs.get("plugins")
+        self.session_string: str | None = kwargs.get("session_string")
+        self.in_memory: bool = bool(kwargs.get("in_memory"))
+        self._memory_dir: tempfile.TemporaryDirectory[str] | None = None
 
         self.executor: ThreadPoolExecutor = ThreadPoolExecutor(
             self.workers, thread_name_prefix="Handler"

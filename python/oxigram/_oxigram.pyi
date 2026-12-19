@@ -167,6 +167,11 @@ class PyClient:
         """
         Edit the text of an existing message; returns the edited message JSON.
         """
+    def export_auth_key(self, /) -> tuple[int, bytes] |None:
+        """
+        The home DC and its permanent auth key, for exporting the session;
+        `None` before the session has a key.
+        """
     async def export_chat_invite_link(self, /, chat_id: int) -> str:
         """
         Replace a chat's primary invite link with a new one, revoking the

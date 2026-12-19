@@ -30,6 +30,7 @@ mod edit_inline_message;
 mod edit_message_media;
 mod edit_message_reply_markup;
 mod edit_message_text;
+mod export_auth_key;
 mod export_chat_invite_link;
 mod forward_messages;
 mod get_bot_commands;
