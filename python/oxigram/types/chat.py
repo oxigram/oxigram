@@ -6,6 +6,7 @@ from ..enums import ChatMembersFilter, ChatType
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
+    from datetime import datetime
 
     from ..client import Client
     from .chat_member import ChatMember
@@ -104,7 +105,7 @@ class Chat:
         """The number of members in this chat."""
         return await self._bound_client().get_chat_members_count(self._bound_id())
 
-    async def ban_member(self, user_id: int, until_date: int | None = None) -> bool:
+    async def ban_member(self, user_id: int | str, until_date: datetime | None = None) -> bool:
         """Ban (and kick) a member from this chat."""
         return await self._bound_client().ban_chat_member(self._bound_id(), user_id, until_date)
 
@@ -114,9 +115,9 @@ class Chat:
 
     async def restrict_member(
         self,
-        user_id: int,
+        user_id: int | str,
         permissions: ChatPermissions,
-        until_date: int | None = None,
+        until_date: datetime | None = None,
     ) -> bool:
         """Restrict what a member of this chat can do."""
         return await self._bound_client().restrict_chat_member(
@@ -125,8 +126,8 @@ class Chat:
 
     async def promote_member(
         self,
-        user_id: int,
-        privileges: ChatPrivileges,
+        user_id: int | str,
+        privileges: ChatPrivileges | None = None,
     ) -> bool:
         """Promote (or demote, with all-false privileges) a member."""
         return await self._bound_client().promote_chat_member(self._bound_id(), user_id, privileges)

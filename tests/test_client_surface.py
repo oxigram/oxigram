@@ -1002,3 +1002,17 @@ def test_get_chat_members_pages_through_the_core():
     assert len(some) == 250
     assert [(c["offset"], c["limit"]) for c in native.calls] == [(0, 200), (200, 50)]
     assert {(c["query"], c["filter"]) for c in native.calls} == {("bob", "banned")}
+
+
+def test_ban_and_restrict_take_a_datetime_until_date():
+    from datetime import datetime, timezone
+
+    app, native = _client()
+    native.default = None
+    until = datetime(2031, 5, 6, tzinfo=timezone.utc)
+    asyncio.run(app.ban_chat_member(-100123, 42, until))
+    assert native.last("ban_chat_member")["until_date"] == int(until.timestamp())
+    asyncio.run(app.restrict_chat_member(-100123, 42, types.ChatPermissions(), until))
+    assert native.last("restrict_chat_member")["until_date"] == int(until.timestamp())
+    asyncio.run(app.ban_chat_member(-100123, 42))
+    assert native.last("ban_chat_member")["until_date"] is None

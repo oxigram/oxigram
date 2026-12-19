@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from ...types import ChatPermissions
+from ...utils import datetime_to_timestamp
 
 if TYPE_CHECKING:
     from .. import Client
@@ -16,7 +18,7 @@ async def restrict_chat_member(
     chat_id: int | str,
     user_id: int | str,
     permissions: ChatPermissions | None = None,
-    until_date: int | None = None,
+    until_date: datetime | None = None,
 ) -> bool:
     """Restrict what a member of a chat can do (all-False = mute)."""
     resolved = await self._resolve_chat_id(chat_id)
@@ -28,6 +30,6 @@ async def restrict_chat_member(
         resolved,
         resolved_user,
         json.dumps(permissions._to_dict()),
-        int(until_date) if until_date else None,
+        datetime_to_timestamp(until_date),
     )
     return True
