@@ -2,21 +2,76 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 from typing import TYPE_CHECKING, Any
+
+from ... import errors
 
 if TYPE_CHECKING:
     from .. import Client
 
+log = logging.getLogger(__name__)
 
-async def invoke(self: Client, query: Any) -> Any:
+MAX_RETRIES = 10
+WAIT_TIMEOUT = 15
+RETRY_DELAY = 0.5
+
+
+async def invoke(
+    self: Client,
+    query: Any,
+    retries: int = MAX_RETRIES,
+    timeout: float = WAIT_TIMEOUT,
+    sleep_threshold: float | None = None,
+) -> Any:
     """Invoke a raw TL function object (``oxigram.raw.functions.…`` /
     ``pyrogram.raw.functions.…``) and return the parsed response object
     — the escape hatch for anything the typed surface does not cover.
+
+    As in Pyrogram, a flood wait of up to ``sleep_threshold`` seconds (the
+    client's by default) is slept through and the request sent again, and
+    a request that times out after ``timeout`` seconds, loses its
+    connection or meets a Telegram server error (500, 503) is sent again
+    up to ``retries`` times.
+
+    Raises:
+        TimeoutError: no answer within ``timeout`` seconds, ``retries`` times over.
     """
     from ... import raw as _raw
 
     if not hasattr(query, "write"):
         raise TypeError(f"invoke() expects a raw function object, got {type(query).__name__}")
+    client = self._require_client()
+    if sleep_threshold is None:
+        sleep_threshold = self.sleep_threshold
     request = query.write()
-    response_id, body = await self._call(self._require_client().raw_invoke, request)
-    return _raw.read_object(response_id, body)
+    name = getattr(query, "QUALNAME", type(query).__name__)
+
+    while True:
+        try:
+            try:
+                response_id, body = await asyncio.wait_for(
+                    self._call(client.raw_invoke, request), timeout
+                )
+            except asyncio.TimeoutError:
+                # asyncio's is not the builtin (an OSError) before Python 3.11
+                raise TimeoutError("Request timed out") from None
+            return _raw.read_object(response_id, body)
+        except errors.FloodWait as e:
+            amount = e.value if isinstance(e.value, int) else 0
+            if amount > sleep_threshold >= 0:
+                raise
+            log.warning(
+                '[%s] Waiting for %s seconds before continuing (required by "%s")',
+                self.name,
+                amount,
+                name,
+            )
+            await asyncio.sleep(amount)
+        except (OSError, errors.InternalServerError, errors.ServiceUnavailable) as e:
+            if retries <= 0:
+                raise
+            retries -= 1
+            log.warning('[%s] Retrying "%s" due to: %s', self.name, name, e)
+            await asyncio.sleep(RETRY_DELAY)

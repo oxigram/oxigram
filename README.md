@@ -157,7 +157,6 @@ working user account (interactive login works too). Pyrogram does not store
 | Pyrogram's internal modules (`session`, `storage`, `crypto`, `file_id`, `parser`, `mime_types`) do not exist | MTProto, sessions and file ids live in the native core; the public surface (`Client`, `types`, `enums`, `filters`, `handlers`, `raw`, `errors`, `utils`, `emoji`, `sync`) is complete |
 | `login_url` buttons raise `NotImplementedError` | they need the bot as an input user |
 | `on_disconnect` fires once, when the client stops | grammers reconnects dropped connections itself, so there is no disconnect to report |
-| `Client.invoke` sends requests verbatim, with no flood-wait retry | raw callers get raw behavior; the typed methods sleep through flood waits up to `sleep_threshold` |
 | `proxy`, `test_mode` and `takeout` are accepted and ignored, with a warning | proxies need grammers' `proxy` feature (extra dependencies); test DCs and takeout sessions are not wired up |
 | command names with regex metacharacters match literally | Pyrogram splices them into a regex (and raises on invalid ones) |
 | MIME types are guessed by the `mime_guess` crate | same results for common extensions; rare ones can differ |

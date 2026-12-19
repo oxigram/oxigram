@@ -1,0 +1,113 @@
+"""`Client.invoke`: Pyrogram's retries, timeout and flood-wait sleeping."""
+
+from __future__ import annotations
+
+import asyncio
+import inspect
+import json
+
+import pytest
+from conftest import NativeRecorder
+from oxigram import Client, errors
+from oxigram._oxigram import OxigramError
+from oxigram.raw import functions, types
+
+PONG = types.Pong(msg_id=1, ping_id=2)
+
+
+def _rpc(code: int, name: str, value: int | None = None) -> OxigramError:
+    return OxigramError(json.dumps({"kind": "rpc", "code": code, "name": name, "value": value}))
+
+
+def _client(*outcomes, sleep_threshold: int = 10) -> tuple[Client, NativeRecorder]:
+    """A client whose raw_invoke goes through ``outcomes`` in order: an
+    exception is raised, anything else answers with a Pong."""
+    pending = list(outcomes)
+
+    def raw_invoke(params):
+        outcome = pending.pop(0) if pending else None
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return PONG.ID, PONG.write()[4:]
+
+    app = Client("t_invoke", api_id=1, api_hash="h", sleep_threshold=sleep_threshold)
+    native = NativeRecorder({"raw_invoke": raw_invoke})
+    object.__setattr__(app, "_client", native)
+    return app, native
+
+
+@pytest.fixture
+def sleeps(monkeypatch):
+    """The delays invoke sleeps, recorded instead of slept."""
+    slept: list[float] = []
+    real_sleep = asyncio.sleep
+
+    async def sleep(delay, *args, **kwargs):
+        slept.append(delay)
+        await real_sleep(0)
+
+    monkeypatch.setattr(asyncio, "sleep", sleep)
+    return slept
+
+
+def run(value):
+    """Await a coroutine; outside a loop the call already ran synchronously."""
+    return asyncio.run(value) if inspect.iscoroutine(value) else value
+
+
+def _calls(native: NativeRecorder) -> int:
+    return sum(call.name == "raw_invoke" for call in native.calls)
+
+
+def test_short_flood_waits_are_slept_through(sleeps):
+    app, native = _client(_rpc(420, "FLOOD_WAIT", 3))
+    assert run(app.invoke(functions.Ping(ping_id=2))).ping_id == 2
+    assert sleeps == [3]
+    assert _calls(native) == 2
+
+
+def test_flood_waits_over_the_threshold_raise(sleeps):
+    app, _ = _client(_rpc(420, "FLOOD_WAIT", 30))
+    with pytest.raises(errors.FloodWait):
+        run(app.invoke(functions.Ping(ping_id=2)))
+    app, _ = _client(_rpc(420, "FLOOD_WAIT", 30))
+    assert run(app.invoke(functions.Ping(ping_id=2), sleep_threshold=60))
+    assert sleeps == [30]
+
+
+def test_server_errors_and_dropped_connections_are_retried(sleeps):
+    dropped = OxigramError(json.dumps({"kind": "dropped", "message": "closed"}))
+    app, native = _client(_rpc(-500, "NEW_THING"), dropped, _rpc(-503, "Timeout"))
+    assert run(app.invoke(functions.Ping(ping_id=2)))
+    assert _calls(native) == 4
+
+
+def test_retries_run_out(sleeps):
+    app, native = _client(*[_rpc(500, "NEW_THING")] * 3)
+    with pytest.raises(errors.InternalServerError):
+        run(app.invoke(functions.Ping(ping_id=2), retries=2))
+    assert _calls(native) == 3
+
+
+def test_bad_requests_are_not_retried(sleeps):
+    app, native = _client(_rpc(400, "PEER_ID_INVALID"))
+    with pytest.raises(errors.PeerIdInvalid):
+        run(app.invoke(functions.Ping(ping_id=2)))
+    assert _calls(native) == 1
+
+
+def test_timeout():
+    class Silent:
+        async def raw_invoke(self, request):
+            await asyncio.Event().wait()
+
+    app = Client("t_invoke", api_id=1, api_hash="h")
+    object.__setattr__(app, "_client", Silent())
+    with pytest.raises(TimeoutError):
+        run(app.invoke(functions.Ping(ping_id=2), retries=0, timeout=0.01))
+
+
+def test_invoke_needs_a_started_client():
+    app = Client("t_invoke", api_id=1, api_hash="h")
+    with pytest.raises(ConnectionError):
+        run(app.invoke(functions.Ping(ping_id=2)))

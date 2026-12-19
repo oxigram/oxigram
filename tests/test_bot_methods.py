@@ -152,7 +152,7 @@ class _Invoker:
         self.requests = []
         from oxigram import raw
 
-        async def invoke(query):
+        async def invoke(query, retries=None, timeout=None, sleep_threshold=None):
             self.requests.append(query)
             if isinstance(answer, BaseException):
                 raise answer

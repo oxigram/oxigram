@@ -38,7 +38,8 @@ async def get_inline_bot_results(
                 query=query,
                 offset=offset,
                 geo_point=geo_point,
-            )
+            ),
+            retries=0,  # a late bot is not worth asking again
         )
     except errors.RPCError as e:
         # Telegram answers -503 "Timeout" when the bot is late.

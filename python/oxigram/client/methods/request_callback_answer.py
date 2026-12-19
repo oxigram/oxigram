@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -29,6 +28,6 @@ async def request_callback_answer(
         peer=await self.resolve_peer(chat_id), msg_id=message_id, data=data
     )
     try:
-        return await asyncio.wait_for(self.invoke(request), timeout)
-    except asyncio.TimeoutError:
+        return await self.invoke(request, retries=0, timeout=timeout)
+    except TimeoutError:
         raise TimeoutError("The bot didn't answer in time") from None
