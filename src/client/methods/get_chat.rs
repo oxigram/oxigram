@@ -6,6 +6,7 @@ fn photo_dc(peer: &Peer) -> Option<i32> {
         Peer::User(user) => user.photo().map(|photo| photo.dc_id),
         Peer::Group(group) => group.photo().map(|photo| photo.dc_id),
         Peer::Channel(channel) => channel.photo().map(|photo| photo.dc_id),
+        Peer::Community(community) => community.photo().map(|photo| photo.dc_id),
     }
 }
 

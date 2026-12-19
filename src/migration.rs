@@ -125,7 +125,7 @@ pub fn build_session(
                     .ok_or_else(|| err_payload("config", "self payload missing id"))?;
 
                 session
-                    .cache_peer(&PeerInfo::User {
+                    .cache_peer(PeerInfo::User {
                         id,
                         auth: data
                             .get("access_hash")
@@ -196,7 +196,7 @@ pub fn build_session(
                     },
                 };
 
-                session.cache_peer(&info).await.map_err(session_error)?;
+                session.cache_peer(info).await.map_err(session_error)?;
                 converted += 1;
             }
 

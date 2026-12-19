@@ -28,6 +28,7 @@ impl PyClient {
                     drop_media_captions: false,
                     noforwards: protect_content,
                     allow_paid_floodskip: false,
+                    from_ephemeral: false,
                     from_peer: from_ref.into(),
                     id: message_ids,
                     random_id,

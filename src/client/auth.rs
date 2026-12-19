@@ -32,7 +32,7 @@ pub(crate) async fn complete_user_login(ctx: &Ctx, user: tl::enums::User) -> Cor
             bot: Some(user.is_bot()),
             is_self: Some(true),
         };
-        let _ = ctx.session.cache_peer(&info).await;
+        let _ = ctx.session.cache_peer(info).await;
     }
 
     if let Some(tl::enums::updates::State::State(state)) = update_state {

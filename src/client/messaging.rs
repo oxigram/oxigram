@@ -98,6 +98,7 @@ pub(crate) fn input_reply_to(reply_to_msg_id: i32) -> tl::enums::InputReplyTo {
         top_msg_id: None,
         reply_to_peer_id: None,
         quote_text: None,
+        quote_rich: None,
         quote_entities: None,
         quote_offset: None,
         monoforum_peer_id: None,

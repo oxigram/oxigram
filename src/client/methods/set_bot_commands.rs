@@ -20,6 +20,7 @@ impl PyClient {
                 .iter()
                 .map(|command| {
                     tl::enums::BotCommand::Command(tl::types::BotCommand {
+                        ephemeral: false,
                         command: command["command"].as_str().unwrap_or_default().to_string(),
                         description: command["description"]
                             .as_str()

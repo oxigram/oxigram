@@ -59,6 +59,9 @@ pub(crate) fn peer_map_lists(peers: &PeerMap) -> (Vec<tl::enums::User>, Vec<tl::
             Peer::User(user) => users.push(user.raw.clone()),
             Peer::Group(group) => chats.push(group.raw.clone()),
             Peer::Channel(channel) => chats.push(tl::enums::Chat::Channel(channel.raw.clone())),
+            Peer::Community(community) => {
+                chats.push(tl::enums::Chat::Community(community.raw.clone()))
+            }
         }
     }
     (users, chats)

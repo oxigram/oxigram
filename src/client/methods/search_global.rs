@@ -27,6 +27,7 @@ impl PyClient {
                     groups_only: false,
                     users_only: false,
                     folder_id: None,
+                    community: None,
                     q: query,
                     filter,
                     min_date: 0,

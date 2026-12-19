@@ -116,7 +116,7 @@ impl Ctx {
         for peer in peers {
             let info = PeerInfo::from(peer);
             if info.auth().is_some() {
-                let _ = self.session.cache_peer(&info).await;
+                let _ = self.session.cache_peer(info).await;
             }
             if let Ok(Some(peer_ref)) = peer.to_ref().await {
                 if let Some(id) = peer_ref.id.bot_api_dialog_id() {

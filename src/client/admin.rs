@@ -33,6 +33,7 @@ pub(crate) fn all_allowed_banned_rights() -> tl::types::ChatBannedRights {
         send_plain: false,
         edit_rank: false,
         send_reactions: false,
+        manage_linked_peers: false,
         until_date: 0,
     }
 }
@@ -108,6 +109,8 @@ pub(crate) fn no_admin_rights() -> tl::types::ChatAdminRights {
         delete_stories: false,
         manage_direct_messages: false,
         manage_ranks: false,
+        manage_linked_peers: false,
+        manage_welcome_messages: false,
     }
 }
 

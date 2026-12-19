@@ -2,7 +2,7 @@
 
 Pyrogram's poll types — built from the native schema dicts. The poll's own
 lifetime (voting, state updates) stays Telegram's; the fields here are the
-ones Pyrogram's ``Poll._parse`` sets, layer-227 shapes flattened to
+ones Pyrogram's ``Poll._parse`` sets, layer-233 shapes flattened to
 Pyrogram's (the question and answer texts are ``TextWithEntities`` on the
 wire, plain strings in Pyrogram's type).
 """

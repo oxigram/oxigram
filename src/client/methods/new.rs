@@ -25,6 +25,10 @@ impl PyClient {
         }
         let mut params = ConnectionParams {
             use_ipv6: ipv6,
+            retry_policy: Box::new(AutoSleep {
+                threshold: Duration::from_secs(sleep_threshold),
+                ..AutoSleep::default()
+            }),
             ..Default::default()
         };
         if let Some(device_model) = device_model {
@@ -40,14 +44,6 @@ impl PyClient {
             params.system_lang_code = lang_code.clone();
             params.lang_code = lang_code;
         }
-        let configuration = ClientConfiguration {
-            retry_policy: Box::new(AutoSleep {
-                threshold: Duration::from_secs(sleep_threshold),
-                ..AutoSleep::default()
-            }),
-            ..ClientConfiguration::default()
-        };
-
         let (client, session, handle, updates_rx) = runtime().block_on(async {
             let session = match SqliteSession::open(&session_path).await {
                 Ok(session) => Arc::new(session),
@@ -64,7 +60,7 @@ impl PyClient {
                 handle,
             } = SenderPool::with_configuration(Arc::clone(&session), api_id, params);
 
-            let client = Client::with_configuration(handle.clone(), configuration);
+            let client = Client::new(handle.clone());
             // Drive the pool on the shared runtime; it lives until quit().
             tokio::spawn(runner.run());
 

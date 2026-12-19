@@ -20,7 +20,6 @@ Pyrogram drop-in Telegram client: a native Rust core (`src/`, PyO3 + grammers, b
 - `python/oxigram/emoji.py` is **generated** from Unicode's emoji-test.txt: run `python scripts/gen_emoji.py` (it downloads the pinned version). Its naming rules keep every `pyrogram.emoji` name.
 - Errors cross the bridge as JSON payloads; `python/oxigram/errors.py` maps them onto the Pyrogram error hierarchy. The named error classes in `python/oxigram/_rpc_errors.py` are **generated**: edit `scripts/rpc_errors.csv` and run `python scripts/gen_rpc_errors.py`. Updates arrive as ready dicts (`"v": 1` envelopes — see `tests/conftest.py:envelope()`).
 - `python/pyrogram/` and `python/hydrogram/` are re-export glue by design; pyright ignores their `types`/`errors` files. Implementation work goes in `python/oxigram/`.
-- **Cargo.lock pin**: `glass_pumpkin` must stay at `2.0.0-rc0` (later pre-releases break the grammers-crypto build). If the lockfile is regenerated: `cargo update -p glass_pumpkin --precise 2.0.0-rc0`.
 
 ## Commit messages
 

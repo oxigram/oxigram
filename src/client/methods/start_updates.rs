@@ -14,13 +14,7 @@ impl PyClient {
         let stream = self
             .run(move |ctx| async move {
                 ctx.client
-                    .stream_updates(
-                        updates_rx,
-                        UpdatesConfiguration {
-                            catch_up,
-                            update_queue_limit: Some(100),
-                        },
-                    )
+                    .stream_updates(updates_rx, UpdatesConfiguration { catch_up })
                     .await
                     .map_err(|e| err_payload("session", e.to_string()))
             })

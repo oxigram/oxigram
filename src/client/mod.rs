@@ -52,7 +52,7 @@ pub struct PyClient {
     /// of `updateShortSentMessage` replies, which carry no peers.
     peers_full: PeerCache,
     /// update receiver from the sender pool, consumed by `start_updates`.
-    updates_rx: Mutex<Option<mpsc::UnboundedReceiver<UpdatesLike>>>,
+    updates_rx: Mutex<Option<mpsc::Receiver<UpdatesLike>>>,
     /// the update stream once started; `next_update` borrows it through a
     /// `StreamGuard`.
     stream: Arc<Mutex<Option<UpdateStream>>>,

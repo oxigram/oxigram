@@ -111,6 +111,9 @@ pub(crate) fn peer_json(peer: &Peer) -> Value {
         Peer::User(user) => raw_user_chat_json(&user.raw),
         Peer::Group(group) => raw_chat_json(&group.raw),
         Peer::Channel(channel) => raw_chat_json(&tl::enums::Chat::Channel(channel.raw.clone())),
+        Peer::Community(community) => {
+            raw_chat_json(&tl::enums::Chat::Community(community.raw.clone()))
+        }
     }
 }
 
@@ -481,21 +484,28 @@ fn reply_markup_json(markup: Option<&tl::enums::ReplyMarkup>) -> Value {
     let Some(markup) = markup else {
         return Value::Null;
     };
-    let rows = |rows: &[tl::enums::KeyboardButtonRow]| -> Vec<Vec<Value>> {
+    let reply_rows = |rows: &[tl::enums::KeyboardButtonRow]| -> Vec<Vec<Value>> {
         rows.iter()
             .map(|tl::enums::KeyboardButtonRow::Row(row)| {
                 row.buttons.iter().map(keyboard_button_json).collect()
             })
             .collect()
     };
+    let inline_rows = |rows: &[tl::enums::KeyboardInlineButtonRow]| -> Vec<Vec<Value>> {
+        rows.iter()
+            .map(|tl::enums::KeyboardInlineButtonRow::Row(row)| {
+                row.buttons.iter().map(inline_button_json).collect()
+            })
+            .collect()
+    };
     versioned(match markup {
         tl::enums::ReplyMarkup::ReplyInlineMarkup(m) => json!({
             "type": "inline",
-            "inline_keyboard": rows(&m.rows),
+            "inline_keyboard": inline_rows(&m.rows),
         }),
         tl::enums::ReplyMarkup::ReplyKeyboardMarkup(m) => json!({
             "type": "reply",
-            "keyboard": rows(&m.rows),
+            "keyboard": reply_rows(&m.rows),
             "is_persistent": m.persistent,
             "resize_keyboard": m.resize,
             "one_time_keyboard": m.single_use,
@@ -514,59 +524,54 @@ fn reply_markup_json(markup: Option<&tl::enums::ReplyMarkup>) -> Value {
     })
 }
 
-/// One keyboard button with Pyrogram's field names. Callback data that is
-/// not UTF-8 travels as `callback_data_b64`.
-fn keyboard_button_json(button: &tl::enums::KeyboardButton) -> Value {
-    use tl::enums::KeyboardButton as B;
-    match button {
-        B::Callback(b) => match std::str::from_utf8(&b.data) {
-            Ok(data) => json!({"text": b.text, "callback_data": data}),
+/// One inline keyboard button with Pyrogram's field names. Callback data
+/// that is not UTF-8 travels as `callback_data_b64`.
+fn inline_button_json(button: &tl::enums::KeyboardInlineButton) -> Value {
+    use tl::enums::InlineButtonType as T;
+    let tl::enums::KeyboardInlineButton::Button(button) = button;
+    let text = &button.text;
+    match &button.r#type {
+        T::Callback(b) => match std::str::from_utf8(&b.data) {
+            Ok(data) => json!({"text": text, "callback_data": data}),
             Err(_) => json!({
-                "text": b.text,
+                "text": text,
                 "callback_data_b64": b64_urlsafe_encode(&b.data),
             }),
         },
-        B::Url(b) => json!({"text": b.text, "url": b.url}),
-        B::UrlAuth(b) => json!({
-            "text": b.text,
+        T::Url(b) => json!({"text": text, "url": b.url}),
+        T::UrlAuth(b) => json!({
+            "text": text,
             "login_url": {"url": b.url, "forward_text": b.fwd_text, "button_id": b.button_id},
         }),
-        B::UserProfile(b) => json!({"text": b.text, "user_id": b.user_id}),
-        B::SwitchInline(b) if b.same_peer => {
-            json!({"text": b.text, "switch_inline_query_current_chat": b.query})
+        T::UserProfile(b) => json!({"text": text, "user_id": b.user_id}),
+        T::SwitchInline(b) if b.same_peer => {
+            json!({"text": text, "switch_inline_query_current_chat": b.query})
         }
-        B::SwitchInline(b) => json!({"text": b.text, "switch_inline_query": b.query}),
-        B::Game(b) => json!({"text": b.text, "callback_game": true}),
-        B::WebView(b) => json!({"text": b.text, "web_app_url": b.url}),
-        B::SimpleWebView(b) => json!({"text": b.text, "web_app_url": b.url}),
-        B::RequestPhone(b) => json!({"text": b.text, "request_contact": true}),
-        B::RequestGeoLocation(b) => json!({"text": b.text, "request_location": true}),
-        // Plain buttons, and kinds Pyrogram has no field for: the text alone.
-        other => json!({"text": keyboard_button_text(other)}),
+        T::SwitchInline(b) => json!({"text": text, "switch_inline_query": b.query}),
+        T::Game => json!({"text": text, "callback_game": true}),
+        T::WebView(b) => json!({"text": text, "web_app_url": b.url}),
+        // Kinds Pyrogram has no field for: the text alone.
+        T::InputInlineButtonTypeUrlAuth(_)
+        | T::InputInlineButtonTypeUserProfile(_)
+        | T::Buy
+        | T::Copy(_)
+        | T::Disabled => json!({"text": text}),
     }
 }
 
-fn keyboard_button_text(button: &tl::enums::KeyboardButton) -> &str {
-    use tl::enums::KeyboardButton as B;
-    match button {
-        B::Button(b) => &b.text,
-        B::Callback(b) => &b.text,
-        B::Url(b) => &b.text,
-        B::RequestPhone(b) => &b.text,
-        B::RequestGeoLocation(b) => &b.text,
-        B::SwitchInline(b) => &b.text,
-        B::Game(b) => &b.text,
-        B::Buy(b) => &b.text,
-        B::UrlAuth(b) => &b.text,
-        B::InputKeyboardButtonUrlAuth(b) => &b.text,
-        B::RequestPoll(b) => &b.text,
-        B::InputKeyboardButtonUserProfile(b) => &b.text,
-        B::UserProfile(b) => &b.text,
-        B::WebView(b) => &b.text,
-        B::SimpleWebView(b) => &b.text,
-        B::RequestPeer(b) => &b.text,
-        B::InputKeyboardButtonRequestPeer(b) => &b.text,
-        B::Copy(b) => &b.text,
+/// One reply keyboard button with Pyrogram's field names.
+fn keyboard_button_json(button: &tl::enums::KeyboardButton) -> Value {
+    use tl::enums::ButtonType as T;
+    let tl::enums::KeyboardButton::Button(button) = button;
+    let text = &button.text;
+    match &button.r#type {
+        T::SimpleWebView(b) => json!({"text": text, "web_app_url": b.url}),
+        T::RequestPhone => json!({"text": text, "request_contact": true}),
+        T::RequestGeoLocation => json!({"text": text, "request_location": true}),
+        // Plain buttons, and kinds Pyrogram has no field for: the text alone.
+        T::Default | T::RequestPoll(_) | T::RequestPeer(_) | T::InputButtonTypeRequestPeer(_) => {
+            json!({"text": text})
+        }
     }
 }
 
@@ -846,7 +851,9 @@ fn message_json(message: &Message, users: &[tl::enums::User], chats: &[tl::enums
     let (from_user, sender_chat) = match message.sender() {
         Some(Peer::User(user)) => (user_json(user), Value::Null),
         // Anonymous admins and channel posts.
-        Some(peer @ (Peer::Group(_) | Peer::Channel(_))) => (Value::Null, peer_json(peer)),
+        Some(peer @ (Peer::Group(_) | Peer::Channel(_) | Peer::Community(_))) => {
+            (Value::Null, peer_json(peer))
+        }
         None => (Value::Null, Value::Null),
     };
     if let Some(chat) = message.peer() {
@@ -1268,6 +1275,31 @@ fn raw_chat_json(chat: &tl::enums::Chat) -> Value {
         tl::enums::Chat::ChannelForbidden(c) => versioned(json!({
             "id": marked_channel_id(c.id),
             "type": if c.megagroup { "supergroup" } else { "channel" },
+            "title": c.title,
+            "username": None::<String>,
+            "first_name": None::<String>,
+            "last_name": None::<String>,
+        })),
+        // Pyrogram has no chat type for communities (containers of linked
+        // chats in the channel id space); the closest is a channel.
+        tl::enums::Chat::Community(c) => {
+            let id = marked_channel_id(c.id);
+            versioned(json!({
+                "id": id,
+                "type": "channel",
+                "is_creator": c.creator,
+                "title": c.title,
+                "photo": profile::group_photo_json(&c.photo, id, c.access_hash.unwrap_or(0)),
+                "permissions": permissions(&c.default_banned_rights),
+                "dc_id": photo_dc(&c.photo),
+                "username": None::<String>,
+                "first_name": None::<String>,
+                "last_name": None::<String>,
+            }))
+        }
+        tl::enums::Chat::CommunityForbidden(c) => versioned(json!({
+            "id": marked_channel_id(c.id),
+            "type": "channel",
             "title": c.title,
             "username": None::<String>,
             "first_name": None::<String>,
@@ -2056,15 +2088,17 @@ mod tests {
 
     #[test]
     fn login_url_buttons_keep_their_login_fields() {
-        let button = tl::enums::KeyboardButton::UrlAuth(tl::types::KeyboardButtonUrlAuth {
+        let button = tl::enums::KeyboardInlineButton::Button(tl::types::KeyboardInlineButton {
             style: None,
             text: "log in".into(),
-            fwd_text: Some("fw".into()),
-            url: "https://l".into(),
-            button_id: 7,
+            r#type: tl::enums::InlineButtonType::UrlAuth(tl::types::InlineButtonTypeUrlAuth {
+                fwd_text: Some("fw".into()),
+                url: "https://l".into(),
+                button_id: 7,
+            }),
         });
         assert_eq!(
-            keyboard_button_json(&button),
+            inline_button_json(&button),
             json!({"text": "log in",
                    "login_url": {"url": "https://l", "forward_text": "fw", "button_id": 7}})
         );
@@ -2157,6 +2191,7 @@ mod tests {
             bot_can_manage_bots: false,
             bot_guestchat: false,
             bot_guard: false,
+            bot_forum_sidebar: false,
             id: 42,
             access_hash: None,
             first_name: Some("Alice".to_string()),
@@ -2177,6 +2212,7 @@ mod tests {
             bot_active_users: None,
             bot_verification_icon: None,
             send_paid_messages_stars: None,
+            linked_community_id: None,
         })
     }
 
@@ -2281,6 +2317,8 @@ mod tests {
             broadcast_messages_allowed: false,
             monoforum: false,
             forum_tabs: false,
+            in_news: false,
+            forum_sidebar: false,
             id,
             access_hash: None,
             title: title.to_string(),
@@ -2302,6 +2340,8 @@ mod tests {
             bot_verification_icon: None,
             send_paid_messages_stars: None,
             linked_monoforum_id: None,
+            linked_community_id: None,
+            pinned_msg_id: None,
         })
     }
 
@@ -2644,6 +2684,17 @@ mod tests {
         assert_eq!(value.pointer("/web_page"), Some(&Value::Null));
     }
 
+    fn inline_button(
+        text: &str,
+        r#type: tl::enums::InlineButtonType,
+    ) -> tl::enums::KeyboardInlineButton {
+        tl::enums::KeyboardInlineButton::Button(tl::types::KeyboardInlineButton {
+            style: None,
+            text: text.to_string(),
+            r#type,
+        })
+    }
+
     /// A message's inline keyboard is converted; no markup stays `None`.
     #[test]
     fn raw_message_json_carries_the_inline_keyboard() {
@@ -2659,22 +2710,25 @@ mod tests {
         };
         m.reply_markup = Some(tl::enums::ReplyMarkup::ReplyInlineMarkup(
             tl::types::ReplyInlineMarkup {
-                rows: vec![tl::enums::KeyboardButtonRow::Row(
-                    tl::types::KeyboardButtonRow {
+                force_reply: false,
+                rows: vec![tl::enums::KeyboardInlineButtonRow::Row(
+                    tl::types::KeyboardInlineButtonRow {
                         buttons: vec![
-                            tl::enums::KeyboardButton::Callback(
-                                tl::types::KeyboardButtonCallback {
-                                    requires_password: false,
-                                    style: None,
-                                    text: "A".to_string(),
-                                    data: b"a".to_vec(),
-                                },
+                            inline_button(
+                                "A",
+                                tl::enums::InlineButtonType::Callback(
+                                    tl::types::InlineButtonTypeCallback {
+                                        requires_password: false,
+                                        data: b"a".to_vec(),
+                                    },
+                                ),
                             ),
-                            tl::enums::KeyboardButton::Url(tl::types::KeyboardButtonUrl {
-                                style: None,
-                                text: "B".to_string(),
-                                url: "https://x".to_string(),
-                            }),
+                            inline_button(
+                                "B",
+                                tl::enums::InlineButtonType::Url(tl::types::InlineButtonTypeUrl {
+                                    url: "https://x".to_string(),
+                                }),
+                            ),
                         ],
                     },
                 )],
@@ -4029,6 +4083,7 @@ mod tests {
             send_plain: false,
             edit_rank: false,
             send_reactions: false,
+            manage_linked_peers: false,
             until_date: 0,
         })
     }
@@ -4071,6 +4126,8 @@ mod tests {
             delete_stories: false,
             manage_direct_messages: false,
             manage_ranks: false,
+            manage_linked_peers: false,
+            manage_welcome_messages: false,
         });
         let value = admin_rights_json(&rights);
         assert_eq!(value["can_manage_chat"], json!(true));

@@ -20,7 +20,7 @@ impl PyClient {
                 .home_dc_id()
                 .map_err(|e| err_payload("session", e.to_string()))?;
             let response = handle
-                .invoke_in_dc(dc_id, request)
+                .raw_invoke_in_dc(dc_id, request)
                 .await
                 .map_err(|e| invocation_payload(&e))?;
             if response.len() < 4 {

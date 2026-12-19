@@ -61,7 +61,7 @@ fn request_name(constructor_id: u32) -> String {
 pub(crate) fn invocation_payload(error: &InvocationError) -> Value {
     match error {
         InvocationError::Rpc(rpc) => rpc_payload(rpc),
-        InvocationError::Dropped => err_payload("dropped", "connection was closed"),
+        InvocationError::Dropped(reason) => err_payload("dropped", *reason),
         InvocationError::Io(e) => err_payload("io", e.to_string()),
         InvocationError::Transport(e) => err_payload("transport", e.to_string()),
         InvocationError::Deserialize(e) => err_payload("deserialize", e.to_string()),

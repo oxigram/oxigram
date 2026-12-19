@@ -36,7 +36,12 @@ pub(crate) fn reply_markup_from_json(
 
     let markup = match value.get("type").and_then(Value::as_str) {
         Some("inline") => tl::enums::ReplyMarkup::ReplyInlineMarkup(tl::types::ReplyInlineMarkup {
-            rows: rows(&value, inline_button)?,
+            force_reply: false,
+            rows: rows(&value, inline_button, |buttons| {
+                tl::enums::KeyboardInlineButtonRow::Row(tl::types::KeyboardInlineButtonRow {
+                    buttons,
+                })
+            })?,
         }),
         Some("reply") => {
             tl::enums::ReplyMarkup::ReplyKeyboardMarkup(tl::types::ReplyKeyboardMarkup {
@@ -44,7 +49,10 @@ pub(crate) fn reply_markup_from_json(
                 single_use: flag("single_use"),
                 selective: flag("selective"),
                 persistent: flag("persistent"),
-                rows: rows(&value, reply_button)?,
+                force_reply: false,
+                rows: rows(&value, reply_button, |buttons| {
+                    tl::enums::KeyboardButtonRow::Row(tl::types::KeyboardButtonRow { buttons })
+                })?,
                 placeholder: placeholder(),
             })
         }
@@ -63,10 +71,13 @@ pub(crate) fn reply_markup_from_json(
     Ok(Some(markup))
 }
 
-fn rows(
+/// The keyboard's `rows`, each button decoded by `button` and each row
+/// wrapped by `wrap` (inline and reply keyboards use different row types).
+fn rows<B, R>(
     markup: &Value,
-    button: fn(&Value, String) -> PyResult<tl::enums::KeyboardButton>,
-) -> PyResult<Vec<tl::enums::KeyboardButtonRow>> {
+    button: fn(&Value, String) -> PyResult<B>,
+    wrap: fn(Vec<B>) -> R,
+) -> PyResult<Vec<R>> {
     let rows = markup
         .get("rows")
         .and_then(Value::as_array)
@@ -85,45 +96,48 @@ fn rows(
                     button(value, text.to_string())
                 })
                 .collect::<PyResult<Vec<_>>>()?;
-            Ok(tl::enums::KeyboardButtonRow::Row(
-                tl::types::KeyboardButtonRow { buttons },
-            ))
+            Ok(wrap(buttons))
         })
         .collect()
 }
 
-fn inline_button(button: &Value, text: String) -> PyResult<tl::enums::KeyboardButton> {
+fn inline_button(button: &Value, text: String) -> PyResult<tl::enums::KeyboardInlineButton> {
+    Ok(tl::enums::KeyboardInlineButton::Button(
+        tl::types::KeyboardInlineButton {
+            style: None,
+            text,
+            r#type: inline_button_type(button)?,
+        },
+    ))
+}
+
+fn inline_button_type(button: &Value) -> PyResult<tl::enums::InlineButtonType> {
+    use tl::enums::InlineButtonType as T;
     let field = |name: &str| button.get(name).and_then(Value::as_str);
     if let Some(data) = field("callback_data") {
-        return Ok(callback_button(text, data.as_bytes().to_vec()));
+        return Ok(callback_type(data.as_bytes().to_vec()));
     }
     // Binary callback data, URL-safe base64 without padding.
     if let Some(encoded) = field("callback_data_b64") {
         let data = b64_urlsafe_decode(encoded)
             .ok_or_else(|| config_err("invalid base64 callback data"))?;
-        return Ok(callback_button(text, data));
+        return Ok(callback_type(data));
     }
     if let Some(url) = field("url") {
-        return Ok(tl::enums::KeyboardButton::Url(
-            tl::types::KeyboardButtonUrl {
-                style: None,
-                text,
-                url: url.to_string(),
-            },
-        ));
+        return Ok(T::Url(tl::types::InlineButtonTypeUrl {
+            url: url.to_string(),
+        }));
     }
     if let Some(login) = button.get("login_url") {
-        return login_url_button(login, text);
+        return login_url_type(login);
     }
     if let Some(user_id) = button.get("user_id").and_then(Value::as_i64) {
         let access_hash = button
             .get("access_hash")
             .and_then(Value::as_i64)
             .unwrap_or(0);
-        return Ok(tl::enums::KeyboardButton::InputKeyboardButtonUserProfile(
-            tl::types::InputKeyboardButtonUserProfile {
-                style: None,
-                text,
+        return Ok(T::InputInlineButtonTypeUserProfile(
+            tl::types::InputInlineButtonTypeUserProfile {
                 user_id: tl::enums::InputUser::User(tl::types::InputUser {
                     user_id,
                     access_hash,
@@ -136,30 +150,20 @@ fn inline_button(button: &Value, text: String) -> PyResult<tl::enums::KeyboardBu
         ("switch_inline_query_current_chat", true),
     ] {
         if let Some(query) = field(name) {
-            return Ok(tl::enums::KeyboardButton::SwitchInline(
-                tl::types::KeyboardButtonSwitchInline {
-                    same_peer,
-                    style: None,
-                    text,
-                    query: query.to_string(),
-                    peer_types: None,
-                },
-            ));
+            return Ok(T::SwitchInline(tl::types::InlineButtonTypeSwitchInline {
+                same_peer,
+                query: query.to_string(),
+                peer_types: None,
+            }));
         }
     }
     if button.get("callback_game").and_then(Value::as_bool) == Some(true) {
-        return Ok(tl::enums::KeyboardButton::Game(
-            tl::types::KeyboardButtonGame { style: None, text },
-        ));
+        return Ok(T::Game);
     }
     if let Some(url) = field("web_app_url") {
-        return Ok(tl::enums::KeyboardButton::WebView(
-            tl::types::KeyboardButtonWebView {
-                style: None,
-                text,
-                url: url.to_string(),
-            },
-        ));
+        return Ok(T::WebView(tl::types::InlineButtonTypeWebView {
+            url: url.to_string(),
+        }));
     }
     Err(config_err(format!("unsupported inline button {button}")))
 }
@@ -167,7 +171,7 @@ fn inline_button(button: &Value, text: String) -> PyResult<tl::enums::KeyboardBu
 /// A login-URL button: `{"url", "forward_text", "request_write_access",
 /// "bot_id", "bot_access_hash"}`. Without `bot_id` the bot to log in with
 /// is the account itself.
-fn login_url_button(login: &Value, text: String) -> PyResult<tl::enums::KeyboardButton> {
+fn login_url_type(login: &Value) -> PyResult<tl::enums::InlineButtonType> {
     let url = login
         .get("url")
         .and_then(Value::as_str)
@@ -182,54 +186,49 @@ fn login_url_button(login: &Value, text: String) -> PyResult<tl::enums::Keyboard
         }),
         None => tl::enums::InputUser::UserSelf,
     };
-    Ok(tl::enums::KeyboardButton::InputKeyboardButtonUrlAuth(
-        tl::types::InputKeyboardButtonUrlAuth {
+    Ok(tl::enums::InlineButtonType::InputInlineButtonTypeUrlAuth(
+        tl::types::InputInlineButtonTypeUrlAuth {
             request_write_access: login
                 .get("request_write_access")
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
-            style: None,
-            text,
             fwd_text: login
                 .get("forward_text")
                 .and_then(Value::as_str)
                 .map(str::to_string),
             url: url.to_string(),
-            bot,
+            bot: Some(bot),
         },
     ))
 }
 
-fn callback_button(text: String, data: Vec<u8>) -> tl::enums::KeyboardButton {
-    tl::enums::KeyboardButton::Callback(tl::types::KeyboardButtonCallback {
+fn callback_type(data: Vec<u8>) -> tl::enums::InlineButtonType {
+    tl::enums::InlineButtonType::Callback(tl::types::InlineButtonTypeCallback {
         requires_password: false,
-        style: None,
-        text,
         data,
     })
 }
 
 fn reply_button(button: &Value, text: String) -> PyResult<tl::enums::KeyboardButton> {
     let flag = |name: &str| button.get(name).and_then(Value::as_bool).unwrap_or(false);
-    Ok(if flag("request_contact") {
-        tl::enums::KeyboardButton::RequestPhone(tl::types::KeyboardButtonRequestPhone {
-            style: None,
-            text,
-        })
+    let r#type = if flag("request_contact") {
+        tl::enums::ButtonType::RequestPhone
     } else if flag("request_location") {
-        tl::enums::KeyboardButton::RequestGeoLocation(tl::types::KeyboardButtonRequestGeoLocation {
-            style: None,
-            text,
-        })
+        tl::enums::ButtonType::RequestGeoLocation
     } else if let Some(url) = button.get("web_app_url").and_then(Value::as_str) {
-        tl::enums::KeyboardButton::SimpleWebView(tl::types::KeyboardButtonSimpleWebView {
-            style: None,
-            text,
+        tl::enums::ButtonType::SimpleWebView(tl::types::ButtonTypeSimpleWebView {
             url: url.to_string(),
         })
     } else {
-        tl::enums::KeyboardButton::Button(tl::types::KeyboardButton { style: None, text })
-    })
+        tl::enums::ButtonType::Default
+    };
+    Ok(tl::enums::KeyboardButton::Button(
+        tl::types::KeyboardButton {
+            style: None,
+            text,
+            r#type,
+        },
+    ))
 }
 
 #[cfg(test)]
@@ -255,28 +254,29 @@ mod tests {
         else {
             panic!("not an inline markup");
         };
-        let tl::enums::KeyboardButtonRow::Row(row) = &markup.rows[0];
-        assert_eq!(row.buttons.len(), 9);
+        let tl::enums::KeyboardInlineButtonRow::Row(row) = &markup.rows[0];
+        let types: Vec<_> = row
+            .buttons
+            .iter()
+            .map(|tl::enums::KeyboardInlineButton::Button(b)| &b.r#type)
+            .collect();
+        assert_eq!(types.len(), 9);
+        use tl::enums::InlineButtonType as T;
+        assert!(matches!(types[1], T::Callback(b) if b.data == [0xff, 0x00]));
+        assert!(matches!(types[4], T::SwitchInline(b) if b.same_peer));
+        assert!(matches!(types[5], T::Game));
         assert!(matches!(
-            &row.buttons[1],
-            tl::enums::KeyboardButton::Callback(b) if b.data == [0xff, 0x00]
-        ));
-        assert!(matches!(
-            &row.buttons[4],
-            tl::enums::KeyboardButton::SwitchInline(b) if b.same_peer
-        ));
-        assert!(matches!(
-            &row.buttons[7],
-            tl::enums::KeyboardButton::InputKeyboardButtonUrlAuth(b)
+            types[7],
+            T::InputInlineButtonTypeUrlAuth(b)
                 if b.request_write_access
                     && b.fwd_text.as_deref() == Some("fw")
-                    && matches!(&b.bot, tl::enums::InputUser::User(u) if u.user_id == 9 && u.access_hash == 3)
+                    && matches!(&b.bot, Some(tl::enums::InputUser::User(u)) if u.user_id == 9 && u.access_hash == 3)
         ));
         assert!(matches!(
-            &row.buttons[8],
-            tl::enums::KeyboardButton::InputKeyboardButtonUrlAuth(b)
+            types[8],
+            T::InputInlineButtonTypeUrlAuth(b)
                 if !b.request_write_access && b.fwd_text.is_none()
-                    && matches!(b.bot, tl::enums::InputUser::UserSelf)
+                    && matches!(b.bot, Some(tl::enums::InputUser::UserSelf))
         ));
     }
 
@@ -300,9 +300,10 @@ mod tests {
         };
         assert!(markup.resize && !markup.single_use);
         let tl::enums::KeyboardButtonRow::Row(row) = &markup.rows[0];
+        let tl::enums::KeyboardButton::Button(button) = &row.buttons[1];
         assert!(matches!(
-            &row.buttons[1],
-            tl::enums::KeyboardButton::RequestGeoLocation(_)
+            button.r#type,
+            tl::enums::ButtonType::RequestGeoLocation
         ));
     }
 }

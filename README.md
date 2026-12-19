@@ -65,7 +65,7 @@ top of it, including the parse-mode parser and the dispatcher, is Python.
   the media, forward and service-message filters, `create()`.
 - **Errors**: Pyrogram's hierarchy, with the named error for every
   Telegram error id (`FloodWait`, `MessageNotModified`, …).
-- **Raw API**: every constructor of the bundled layer-227 schema under
+- **Raw API**: every constructor of the bundled layer-233 schema under
   `pyrogram.raw` / `oxigram.raw` / `hydrogram.raw`, and `Client.invoke`.
 - **Plugins**: `plugins={"root": ..., "exclude": [...]}` and the
   class-level `@Client.on_*` decorators.

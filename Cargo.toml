@@ -11,17 +11,11 @@ license = "MIT OR Apache-2.0"
 name = "_oxigram"
 crate-type = ["cdylib", "rlib"]
 
-# NOTE: glass_pumpkin is pinned in Cargo.lock to 2.0.0-rc0 — the version
-# grammers-crypto 0.10.0 was published against. Later pre-releases (rc1)
-# changed `safe_prime::check`'s signature and break the build. If you
-# regenerate Cargo.lock, re-pin with:
-#   cargo update -p glass_pumpkin --precise 2.0.0-rc0
-
 [dependencies]
-grammers-client = "0.10"
-grammers-session = "0.10"
-grammers-tl-parser = "1"
-grammers-tl-types = "0.10"
+grammers-client = "0.12"
+grammers-session = "0.12"
+grammers-tl-parser = "2"
+grammers-tl-types = "0.12"
 mime_guess = "2"
 pyo3 = { version = "0.30", features = [
     # NOTE: no `extension-module` feature — pyo3 0.29 deprecated it in favor

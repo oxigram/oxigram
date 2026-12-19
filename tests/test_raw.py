@@ -15,8 +15,8 @@ from oxigram.raw.core import TLUnknown, read_object
 
 
 def test_layer_is_reported():
-    assert oxigram.raw.all.layer == 227
-    assert pyrogram.raw.all.layer == 227
+    assert oxigram.raw.all.layer == 233
+    assert pyrogram.raw.all.layer == 233
 
 
 def test_ping_serializes_to_the_wire_bytes():

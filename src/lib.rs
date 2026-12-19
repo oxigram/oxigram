@@ -93,9 +93,9 @@ fn build_tl_schema() -> String {
                     // The `flags:#` word itself: its value is computed on
                     // serialization from the optional params that use it.
                     ParameterType::Flags => ("#".to_string(), None),
-                    ParameterType::Normal { ty, flag } => (
-                        ty.to_string(),
-                        flag.as_ref().map(|f| json!([f.name, f.index])),
+                    ParameterType::Normal(normal) => (
+                        normal.ty.to_string(),
+                        normal.flag.as_ref().map(|f| json!([f.name, f.index])),
                     ),
                 };
                 json!({"name": param.name, "ty": ty, "flag": flag})
@@ -107,8 +107,11 @@ fn build_tl_schema() -> String {
         };
         constructors.push(json!({
             "id": definition.id,
-            "ns": definition.namespace,
-            "name": definition.name,
+            // `[]` for the root namespace, else its dotted segments.
+            "ns": definition
+                .namespace()
+                .map_or_else(Vec::new, |ns| ns.split('.').collect()),
+            "name": definition.name(),
             "full": definition.full_name(),
             "cat": category,
             "ty": definition.ty.to_string(),

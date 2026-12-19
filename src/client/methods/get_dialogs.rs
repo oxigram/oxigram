@@ -44,14 +44,15 @@ impl PyClient {
                 }
             };
             ctx.ingest_wire(users.clone(), chats.clone()).await;
-            // `dialogFolder`s are folder headers, not conversations.
+            // `dialogFolder`s are folder headers and `dialogCommunity`s group
+            // linked chats; neither is a conversation.
             let dialogs: Vec<Value> = dialogs
                 .iter()
                 .filter_map(|dialog| match dialog {
                     tl::enums::Dialog::Dialog(dialog) => {
                         Some(dialog_json(dialog, &messages, &users, &chats))
                     }
-                    tl::enums::Dialog::Folder(_) => None,
+                    tl::enums::Dialog::Folder(_) | tl::enums::Dialog::Community(_) => None,
                 })
                 .collect();
             Ok(Value::Array(dialogs).to_string())
