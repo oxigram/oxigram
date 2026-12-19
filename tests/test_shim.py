@@ -125,3 +125,38 @@ def test_shims_export_every_public_name(package):
         ]
         assert not missing, f"{shim}.{package} lacks {missing}"
         assert set(ours.__all__) <= set(module.__all__)
+
+
+@pytest.mark.parametrize("shim", ["pyrogram", "hydrogram"])
+def test_utils_and_sync_modules(shim):
+    import importlib
+    from datetime import timezone
+
+    utils = importlib.import_module(f"{shim}.utils")
+    sync = importlib.import_module(f"{shim}.sync")
+    from oxigram import raw
+
+    assert utils.get_channel_id(-1001234567890) == 1234567890
+    assert utils.get_peer_id(raw.types.PeerChannel(channel_id=5)) == -1000000000005
+    assert utils.get_peer_id(raw.types.PeerChat(chat_id=5)) == -5
+    assert utils.get_raw_peer_id(raw.types.PeerUser(user_id=7)) == 7
+    assert utils.zero_datetime().tzinfo is timezone.utc
+    assert utils.zero_datetime().timestamp() == 0
+    for msg_id in (
+        raw.types.InputBotInlineMessageID(dc_id=2, id=123456789, access_hash=-42),
+        raw.types.InputBotInlineMessageID64(dc_id=4, owner_id=777, id=55, access_hash=-9),
+    ):
+        packed = utils.pack_inline_message_id(msg_id)
+        unpacked = utils.unpack_inline_message_id(packed)
+        assert (type(unpacked), unpacked.id) == (type(msg_id), msg_id.id)
+    # the same packing the native core gives updates
+    assert (
+        utils.pack_inline_message_id(
+            raw.types.InputBotInlineMessageID(dc_id=2, id=123456789, access_hash=-42)
+        )
+        == "AgAAABXNWwcAAAAA1v________8"
+    )
+    assert utils.itob(1)[-1] == 1 and len(utils.itob(1)) == 256
+    assert utils.btoi(b"\x01\x00") == 256
+    assert getattr(sync.idle, "__oxigram_sync__", False)
+    assert importlib.import_module(shim).utils is utils

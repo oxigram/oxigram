@@ -20,7 +20,7 @@ from oxigram import (
     idle,
 )
 
-from . import enums, errors, filters, handlers, raw, types
+from . import enums, errors, filters, handlers, raw, sync, types, utils
 
 __all__ = [
     "Client",
@@ -35,5 +35,7 @@ __all__ = [
     "handlers",
     "idle",
     "raw",
+    "sync",
     "types",
+    "utils",
 ]
