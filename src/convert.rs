@@ -548,6 +548,9 @@ pub fn entities_value(entities: Option<&[tl::enums::MessageEntity]>) -> Value {
                 tl::enums::MessageEntity::MentionName(e) => ("text_mention", e.offset, e.length),
                 tl::enums::MessageEntity::Blockquote(e) => ("blockquote", e.offset, e.length),
                 tl::enums::MessageEntity::CustomEmoji(e) => ("custom_emoji", e.offset, e.length),
+                tl::enums::MessageEntity::BankCard(e) => ("bank_card", e.offset, e.length),
+                tl::enums::MessageEntity::Unknown(e) => ("unknown", e.offset, e.length),
+                // Input-only and newer kinds Pyrogram has no type for.
                 _ => return None,
             };
             let mut value = json!({"type": ty, "offset": offset, "length": length});

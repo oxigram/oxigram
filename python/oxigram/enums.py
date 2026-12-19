@@ -211,6 +211,8 @@ class MessageEntityType(AutoName):
     TEXT_MENTION = auto()
     BLOCKQUOTE = auto()
     CUSTOM_EMOJI = auto()
+    BANK_CARD = auto()
+    UNKNOWN = auto()
 
 
 __all__ = [

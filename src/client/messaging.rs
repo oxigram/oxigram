@@ -175,6 +175,35 @@ pub(crate) fn entities_from_json(
                 .map(|value| value.to_string())
         };
         let entity = match ty {
+            "mention" => tl::enums::MessageEntity::Mention(tl::types::MessageEntityMention {
+                offset,
+                length,
+            }),
+            "hashtag" => tl::enums::MessageEntity::Hashtag(tl::types::MessageEntityHashtag {
+                offset,
+                length,
+            }),
+            "cashtag" => tl::enums::MessageEntity::Cashtag(tl::types::MessageEntityCashtag {
+                offset,
+                length,
+            }),
+            "bot_command" => {
+                tl::enums::MessageEntity::BotCommand(tl::types::MessageEntityBotCommand {
+                    offset,
+                    length,
+                })
+            }
+            "url" => tl::enums::MessageEntity::Url(tl::types::MessageEntityUrl { offset, length }),
+            "email" => {
+                tl::enums::MessageEntity::Email(tl::types::MessageEntityEmail { offset, length })
+            }
+            "phone_number" => {
+                tl::enums::MessageEntity::Phone(tl::types::MessageEntityPhone { offset, length })
+            }
+            "bank_card" => tl::enums::MessageEntity::BankCard(tl::types::MessageEntityBankCard {
+                offset,
+                length,
+            }),
             "bold" => {
                 tl::enums::MessageEntity::Bold(tl::types::MessageEntityBold { offset, length })
             }
@@ -281,4 +310,51 @@ pub(crate) async fn resolve_mention_entities(
     }
 
     Some(entities)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::convert::entities_value;
+
+    /// Every entity type a received message carries can be sent back as-is
+    /// (`send_message(m.text, entities=m.entities)`).
+    #[test]
+    fn received_entity_types_can_be_sent_back() {
+        let kinds = [
+            "mention",
+            "hashtag",
+            "cashtag",
+            "bot_command",
+            "url",
+            "email",
+            "phone_number",
+            "bank_card",
+            "bold",
+            "italic",
+            "underline",
+            "strikethrough",
+            "spoiler",
+            "code",
+            "pre",
+            "text_link",
+            "text_mention",
+            "blockquote",
+            "custom_emoji",
+        ];
+        let list: Vec<Value> = kinds
+            .iter()
+            .enumerate()
+            .map(|(i, kind)| serde_json::json!({"type": kind, "offset": i, "length": 1}))
+            .collect();
+        let entities = entities_from_json(Some(&Value::Array(list).to_string())).unwrap();
+        let back = entities_value(Some(&entities));
+        let types: Vec<&str> = back
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entity| entity["type"].as_str().unwrap())
+            .collect();
+        assert_eq!(types, kinds);
+    }
 }

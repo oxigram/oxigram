@@ -7,33 +7,54 @@ parse mode — Pyrogram's contract).
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+from ..enums import MessageEntityType
+
+if TYPE_CHECKING:
+    from .user import User
 
 
 class MessageEntity:
     """One formatted span of a message.
 
     ``offset`` and ``length`` are UTF-16 code units, Telegram's convention.
+    A ``text_mention`` names its user through ``user`` (Pyrogram's field) or
+    the bare ``user_id``.
     """
 
     def __init__(
         self,
-        type: str | None = None,
+        type: MessageEntityType | str | None = None,
         offset: int = 0,
         length: int = 0,
         url: str | None = None,
+        user: User | None = None,
         language: str | None = None,
-        user_id: int | None = None,
         custom_emoji_id: int | None = None,
+        user_id: int | None = None,
         **_extra: Any,
     ) -> None:
+        if isinstance(type, str) and not isinstance(type, MessageEntityType):
+            try:
+                type = MessageEntityType(type)
+            except ValueError:
+                type = MessageEntityType.UNKNOWN
         self.type = type
         self.offset = offset
         self.length = length
         self.url = url
         self.language = language
-        self.user_id = user_id
         self.custom_emoji_id = custom_emoji_id
+        if user is None and user_id is not None:
+            from .user import User
+
+            user = User(id=user_id)
+        self.user = user
+
+    @property
+    def user_id(self) -> int | None:
+        return self.user.id if self.user is not None else None
 
     # -- construction ---------------------------------------------------------
 
@@ -45,7 +66,7 @@ class MessageEntity:
 
     def _to_native_dict(self) -> dict[str, Any]:
         """The schema form the native layer's entity JSON expects."""
-        entity_type = getattr(self.type, "value", self.type)
+        entity_type = self.type.value if self.type is not None else None
         out: dict[str, Any] = {
             "type": entity_type,
             "offset": self.offset,

@@ -540,3 +540,20 @@ def test_chat_member_status_uses_pyrogram_values():
     assert ChatMember._from_dict({"status": "owner", "user": {"id": 1}}).status is (
         ChatMemberStatus.OWNER
     )
+
+
+def test_message_entities_use_the_entity_type_enum():
+    from oxigram.enums import MessageEntityType
+    from oxigram.types import MessageEntity
+
+    entity = MessageEntity(type="text_mention", offset=0, length=3, user_id=42)
+    assert entity.type is MessageEntityType.TEXT_MENTION
+    assert entity.user.id == 42
+    assert entity._to_native_dict() == {
+        "type": "text_mention",
+        "offset": 0,
+        "length": 3,
+        "user_id": 42,
+    }
+    assert MessageEntity(type="something_new").type is MessageEntityType.UNKNOWN
+    assert MessageEntity(type=MessageEntityType.HASHTAG).type is MessageEntityType.HASHTAG
