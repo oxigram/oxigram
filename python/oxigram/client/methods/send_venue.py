@@ -42,7 +42,7 @@ async def send_venue(
         address,
         foursquare_id or "",
         foursquare_type or "",
-        await self._send_options_json(
+        await self._send_options(
             reply_to_message_id,
             message_thread_id,
             reply_parameters,

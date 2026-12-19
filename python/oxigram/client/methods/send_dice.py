@@ -36,7 +36,7 @@ async def send_dice(
         self._require_client().send_dice,
         chat_id,
         emoji,
-        await self._send_options_json(
+        await self._send_options(
             reply_to_message_id,
             message_thread_id,
             reply_parameters,

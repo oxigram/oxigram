@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-import json
 
 import oxigram
 import pyrogram
@@ -31,8 +30,7 @@ def _client(cls=oxigram.Client):
 
 
 def send_options(native, method):
-    payload = native.last(method)["send_options"]
-    return json.loads(payload) if payload is not None else None
+    return native.last(method)["send_options"]
 
 
 SENDS = [

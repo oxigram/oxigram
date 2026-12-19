@@ -38,7 +38,7 @@ async def send_contact(
         first_name,
         last_name,
         vcard,
-        await self._send_options_json(
+        await self._send_options(
             reply_to_message_id,
             message_thread_id,
             reply_parameters,

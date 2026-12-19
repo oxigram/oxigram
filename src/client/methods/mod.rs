@@ -216,6 +216,7 @@ use crate::client::media::{
 use crate::client::messaging::{
     entities_from_value, generate_random_id, messages_filter, patch_short_sent_chat,
     resolve_mention_entities, tl_entities, web_page_media, Caption, Entity, SendOptions,
+    SendOptionsArg,
 };
 use crate::client::peers::{input_peer_json, updates_peer_lists};
 use crate::client::stories::{

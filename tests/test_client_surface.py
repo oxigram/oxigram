@@ -486,7 +486,7 @@ def test_message_bound_reply_video():
         assert call["chat_id"] == -100123
         assert call["duration"] == 5.0
         # quote=True in a supergroup: replies to the triggering message
-        assert json.loads(call["send_options"])["reply_to"]["message_id"] == 9
+        assert call["send_options"]["reply_to"]["message_id"] == 9
 
     asyncio.run(main())
 

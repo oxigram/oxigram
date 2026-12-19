@@ -69,7 +69,7 @@ async def send_photo(
         caption,
         bool(has_spoiler),
         ttl_seconds or None,
-        await self._send_options_json(
+        await self._send_options(
             reply_to_message_id,
             message_thread_id,
             reply_parameters,

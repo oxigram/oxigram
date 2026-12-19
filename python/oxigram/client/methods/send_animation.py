@@ -65,7 +65,7 @@ async def send_animation(
         height or 0,
         thumb,
         file_name,
-        await self._send_options_json(
+        await self._send_options(
             reply_to_message_id,
             message_thread_id,
             reply_parameters,

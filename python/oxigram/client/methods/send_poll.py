@@ -74,7 +74,7 @@ async def send_poll(
         open_period or None,
         datetime_to_timestamp(close_date),
         bool(is_closed),
-        await self._send_options_json(
+        await self._send_options(
             reply_to_message_id,
             message_thread_id,
             reply_parameters,

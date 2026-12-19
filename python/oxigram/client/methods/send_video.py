@@ -63,7 +63,7 @@ async def send_video(
         thumb,
         file_name,
         supports_streaming,
-        await self._send_options_json(
+        await self._send_options(
             reply_to_message_id,
             message_thread_id,
             reply_parameters,

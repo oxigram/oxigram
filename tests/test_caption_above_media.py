@@ -35,8 +35,7 @@ def _client():
 
 
 def send_options(native, method):
-    payload = native.last(method)["send_options"]
-    return json.loads(payload) if payload is not None else None
+    return native.last(method)["send_options"]
 
 
 def test_media_senders_put_the_caption_above():

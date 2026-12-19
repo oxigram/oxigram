@@ -64,7 +64,7 @@ def test_send_location_marshal():
         "chat_id": 111,
         "latitude": -23.55,
         "longitude": -46.65,
-        "send_options": '{"disable_notification": true}',
+        "send_options": {"disable_notification": True},
         "reply_markup_json": None,
     }
     assert len(native.calls) == 1
@@ -147,7 +147,7 @@ def test_send_sticker_marshal():
         "chat_id": 111,
         "sticker": "sticker.webp",
         "file_name": None,
-        "send_options": '{"disable_notification": true}',
+        "send_options": {"disable_notification": True},
         "reply_markup_json": None,
         "progress": None,
     }
@@ -429,7 +429,7 @@ def test_message_bound_reply_geo_and_contact():
         "chat_id": -100123,
         "latitude": -23.55,
         "longitude": -46.65,
-        "send_options": '{"reply_to": {"message_id": 9, "message_thread_id": null}}',
+        "send_options": {"reply_to": {"message_id": 9, "message_thread_id": None}},
         "reply_markup_json": None,
     }
 
@@ -449,7 +449,7 @@ def test_message_bound_reply_geo_and_contact():
         "chat_id": -100123,
         "sticker": "sticker.webp",
         "file_name": None,
-        "send_options": '{"reply_to": {"message_id": 9, "message_thread_id": null}}',
+        "send_options": {"reply_to": {"message_id": 9, "message_thread_id": None}},
         "reply_markup_json": None,
         "progress": None,
     }
@@ -463,7 +463,7 @@ def test_message_bound_reply_geo_and_contact():
     assert native.calls[5].args == {
         "chat_id": -100123,
         "game_short_name": "gamename",
-        "send_options": '{"reply_to": {"message_id": 9, "message_thread_id": null}}',
+        "send_options": {"reply_to": {"message_id": 9, "message_thread_id": None}},
         "reply_markup_json": None,
     }
 

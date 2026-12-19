@@ -50,7 +50,7 @@ async def send_cached_media(
         file_id,
         caption,
         parsed_entities,
-        await self._send_options_json(
+        await self._send_options(
             reply_to_message_id,
             message_thread_id,
             reply_parameters,

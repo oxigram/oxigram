@@ -63,7 +63,7 @@ async def send_media_group(
         self._require_client().send_media_group,
         resolved,
         items,
-        await self._send_options_json(
+        await self._send_options(
             reply_to_message_id,
             message_thread_id,
             reply_parameters,

@@ -8,7 +8,6 @@ MTProto runs against Telegram's own servers in ``test_live_telegram.py``.
 from __future__ import annotations
 
 import inspect
-import json
 
 
 def envelope(
@@ -69,8 +68,7 @@ class NativeCall:
     @property
     def options(self) -> dict:
         """The call's ``send_options``, parsed (``{}`` for a plain send)."""
-        payload = self.args.get("send_options")
-        return json.loads(payload) if payload else {}
+        return self.args.get("send_options") or {}
 
     def __repr__(self) -> str:
         return f"NativeCall({self.name!r}, {self.args!r})"

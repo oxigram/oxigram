@@ -32,33 +32,30 @@ pub(crate) struct SendOptions {
     pub invert_media: bool,
 }
 
+/// A send's options as the Python layer passes them (`send_options`),
+/// every field optional; `None` is a plain send.
+#[derive(Deserialize, Default)]
+#[serde(default)]
+pub(crate) struct SendOptionsArg {
+    disable_notification: bool,
+    schedule_date: Option<i32>,
+    protect_content: bool,
+    reply_to: Option<ReplyToArg>,
+    effect_id: Option<i64>,
+    invert_media: bool,
+}
+
 impl SendOptions {
-    /// The `options` JSON the Python layer builds for every send:
-    /// `disable_notification`, `schedule_date`, `protect_content`,
-    /// `reply_to` (see [`ReplyTo`]), `effect_id` and `invert_media`, each
-    /// optional. `None` is a plain send.
-    pub(crate) fn new(options: Option<&str>) -> PyResult<Self> {
-        let value: Value = match options {
-            Some(text) => serde_json::from_str(text)
-                .map_err(|e| config_err(format!("invalid send options: {e}")))?,
-            None => Value::Null,
-        };
-        let flag = |key: &str| value[key].as_bool().unwrap_or(false);
-        let schedule_date = match &value["schedule_date"] {
-            Value::Null => None,
-            date => Some(
-                date.as_i64()
-                    .and_then(|date| i32::try_from(date).ok())
-                    .ok_or_else(|| config_err(format!("invalid schedule_date: {date}")))?,
-            ),
-        };
+    /// The options of a send from its `send_options` argument.
+    pub(crate) fn new(options: Option<Arg<SendOptionsArg>>) -> PyResult<Self> {
+        let options = options.map(|Arg(options)| options).unwrap_or_default();
         Ok(Self {
-            silent: flag("disable_notification"),
-            schedule_date,
-            noforwards: flag("protect_content"),
-            reply_to: ReplyTo::from_value(&value["reply_to"])?,
-            effect: value["effect_id"].as_i64(),
-            invert_media: flag("invert_media"),
+            silent: options.disable_notification,
+            schedule_date: options.schedule_date,
+            noforwards: options.protect_content,
+            reply_to: options.reply_to.map(ReplyTo::new).transpose()?.flatten(),
+            effect: options.effect_id,
+            invert_media: options.invert_media,
         })
     }
 
@@ -82,9 +79,21 @@ impl SendOptions {
 /// The id of a forum's General topic: posting there takes no reply.
 const GENERAL_TOPIC_ID: i32 = 1;
 
-/// A send's reply target as the Python layer describes it (the `reply_to`
-/// JSON): the message replied to, possibly in another chat and with a
-/// quote of it, and the forum topic (message thread) to post in.
+/// A send's reply target as the Python layer describes it (`reply_to` in
+/// `send_options`): the message replied to, possibly in another chat and
+/// with a quote of it, and the forum topic (message thread) to post in.
+#[derive(Deserialize, Default)]
+#[serde(default)]
+pub(crate) struct ReplyToArg {
+    message_id: Option<i32>,
+    message_thread_id: Option<i32>,
+    chat_id: Option<i64>,
+    quote: Option<String>,
+    quote_entities: Option<Vec<Entity>>,
+    quote_position: Option<i32>,
+}
+
+/// A resolved [`ReplyToArg`]: its quote entities in TL form.
 pub(crate) struct ReplyTo {
     message_id: Option<i32>,
     thread_id: Option<i32>,
@@ -95,26 +104,18 @@ pub(crate) struct ReplyTo {
 }
 
 impl ReplyTo {
-    /// Parse the `reply_to` object; null (or nothing to reply to) is a
-    /// plain send.
-    pub(crate) fn from_value(value: &Value) -> PyResult<Option<Self>> {
-        if value.is_null() {
-            return Ok(None);
-        }
-        let int = |key: &str| value.get(key).and_then(Value::as_i64);
-        let quote_entities = entities_from_value(&value["quote_entities"])?;
+    /// The reply target, or `None` when there is nothing to reply to
+    /// (a plain send).
+    fn new(arg: ReplyToArg) -> PyResult<Option<Self>> {
         let reply = Self {
-            message_id: int("message_id").map(|id| id as i32),
-            thread_id: int("message_thread_id").map(|id| id as i32),
-            chat_id: int("chat_id"),
-            quote: value
-                .get("quote")
-                .and_then(Value::as_str)
-                .map(str::to_string),
-            quote_entities,
-            quote_position: int("quote_position").map(|offset| offset as i32),
+            message_id: arg.message_id,
+            thread_id: arg.message_thread_id,
+            chat_id: arg.chat_id,
+            quote: arg.quote,
+            quote_entities: tl_entities(arg.quote_entities.map(Arg))?,
+            quote_position: arg.quote_position,
         };
-        Ok((reply.message_id().is_some()).then_some(reply))
+        Ok(reply.message_id().is_some().then_some(reply))
     }
 
     /// The topic, unless it is the General one (which takes no reply).
@@ -556,17 +557,18 @@ mod tests {
         assert!(!plain.silent && !plain.noforwards && plain.schedule_date.is_none());
         assert!(plain.reply_to.is_none() && plain.effect.is_none());
 
-        let options = SendOptions::new(Some(
-            r#"{"disable_notification": true, "schedule_date": 9, "protect_content": true,
-                "reply_to": {"message_id": 3}, "effect_id": 5104841245755180586}"#,
-        ))
+        let arg = serde_json::from_value(serde_json::json!({
+            "disable_notification": true, "schedule_date": 9, "protect_content": true,
+            "reply_to": {"message_id": 3}, "effect_id": 5_104_841_245_755_180_586_i64,
+        }))
         .unwrap();
+        let options = SendOptions::new(Some(Arg(arg))).unwrap();
         assert!(options.silent && options.noforwards);
         assert_eq!(options.schedule_date, Some(9));
         assert_eq!(options.reply_to_message_id(), Some(3));
         assert_eq!(options.effect, Some(5_104_841_245_755_180_586));
-        assert!(SendOptions::new(Some("{")).is_err());
-        assert!(SendOptions::new(Some(r#"{"schedule_date": "soon"}"#)).is_err());
+        let soon = serde_json::json!({"schedule_date": "soon"});
+        assert!(serde_json::from_value::<SendOptionsArg>(soon).is_err());
     }
 
     #[test]
@@ -607,15 +609,14 @@ mod tests {
     }
 
     fn reply(json: &str) -> Option<ReplyTo> {
-        let value: Value = serde_json::from_str(json).unwrap();
-        ReplyTo::from_value(&value).expect("valid reply_to")
+        ReplyTo::new(serde_json::from_str(json).unwrap()).expect("valid reply_to")
     }
 
     /// A topic post replies to the topic's first message; the General
     /// topic (1) and nothing at all take no reply.
     #[test]
     fn reply_to_targets_messages_and_topics() {
-        assert!(ReplyTo::from_value(&Value::Null).unwrap().is_none());
+        assert!(SendOptions::new(None).unwrap().reply_to.is_none());
         assert!(reply(r#"{"message_id": null, "message_thread_id": null}"#).is_none());
         assert!(reply(r#"{"message_id": null, "message_thread_id": 1}"#).is_none());
 

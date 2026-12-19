@@ -29,7 +29,7 @@ def _client():
 
 def sent(native, method="send_message"):
     call = native.last(method)
-    options = json.loads(call["send_options"]) if call["send_options"] else None
+    options = call["send_options"] if call["send_options"] else None
     web_page = json.loads(call["web_page_json"]) if call["web_page_json"] else None
     return call["link_preview"], options, web_page
 

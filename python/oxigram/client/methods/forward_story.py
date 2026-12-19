@@ -33,7 +33,7 @@ async def forward_story(
         chat_id,
         from_chat,
         story_id,
-        await self._send_options_json(
+        await self._send_options(
             reply_to_message_id,
             message_thread_id,
             reply_parameters,

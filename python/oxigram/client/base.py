@@ -319,7 +319,7 @@ class ClientBase:
                         login["bot_access_hash"] = bot.access_hash
         return json.dumps(native)
 
-    async def _send_options_json(
+    async def _send_options(
         self,
         reply_to_message_id: int | None,
         message_thread_id: int | None = None,
@@ -330,9 +330,9 @@ class ClientBase:
         disable_notification: bool | None = None,
         schedule_date: datetime | None = None,
         protect_content: bool | None = None,
-    ) -> str | None:
-        """A send's options as the core's ``send_options`` JSON (``None``
-        for a plain send): ``reply_to``, the reply target, ``effect_id``,
+    ) -> dict[str, Any] | None:
+        """A send's options as the core's ``send_options`` (``None`` for a
+        plain send): ``reply_to``, the reply target, ``effect_id``,
         the message effect, ``invert_media``, a caption shown above the
         media (or a link preview above the text), and the delivery flags
         ``disable_notification``, ``schedule_date`` and ``protect_content``."""
@@ -350,7 +350,7 @@ class ClientBase:
             options["effect_id"] = int(message_effect_id)
         if invert_media:
             options["invert_media"] = True
-        return json.dumps(options) if options else None
+        return options or None
 
     async def _reply_to(
         self,

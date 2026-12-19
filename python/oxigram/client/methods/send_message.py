@@ -46,7 +46,7 @@ async def send_message(
         self._require_client().send_message,
         chat_id,
         message,
-        await self._send_options_json(
+        await self._send_options(
             reply_to_message_id,
             message_thread_id,
             reply_parameters,
