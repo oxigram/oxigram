@@ -239,14 +239,12 @@ def convert(
         "access_hash": data["self_access_hash"],
     }
     try:
-        summary = json.loads(
-            native.build_session(
-                str(staging),
-                data["home_dc"],
-                data["auth_key"],
-                json.dumps(self_payload),
-                json.dumps(data["peers"]),
-            )
+        summary = native.build_session(
+            str(staging),
+            data["home_dc"],
+            data["auth_key"],
+            self_payload,
+            data["peers"],
         )
         staging.replace(target)
     finally:

@@ -931,7 +931,7 @@ class PyClient:
         `story_album`.
         """
 
-def build_session(target: str, home_dc_id: SupportsIndex, auth_key: "bytes", self_json: str | None, peers_json: str) -> str:
+def build_session(target: str, home_dc_id: SupportsIndex, auth_key: "bytes", account: "dict[str, Any] | None", peers: "list[dict[str, Any]]") -> Any:
     """
     Build an oxigram (grammers `SqliteSession`) from Pyrogram session data.
 
@@ -939,12 +939,10 @@ def build_session(target: str, home_dc_id: SupportsIndex, auth_key: "bytes", sel
     * `target`     – path of the session file to create (must not exist)
     * `home_dc_id` – Telegram datacenter the auth key belongs to
     * `auth_key`   – 256-byte permanent MTProto auth key
-    * `self_json`  – `{"id", "is_bot", "access_hash"}` for the logged-in account
-    * `peers_json` – JSON array of `{"id", "access_hash", "type"}` peers,
-                      with `id` in Pyrogram's marked (Bot API) form and `type`
-                      one of user/bot/group/supergroup/channel
+    * `account`    – the logged-in account (see [`AccountArg`])
+    * `peers`      – the cached peers (see [`PeerArg`])
 
-    Returns a JSON summary.
+    Returns a summary dict.
     """
 
 def parse_command(text: str, prefixes: SupportsGetItem[int, str], commands: SupportsGetItem[int, str], username: str, case_sensitive: bool) -> tuple[str, list[str]] | None:

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import tempfile
 from pathlib import Path
@@ -94,4 +93,4 @@ def _import_session_string(native: Any, text: str, session_path: Path) -> None:
     if session.test_mode:
         raise ValueError("test-mode session strings are not supported")
     me = {"id": session.user_id, "is_bot": session.is_bot, "access_hash": None}
-    native.build_session(str(session_path), session.dc_id, session.auth_key, json.dumps(me), "[]")
+    native.build_session(str(session_path), session.dc_id, session.auth_key, me, [])

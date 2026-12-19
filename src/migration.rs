@@ -13,9 +13,10 @@ use grammers_session::storages::SqliteSession;
 use grammers_session::types::{ChannelKind, DcOption, PeerAuth, PeerId, PeerInfo, PeerKind};
 use grammers_session::Session;
 use pyo3::prelude::*;
+use serde::Deserialize;
 use serde_json::{json, Value};
 
-use crate::client::bridge::{err_payload, to_py_err};
+use crate::client::bridge::{err_payload, to_py_err, Arg, Schema};
 use crate::runtime::runtime;
 
 /// Production DC addresses (public Telegram constants, the same list grammers
@@ -41,30 +42,51 @@ fn session_error(e: impl std::fmt::Display) -> Value {
     err_payload("session", format!("failed to write session: {e}"))
 }
 
+/// The logged-in account a session belongs to.
+#[derive(Deserialize)]
+pub struct AccountArg {
+    id: i64,
+    #[serde(default)]
+    is_bot: Option<bool>,
+    #[serde(default)]
+    access_hash: Option<i64>,
+}
+
+/// A cached peer: `id` in Pyrogram's marked (Bot API) form and `type` one of
+/// user/bot/group/supergroup/channel. A peer missing either is skipped.
+#[derive(Deserialize)]
+pub struct PeerArg {
+    #[serde(default)]
+    id: Option<i64>,
+    #[serde(default)]
+    access_hash: Option<i64>,
+    #[serde(default, rename = "type")]
+    kind: Option<String>,
+}
+
 /// Build an oxigram (grammers `SqliteSession`) from Pyrogram session data.
 ///
 /// Arguments:
 /// * `target`     – path of the session file to create (must not exist)
 /// * `home_dc_id` – Telegram datacenter the auth key belongs to
 /// * `auth_key`   – 256-byte permanent MTProto auth key
-/// * `self_json`  – `{"id", "is_bot", "access_hash"}` for the logged-in account
-/// * `peers_json` – JSON array of `{"id", "access_hash", "type"}` peers,
-///                   with `id` in Pyrogram's marked (Bot API) form and `type`
-///                   one of user/bot/group/supergroup/channel
+/// * `account`    – the logged-in account (see [`AccountArg`])
+/// * `peers`      – the cached peers (see [`PeerArg`])
 ///
-/// Returns a JSON summary.
+/// Returns a summary dict.
 #[pyfunction]
 // The `auth_key: "bytes"` annotation only feeds stub generation (maturin
 // generate-stubs): at runtime pyo3's `Vec<u8>` already extracts from bytes.
-#[pyo3(signature = (target, home_dc_id, auth_key: "bytes", self_json, peers_json))]
+#[pyo3(signature = (target, home_dc_id, auth_key: "bytes", account: "dict[str, Any] | None", peers: "list[dict[str, Any]]"))]
 pub fn build_session(
     py: Python<'_>,
     target: String,
     home_dc_id: i32,
     auth_key: Vec<u8>,
-    self_json: Option<String>,
-    peers_json: String,
-) -> PyResult<String> {
+    account: Option<Arg<AccountArg>>,
+    peers: Arg<Vec<PeerArg>>,
+) -> PyResult<Schema> {
+    let Arg(peers) = peers;
     if auth_key.len() != 256 {
         return Err(to_py_err(err_payload(
             "config",
@@ -116,22 +138,12 @@ pub fn build_session(
             let mut self_user_set = false;
 
             // The logged-in account, marked as the self user.
-            if let Some(payload) = self_json.as_deref() {
-                let data: Value = serde_json::from_str(payload)
-                    .map_err(|e| err_payload("config", format!("bad self payload: {e}")))?;
-                let id = data
-                    .get("id")
-                    .and_then(Value::as_i64)
-                    .ok_or_else(|| err_payload("config", "self payload missing id"))?;
-
+            if let Some(Arg(account)) = account {
                 session
                     .cache_peer(PeerInfo::User {
-                        id,
-                        auth: data
-                            .get("access_hash")
-                            .and_then(Value::as_i64)
-                            .map(PeerAuth::from_hash),
-                        bot: data.get("is_bot").and_then(Value::as_bool),
+                        id: account.id,
+                        auth: account.access_hash.map(PeerAuth::from_hash),
+                        bot: account.is_bot,
                         is_self: Some(true),
                     })
                     .await
@@ -140,16 +152,13 @@ pub fn build_session(
             }
 
             // Peer cache: access hashes so chats stay resolvable by id.
-            let peers: Vec<Value> = serde_json::from_str(&peers_json)
-                .map_err(|e| err_payload("config", format!("bad peers payload: {e}")))?;
-
             let mut converted = 0usize;
             let mut skipped = 0usize;
 
             for peer in peers {
-                let marked = peer.get("id").and_then(Value::as_i64);
-                let hash = peer.get("access_hash").and_then(Value::as_i64);
-                let kind = peer.get("type").and_then(Value::as_str).unwrap_or("");
+                let marked = peer.id;
+                let hash = peer.access_hash;
+                let kind = peer.kind.as_deref().unwrap_or("");
 
                 let peer_id = match marked.and_then(PeerId::from_bot_api_dialog_id) {
                     Some(peer_id) => peer_id,
@@ -211,5 +220,5 @@ pub fn build_session(
         })
     });
 
-    summary.map_err(to_py_err).map(|v| v.to_string())
+    summary.map_err(to_py_err).map(Schema)
 }
