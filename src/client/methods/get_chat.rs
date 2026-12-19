@@ -33,7 +33,7 @@ fn with_full_chat_fields(mut chat: Value, fields: Vec<(&'static str, Value)>) ->
 
 #[pymethods]
 impl PyClient {
-    /// Full chat information as `chat` JSON: the `peer_json` fields plus
+    /// Full chat information as schema `chat`: the `peer_json` fields plus
     /// `dc_id`, `bio` (users), `description`, `members_count`,
     /// `invite_link`, `has_protected_content`, `sticker_set_name`,
     /// `can_set_sticker_set`, `linked_chat` (groups/channels) and

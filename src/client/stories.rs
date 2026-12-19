@@ -1,5 +1,5 @@
 //! Helpers the story methods share: the story media a descriptor names,
-//! and the privacy rules a `privacy` JSON asks for.
+//! and the privacy rules a story's `privacy` asks for.
 
 use grammers_client::Client;
 use grammers_tl_types as tl;

@@ -6,7 +6,7 @@ impl PyClient {
     /// `(media, thumb, meta)` is the `InputMediaPhoto`/`InputMediaVideo`
     /// descriptor (with its caption), `privacy` who may see it, and
     /// `period` how many seconds it stays up. Returns the story as schema
-    /// `story` JSON (`None` if the reply carried none). `areas` lists
+    /// `story` (`None` if the reply carried none). `areas` lists
     /// its clickable areas, `music_file_id` the audio it plays, `album_ids`
     /// the albums it joins; `forward_from_chat_id` and
     /// `forward_from_story_id` make it a repost (`forward_modified` when

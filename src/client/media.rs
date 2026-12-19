@@ -659,7 +659,7 @@ pub(crate) async fn reupload_reference(
     }
 }
 
-/// Send media with `messages.sendMedia` and build the message JSON from the
+/// Send media with `messages.sendMedia` and build the schema message from the
 /// echo.
 pub(crate) async fn send_media_and_echo(
     ctx: &Ctx,

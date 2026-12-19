@@ -289,7 +289,7 @@ class PyClient:
         """
     async def get_chat(self, /, chat_id: SupportsIndex) -> Any:
         """
-        Full chat information as `chat` JSON: the `peer_json` fields plus
+        Full chat information as schema `chat`: the `peer_json` fields plus
         `dc_id`, `bio` (users), `description`, `members_count`,
         `invite_link`, `has_protected_content`, `sticker_set_name`,
         `can_set_sticker_set`, `linked_chat` (groups/channels) and
@@ -689,7 +689,7 @@ class PyClient:
         per member; `meta` is the `InputMedia*` descriptor (`kind` of
         photo/video/audio/document, `has_spoiler`, dimensions/duration,
         `supports_streaming`, performer/title, `file_name`, `caption`,
-        `entities`). Returns the sent messages as a JSON list, in order.
+        `entities`). Returns the sent messages as a list, in order.
         """
     async def send_message(self, /, chat_id: SupportsIndex, text: str, send_options: "dict[str, Any] | None" = None, link_preview: bool = True, reply_markup: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None, web_page: "dict[str, Any] | None" = None) -> Any:
         """
@@ -732,7 +732,7 @@ class PyClient:
         `(media, thumb, meta)` is the `InputMediaPhoto`/`InputMediaVideo`
         descriptor (with its caption), `privacy` who may see it, and
         `period` how many seconds it stays up. Returns the story as schema
-        `story` JSON (`None` if the reply carried none). `areas` lists
+        `story` (`None` if the reply carried none). `areas` lists
         its clickable areas, `music_file_id` the audio it plays, `album_ids`
         the albums it joins; `forward_from_chat_id` and
         `forward_from_story_id` make it a repost (`forward_modified` when

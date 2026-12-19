@@ -4,7 +4,8 @@
 //!   that spawns the work onto the shared tokio runtime and awaits the
 //!   `JoinHandle`, so no thread blocks and the GIL is free between polls.
 //! * Results cross as Python objects built from schema values (`Schema`,
-//!   see `bridge`) or as primitives; arguments may still be JSON text.
+//!   see `bridge`) or as primitives; structured arguments arrive as typed
+//!   `Arg`s built from Python dicts and lists.
 //! * Errors are `OxigramError` with a JSON payload (see `bridge`).
 //!
 //! `methods/` holds one file per `#[pymethods]` method; the sibling modules

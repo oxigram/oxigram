@@ -12,7 +12,7 @@ use crate::client::context::Ctx;
 use crate::convert::user_json;
 
 /// Finish a user login as grammers' `complete_login` does: seed the update
-/// state, cache the self user with `is_self`, and return its JSON.
+/// state, cache the self user with `is_self`, and return it as schema `user`.
 pub(crate) async fn complete_user_login(ctx: &Ctx, user: tl::enums::User) -> CoreResult<Value> {
     let update_state = ctx
         .client
@@ -52,7 +52,7 @@ pub(crate) async fn complete_user_login(ctx: &Ctx, user: tl::enums::User) -> Cor
 }
 
 /// A sent login code as `{"phone_code_hash", "type", "next_type",
-/// "timeout"}` JSON (Pyrogram's `SentCode`).
+/// "timeout"}` (Pyrogram's `SentCode`).
 pub(crate) fn sent_code_json(code: &tl::types::auth::SentCode) -> Value {
     serde_json::json!({
         "phone_code_hash": code.phone_code_hash,
