@@ -57,7 +57,6 @@ async def send_photo(
         photo,
         file_name,
         caption,
-        self._parse_mode_string(parse_mode),
         bool(has_spoiler),
         int(ttl_seconds) if ttl_seconds else None,
         bool(disable_notification),

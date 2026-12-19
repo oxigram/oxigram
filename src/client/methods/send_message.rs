@@ -4,37 +4,29 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Send a text message; `parse_mode` is "markdown" | "html" | "none";
+    /// Send a text message with the entity list the Python layer parsed;
     /// `reply_markup_json` is the serialized inline keyboard, if any.
     ///
-    /// Goes straight to the raw `messages.sendMessage` — same parsing as
-    /// before, plus the mention-entity fix-up grammers' high-level send
-    /// applies — so the whole reply envelope is kept: the peer lists are
-    /// ingested (session + metadata caches) and the message JSON is built
-    /// from what the wire echoed instead of grammers' reconstructed
-    /// `Message`.
-    #[pyo3(signature = (chat_id, text, parse_mode = "markdown", reply_to_message_id = None, link_preview = true, reply_markup_json = None, entities_json = None))]
+    /// Goes straight to the raw `messages.sendMessage` so the whole reply
+    /// envelope is kept: the peer lists are ingested and the message JSON
+    /// is built from what the wire echoed.
+    #[pyo3(signature = (chat_id, text, reply_to_message_id = None, link_preview = true, reply_markup_json = None, entities_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_message(
         &self,
         chat_id: i64,
         text: String,
-        parse_mode: &str,
         reply_to_message_id: Option<i32>,
         link_preview: bool,
         reply_markup_json: Option<String>,
         entities_json: Option<String>,
     ) -> PyResult<String> {
-        // Pyrogram contract: an `entities` list overrides the parse mode —
-        // the text is used verbatim (the Python layer's Pyrogram-dialect
-        // parser produces this list).
         let entities = entities_from_json(entities_json.as_deref())?;
         let client = self.client.clone();
         let session = Arc::clone(&self.session);
         let cached = self.cached(chat_id);
         let reply_markup = raw_reply_markup_from_json(reply_markup_json.as_deref());
         let peers_full = Arc::clone(&self.peers_full);
-        let parse_mode = parse_mode.to_string();
 
         let handle = runtime().handle().clone();
         let result: CoreResult<(Value, PeerRefs)> = handle
@@ -53,13 +45,6 @@ impl PyClient {
                     }
                 };
 
-                // The parser's entity list, or the parse mode the caller
-                // asked for when there is none (plain text needs `None` —
-                // grammers passes `None` too).
-                let (text, entities) = match entities {
-                    Some(entities) => (text, entities),
-                    None => parse_text(&parse_mode, &text),
-                };
                 let entities = resolve_mention_entities(&session, entities).await;
 
                 let random_id = generate_random_id();

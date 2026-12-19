@@ -44,7 +44,6 @@ async def send_audio(
         resolved,
         audio,
         caption,
-        self._parse_mode_string(parse_mode),
         entities_json,
         int(duration or 0),
         performer,

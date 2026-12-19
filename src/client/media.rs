@@ -20,7 +20,7 @@ use crate::client::bridge::{
     config_err, err_payload, invocation_payload, native_task_panic, to_py_err, CoreResult, PeerRefs,
 };
 use crate::client::messaging::{
-    entities_from_json, generate_random_id, input_reply_to, parse_text, patch_short_sent_chat,
+    entities_from_json, generate_random_id, input_reply_to, patch_short_sent_chat,
     raw_reply_markup_from_json, resolve_mention_entities,
 };
 use crate::client::peers::{ingest_updates, peer_to_ref, resolve_peer_obj};
@@ -202,8 +202,7 @@ pub(crate) async fn send_media_and_echo(
     chat_id: i64,
     media: tl::enums::InputMedia,
     caption: &str,
-    parse_mode: &str,
-    entities: Option<Vec<tl::enums::MessageEntity>>,
+    entities: Vec<tl::enums::MessageEntity>,
     disable_notification: bool,
     reply_to_message_id: Option<i32>,
     reply_markup: Option<tl::enums::ReplyMarkup>,
@@ -221,13 +220,6 @@ pub(crate) async fn send_media_and_echo(
         }
     };
 
-    // Same caption parsing as `send_message` runs on its text, unless the
-    // caller already parsed the caption (the Python layer's Pyrogram-dialect
-    // parser) and sent the entity list.
-    let (caption, entities) = match entities {
-        Some(entities) => (caption.to_string(), entities),
-        None => parse_text(parse_mode, caption),
-    };
     let entities = resolve_mention_entities(session, entities).await;
 
     let random_id = generate_random_id();
@@ -243,7 +235,7 @@ pub(crate) async fn send_media_and_echo(
             peer: peer_ref.into(),
             reply_to: reply_to_message_id.map(input_reply_to),
             media,
-            message: caption.clone(),
+            message: caption.to_string(),
             random_id,
             reply_markup,
             entities,
@@ -265,7 +257,7 @@ pub(crate) async fn send_media_and_echo(
     let mut message_value = sent_message_json(
         &updates,
         chat_id,
-        &caption,
+        caption,
         reply_to_message_id,
         random_id,
         Some(media_kind),
@@ -415,7 +407,6 @@ impl PyClient {
         thumb: Option<Py<PyAny>>,
         file_name: Option<String>,
         caption: &str,
-        parse_mode: &str,
         entities_json: Option<String>,
         spoiler: bool,
         ttl_seconds: Option<i32>,
@@ -433,15 +424,12 @@ impl PyClient {
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
         let caption = caption.to_string();
-        let parse_mode = parse_mode.to_string();
         let what = kind.kind_string();
         let input = MediaInput::classify(&media, what)?;
         let thumb_input = match thumb {
             Some(value) => Some(MediaInput::classify(&value, "thumb")?),
             None => None,
         };
-        // The caption's entity list (the Python layer's Pyrogram-dialect
-        // parser) overrides the parse mode, like every other send.
         let entities = entities_from_json(entities_json.as_deref())?;
 
         let client = self.client.clone();
@@ -558,7 +546,6 @@ impl PyClient {
                     chat_id,
                     media,
                     &caption,
-                    &parse_mode,
                     entities,
                     disable_notification,
                     reply_to_message_id,

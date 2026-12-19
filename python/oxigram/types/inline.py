@@ -89,27 +89,28 @@ class InlineQueryResultArticle:
         self.thumb_url = thumb_url
         self.__dict__.update(_extra)
 
-    def _to_result_dict(self, parse_mode: Any | None = None) -> dict[str, Any]:
+    def _to_result_dict(self) -> tuple[dict[str, Any], Any]:
+        """The native result dict (text not yet parsed) and its parse mode."""
         content = self.input_message_content or {}
         if isinstance(content, InputTextMessageContent):
             content = {
                 "message_text": content.message_text,
-                "parse_mode": content.parse_mode or parse_mode,
+                "parse_mode": content.parse_mode,
                 "disable_web_page_preview": content.disable_web_page_preview,
             }
         elif not isinstance(content, dict):
-            content = {"message_text": str(content), "parse_mode": parse_mode}
+            content = {"message_text": str(content)}
 
         result: dict[str, Any] = {
             "title": self.title or "",
             "message_text": content.get("message_text") or "",
-            "parse_mode": _parse_mode_string(content.get("parse_mode") or parse_mode),
+            "no_webpage": bool(content.get("disable_web_page_preview")),
         }
         if self.description is not None:
             result["description"] = self.description
         if self.id is not None:
             result["id"] = self.id
-        return result
+        return result, content.get("parse_mode")
 
 
 class InputTextMessageContent:
@@ -126,15 +127,3 @@ class InputTextMessageContent:
         self.parse_mode = parse_mode
         self.disable_web_page_preview = disable_web_page_preview
         self.__dict__.update(_extra)
-
-
-def _parse_mode_string(mode: Any) -> str | None:
-    """Map a ParseMode-ish value to the native strings, or None for plain text."""
-    if mode is None:
-        return None
-    value = mode.value if hasattr(mode, "value") else mode
-    if value in ("html", "HTML"):
-        return "html"
-    if value in ("markdown", "Markdown", "default", "Default"):
-        return "markdown"
-    return "none"

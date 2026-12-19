@@ -71,7 +71,7 @@ struct GroupItem {
     title: Option<String>,
     file_name: Option<String>,
     caption: String,
-    entities: Option<Vec<tl::enums::MessageEntity>>,
+    entities: Vec<tl::enums::MessageEntity>,
 }
 
 /// The wire attributes Pyrogram's media-group senders attach, in its order.
@@ -414,11 +414,7 @@ impl PyClient {
                 let mut multi_media = Vec::with_capacity(group_items.len());
                 for item in &group_items {
                     let media = group_item_media(&client, &peer, item).await?;
-                    let entities = resolve_mention_entities(
-                        &session,
-                        item.entities.clone().unwrap_or_default(),
-                    )
-                    .await;
+                    let entities = resolve_mention_entities(&session, item.entities.clone()).await;
                     multi_media.push(tl::enums::InputSingleMedia::Media(
                         tl::types::InputSingleMedia {
                             media,

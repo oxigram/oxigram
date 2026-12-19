@@ -169,15 +169,6 @@ class ClientBase:
     def set_parse_mode(self, parse_mode: Any) -> None:
         self.parse_mode = parse_mode
 
-    def _parse_mode_string(self, parse_mode: Any) -> str:
-        mode = parse_mode or self.parse_mode
-        value = mode.value if hasattr(mode, "value") else mode
-        if value in ("html", ParseMode.HTML.value):
-            return "html"
-        if value in ("disabled", ParseMode.DISABLED.value):
-            return "none"
-        return "markdown"  # DEFAULT and MARKDOWN
-
     def _parse_mode_enum(self, parse_mode: Any) -> Any:
         """The parse mode as our `ParseMode` for the dialect parser."""
         mode = parse_mode or self.parse_mode
@@ -196,9 +187,9 @@ class ClientBase:
         self, text: str, parse_mode: Any, entities: Any
     ) -> tuple[str, str | None]:
         """Pyrogram's `parse_text_entities` contract: an `entities` list
-        overrides the parse mode (text verbatim); otherwise the Pyrogram
-        dialect parser runs client-side and the resulting
-        entity list is shipped to the core as JSON.
+        overrides the parse mode (text verbatim); otherwise the parse-mode
+        parser runs here. Returns the text and its entity list as JSON, or
+        ``None`` for plain text: the core sends the text verbatim either way.
         """
         if entities:
             serialized = [

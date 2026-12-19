@@ -47,7 +47,6 @@ async def send_video(
         resolved,
         video,
         caption,
-        self._parse_mode_string(parse_mode),
         entities_json,
         bool(has_spoiler),
         int(ttl_seconds) if ttl_seconds else None,

@@ -88,12 +88,44 @@ def test_inline_query_parses():
     assert iq.from_user.language_code == "en"
 
 
-def test_inline_results_honor_default_parse_mode():
-    app = make_client()
-    app.parse_mode = "markdown"
+def test_inline_article_text_is_parsed_client_side():
+    import asyncio
+    import json
 
-    result = InlineQueryResultArticle(
-        title="T", input_message_content=InputTextMessageContent("hi")
-    )
-    payload = result._to_result_dict(app.parse_mode)
-    assert payload["parse_mode"] == "markdown"
+    from oxigram.enums import ParseMode
+
+    app = make_client()
+    calls = []
+
+    async def answer_inline_query(*args):
+        calls.append(args)
+
+    class Native:
+        pass
+
+    native = Native()
+    native.answer_inline_query = answer_inline_query
+    app._client = native
+
+    results = [
+        InlineQueryResultArticle(
+            title="T", id="r1", input_message_content=InputTextMessageContent("**hi** there")
+        ),
+        InlineQueryResultArticle(
+            title="U",
+            input_message_content=InputTextMessageContent(
+                "&lt;b&gt;x&lt;/b&gt;", parse_mode=ParseMode.HTML, disable_web_page_preview=True
+            ),
+        ),
+    ]
+    asyncio.run(app.answer_inline_query("5", results))
+
+    payload = json.loads(calls[0][1])
+    assert payload[0]["id"] == "r1"
+    assert payload[0]["message_text"] == "hi there"
+    assert payload[0]["entities"] == [{"type": "bold", "offset": 0, "length": 2}]
+    # escaped markup stays literal text: nothing downstream re-parses it
+    assert payload[1]["message_text"] == "<b>x</b>"
+    assert payload[1]["entities"] is None
+    assert payload[1]["no_webpage"] is True
+    assert "parse_mode" not in payload[1]

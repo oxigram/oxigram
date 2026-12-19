@@ -25,7 +25,12 @@ async def answer_inline_query(
     payload: list[dict[str, Any]] = []
     for result in results:
         if isinstance(result, InlineQueryResultArticle):
-            payload.append(result._to_result_dict(self.parse_mode))
+            entry, parse_mode = result._to_result_dict()
+            entry["message_text"], entities_json = await self._parse_text_entities(
+                entry["message_text"], parse_mode, None
+            )
+            entry["entities"] = json.loads(entities_json) if entities_json else None
+            payload.append(entry)
         elif isinstance(result, dict):
             payload.append(result)
         else:

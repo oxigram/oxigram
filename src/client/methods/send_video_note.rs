@@ -45,8 +45,7 @@ impl PyClient {
             thumb,
             file_name,
             "", // Pyrogram's send_video_note sends no caption
-            "none",
-            None, // and no entities
+            None,
             false,
             None,
             f64::from(duration),

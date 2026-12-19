@@ -186,7 +186,7 @@ def test_send_cached_media_parses_the_caption():
     app, native = _client()
 
     _run(app.send_cached_media(111, "FID", caption="**bold** cap"))
-    name, chat_id, file_id, caption, _parse_mode, entities_json, *_ = native.calls[0]
+    name, chat_id, file_id, caption, entities_json, *_ = native.calls[0]
     assert name == "send_cached_media"
     assert (chat_id, file_id) == (111, "FID")
     assert caption == "bold cap"
@@ -400,7 +400,7 @@ def test_message_bound_reply_cached_media_media_group_and_action():
     message = _bound_message(app)
 
     _run(message.reply_cached_media("FID", quote=True, caption="**c**"))
-    name, chat_id, file_id, caption, _mode, entities_json, *_ = native.calls[0]
+    name, chat_id, file_id, caption, entities_json, *_ = native.calls[0]
     assert (name, chat_id, file_id) == ("send_cached_media", -100123, "FID")
     assert caption == "c"
     assert json.loads(entities_json) == [{"type": "bold", "offset": 0, "length": 1}]

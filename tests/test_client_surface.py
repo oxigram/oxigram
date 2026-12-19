@@ -322,7 +322,7 @@ def test_send_document_parses_captions():
 
     async def main():
         await app.send_document(111, "f", caption="**bold**")
-        entities = native.calls[0][7]
+        entities = native.calls[0][6]
         assert json.loads(entities) == [{"type": "bold", "offset": 0, "length": 4}]
 
     asyncio.run(main())
@@ -338,14 +338,14 @@ def test_send_video_marshal():
         )
         call = native.calls[0]
         assert call[0] == "send_video"
-        # chat, video, caption, parse_mode, entities, spoiler, ttl, duration, w, h...
+        # chat, video, caption, entities, spoiler, ttl, duration, w, h...
         assert call[1] == 111
         assert call[2] == b"bytes"
         assert call[3] == ""  # caption
-        assert call[7] is None  # ttl
-        assert call[8] == 61.0  # duration
-        assert (call[9], call[10]) == (1280, 720)
-        assert call[13] is False  # supports_streaming
+        assert call[6] is None  # ttl
+        assert call[7] == 61.0  # duration
+        assert (call[8], call[9]) == (1280, 720)
+        assert call[12] is False  # supports_streaming
 
     asyncio.run(main())
 
@@ -546,7 +546,7 @@ def test_message_bound_reply_video():
         call = native.calls[0]
         assert call[0] == "send_video"
         assert call[1] == -100123
-        assert call[8] == 5.0  # duration
+        assert call[7] == 5.0  # duration
         # quote=True in a supergroup: replies to the triggering message
         assert call[-2] == 9 or 9 in call
 
@@ -778,13 +778,10 @@ def test_edit_message_caption_delegates_to_the_text_path():
         assert message.caption == "new caption"  # from the canned reply
         assert message.photo.file_id == "F"
 
-        name, chat_id, message_id, text, parse_mode, preview, markup_json, entities_json = (
-            native.calls[0]
-        )
+        name, chat_id, message_id, text, preview, markup_json, entities_json = native.calls[0]
         assert name == "edit_message_text"
         assert (chat_id, message_id) == (111, 5)
         assert text == "cap two"  # the Pyrogram dialect ran, like every text
-        assert parse_mode == "markdown"  # the client default
         assert preview is True
         assert json.loads(markup_json) == [[{"text": "A", "callback_data": "a"}]]
         assert json.loads(entities_json) == [{"type": "bold", "offset": 4, "length": 3}]
@@ -824,7 +821,6 @@ def test_edit_message_media_marshal():
             media_json,
             thumb,
             caption,
-            parse_mode,
             entities_json,
             markup_json,
         ) = native.calls[0]
@@ -841,7 +837,6 @@ def test_edit_message_media_marshal():
         }
         assert thumb == b"thumb"
         assert caption == "v cap"  # the Pyrogram dialect ran
-        assert parse_mode == "markdown"  # the client default (media had none)
         assert json.loads(entities_json) == [{"type": "bold", "offset": 2, "length": 3}]
         assert json.loads(markup_json) == [[{"text": "A", "callback_data": "a"}]]
 
@@ -858,9 +853,7 @@ def test_edit_message_media_keeps_the_caption_when_none():
         media = types.InputMediaPhoto("https://example.com/p.png", caption=None)
         await app.edit_message_media(111, 5, media)
 
-        name, _chat, _id, value, media_json, thumb, caption, _mode, entities_json, markup = (
-            native.calls[0]
-        )
+        name, _chat, _id, value, media_json, thumb, caption, entities_json, markup = native.calls[0]
         assert name == "edit_message_media"
         assert value == "https://example.com/p.png"
         assert json.loads(media_json) == {"kind": "photo", "has_spoiler": False}

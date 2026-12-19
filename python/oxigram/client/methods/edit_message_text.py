@@ -29,7 +29,6 @@ async def edit_message_text(
         resolved,
         int(message_id),
         message,
-        self._parse_mode_string(parse_mode),
         not bool(disable_web_page_preview),
         self._reply_markup_json(reply_markup),
         entities_json,

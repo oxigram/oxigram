@@ -33,7 +33,8 @@ class PyClient:
     async def answer_inline_query(self, /, query_id: int, results_json: str, cache_time: int = 5, is_personal: bool = False, next_offset: str |None = None, switch_pm_text: str |None = None, switch_pm_param: str |None = None) -> None:
         """
         Answer an inline query with a list of article results (JSON):
-        `[{"title", "description"?, "message_text", "parse_mode"?}]`.
+        `[{"title", "description"?, "id"?, "message_text", "entities"?,
+        "no_webpage"?}]`, the entities already parsed by the Python layer.
         """
     async def ban_chat_member(self, /, chat_id: int, user_id: int, until_date: int |None = None) -> None:
         """
@@ -75,7 +76,7 @@ class PyClient:
         `bytes` (Pyrogram's `in_memory=True`). Chunked/streaming downloads
         go through `download_chunk`.
         """
-    async def edit_message_media(self, /, chat_id: int, message_id: int, media: Any, media_json: str, thumb: Any |None = None, caption: str |None = None, parse_mode: str = "markdown", entities_json: str |None = None, reply_markup_json: str |None = None) -> str:
+    async def edit_message_media(self, /, chat_id: int, message_id: int, media: Any, media_json: str, thumb: Any |None = None, caption: str |None = None, entities_json: str |None = None, reply_markup_json: str |None = None) -> str:
         """
         Replace a message's media (Pyrogram's `edit_message_media`); returns
         the edited message JSON (schema `message`), new media included.
@@ -103,15 +104,14 @@ class PyClient:
         unset, exactly Pyrogram's call — so the server swaps nothing but
         the keyboard.
         """
-    async def edit_message_text(self, /, chat_id: int, message_id: int, text: str, parse_mode: str = "markdown", link_preview: bool = True, reply_markup_json: str |None = None, entities_json: str |None = None) -> str:
+    async def edit_message_text(self, /, chat_id: int, message_id: int, text: str, link_preview: bool = True, reply_markup_json: str |None = None, entities_json: str |None = None) -> str:
         """
         Edit the text of an existing message; returns the edited message JSON
         (schema `message`).
         
-        Goes straight to the raw `messages.editMessage` — using the public
-        parsers `InputMessage::markdown`/`html` run — so the reply, which
-        carries the edited message, is not discarded on the way (grammers'
-        convenience method returns nothing).
+        Goes straight to the raw `messages.editMessage` so the reply, which
+        carries the edited message, is not discarded (grammers' convenience
+        method returns nothing).
         """
     async def get_chat(self, /, chat_id: int) -> str:
         """
@@ -301,15 +301,15 @@ class PyClient:
         Raw `channels.editBanned` via `edit_banned_raw` — the flags grammers'
         builder sets, inverted the same way ("not allowed" == banned flag on).
         """
-    async def send_animation(self, /, chat_id: int, animation: Any, caption: str = "", unsave: bool = False, parse_mode: str = "markdown", entities_json: str |None = None, has_spoiler: bool = False, duration: float = 0.0, width: int = 0, height: int = 0, thumb: Any |None = None, file_name: str |None = None, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_animation(self, /, chat_id: int, animation: Any, caption: str = "", unsave: bool = False, entities_json: str |None = None, has_spoiler: bool = False, duration: float = 0.0, width: int = 0, height: int = 0, thumb: Any |None = None, file_name: str |None = None, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
         Send an animation (GIF). Returns the sent message JSON (schema `message`).
         """
-    async def send_audio(self, /, chat_id: int, audio: Any, caption: str = "", parse_mode: str = "markdown", entities_json: str |None = None, duration: int = 0, performer: str |None = None, title: str |None = None, thumb: Any |None = None, file_name: str |None = None, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_audio(self, /, chat_id: int, audio: Any, caption: str = "", entities_json: str |None = None, duration: int = 0, performer: str |None = None, title: str |None = None, thumb: Any |None = None, file_name: str |None = None, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
         Send an audio file. Returns the sent message JSON (schema `message`).
         """
-    async def send_cached_media(self, /, chat_id: int, file_id: str, caption: str = "", parse_mode: str = "markdown", entities_json: str |None = None, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_cached_media(self, /, chat_id: int, file_id: str, caption: str = "", entities_json: str |None = None, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
         Send any media stored on Telegram's servers using a `file_id` —
         Pyrogram's `send_cached_media` / `get_input_media_from_file_id` with
@@ -365,7 +365,7 @@ class PyClient:
         `messages.sendMedia`, so the reply envelope's peer lists are
         ingested and the message JSON is built from what the wire echoed.
         """
-    async def send_document(self, /, chat_id: int, document: Any, thumb: Any |None = None, file_name: str |None = None, caption: str = "", parse_mode: str = "markdown", entities_json: str |None = None, force_document: bool = False, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_document(self, /, chat_id: int, document: Any, thumb: Any |None = None, file_name: str |None = None, caption: str = "", entities_json: str |None = None, force_document: bool = False, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
         Send a document (a file, sent as-is). `document` follows
         Pyrogram's four input kinds; `force_document` stops Telegram from
@@ -417,19 +417,16 @@ class PyClient:
         member count (2–10) and lengths — invalid groups come back as the
         mapped RPC errors.
         """
-    async def send_message(self, /, chat_id: int, text: str, parse_mode: str = "markdown", reply_to_message_id: int |None = None, link_preview: bool = True, reply_markup_json: str |None = None, entities_json: str |None = None) -> str:
+    async def send_message(self, /, chat_id: int, text: str, reply_to_message_id: int |None = None, link_preview: bool = True, reply_markup_json: str |None = None, entities_json: str |None = None) -> str:
         """
-        Send a text message; `parse_mode` is "markdown" | "html" | "none";
+        Send a text message with the entity list the Python layer parsed;
         `reply_markup_json` is the serialized inline keyboard, if any.
         
-        Goes straight to the raw `messages.sendMessage` — same parsing as
-        before, plus the mention-entity fix-up grammers' high-level send
-        applies — so the whole reply envelope is kept: the peer lists are
-        ingested (session + metadata caches) and the message JSON is built
-        from what the wire echoed instead of grammers' reconstructed
-        `Message`.
+        Goes straight to the raw `messages.sendMessage` so the whole reply
+        envelope is kept: the peer lists are ingested and the message JSON
+        is built from what the wire echoed.
         """
-    async def send_photo(self, /, chat_id: int, photo: Any, file_name: str |None = None, caption: str = "", parse_mode: str = "markdown", has_spoiler: bool = False, ttl_seconds: int |None = None, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None, entities_json: str |None = None) -> str:
+    async def send_photo(self, /, chat_id: int, photo: Any, file_name: str |None = None, caption: str = "", has_spoiler: bool = False, ttl_seconds: int |None = None, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None, entities_json: str |None = None) -> str:
         """
         Send a photo; `photo` is one of Pyrogram's four input kinds — a
         local file path, raw bytes (uploaded under `file_name`), an HTTP(S)
@@ -494,7 +491,7 @@ class PyClient:
         `messages.sendMedia`, so the reply envelope's peer lists are
         ingested and the message JSON is built from what the wire echoed.
         """
-    async def send_video(self, /, chat_id: int, video: Any, caption: str = "", parse_mode: str = "markdown", entities_json: str |None = None, has_spoiler: bool = False, ttl_seconds: int |None = None, duration: float = 0.0, width: int = 0, height: int = 0, thumb: Any |None = None, file_name: str |None = None, supports_streaming: bool = True, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_video(self, /, chat_id: int, video: Any, caption: str = "", entities_json: str |None = None, has_spoiler: bool = False, ttl_seconds: int |None = None, duration: float = 0.0, width: int = 0, height: int = 0, thumb: Any |None = None, file_name: str |None = None, supports_streaming: bool = True, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
         Send a video. Returns the sent message JSON (schema `message`).
         """
@@ -510,7 +507,7 @@ class PyClient:
         statelessly. Returns the sent message JSON (schema `message`), the
         video-note media included.
         """
-    async def send_voice(self, /, chat_id: int, voice: Any, caption: str = "", parse_mode: str = "markdown", entities_json: str |None = None, duration: int = 0, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_voice(self, /, chat_id: int, voice: Any, caption: str = "", entities_json: str |None = None, duration: int = 0, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
         Send a voice note. Returns the sent message JSON (schema `message`).
         """

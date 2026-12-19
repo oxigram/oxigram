@@ -82,3 +82,32 @@ def test_plain_text_sends_no_entities():
     text, entities_json = asyncio.run(app._parse_text_entities("plain", None, None))
     assert text == "plain"
     assert entities_json is None
+
+
+@pytest.mark.parametrize(
+    ("text", "mode", "sent"),
+    [
+        ("&lt;b&gt;x&lt;/b&gt;", ParseMode.HTML, "<b>x</b>"),
+        ("a *b* c", ParseMode.DEFAULT, "a *b* c"),
+        ("a *b* c", ParseMode.MARKDOWN, "a *b* c"),
+    ],
+)
+def test_text_without_entities_reaches_the_core_verbatim(text, mode, sent):
+    """Text the parser left entity-free is sent as-is: the native call has
+    no parse mode to re-parse it with (escaped HTML must not turn bold)."""
+    from oxigram.client import Client
+
+    calls = []
+
+    class Native:
+        async def send_message(self, *args):
+            calls.append(args)
+            return json.dumps({"v": 1, "id": 1, "chat": None, "text": args[1]})
+
+    app = Client("t_verbatim", api_id=1, api_hash="h", workers=1)
+    app._client = Native()
+    asyncio.run(app.send_message(111, text, parse_mode=mode))
+    chat_id, sent_text, *rest = calls[0]
+    assert (chat_id, sent_text) == (111, sent)
+    assert rest[-1] is None  # entities_json
+    assert not any(arg in ("markdown", "html", "none") for arg in rest)

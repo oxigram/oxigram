@@ -1,7 +1,6 @@
-//! Send-path helpers: the pieces every `messages.*`
-//! send/edit shares — reply-markup decoding, random ids, reply references,
-//! parse modes, the entity-list bridge, mention-name entity fix-ups and
-//! the short-sent private-send chat patch.
+//! Send-path helpers shared by every `messages.*` send/edit: reply-markup
+//! decoding, random ids, reply references, the entity-list bridge,
+//! mention-name entity fix-ups and the short-sent private-send chat patch.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -9,7 +8,6 @@ use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use grammers_client::client::Client;
-use grammers_client::parsers::{parse_html_message, parse_markdown_message};
 use grammers_client::peer::Peer;
 use grammers_session::storages::SqliteSession;
 use grammers_session::types::PeerId;
@@ -107,16 +105,6 @@ pub(crate) fn input_reply_to(reply_to_msg_id: i32) -> tl::enums::InputReplyTo {
     })
 }
 
-/// The parsing `InputMessage::markdown`/`html` would apply; plain text needs
-/// no entities (grammers passes `None` too).
-pub(crate) fn parse_text(parse_mode: &str, text: &str) -> (String, Vec<tl::enums::MessageEntity>) {
-    match parse_mode {
-        "html" => parse_html_message(text),
-        "none" => (text.to_string(), Vec::new()),
-        _ => parse_markdown_message(text),
-    }
-}
-
 /// Private-chat sends — text and media alike — reply with
 /// `updateShortSentMessage`, which carries no peer list. Bots edit and reply
 /// through the returned message's chat, so fill it from the full-peer cache
@@ -149,17 +137,14 @@ pub(crate) async fn patch_short_sent_chat(
     message_value["chat"] = chat;
 }
 
-/// The entity list the Python layer's parser produced (see
-/// `oxigram/parser.py`), as raw TL entities — the stateless re-send of
-/// Pyrogram's `entities=` argument (parse mode ignored when it is set).
-/// `text_mention` entities carry a bare user id the wire cannot use, so
-/// they are bound to the session's access hash exactly like the parsed
-/// mention-name entities below.
+/// The entity list the Python layer produced (its parse-mode parser, or the
+/// caller's `entities=`), as raw TL entities. The core never parses text
+/// itself: no list means plain text.
 pub(crate) fn entities_from_json(
     entities_json: Option<&str>,
-) -> PyResult<Option<Vec<tl::enums::MessageEntity>>> {
+) -> PyResult<Vec<tl::enums::MessageEntity>> {
     let Some(text) = entities_json else {
-        return Ok(None);
+        return Ok(Vec::new());
     };
     let list: Vec<Value> =
         serde_json::from_str(text).map_err(|e| config_err(format!("invalid entities: {e}")))?;
@@ -240,7 +225,7 @@ pub(crate) fn entities_from_json(
         };
         entities.push(entity);
     }
-    Ok((!entities.is_empty()).then_some(entities))
+    Ok(entities)
 }
 
 /// Fix up mention-name entities the same way grammers' high-level

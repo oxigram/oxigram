@@ -28,8 +28,7 @@ impl PyClient {
             None, // stickers take no thumb (Pyrogram's send_sticker has none)
             file_name,
             "", // Pyrogram's send_sticker sends no caption
-            "none",
-            None, // and no entities
+            None,
             false,
             None,
             0.0,

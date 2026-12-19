@@ -53,9 +53,7 @@ impl PyClient {
         // produced one (the `explanation` argument's parse).
         let solution_entities = entities_from_json(solution_entities_json.as_deref())?;
         // No entities without a solution — the wire ties both to one flag.
-        let solution_entities = solution
-            .as_ref()
-            .map(|_| solution_entities.unwrap_or_default());
+        let solution_entities = solution.as_ref().map(|_| solution_entities);
 
         let client = self.client.clone();
         let session = Arc::clone(&self.session);
@@ -131,8 +129,7 @@ impl PyClient {
                     chat_id,
                     media,
                     "",
-                    "none",
-                    None,
+                    Vec::new(),
                     disable_notification,
                     reply_to_message_id,
                     reply_markup,

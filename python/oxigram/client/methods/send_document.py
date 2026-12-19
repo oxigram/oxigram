@@ -50,7 +50,6 @@ async def send_document(
         thumb,
         file_name,
         caption,
-        self._parse_mode_string(parse_mode),
         entities_json,
         bool(force_document),
         bool(disable_notification),

@@ -272,7 +272,7 @@ impl PyClient {
     /// Local files and bytes follow Pyrogram's edit flow: they upload
     /// through `messages.uploadMedia` and the echoed id is what the raw
     /// `messages.editMessage` references.
-    #[pyo3(signature = (chat_id, message_id, media, media_json, thumb = None, caption = None, parse_mode = "markdown", entities_json = None, reply_markup_json = None))]
+    #[pyo3(signature = (chat_id, message_id, media, media_json, thumb = None, caption = None, entities_json = None, reply_markup_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn edit_message_media(
         &self,
@@ -282,7 +282,6 @@ impl PyClient {
         media_json: String,
         thumb: Option<Py<PyAny>>,
         caption: Option<String>,
-        parse_mode: &str,
         entities_json: Option<String>,
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
@@ -311,7 +310,6 @@ impl PyClient {
         };
 
         let entities = entities_from_json(entities_json.as_deref())?;
-        let parse_mode = parse_mode.to_string();
 
         let client = self.client.clone();
         let session = Arc::clone(&self.session);
@@ -458,23 +456,13 @@ impl PyClient {
                     },
                 };
 
-                // The new caption, or the parse mode the caller asked for
-                // when there is none — `None` keeps the original, the
-                // wire's way of leaving the message field unset.
+                // `None` keeps the original caption: the wire's way of
+                // leaving the message field unset.
                 let (message, entities) = match caption {
-                    Some(caption) => match entities {
-                        Some(entities) => (
-                            Some(caption),
-                            resolve_mention_entities(&session, entities).await,
-                        ),
-                        None => {
-                            let (caption, entities) = parse_text(&parse_mode, &caption);
-                            (
-                                Some(caption),
-                                resolve_mention_entities(&session, entities).await,
-                            )
-                        }
-                    },
+                    Some(caption) => (
+                        Some(caption),
+                        resolve_mention_entities(&session, entities).await,
+                    ),
                     None => (None, None),
                 };
 

@@ -16,7 +16,7 @@ crate-type = ["cdylib", "rlib"]
 #   cargo update -p glass_pumpkin --precise 2.0.0-rc0
 
 [dependencies]
-grammers-client = { version = "0.10", features = ["markdown", "html"] }
+grammers-client = "0.10"
 grammers-session = "0.10"
 grammers-tl-parser = "1"
 grammers-tl-types = "0.10"

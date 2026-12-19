@@ -72,10 +72,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use grammers_client::client::{Client, PasswordToken, UpdateStream, UpdatesConfiguration};
-use grammers_client::message::InputMessage;
 use grammers_client::peer::{Peer, User};
 use grammers_client::sender::SenderPool;
-use grammers_client::update::{Article, Update};
+use grammers_client::update::Update;
 use grammers_client::InvocationError;
 use grammers_session::storages::SqliteSession;
 use grammers_session::types::{PeerId, PeerKind, PeerRef};
@@ -97,7 +96,7 @@ use crate::client::media::{
     send_media_and_echo, uploaded_document, uploaded_photo, uploaded_thumb, MediaInput, MediaKind,
 };
 use crate::client::messaging::{
-    entities_from_json, generate_random_id, input_reply_to, parse_text, patch_short_sent_chat,
+    entities_from_json, generate_random_id, input_reply_to, patch_short_sent_chat,
     raw_reply_markup_from_json, resolve_mention_entities,
 };
 use crate::client::peers::{

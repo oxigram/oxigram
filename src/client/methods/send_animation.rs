@@ -5,7 +5,7 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Send an animation (GIF). Returns the sent message JSON (schema `message`).
-    #[pyo3(signature = (chat_id, animation, caption = "", unsave = false, parse_mode = "markdown", entities_json = None, has_spoiler = false, duration = 0.0, width = 0, height = 0, thumb = None, file_name = None, disable_notification = false, reply_to_message_id = None, reply_markup_json = None))]
+    #[pyo3(signature = (chat_id, animation, caption = "", unsave = false, entities_json = None, has_spoiler = false, duration = 0.0, width = 0, height = 0, thumb = None, file_name = None, disable_notification = false, reply_to_message_id = None, reply_markup_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_animation(
         &self,
@@ -13,7 +13,6 @@ impl PyClient {
         animation: Py<PyAny>,
         caption: &str,
         unsave: bool,
-        parse_mode: &str,
         entities_json: Option<String>,
         has_spoiler: bool,
         duration: f64,
@@ -32,7 +31,6 @@ impl PyClient {
                 thumb,
                 file_name,
                 caption,
-                parse_mode,
                 entities_json,
                 has_spoiler,
                 None, // animations carry no ttl

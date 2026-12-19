@@ -5,7 +5,8 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Answer an inline query with a list of article results (JSON):
-    /// `[{"title", "description"?, "message_text", "parse_mode"?}]`.
+    /// `[{"title", "description"?, "id"?, "message_text", "entities"?,
+    /// "no_webpage"?}]`, the entities already parsed by the Python layer.
     #[pyo3(signature = (
         query_id,
         results_json,
@@ -26,35 +27,55 @@ impl PyClient {
         switch_pm_text: Option<String>,
         switch_pm_param: Option<String>,
     ) -> PyResult<()> {
+        let items: Vec<Value> = serde_json::from_str(&results_json)
+            .map_err(|e| config_err(format!("invalid inline results: {e}")))?;
+        let items = items
+            .into_iter()
+            .map(|item| {
+                let entities = match item.get("entities") {
+                    Some(list) if !list.is_null() => entities_from_json(Some(&list.to_string()))?,
+                    _ => Vec::new(),
+                };
+                Ok((item, entities))
+            })
+            .collect::<PyResult<Vec<_>>>()?;
         let client = self.client.clone();
+        let session = Arc::clone(&self.session);
 
         let handle = runtime().handle().clone();
         handle
             .spawn(async move {
-                let items: Vec<Value> = serde_json::from_str(&results_json)
-                    .map_err(|e| err_payload("config", format!("invalid inline results: {e}")))?;
-
                 let mut results = Vec::with_capacity(items.len());
-                for item in items {
-                    let title = item.get("title").and_then(Value::as_str).unwrap_or("");
-                    let text = item
-                        .get("message_text")
-                        .and_then(Value::as_str)
-                        .unwrap_or("");
-                    let parse_mode = item
-                        .get("parse_mode")
-                        .and_then(Value::as_str)
-                        .unwrap_or("none");
-                    let input = match parse_mode {
-                        "html" => InputMessage::new().html(text),
-                        "markdown" => InputMessage::new().markdown(text),
-                        _ => InputMessage::new().text(text),
-                    };
-                    let mut article = Article::new(title, input);
-                    if let Some(description) = item.get("description").and_then(Value::as_str) {
-                        article = article.description(description);
-                    }
-                    results.push(tl::enums::InputBotInlineResult::Result(article.raw));
+                for (item, entities) in items {
+                    let text_field = |name: &str| item.get(name).and_then(Value::as_str);
+                    let entities = resolve_mention_entities(&session, entities).await;
+                    results.push(tl::enums::InputBotInlineResult::Result(
+                        tl::types::InputBotInlineResult {
+                            id: text_field("id")
+                                .map(str::to_string)
+                                .unwrap_or_else(|| generate_random_id().to_string()),
+                            r#type: "article".into(),
+                            title: Some(text_field("title").unwrap_or_default().to_string()),
+                            description: text_field("description").map(str::to_string),
+                            url: None,
+                            thumb: None,
+                            content: None,
+                            send_message: tl::enums::InputBotInlineMessage::Text(
+                                tl::types::InputBotInlineMessageText {
+                                    no_webpage: item
+                                        .get("no_webpage")
+                                        .and_then(Value::as_bool)
+                                        .unwrap_or(false),
+                                    invert_media: false,
+                                    message: text_field("message_text")
+                                        .unwrap_or_default()
+                                        .to_string(),
+                                    entities,
+                                    reply_markup: None,
+                                },
+                            ),
+                        },
+                    ));
                 }
 
                 let switch_pm = match (switch_pm_text, switch_pm_param) {

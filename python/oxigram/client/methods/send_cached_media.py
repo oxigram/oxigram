@@ -43,7 +43,6 @@ async def send_cached_media(
         resolved,
         file_id,
         caption,
-        self._parse_mode_string(parse_mode),
         entities_json,
         bool(disable_notification),
         reply_to_message_id,

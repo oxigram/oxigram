@@ -39,7 +39,6 @@ async def send_voice(
         resolved,
         voice,
         caption,
-        self._parse_mode_string(parse_mode),
         entities_json,
         int(duration or 0),
         bool(disable_notification),

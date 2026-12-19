@@ -5,14 +5,13 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Send an audio file. Returns the sent message JSON (schema `message`).
-    #[pyo3(signature = (chat_id, audio, caption = "", parse_mode = "markdown", entities_json = None, duration = 0, performer = None, title = None, thumb = None, file_name = None, disable_notification = false, reply_to_message_id = None, reply_markup_json = None))]
+    #[pyo3(signature = (chat_id, audio, caption = "", entities_json = None, duration = 0, performer = None, title = None, thumb = None, file_name = None, disable_notification = false, reply_to_message_id = None, reply_markup_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_audio(
         &self,
         chat_id: i64,
         audio: Py<PyAny>,
         caption: &str,
-        parse_mode: &str,
         entities_json: Option<String>,
         duration: i32,
         performer: Option<String>,
@@ -29,7 +28,6 @@ impl PyClient {
             thumb,
             file_name,
             caption,
-            parse_mode,
             entities_json,
             false,
             None,

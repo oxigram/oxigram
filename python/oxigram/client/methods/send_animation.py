@@ -51,7 +51,6 @@ async def send_animation(
         animation,
         caption,
         bool(unsave),
-        self._parse_mode_string(parse_mode),
         entities_json,
         bool(has_spoiler),
         float(duration or 0),

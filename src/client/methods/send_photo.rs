@@ -16,7 +16,7 @@ impl PyClient {
     /// dropped); the send itself is a raw `messages.sendMedia`, so the
     /// reply envelope's peer lists are ingested and the message JSON is
     /// built from what the wire echoed.
-    #[pyo3(signature = (chat_id, photo, file_name = None, caption = "", parse_mode = "markdown", has_spoiler = false, ttl_seconds = None, disable_notification = false, reply_to_message_id = None, reply_markup_json = None, entities_json = None))]
+    #[pyo3(signature = (chat_id, photo, file_name = None, caption = "", has_spoiler = false, ttl_seconds = None, disable_notification = false, reply_to_message_id = None, reply_markup_json = None, entities_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_photo(
         &self,
@@ -24,7 +24,6 @@ impl PyClient {
         photo: Py<PyAny>,
         file_name: Option<String>,
         caption: &str,
-        parse_mode: &str,
         has_spoiler: bool,
         ttl_seconds: Option<i32>,
         disable_notification: bool,
@@ -33,7 +32,6 @@ impl PyClient {
         entities_json: Option<String>,
     ) -> PyResult<String> {
         let caption = caption.to_string();
-        let parse_mode = parse_mode.to_string();
         // The caption's entity list (the Python layer's Pyrogram-dialect
         // parser) overrides the parse mode, like every other send.
         let entities = entities_from_json(entities_json.as_deref())?;
@@ -106,7 +104,6 @@ impl PyClient {
                     chat_id,
                     media,
                     &caption,
-                    &parse_mode,
                     entities,
                     disable_notification,
                     reply_to_message_id,

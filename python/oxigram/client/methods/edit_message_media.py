@@ -53,7 +53,6 @@ async def edit_message_media(
         json.dumps(meta),
         _normalize_thumb(getattr(media, "thumb", None)),
         caption,
-        self._parse_mode_string(media.parse_mode),
         entities_json,
         self._reply_markup_json(reply_markup),
     )
