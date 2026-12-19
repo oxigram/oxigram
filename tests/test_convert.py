@@ -212,3 +212,16 @@ def test_the_cli_hint_names_the_client_that_opens_the_session(tmp_path, capsys):
     out = capsys.readouterr().out
     assert 'Client("mybot"' in out
     assert f'workdir="{tmp_path}"' in out
+
+
+def test_peers_whose_type_contradicts_their_id_are_skipped(tmp_path):
+    src = make_pyrogram_session(
+        tmp_path / "bot.session",
+        peers=[
+            (42, 7, "user"),
+            (-1001234567890, 8, "user"),  # a channel id claiming to be a user
+            (-4321, None, "group"),
+        ],
+    )
+    report = convert(src, native=real_native)
+    assert (report["peers_converted"], report["peers_skipped"]) == (2, 1)
