@@ -1,5 +1,8 @@
 from collections.abc import Sequence
 from typing import Any, Final, final
+
+__all__ = ["CORE_VERSION", "LAYER", "SCHEMA_VERSION", "OxigramError", "PyClient", "build_session", "parse_command", "tl_schema"]
+
 CORE_VERSION: Final[str]
 
 LAYER: Final[int]
@@ -22,7 +25,7 @@ class OxigramError(Exception):
 
 @final
 class PyClient:
-    def __new__(cls, /, api_id: int, api_hash: str, session_path: str, device_model: str |None = None, system_version: str |None = None, app_version: str |None = None, lang_code: str |None = None, ipv6: bool = False, sleep_threshold: int = 10) -> PyClient:
+    def __new__(cls, /, api_id: int, api_hash: str, session_path: str, device_model: str | None = None, system_version: str | None = None, app_version: str | None = None, lang_code: str | None = None, ipv6: bool = False, sleep_threshold: int = 10) -> PyClient:
         """
         Open the session file, start the connection pool and connect to
         Telegram. The device and app fields are what `initConnection`
@@ -43,23 +46,23 @@ class PyClient:
         Add a user to the account's contacts under a name. Returns the user
         as `user` JSON.
         """
-    async def answer_callback_query(self, /, query_id: int, text: str |None = None, show_alert: bool = False, url: str |None = None, cache_time: int = 0) -> None:
+    async def answer_callback_query(self, /, query_id: int, text: str | None = None, show_alert: bool = False, url: str | None = None, cache_time: int = 0) -> None:
         """
         Answer an inline callback button press.
         """
-    async def answer_inline_query(self, /, query_id: int, results_json: str, cache_time: int = 300, is_gallery: bool = False, is_personal: bool = False, next_offset: str |None = None, switch_pm_text: str |None = None, switch_pm_param: str |None = None) -> None:
+    async def answer_inline_query(self, /, query_id: int, results_json: str, cache_time: int = 300, is_gallery: bool = False, is_personal: bool = False, next_offset: str | None = None, switch_pm_text: str | None = None, switch_pm_param: str | None = None) -> None:
         """
         Answer an inline query with result descriptors (a JSON array; see
         `inline_results`), their texts and entities already parsed by the
         Python layer.
         """
-    async def answer_web_app_query(self, /, web_app_query_id: str, result_json: str) -> str |None:
+    async def answer_web_app_query(self, /, web_app_query_id: str, result_json: str) -> str | None:
         """
         Answer a web app query with an inline result descriptor (see
         `inline_results`); returns the sent message's inline message id, if
         any.
         """
-    async def ban_chat_member(self, /, chat_id: int, user_id: int, until_date: int |None = None) -> str |None:
+    async def ban_chat_member(self, /, chat_id: int, user_id: int, until_date: int | None = None) -> str | None:
         """
         Ban (and kick) a member. `until_date` is a unix timestamp, if any.
         Returns the service message the kick produced as `message` JSON, if
@@ -86,7 +89,7 @@ class PyClient:
         Create a broadcast channel, or with `megagroup` a supergroup.
         Returns it as `chat` JSON.
         """
-    async def create_chat_invite_link(self, /, chat_id: int, name: str |None = None, expire_date: int |None = None, member_limit: int |None = None, creates_join_request: bool = False) -> str:
+    async def create_chat_invite_link(self, /, chat_id: int, name: str | None = None, expire_date: int | None = None, member_limit: int | None = None, creates_join_request: bool = False) -> str:
         """
         Create an additional invite link for a chat. Returns it as
         `chat_invite_link` JSON.
@@ -142,44 +145,44 @@ class PyClient:
         the start; MTProto requires the size to be a power of two between
         4 KiB and 512 KiB, and anything else is an error.
         """
-    async def download_media(self, /, file_id: str, file_path: str |None = None) -> Any:
+    async def download_media(self, /, file_id: str, file_path: str | None = None) -> Any:
         """
         Download the media a file_id points at. With `file_path` the file is
         written there and the path returned; without it the bytes are
         returned (Pyrogram's `in_memory=True`).
         """
-    async def edit_chat_invite_link(self, /, chat_id: int, invite_link: str, name: str |None = None, expire_date: int |None = None, member_limit: int |None = None, creates_join_request: bool |None = None, revoked: bool = False) -> str:
+    async def edit_chat_invite_link(self, /, chat_id: int, invite_link: str, name: str | None = None, expire_date: int | None = None, member_limit: int | None = None, creates_join_request: bool | None = None, revoked: bool = False) -> str:
         """
         Edit an invite link of a chat, or with `revoked` revoke it. Returns
         the resulting link (the replacement, for a revoked primary link) as
         `chat_invite_link` JSON.
         """
-    async def edit_inline_message(self, /, inline_message_id: str, text: str |None = None, entities_json: str |None = None, link_preview: bool = True, media: Any |None = None, media_json: str |None = None, thumb: Any |None = None, reply_markup_json: str |None = None) -> bool:
+    async def edit_inline_message(self, /, inline_message_id: str, text: str | None = None, entities_json: str | None = None, link_preview: bool = True, media: Any | None = None, media_json: str | None = None, thumb: Any | None = None, reply_markup_json: str | None = None) -> bool:
         """
         Edit a message sent through inline mode, on the DC its id names:
         its text (or caption) with `entities_json`, its media (as in
         `edit_message_media`), and its inline keyboard. Returns whether
         Telegram applied the edit.
         """
-    async def edit_message_media(self, /, chat_id: int, message_id: int, media: Any, media_json: str, thumb: Any |None = None, caption: str |None = None, entities_json: str |None = None, reply_markup_json: str |None = None) -> str:
+    async def edit_message_media(self, /, chat_id: int, message_id: int, media: Any, media_json: str, thumb: Any | None = None, caption: str | None = None, entities_json: str | None = None, reply_markup_json: str | None = None) -> str:
         """
         Replace a message's media; returns the edited message JSON.
-        
+
         `media` is a local path, raw bytes, an HTTP(S) URL or a `file_id`;
         `media_json` is the `InputMedia*` descriptor (kind, dimensions,
         duration, `has_spoiler`, performer/title, `file_name`). A `caption`
         of `None` keeps the original caption; `""` clears it.
         """
-    async def edit_message_reply_markup(self, /, chat_id: int, message_id: int, reply_markup_json: str |None = None) -> str:
+    async def edit_message_reply_markup(self, /, chat_id: int, message_id: int, reply_markup_json: str | None = None) -> str:
         """
         Edit only the reply markup of a message; returns the edited message
         JSON.
         """
-    async def edit_message_text(self, /, chat_id: int, message_id: int, text: str, link_preview: bool = True, reply_markup_json: str |None = None, entities_json: str |None = None) -> str:
+    async def edit_message_text(self, /, chat_id: int, message_id: int, text: str, link_preview: bool = True, reply_markup_json: str | None = None, entities_json: str | None = None) -> str:
         """
         Edit the text of an existing message; returns the edited message JSON.
         """
-    def export_auth_key(self, /) -> tuple[int, bytes] |None:
+    def export_auth_key(self, /) -> tuple[int, bytes] | None:
         """
         The home DC and its permanent auth key, for exporting the session;
         `None` before the session has a key.
@@ -189,7 +192,7 @@ class PyClient:
         Replace a chat's primary invite link with a new one, revoking the
         old; returns the new link.
         """
-    async def forward_messages(self, /, chat_id: int, from_chat_id: int, message_ids: Sequence[int], disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False) -> str:
+    async def forward_messages(self, /, chat_id: int, from_chat_id: int, message_ids: Sequence[int], disable_notification: bool = False, schedule_date: int | None = None, protect_content: bool = False) -> str:
         """
         Forward messages from one chat to another. Returns the forwarded
         messages as a JSON array of `message`.
@@ -199,7 +202,7 @@ class PyClient:
         The bot's command list for a scope and language, as a JSON array of
         `{"command", "description"}`.
         """
-    async def get_bot_default_privileges(self, /, for_channels: bool = False) -> str |None:
+    async def get_bot_default_privileges(self, /, for_channels: bool = False) -> str | None:
         """
         The admin rights the bot suggests for groups (or channels), as
         `privileges` JSON, or `None` when none are set.
@@ -212,7 +215,7 @@ class PyClient:
         `can_set_sticker_set`, `linked_chat` (groups/channels) and
         `pinned_message_id` (the Python layer fetches that message).
         """
-    async def get_chat_admin_invite_links(self, /, chat_id: int, admin_id: int, revoked: bool = False, limit: int = 100, offset_date: int |None = None, offset_link: str |None = None) -> str:
+    async def get_chat_admin_invite_links(self, /, chat_id: int, admin_id: int, revoked: bool = False, limit: int = 100, offset_date: int | None = None, offset_link: str | None = None) -> str:
         """
         One page of the invite links an admin made in a chat, as
         `{"count", "invite_links"}` JSON. The next page starts after the
@@ -223,7 +226,7 @@ class PyClient:
         The admins of a chat who made invite links, with their link counts,
         as a JSON array of `chat_admin_with_invite_links`.
         """
-    async def get_chat_event_log(self, /, chat_id: int, query: str = ..., offset_id: int = 0, limit: int = 100, filter_json: str |None = None, user_ids: Sequence[int] |None = None) -> str:
+    async def get_chat_event_log(self, /, chat_id: int, query: str = ..., offset_id: int = 0, limit: int = 100, filter_json: str | None = None, user_ids: Sequence[int] | None = None) -> str:
         """
         One page of a supergroup's or channel's admin log as a JSON array of
         `chat_event`, newest first, below event `offset_id` (0: from the
@@ -242,7 +245,7 @@ class PyClient:
         `messages.getHistory` page. A `messages.messages` reply has no count
         field, so its page length is used (as Pyrogram does).
         """
-    async def get_chat_invite_importers(self, /, chat_id: int, invite_link: str |None = None, requested: bool = False, query: str |None = None, limit: int = 100, offset_date: int = 0, offset_user: int |None = None) -> str:
+    async def get_chat_invite_importers(self, /, chat_id: int, invite_link: str | None = None, requested: bool = False, query: str | None = None, limit: int = 100, offset_date: int = 0, offset_user: int | None = None) -> str:
         """
         One page of the users who joined a chat (by `invite_link`, or by any
         link), or with `requested` who asked to join, as
@@ -268,7 +271,7 @@ class PyClient:
         """
         Number of members in a chat.
         """
-    async def get_chat_menu_button(self, /, chat_id: int |None = None) -> str:
+    async def get_chat_menu_button(self, /, chat_id: int | None = None) -> str:
         """
         The bot's menu button in one private chat, or (no `chat_id`) the
         default, as `{"type", "text"?, "url"?}` JSON.
@@ -300,7 +303,7 @@ class PyClient:
         Telegram's suggested emoji statuses, as a JSON array of
         `{"custom_emoji_id", "until_date"}`.
         """
-    async def get_dialogs(self, /, offset_date: int = 0, offset_id: int = 0, offset_peer_id: int |None = None, limit: int = 100) -> str:
+    async def get_dialogs(self, /, offset_date: int = 0, offset_id: int = 0, offset_peer_id: int | None = None, limit: int = 100) -> str:
         """
         One page of the dialog list as a JSON array of `dialog`, newest
         first; the Python layer does the paging. `offset_peer_id` is the
@@ -331,7 +334,7 @@ class PyClient:
         """
         User JSON for the logged-in account.
         """
-    async def get_messages(self, /, chat_id: int, message_ids: Sequence[int] |None = None, reply_to_message_ids: Sequence[int] |None = None) -> str:
+    async def get_messages(self, /, chat_id: int, message_ids: Sequence[int] | None = None, reply_to_message_ids: Sequence[int] | None = None) -> str:
         """
         Fetch messages as a JSON array of `message`: those in `message_ids`,
         or else the messages that `reply_to_message_ids` reply to.
@@ -341,7 +344,7 @@ class PyClient:
         The groups near a location, as a JSON list of `chat` objects with
         their `distance` in meters.
         """
-    async def get_password_hint(self, /) -> str |None:
+    async def get_password_hint(self, /) -> str | None:
         """
         The hint of the pending 2FA password, if any.
         """
@@ -363,7 +366,7 @@ class PyClient:
         """
         Fetch one or more users by marked id; returns a JSON array of `user`.
         """
-    async def hide_all_chat_join_requests(self, /, chat_id: int, approved: bool, invite_link: str |None = None) -> None:
+    async def hide_all_chat_join_requests(self, /, chat_id: int, approved: bool, invite_link: str | None = None) -> None:
         """
         Approve or decline every pending request to join a chat, or only
         those made through `invite_link`.
@@ -376,7 +379,7 @@ class PyClient:
         """
         True if the session has a signed-in account.
         """
-    async def join_chat(self, /, chat_id: int |None = None, invite_hash: str |None = None) -> str:
+    async def join_chat(self, /, chat_id: int | None = None, invite_hash: str | None = None) -> str:
         """
         Join a public supergroup or channel by id, or any chat by the hash of
         an invite link. Returns the chat as `chat` JSON.
@@ -390,16 +393,16 @@ class PyClient:
         """
         Mark a dialog as unread.
         """
-    async def next_update(self, /) -> Any |None:
+    async def next_update(self, /) -> Any | None:
         """
         Wait for the next update and return its envelope as a dict (built
         directly, not via JSON), or `None` once `stop()` has been called.
-        
+
         Besides the schema fields, the envelope carries the update as raw TL
         for raw handlers: `raw` (the serialized update) and `users`/`chats`
         (the serialized peers it arrived with).
         """
-    async def pin_chat_message(self, /, chat_id: int, message_id: int, disable_notification: bool = False, both_sides: bool = False) -> str |None:
+    async def pin_chat_message(self, /, chat_id: int, message_id: int, disable_notification: bool = False, both_sides: bool = False) -> str | None:
         """
         Pin a message in a chat. In private chats it is pinned for both
         sides only with `both_sides`. Returns the service message announcing
@@ -437,44 +440,44 @@ class PyClient:
         (peer kind, bare id, access hash), for building raw requests.
         Raises `PEER_ID_INVALID` when Telegram does not know the peer.
         """
-    async def resolve_username(self, /, username: str) -> str |None:
+    async def resolve_username(self, /, username: str) -> str | None:
         """
         Resolve a username (without the @) into chat JSON, or `None` if it
         is not taken.
         """
-    async def restrict_chat_member(self, /, chat_id: int, user_id: int, permissions_json: str, until_date: int |None = None) -> str:
+    async def restrict_chat_member(self, /, chat_id: int, user_id: int, permissions_json: str, until_date: int | None = None) -> str:
         """
         Restrict a member. `permissions_json` is a pyrogram `ChatPermissions`
         object (true == allowed). Returns the chat as `chat` JSON.
         """
-    async def save_file(self, /, media: Any, file_name: str |None = None, progress: Any |None = None) -> bytes:
+    async def save_file(self, /, media: Any, file_name: str | None = None, progress: Any | None = None) -> bytes:
         """
         Upload a local path or bytes and return the serialized raw
         `InputFile` (constructor id first) that raw requests take.
         `progress(read, total)` is called once per part (see
         `ProgressReader`).
         """
-    async def search_global(self, /, query: str = ..., filter: str = ..., offset_date: int = 0, offset_chat_id: int |None = None, offset_id: int = 0, limit: int = 100) -> str:
+    async def search_global(self, /, query: str = ..., filter: str = ..., offset_date: int = 0, offset_chat_id: int | None = None, offset_id: int = 0, limit: int = 100) -> str:
         """
         One page of a search across every chat as `{"count", "messages"}`
         JSON, newest first. The next page starts after the previous page's
         last message: its date (`offset_date`), chat and id.
         """
-    async def search_messages(self, /, chat_id: int, query: str = ..., filter: str = ..., offset: int = 0, limit: int = 100, from_user: int |None = None) -> str:
+    async def search_messages(self, /, chat_id: int, query: str = ..., filter: str = ..., offset: int = 0, limit: int = 100, from_user: int | None = None) -> str:
         """
         One page of a chat's search results as `{"count", "messages"}`
         JSON, newest first; `filter` is a `MessagesFilter` value and
         `from_user` limits the results to one sender.
         """
-    async def send_animation(self, /, chat_id: int, animation: Any, caption: str = "", unsave: bool = False, entities_json: str |None = None, has_spoiler: bool = False, duration: float = 0.0, width: int = 0, height: int = 0, thumb: Any |None = None, file_name: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None, progress: Any |None = None) -> str:
+    async def send_animation(self, /, chat_id: int, animation: Any, caption: str = "", unsave: bool = False, entities_json: str | None = None, has_spoiler: bool = False, duration: float = 0.0, width: int = 0, height: int = 0, thumb: Any | None = None, file_name: str | None = None, disable_notification: bool = False, schedule_date: int | None = None, protect_content: bool = False, reply_to_message_id: int | None = None, reply_markup_json: str | None = None, progress: Any | None = None) -> str:
         """
         Send an animation (GIF). Returns the sent message JSON (schema `message`).
         """
-    async def send_audio(self, /, chat_id: int, audio: Any, caption: str = "", entities_json: str |None = None, duration: int = 0, performer: str |None = None, title: str |None = None, thumb: Any |None = None, file_name: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None, progress: Any |None = None) -> str:
+    async def send_audio(self, /, chat_id: int, audio: Any, caption: str = "", entities_json: str | None = None, duration: int = 0, performer: str | None = None, title: str | None = None, thumb: Any | None = None, file_name: str | None = None, disable_notification: bool = False, schedule_date: int | None = None, protect_content: bool = False, reply_to_message_id: int | None = None, reply_markup_json: str | None = None, progress: Any | None = None) -> str:
         """
         Send an audio file. Returns the sent message JSON (schema `message`).
         """
-    async def send_cached_media(self, /, chat_id: int, file_id: str, caption: str = "", entities_json: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_cached_media(self, /, chat_id: int, file_id: str, caption: str = "", entities_json: str | None = None, disable_notification: bool = False, schedule_date: int | None = None, protect_content: bool = False, reply_to_message_id: int | None = None, reply_markup_json: str | None = None) -> str:
         """
         Send media already on Telegram's servers by `file_id`, whatever its
         type; thumbnail and chat-photo ids are refused as download-only.
@@ -490,30 +493,30 @@ class PyClient:
         Request the login code for a user account (`auth.sendCode`).
         Returns `{"phone_code_hash", "type", "next_type", "timeout"}` JSON.
         """
-    async def send_contact(self, /, chat_id: int, phone_number: str, first_name: str, last_name: str |None = None, vcard: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_contact(self, /, chat_id: int, phone_number: str, first_name: str, last_name: str | None = None, vcard: str | None = None, disable_notification: bool = False, schedule_date: int | None = None, protect_content: bool = False, reply_to_message_id: int | None = None, reply_markup_json: str | None = None) -> str:
         """
         Send a phone contact. Returns the sent message JSON.
         """
-    async def send_dice(self, /, chat_id: int, emoji: str = "🎲", disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_dice(self, /, chat_id: int, emoji: str = "🎲", disable_notification: bool = False, schedule_date: int | None = None, protect_content: bool = False, reply_to_message_id: int | None = None, reply_markup_json: str | None = None) -> str:
         """
         Send an animated dice with the given emoji; Telegram rolls the value.
         Returns the sent message JSON, value included.
         """
-    async def send_document(self, /, chat_id: int, document: Any, thumb: Any |None = None, file_name: str |None = None, caption: str = "", entities_json: str |None = None, force_document: bool = False, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None, progress: Any |None = None) -> str:
+    async def send_document(self, /, chat_id: int, document: Any, thumb: Any | None = None, file_name: str | None = None, caption: str = "", entities_json: str | None = None, force_document: bool = False, disable_notification: bool = False, schedule_date: int | None = None, protect_content: bool = False, reply_to_message_id: int | None = None, reply_markup_json: str | None = None, progress: Any | None = None) -> str:
         """
         Send a file as a document. `force_document` keeps Telegram from
         rendering it as another media kind. Returns the sent message JSON.
         """
-    async def send_game(self, /, chat_id: int, game_short_name: str, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_game(self, /, chat_id: int, game_short_name: str, disable_notification: bool = False, schedule_date: int | None = None, protect_content: bool = False, reply_to_message_id: int | None = None, reply_markup_json: str | None = None) -> str:
         """
         Send one of this bot's games by short name (bots only). Returns the
         sent message JSON.
         """
-    async def send_location(self, /, chat_id: int, latitude: float, longitude: float, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_location(self, /, chat_id: int, latitude: float, longitude: float, disable_notification: bool = False, schedule_date: int | None = None, protect_content: bool = False, reply_to_message_id: int | None = None, reply_markup_json: str | None = None) -> str:
         """
         Send a point on the map. Returns the sent message JSON.
         """
-    async def send_media_group(self, /, chat_id: int, items: Sequence[tuple[Any, Any |None, str]], disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None) -> str:
+    async def send_media_group(self, /, chat_id: int, items: Sequence[tuple[Any, Any | None, str]], disable_notification: bool = False, schedule_date: int | None = None, protect_content: bool = False, reply_to_message_id: int | None = None) -> str:
         """
         Send an album. `items` holds one `(media, thumb, meta_json)` tuple
         per member; `meta_json` is the `InputMedia*` descriptor (`kind` of
@@ -521,17 +524,17 @@ class PyClient:
         `supports_streaming`, performer/title, `file_name`, `caption`,
         `entities_json`). Returns the sent messages as a JSON list, in order.
         """
-    async def send_message(self, /, chat_id: int, text: str, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, link_preview: bool = True, reply_markup_json: str |None = None, entities_json: str |None = None) -> str:
+    async def send_message(self, /, chat_id: int, text: str, disable_notification: bool = False, schedule_date: int | None = None, protect_content: bool = False, reply_to_message_id: int | None = None, link_preview: bool = True, reply_markup_json: str | None = None, entities_json: str | None = None) -> str:
         """
         Send a text message with the entities the Python layer parsed.
         Returns the sent message JSON.
         """
-    async def send_photo(self, /, chat_id: int, photo: Any, file_name: str |None = None, caption: str = "", has_spoiler: bool = False, ttl_seconds: int |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None, entities_json: str |None = None, progress: Any |None = None) -> str:
+    async def send_photo(self, /, chat_id: int, photo: Any, file_name: str | None = None, caption: str = "", has_spoiler: bool = False, ttl_seconds: int | None = None, disable_notification: bool = False, schedule_date: int | None = None, protect_content: bool = False, reply_to_message_id: int | None = None, reply_markup_json: str | None = None, entities_json: str | None = None, progress: Any | None = None) -> str:
         """
         Send a photo from a local path, raw bytes (uploaded as `file_name`),
         an HTTP(S) URL or a photo `file_id`. Returns the sent message JSON.
         """
-    async def send_poll(self, /, chat_id: int, question: str, options_json: str, is_anonymous: bool = True, quiz: bool = False, allows_multiple_answers: bool = False, correct_option_id: int |None = None, solution: str |None = None, solution_entities_json: str |None = None, open_period: int |None = None, close_date: int |None = None, is_closed: bool = False, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_poll(self, /, chat_id: int, question: str, options_json: str, is_anonymous: bool = True, quiz: bool = False, allows_multiple_answers: bool = False, correct_option_id: int | None = None, solution: str | None = None, solution_entities_json: str | None = None, open_period: int | None = None, close_date: int | None = None, is_closed: bool = False, disable_notification: bool = False, schedule_date: int | None = None, protect_content: bool = False, reply_to_message_id: int | None = None, reply_markup_json: str | None = None) -> str:
         """
         Send a poll. `options_json` is the JSON list of answer texts;
         `correct_option_id` is a 0-based option index; `solution` and
@@ -549,29 +552,29 @@ class PyClient:
         E-mail a 2FA recovery code; returns the e-mail address pattern it
         went to.
         """
-    async def send_sticker(self, /, chat_id: int, sticker: Any, file_name: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None, progress: Any |None = None) -> str:
+    async def send_sticker(self, /, chat_id: int, sticker: Any, file_name: str | None = None, disable_notification: bool = False, schedule_date: int | None = None, protect_content: bool = False, reply_to_message_id: int | None = None, reply_markup_json: str | None = None, progress: Any | None = None) -> str:
         """
         Send a static `.webp` or animated `.tgs` sticker. Returns the sent
         message JSON.
         """
-    async def send_venue(self, /, chat_id: int, latitude: float, longitude: float, title: str, address: str, foursquare_id: str = "", foursquare_type: str = "", disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_venue(self, /, chat_id: int, latitude: float, longitude: float, title: str, address: str, foursquare_id: str = "", foursquare_type: str = "", disable_notification: bool = False, schedule_date: int | None = None, protect_content: bool = False, reply_to_message_id: int | None = None, reply_markup_json: str | None = None) -> str:
         """
         Send a venue. Returns the sent message JSON.
         """
-    async def send_video(self, /, chat_id: int, video: Any, caption: str = "", entities_json: str |None = None, has_spoiler: bool = False, ttl_seconds: int |None = None, duration: float = 0.0, width: int = 0, height: int = 0, thumb: Any |None = None, file_name: str |None = None, supports_streaming: bool = True, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None, progress: Any |None = None) -> str:
+    async def send_video(self, /, chat_id: int, video: Any, caption: str = "", entities_json: str | None = None, has_spoiler: bool = False, ttl_seconds: int | None = None, duration: float = 0.0, width: int = 0, height: int = 0, thumb: Any | None = None, file_name: str | None = None, supports_streaming: bool = True, disable_notification: bool = False, schedule_date: int | None = None, protect_content: bool = False, reply_to_message_id: int | None = None, reply_markup_json: str | None = None, progress: Any | None = None) -> str:
         """
         Send a video. Returns the sent message JSON (schema `message`).
         """
-    async def send_video_note(self, /, chat_id: int, video_note: Any, duration: int = 0, length: int = 1, thumb: Any |None = None, file_name: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None, progress: Any |None = None) -> str:
+    async def send_video_note(self, /, chat_id: int, video_note: Any, duration: int = 0, length: int = 1, thumb: Any | None = None, file_name: str | None = None, disable_notification: bool = False, schedule_date: int | None = None, protect_content: bool = False, reply_to_message_id: int | None = None, reply_markup_json: str | None = None, progress: Any | None = None) -> str:
         """
         Send a round video note, `length` pixels square. URLs are rejected.
         Returns the sent message JSON.
         """
-    async def send_voice(self, /, chat_id: int, voice: Any, caption: str = "", entities_json: str |None = None, duration: int = 0, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None, progress: Any |None = None) -> str:
+    async def send_voice(self, /, chat_id: int, voice: Any, caption: str = "", entities_json: str | None = None, duration: int = 0, disable_notification: bool = False, schedule_date: int | None = None, protect_content: bool = False, reply_to_message_id: int | None = None, reply_markup_json: str | None = None, progress: Any | None = None) -> str:
         """
         Send a voice note. Returns the sent message JSON (schema `message`).
         """
-    async def send_vote(self, /, chat_id: int, message_id: int, options: Sequence[Sequence[int]]) -> str |None:
+    async def send_vote(self, /, chat_id: int, message_id: int, options: Sequence[Sequence[int]]) -> str | None:
         """
         Vote in a poll with the given options' data (none retracts the
         vote). Returns the updated poll as `poll` JSON, or `None` when the
@@ -598,7 +601,7 @@ class PyClient:
         Set the description of a group or channel; a user raises
         `ValueError`.
         """
-    async def set_chat_menu_button(self, /, chat_id: int |None, button_json: str) -> None:
+    async def set_chat_menu_button(self, /, chat_id: int | None, button_json: str) -> None:
         """
         Set the bot's menu button in one private chat, or (no `chat_id`) the
         default for every chat.
@@ -608,7 +611,7 @@ class PyClient:
         Set the default member permissions of a group (`permissions_json` is
         a pyrogram `ChatPermissions` object). Returns the chat as `chat` JSON.
         """
-    async def set_chat_photo(self, /, chat_id: int, photo: Any |None = None, video: Any |None = None, video_start_ts: float |None = None) -> None:
+    async def set_chat_photo(self, /, chat_id: int, photo: Any | None = None, video: Any | None = None, video_start_ts: float | None = None) -> None:
         """
         Set the photo (or animated video) of a group or channel. `photo` is a
         local path, bytes or a photo file_id; `video` a local path or bytes.
@@ -631,17 +634,17 @@ class PyClient:
         """
         Move dialogs to a folder: 1 is the archive, 0 the main list.
         """
-    async def set_emoji_status(self, /, custom_emoji_id: int |None = None, until_date: int |None = None) -> None:
+    async def set_emoji_status(self, /, custom_emoji_id: int | None = None, until_date: int | None = None) -> None:
         """
         Set the account's emoji status (a custom emoji id, optionally until
         a date), or with no emoji clear it.
         """
-    async def set_game_score(self, /, user_id: int, score: int, chat_id: int, message_id: int, force: bool = False, edit_message: bool = True) -> str |None:
+    async def set_game_score(self, /, user_id: int, score: int, chat_id: int, message_id: int, force: bool = False, edit_message: bool = True) -> str | None:
         """
         Set a user's score in the game of a message. Returns the edited game
         message as `message` JSON, or `None` when the message was not edited.
         """
-    async def set_profile_photo(self, /, photo: Any |None = None, video: Any |None = None) -> bool:
+    async def set_profile_photo(self, /, photo: Any | None = None, video: Any | None = None) -> bool:
         """
         Upload a new profile photo (or animated video) for the account; each
         is a local path or bytes.
@@ -659,7 +662,7 @@ class PyClient:
         """
         Set the account's username (an empty one removes it).
         """
-    async def sign_in_bot(self, /, token: str) -> str |None:
+    async def sign_in_bot(self, /, token: str) -> str | None:
         """
         Sign in as a bot. Returns the bot user JSON, or None if already signed in.
         """
@@ -690,7 +693,7 @@ class PyClient:
         `updates_only` leaves the sender pool alive so in-flight handler calls
         (e.g. replies) can still complete while the dispatcher drains.
         """
-    async def stop_poll(self, /, chat_id: int, message_id: int, poll_id: int, reply_markup_json: str |None = None) -> str |None:
+    async def stop_poll(self, /, chat_id: int, message_id: int, poll_id: int, reply_markup_json: str | None = None) -> str | None:
         """
         Close a poll (`poll_id` is its id), optionally swapping the
         message's inline keyboard. Returns the final poll as `poll` JSON, or
@@ -708,15 +711,15 @@ class PyClient:
         """
         Unpin one message.
         """
-    async def update_profile(self, /, first_name: str |None = None, last_name: str |None = None, bio: str |None = None) -> None:
+    async def update_profile(self, /, first_name: str | None = None, last_name: str | None = None, bio: str | None = None) -> None:
         """
         Change the account's name and bio; `None` keeps a field.
         """
 
-def build_session(target: str, home_dc_id: int, auth_key: "bytes", self_json: str |None, peers_json: str) -> str:
+def build_session(target: str, home_dc_id: int, auth_key: "bytes", self_json: str | None, peers_json: str) -> str:
     """
     Build an oxigram (grammers `SqliteSession`) from Pyrogram session data.
-    
+
     Arguments:
     * `target`     – path of the session file to create (must not exist)
     * `home_dc_id` – Telegram datacenter the auth key belongs to
@@ -725,11 +728,11 @@ def build_session(target: str, home_dc_id: int, auth_key: "bytes", self_json: st
     * `peers_json` – JSON array of `{"id", "access_hash", "type"}` peers,
                       with `id` in Pyrogram's marked (Bot API) form and `type`
                       one of user/bot/group/supergroup/channel
-    
+
     Returns a JSON summary.
     """
 
-def parse_command(text: str, prefixes: Sequence[str], commands: Sequence[str], username: str, case_sensitive: bool) -> tuple[str, list[str]] |None:
+def parse_command(text: str, prefixes: Sequence[str], commands: Sequence[str], username: str, case_sensitive: bool) -> tuple[str, list[str]] | None:
     """
     Parse a command out of `text` as `filters.command` does, trying
     `prefixes` and `commands` in order. Returns `(command, args)`, with the
