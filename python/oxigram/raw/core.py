@@ -146,11 +146,17 @@ class TLObject:
         return buf.getvalue()
 
     def _write_params(self, buf: io.BytesIO) -> None:
-        # The bits of every set optional parameter, per flags word.
+        # The bits of every set optional parameter, per flags word. A `true`
+        # parameter exists only as its bit, so it is set by truthiness
+        # (`silent=False` leaves it clear, like Pyrogram).
         flags_bits: dict[str, int] = {}
         for param in self.PARAMS:
             flag = param["flag"]
-            if flag is not None and getattr(self, param["name"]) is not None:
+            if flag is None:
+                continue
+            value = getattr(self, param["name"])
+            is_set = bool(value) if param["ty"] == "true" else value is not None
+            if is_set:
                 flags_bits[flag[0]] = flags_bits.get(flag[0], 0) | (1 << flag[1])
 
         for param in self.PARAMS:

@@ -35,6 +35,14 @@ def test_flags_word_is_computed_from_set_parameters():
     assert read_object(0xFEF48F62, data[4:]).message == "hi"
 
 
+def test_false_true_flags_stay_clear():
+    peer = types.InputPeerUser(user_id=42, access_hash=-1)
+    data = functions.messages.SendMessage(
+        peer=peer, message="hi", random_id=7, no_webpage=False, silent=False
+    ).write()
+    assert struct.unpack("<I", data[4:8])[0] == 0
+
+
 def test_vectors_carry_their_constructor_id():
     data = functions.users.GetUsers(id=[types.InputUserSelf()]).write()
     assert struct.unpack("<I", data[:4])[0] == 0xD91A548
