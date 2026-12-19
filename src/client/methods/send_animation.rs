@@ -3,7 +3,7 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Send an animation (GIF). Returns the sent message JSON (schema `message`).
-    #[pyo3(signature = (chat_id, animation, caption = "", unsave = false, entities_json = None, has_spoiler = false, duration = 0.0, width = 0, height = 0, thumb = None, file_name = None, disable_notification = false, schedule_date = None, protect_content = false, reply_to = None, reply_markup_json = None, progress = None))]
+    #[pyo3(signature = (chat_id, animation, caption = "", unsave = false, entities_json = None, has_spoiler = false, duration = 0.0, width = 0, height = 0, thumb = None, file_name = None, disable_notification = false, schedule_date = None, protect_content = false, send_options = None, reply_markup_json = None, progress = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_animation(
         &self,
@@ -21,11 +21,16 @@ impl PyClient {
         disable_notification: bool,
         schedule_date: Option<i32>,
         protect_content: bool,
-        reply_to: Option<String>,
+        send_options: Option<String>,
         reply_markup_json: Option<String>,
         progress: Option<Py<PyAny>>,
     ) -> PyResult<String> {
-        let reply_to = ReplyTo::from_json(reply_to.as_deref())?;
+        let options = SendOptions::new(
+            disable_notification,
+            schedule_date,
+            protect_content,
+            send_options.as_deref(),
+        )?;
         let message = self
             .send_media_message(
                 chat_id,
@@ -45,12 +50,7 @@ impl PyClient {
                     },
                     ..MediaSend::new(animation)
                 },
-                SendOptions {
-                    silent: disable_notification,
-                    schedule_date,
-                    noforwards: protect_content,
-                    reply_to,
-                },
+                options,
                 reply_markup_json,
             )
             .await?;

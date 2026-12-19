@@ -154,7 +154,7 @@ def test_forward_story_shares_it_as_a_message():
     assert message.story is not None and message.story.id == 5
     call = native.last("send_story_message")
     assert (call["chat_id"], call["from_chat_id"], call["story_id"]) == (-1009, 7, 5)
-    assert json.loads(call["reply_to"])["message_thread_id"] == 10
+    assert json.loads(call["send_options"])["reply_to"]["message_thread_id"] == 10
 
     bound = Story._parse(app, story(5))
     run(bound.forward(-1009))

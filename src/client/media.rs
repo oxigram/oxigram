@@ -654,10 +654,7 @@ pub(crate) async fn send_media_and_echo(
             invert_media: false,
             allow_paid_floodskip: false,
             peer: peer_ref.into(),
-            reply_to: match &options.reply_to {
-                Some(reply_to) => reply_to.input(ctx).await?,
-                None => None,
-            },
+            reply_to: options.input_reply_to(ctx).await?,
             media,
             message: caption.text.clone(),
             random_id,

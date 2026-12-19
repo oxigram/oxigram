@@ -4,7 +4,7 @@ use super::*;
 impl PyClient {
     /// Send a text message with the entities the Python layer parsed.
     /// Returns the sent message JSON.
-    #[pyo3(signature = (chat_id, text, disable_notification = false, schedule_date = None, protect_content = false, reply_to = None, link_preview = true, reply_markup_json = None, entities_json = None))]
+    #[pyo3(signature = (chat_id, text, disable_notification = false, schedule_date = None, protect_content = false, send_options = None, link_preview = true, reply_markup_json = None, entities_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_message(
         &self,
@@ -13,12 +13,17 @@ impl PyClient {
         disable_notification: bool,
         schedule_date: Option<i32>,
         protect_content: bool,
-        reply_to: Option<String>,
+        send_options: Option<String>,
         link_preview: bool,
         reply_markup_json: Option<String>,
         entities_json: Option<String>,
     ) -> PyResult<String> {
-        let reply_to = ReplyTo::from_json(reply_to.as_deref())?;
+        let options = SendOptions::new(
+            disable_notification,
+            schedule_date,
+            protect_content,
+            send_options.as_deref(),
+        )?;
         let entities = entities_from_json(entities_json.as_deref())?;
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
 
@@ -32,22 +37,19 @@ impl PyClient {
                 .client
                 .invoke(&tl::functions::messages::SendMessage {
                     no_webpage: !link_preview,
-                    silent: disable_notification,
+                    silent: options.silent,
                     background: false,
                     clear_draft: false,
                     peer: peer_ref.into(),
-                    reply_to: match &reply_to {
-                        Some(reply_to) => reply_to.input(&ctx).await?,
-                        None => None,
-                    },
+                    reply_to: options.input_reply_to(&ctx).await?,
                     message: text.clone(),
                     random_id,
                     reply_markup,
                     entities,
-                    schedule_date,
+                    schedule_date: options.schedule_date,
                     schedule_repeat_period: None,
                     send_as: None,
-                    noforwards: protect_content,
+                    noforwards: options.noforwards,
                     update_stickersets_order: false,
                     invert_media: false,
                     quick_reply_shortcut: None,
@@ -65,7 +67,7 @@ impl PyClient {
                 &updates,
                 chat_id,
                 &text,
-                reply_to.as_ref().and_then(ReplyTo::message_id),
+                options.reply_to_message_id(),
                 random_id,
                 None,
             );

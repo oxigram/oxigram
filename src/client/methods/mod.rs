@@ -213,7 +213,7 @@ use crate::client::media::{
 };
 use crate::client::messaging::{
     entities_from_json, generate_random_id, messages_filter, patch_short_sent_chat,
-    resolve_mention_entities, Caption, ReplyTo, SendOptions,
+    resolve_mention_entities, Caption, SendOptions,
 };
 use crate::client::peers::{input_peer_json, updates_peer_lists};
 use crate::client::stories::{music_from_file_id, reaction_from_json, Areas, Privacy, StoryMedia};

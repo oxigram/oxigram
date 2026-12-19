@@ -4,7 +4,7 @@ use super::*;
 impl PyClient {
     /// Send a phone contact. Returns the sent message JSON.
     #[allow(clippy::too_many_arguments)]
-    #[pyo3(signature = (chat_id, phone_number, first_name, last_name = None, vcard = None, disable_notification = false, schedule_date = None, protect_content = false, reply_to = None, reply_markup_json = None))]
+    #[pyo3(signature = (chat_id, phone_number, first_name, last_name = None, vcard = None, disable_notification = false, schedule_date = None, protect_content = false, send_options = None, reply_markup_json = None))]
     async fn send_contact(
         &self,
         chat_id: i64,
@@ -15,10 +15,15 @@ impl PyClient {
         disable_notification: bool,
         schedule_date: Option<i32>,
         protect_content: bool,
-        reply_to: Option<String>,
+        send_options: Option<String>,
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
-        let reply_to = ReplyTo::from_json(reply_to.as_deref())?;
+        let options = SendOptions::new(
+            disable_notification,
+            schedule_date,
+            protect_content,
+            send_options.as_deref(),
+        )?;
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
 
         self.run(move |ctx| async move {
@@ -35,12 +40,7 @@ impl PyClient {
                 media,
                 crate::convert::MEDIA_KIND_CONTACT,
                 Caption::default(),
-                SendOptions {
-                    silent: disable_notification,
-                    schedule_date,
-                    noforwards: protect_content,
-                    reply_to,
-                },
+                options,
                 reply_markup,
             )
             .await

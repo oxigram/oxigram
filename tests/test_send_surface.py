@@ -67,7 +67,7 @@ def test_send_location_marshal():
         "disable_notification": True,
         "schedule_date": None,
         "protect_content": False,
-        "reply_to": None,
+        "send_options": None,
         "reply_markup_json": None,
     }
     assert len(native.calls) == 1
@@ -100,7 +100,7 @@ def test_send_venue_marshal():
         "disable_notification": False,
         "schedule_date": None,
         "protect_content": False,
-        "reply_to": None,
+        "send_options": None,
         "reply_markup_json": None,
     }
 
@@ -124,7 +124,7 @@ def test_send_contact_marshal():
         "disable_notification": False,
         "schedule_date": None,
         "protect_content": False,
-        "reply_to": None,
+        "send_options": None,
         "reply_markup_json": None,
     }
 
@@ -141,7 +141,7 @@ def test_send_dice_defaults_to_the_dice_emoji():
         "disable_notification": False,
         "schedule_date": None,
         "protect_content": False,
-        "reply_to": None,
+        "send_options": None,
         "reply_markup_json": None,
     }
 
@@ -162,7 +162,7 @@ def test_send_sticker_marshal():
         "disable_notification": True,
         "schedule_date": None,
         "protect_content": False,
-        "reply_to": None,
+        "send_options": None,
         "reply_markup_json": None,
         "progress": None,
     }
@@ -213,7 +213,7 @@ def test_send_game_marshal():
         "disable_notification": False,
         "schedule_date": None,
         "protect_content": False,
-        "reply_to": None,
+        "send_options": None,
         "reply_markup_json": None,
     }
 
@@ -309,9 +309,9 @@ def test_send_media_group_marshal():
         "disable_notification",
         "schedule_date",
         "protect_content",
-        "reply_to",
+        "send_options",
     }
-    assert (call["chat_id"], call["disable_notification"], call["reply_to"]) == (
+    assert (call["chat_id"], call["disable_notification"], call["send_options"]) == (
         111,
         True,
         None,
@@ -424,7 +424,7 @@ def test_message_bound_reply_geo_and_contact():
         "disable_notification": False,
         "schedule_date": None,
         "protect_content": False,
-        "reply_to": '{"message_id": 9, "message_thread_id": null}',
+        "send_options": '{"reply_to": {"message_id": 9, "message_thread_id": null}}',
         "reply_markup_json": None,
     }
 
@@ -447,7 +447,7 @@ def test_message_bound_reply_geo_and_contact():
         "disable_notification": False,
         "schedule_date": None,
         "protect_content": False,
-        "reply_to": '{"message_id": 9, "message_thread_id": null}',
+        "send_options": '{"reply_to": {"message_id": 9, "message_thread_id": null}}',
         "reply_markup_json": None,
         "progress": None,
     }
@@ -464,7 +464,7 @@ def test_message_bound_reply_geo_and_contact():
         "disable_notification": False,
         "schedule_date": None,
         "protect_content": False,
-        "reply_to": '{"message_id": 9, "message_thread_id": null}',
+        "send_options": '{"reply_to": {"message_id": 9, "message_thread_id": null}}',
         "reply_markup_json": None,
     }
 

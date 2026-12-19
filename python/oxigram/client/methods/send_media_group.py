@@ -66,6 +66,6 @@ async def send_media_group(
         bool(disable_notification),
         datetime_to_timestamp(schedule_date),
         bool(protect_content),
-        await self._reply_to_json(reply_to_message_id, message_thread_id, reply_parameters),
+        await self._send_options_json(reply_to_message_id, message_thread_id, reply_parameters),
     )
     return [await Message._parse(self, message) for message in json.loads(payload)]

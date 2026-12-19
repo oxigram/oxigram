@@ -37,7 +37,7 @@ impl PyClient {
     /// photo/video/audio/document, `has_spoiler`, dimensions/duration,
     /// `supports_streaming`, performer/title, `file_name`, `caption`,
     /// `entities_json`). Returns the sent messages as a JSON list, in order.
-    #[pyo3(signature = (chat_id, items, disable_notification = false, schedule_date = None, protect_content = false, reply_to = None))]
+    #[pyo3(signature = (chat_id, items, disable_notification = false, schedule_date = None, protect_content = false, send_options = None))]
     async fn send_media_group(
         &self,
         chat_id: i64,
@@ -45,9 +45,14 @@ impl PyClient {
         disable_notification: bool,
         schedule_date: Option<i32>,
         protect_content: bool,
-        reply_to: Option<String>,
+        send_options: Option<String>,
     ) -> PyResult<String> {
-        let reply_to = ReplyTo::from_json(reply_to.as_deref())?;
+        let options = SendOptions::new(
+            disable_notification,
+            schedule_date,
+            protect_content,
+            send_options.as_deref(),
+        )?;
         let mut group_items = Vec::with_capacity(items.len());
         for (media, thumb, meta_json) in items {
             let meta: Value = serde_json::from_str(&meta_json)
@@ -99,20 +104,17 @@ impl PyClient {
             let updates = ctx
                 .client
                 .invoke(&tl::functions::messages::SendMultiMedia {
-                    silent: disable_notification,
+                    silent: options.silent,
                     background: false,
                     clear_draft: false,
-                    noforwards: protect_content,
+                    noforwards: options.noforwards,
                     update_stickersets_order: false,
                     invert_media: false,
                     allow_paid_floodskip: false,
                     peer,
-                    reply_to: match &reply_to {
-                        Some(reply_to) => reply_to.input(&ctx).await?,
-                        None => None,
-                    },
+                    reply_to: options.input_reply_to(&ctx).await?,
                     multi_media,
-                    schedule_date,
+                    schedule_date: options.schedule_date,
                     send_as: None,
                     quick_reply_shortcut: None,
                     effect: None,

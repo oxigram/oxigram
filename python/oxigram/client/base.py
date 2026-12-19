@@ -309,16 +309,29 @@ class ClientBase:
                         login["bot_access_hash"] = bot.access_hash
         return json.dumps(native)
 
-    async def _reply_to_json(
+    async def _send_options_json(
         self,
         reply_to_message_id: int | None,
         message_thread_id: int | None = None,
         reply_parameters: ReplyParameters | None = None,
     ) -> str | None:
-        """A send's reply target as the core's ``reply_to`` JSON (``None``
-        for a plain send): the message replied to, by id or as
-        ``reply_parameters`` (another chat, a quote), and the forum topic
-        to post in."""
+        """A send's options as the core's ``send_options`` JSON (``None``
+        for a plain send): ``reply_to``, the reply target."""
+        options: dict[str, Any] = {}
+        reply = await self._reply_to(reply_to_message_id, message_thread_id, reply_parameters)
+        if reply is not None:
+            options["reply_to"] = reply
+        return json.dumps(options) if options else None
+
+    async def _reply_to(
+        self,
+        reply_to_message_id: int | None,
+        message_thread_id: int | None,
+        reply_parameters: ReplyParameters | None,
+    ) -> dict[str, Any] | None:
+        """A send's reply target (``None`` for none): the message replied
+        to, by id or as ``reply_parameters`` (another chat, a quote), and
+        the forum topic to post in."""
         if reply_parameters is not None and reply_to_message_id is not None:
             raise ValueError("pass reply_to_message_id or reply_parameters, not both")
         reply: dict[str, Any] = {
@@ -340,7 +353,7 @@ class ClientBase:
             reply["quote_position"] = reply_parameters.quote_position
         if reply["message_id"] is None and reply["message_thread_id"] is None:
             return None
-        return json.dumps(reply)
+        return reply
 
     async def _resolve_chat_id(self, chat_id: int | str) -> int:
         """A chat argument as its marked id. Strings are cleaned like

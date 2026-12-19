@@ -52,6 +52,6 @@ async def send_cached_media(
         bool(disable_notification),
         datetime_to_timestamp(schedule_date),
         bool(protect_content),
-        await self._reply_to_json(reply_to_message_id, message_thread_id, reply_parameters),
+        await self._send_options_json(reply_to_message_id, message_thread_id, reply_parameters),
         await self._reply_markup_json(reply_markup),
     )

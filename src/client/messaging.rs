@@ -28,6 +28,38 @@ pub(crate) struct SendOptions {
 }
 
 impl SendOptions {
+    /// The delivery flags plus the `options` JSON the Python layer builds
+    /// for every send: `reply_to` (see [`ReplyTo`]). `None` is a plain send.
+    pub(crate) fn new(
+        silent: bool,
+        schedule_date: Option<i32>,
+        noforwards: bool,
+        options: Option<&str>,
+    ) -> PyResult<Self> {
+        let value: Value = match options {
+            Some(text) => serde_json::from_str(text)
+                .map_err(|e| config_err(format!("invalid send options: {e}")))?,
+            None => Value::Null,
+        };
+        Ok(Self {
+            silent,
+            schedule_date,
+            noforwards,
+            reply_to: ReplyTo::from_value(&value["reply_to"])?,
+        })
+    }
+
+    /// The wire reply target, resolving the chats it names.
+    pub(crate) async fn input_reply_to(
+        &self,
+        ctx: &Ctx,
+    ) -> CoreResult<Option<tl::enums::InputReplyTo>> {
+        match &self.reply_to {
+            Some(reply_to) => reply_to.input(ctx).await,
+            None => Ok(None),
+        }
+    }
+
     /// The id of the message this one replies to (or of its topic).
     pub(crate) fn reply_to_message_id(&self) -> Option<i32> {
         self.reply_to.as_ref().and_then(ReplyTo::message_id)
@@ -50,14 +82,12 @@ pub(crate) struct ReplyTo {
 }
 
 impl ReplyTo {
-    /// Parse the `reply_to` JSON; `None` (or nothing to reply to) is a
+    /// Parse the `reply_to` object; null (or nothing to reply to) is a
     /// plain send.
-    pub(crate) fn from_json(text: Option<&str>) -> PyResult<Option<Self>> {
-        let Some(text) = text else {
+    pub(crate) fn from_value(value: &Value) -> PyResult<Option<Self>> {
+        if value.is_null() {
             return Ok(None);
-        };
-        let value: Value =
-            serde_json::from_str(text).map_err(|e| config_err(format!("invalid reply_to: {e}")))?;
+        }
         let int = |key: &str| value.get(key).and_then(Value::as_i64);
         let quote_entities = match value.get("quote_entities") {
             Some(list @ Value::Array(_)) => entities_from_json(Some(&list.to_string()))?,
@@ -432,14 +462,15 @@ mod tests {
     }
 
     fn reply(json: &str) -> Option<ReplyTo> {
-        ReplyTo::from_json(Some(json)).expect("valid reply_to")
+        let value: Value = serde_json::from_str(json).unwrap();
+        ReplyTo::from_value(&value).expect("valid reply_to")
     }
 
     /// A topic post replies to the topic's first message; the General
     /// topic (1) and nothing at all take no reply.
     #[test]
     fn reply_to_targets_messages_and_topics() {
-        assert!(ReplyTo::from_json(None).unwrap().is_none());
+        assert!(ReplyTo::from_value(&Value::Null).unwrap().is_none());
         assert!(reply(r#"{"message_id": null, "message_thread_id": null}"#).is_none());
         assert!(reply(r#"{"message_id": null, "message_thread_id": 1}"#).is_none());
 

@@ -29,8 +29,8 @@ def _client(cls=oxigram.Client, **replies):
 
 
 def reply_to(native, method="send_message"):
-    payload = native.last(method)["reply_to"]
-    return json.loads(payload) if payload is not None else None
+    payload = native.last(method)["send_options"]
+    return json.loads(payload)["reply_to"] if payload is not None else None
 
 
 def test_plain_sends_carry_no_reply():
