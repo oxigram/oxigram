@@ -25,7 +25,7 @@ def _edited_message(caption="new caption", markup=None):
         "caption": caption,
         "date": 1,
         "outgoing": True,
-        "service": False,
+        "service": None,
         "chat": {"v": 1, "id": 111, "type": "private"},
         "from_user": None,
         "sender_chat": None,
@@ -48,7 +48,7 @@ _DOCUMENT_MESSAGE = json.dumps(
         "caption": "cap",
         "date": 1,
         "outgoing": True,
-        "service": False,
+        "service": None,
         "chat": None,
         "from_user": None,
         "sender_chat": None,
@@ -68,7 +68,7 @@ _POLL_MESSAGE = json.dumps(
         "caption": None,
         "date": 1,
         "outgoing": True,
-        "service": False,
+        "service": None,
         "chat": None,
         "from_user": None,
         "sender_chat": None,
@@ -174,7 +174,7 @@ def _get_messages(params):
                 "caption": None,
                 "date": 1,
                 "outgoing": False,
-                "service": False,
+                "service": None,
                 "chat": None,
                 "from_user": None,
                 "sender_chat": None,
@@ -946,7 +946,12 @@ def test_delete_messages_takes_any_iterable_and_returns_the_count(message_ids, s
 def test_pin_chat_message_follows_pyrogram():
     app, native = _client()
     native.replies["pin_chat_message"] = json.dumps(
-        {"v": 1, "id": 9, "service": True, "chat": {"v": 1, "id": 111, "type": "private"}}
+        {
+            "v": 1,
+            "id": 9,
+            "service": "pinned_message",
+            "chat": {"v": 1, "id": 111, "type": "private"},
+        }
     )
 
     # positional order is Pyrogram's: disable_notification, then both_sides

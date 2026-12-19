@@ -1255,8 +1255,8 @@ pub fn raw_message_json(
     chats: &[tl::enums::Chat],
 ) -> Value {
     let (mut map, raw_text, media, entities, markup) = match message {
-        tl::enums::Message::Message(m) => (
-            common_message_fields(
+        tl::enums::Message::Message(m) => {
+            let mut map = common_message_fields(
                 m.id,
                 m.date,
                 m.out,
@@ -1265,12 +1265,16 @@ pub fn raw_message_json(
                 m.reply_to.as_ref(),
                 users,
                 chats,
-            ),
-            m.message.as_str(),
-            m.media.as_ref(),
-            m.entities.as_deref(),
-            m.reply_markup.as_ref(),
-        ),
+            );
+            map.extend(message_extra_fields(m, users, chats));
+            (
+                map,
+                m.message.as_str(),
+                m.media.as_ref(),
+                m.entities.as_deref(),
+                m.reply_markup.as_ref(),
+            )
+        }
         tl::enums::Message::Service(m) => {
             let mut map = common_message_fields(
                 m.id,
@@ -1282,7 +1286,8 @@ pub fn raw_message_json(
                 users,
                 chats,
             );
-            map.insert("service".into(), json!(true));
+            map.insert("mentioned".into(), json!(m.mentioned));
+            map.extend(service_action_fields(m, users));
             (map, "", None, None, None)
         }
         // Pyrogram's `Message.empty`: the id is valid but the message is gone
@@ -1306,19 +1311,152 @@ pub fn raw_message_json(
     };
 
     let media_fields = media_object_fields(media);
-    let service = map.get("service") == Some(&json!(true));
-    let (text, caption) = if service {
+    // Service messages carry neither text nor caption.
+    let (text, caption) = if matches!(message, tl::enums::Message::Service(_)) {
         (None, None)
     } else {
         text_and_caption(&media_fields["media"], raw_text)
     };
-    map.entry("service").or_insert(json!(false));
+    map.entry("service").or_insert(Value::Null);
     map.insert("text".into(), json!(text));
     map.insert("caption".into(), json!(caption));
     map.insert("entities".into(), entities_value(entities));
     map.insert("reply_markup".into(), reply_markup_json(markup));
     map.extend(media_fields);
     versioned(Value::Object(map))
+}
+
+/// A user the envelope's list carries, or one known by its id alone (live
+/// updates do not expose their envelope's users).
+fn user_or_stub(users: &[tl::enums::User], user_id: i64) -> Value {
+    find_user(users, user_id)
+        .map(raw_user_json)
+        .unwrap_or_else(|| versioned(json!({"id": user_id})))
+}
+
+/// What a regular message carries besides its body: Pyrogram's forward,
+/// via-bot, grouping, edit, view and signature fields.
+fn message_extra_fields(
+    m: &tl::types::Message,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> serde_json::Map<String, Value> {
+    let mut map = serde_json::Map::new();
+    let mut set = |key: &str, value: Value| {
+        map.insert(key.into(), value);
+    };
+    set("mentioned", json!(m.mentioned));
+    set("from_scheduled", json!(m.from_scheduled));
+    set("has_protected_content", json!(m.noforwards));
+    set(
+        "media_group_id",
+        json!(m.grouped_id.map(|id| id.to_string())),
+    );
+    set("author_signature", json!(m.post_author));
+    set("edit_date", json!(m.edit_date));
+    set("views", json!(m.views));
+    set("forwards", json!(m.forwards));
+    set(
+        "via_bot",
+        m.via_bot_id
+            .map_or(Value::Null, |id| user_or_stub(users, id)),
+    );
+
+    let (mut from, mut from_chat, mut sender_name) = (Value::Null, Value::Null, Value::Null);
+    let (mut date, mut message_id, mut signature) = (Value::Null, Value::Null, Value::Null);
+    if let Some(tl::enums::MessageFwdHeader::Header(fwd)) = &m.fwd_from {
+        date = json!(fwd.date);
+        sender_name = json!(fwd.from_name);
+        match &fwd.from_id {
+            Some(tl::enums::Peer::User(p)) => from = user_or_stub(users, p.user_id),
+            Some(peer) => {
+                from_chat = raw_peer_chat_json(peer, users, chats);
+                message_id = json!(fwd.channel_post);
+                signature = json!(fwd.post_author);
+            }
+            None => {}
+        }
+    }
+    set("forward_from", from);
+    set("forward_sender_name", sender_name);
+    set("forward_from_chat", from_chat);
+    set("forward_from_message_id", message_id);
+    set("forward_signature", signature);
+    set("forward_date", date);
+    map
+}
+
+/// A service message's action as Pyrogram's `service` kind plus the field
+/// that kind fills; actions Pyrogram has no kind for leave `service` null.
+fn service_action_fields(
+    m: &tl::types::MessageService,
+    users: &[tl::enums::User],
+) -> serde_json::Map<String, Value> {
+    use tl::enums::MessageAction as A;
+    let sender_id = match &m.from_id {
+        Some(tl::enums::Peer::User(p)) => Some(p.user_id),
+        _ => None,
+    };
+    let (kind, key, value) = match &m.action {
+        A::ChatAddUser(a) => (
+            "new_chat_members",
+            "new_chat_members",
+            json!(a
+                .users
+                .iter()
+                .map(|&id| user_or_stub(users, id))
+                .collect::<Vec<_>>()),
+        ),
+        A::ChatJoinedByLink(_) | A::ChatJoinedByRequest => (
+            "new_chat_members",
+            "new_chat_members",
+            json!(sender_id.map(|id| vec![user_or_stub(users, id)])),
+        ),
+        A::ChatDeleteUser(a) => (
+            "left_chat_members",
+            "left_chat_member",
+            user_or_stub(users, a.user_id),
+        ),
+        A::ChatEditTitle(a) => ("new_chat_title", "new_chat_title", json!(a.title)),
+        A::ChatEditPhoto(a) => (
+            "new_chat_photo",
+            "new_chat_photo",
+            match &a.photo {
+                tl::enums::Photo::Photo(photo) => {
+                    photo_json_from_photo(photo, None).unwrap_or(Value::Null)
+                }
+                tl::enums::Photo::Empty(_) => Value::Null,
+            },
+        ),
+        A::ChatDeletePhoto => ("delete_chat_photo", "delete_chat_photo", json!(true)),
+        A::ChatCreate(_) => ("group_chat_created", "group_chat_created", json!(true)),
+        A::ChannelCreate(_) => ("channel_chat_created", "channel_chat_created", json!(true)),
+        A::ChatMigrateTo(a) => (
+            "migrate_to_chat_id",
+            "migrate_to_chat_id",
+            json!(marked_channel_id(a.channel_id)),
+        ),
+        A::ChannelMigrateFrom(a) => (
+            "migrate_from_chat_id",
+            "migrate_from_chat_id",
+            json!(marked_chat_id(a.chat_id)),
+        ),
+        // The pinned message is the one the service message replies to.
+        A::PinMessage => (
+            "pinned_message",
+            "pinned_message_id",
+            json!(match &m.reply_to {
+                Some(tl::enums::MessageReplyHeader::Header(h)) => h.reply_to_msg_id,
+                _ => None,
+            }),
+        ),
+        A::GameScore(a) => ("game_high_score", "game_high_score", json!(a.score)),
+        _ => return serde_json::Map::new(),
+    };
+    let mut map = serde_json::Map::new();
+    map.insert("service".into(), json!(kind));
+    map.insert(key.into(), value);
+    map
 }
 
 /// The fields every non-empty message shares: identity, time, direction,
@@ -3671,5 +3809,53 @@ mod tests {
             pack_inline_message_id(&id64),
             "BAAAAAkDAAAAAAAANwAAAPf_________"
         );
+    }
+
+    /// Forward headers, via-bot and grouping fields reach the schema, users
+    /// from the envelope when it has them and by id otherwise.
+    #[test]
+    fn raw_message_json_carries_forward_and_via_fields() {
+        let mut message = tl_message(
+            5,
+            "fwd",
+            tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 }),
+            None,
+            false,
+        );
+        let tl::enums::Message::Message(m) = &mut message else {
+            unreachable!()
+        };
+        m.via_bot_id = Some(77);
+        m.grouped_id = Some(123);
+        m.fwd_from = Some(tl::enums::MessageFwdHeader::Header(
+            tl::types::MessageFwdHeader {
+                imported: false,
+                saved_out: false,
+                from_id: Some(tl::enums::Peer::Channel(tl::types::PeerChannel {
+                    channel_id: 9,
+                })),
+                from_name: None,
+                date: 50,
+                channel_post: Some(11),
+                post_author: Some("ed".into()),
+                saved_from_peer: None,
+                saved_from_msg_id: None,
+                saved_from_id: None,
+                saved_from_name: None,
+                saved_date: None,
+                psa_type: None,
+            },
+        ));
+        let value = raw_message_json(&message, &[], &[]);
+        assert_eq!(value.pointer("/via_bot/id"), Some(&json!(77)));
+        assert_eq!(value.pointer("/media_group_id"), Some(&json!("123")));
+        assert_eq!(value.pointer("/forward_date"), Some(&json!(50)));
+        assert_eq!(
+            value.pointer("/forward_from_chat/type"),
+            Some(&json!("channel"))
+        );
+        assert_eq!(value.pointer("/forward_from_message_id"), Some(&json!(11)));
+        assert_eq!(value.pointer("/forward_signature"), Some(&json!("ed")));
+        assert_eq!(value.pointer("/service"), Some(&Value::Null));
     }
 }

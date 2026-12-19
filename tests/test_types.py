@@ -6,7 +6,7 @@ from typing import ClassVar
 
 import pytest
 from conftest import NativeCall
-from oxigram.enums import ChatType, MessageMediaType, ParseMode, PollType
+from oxigram.enums import ChatType, MessageMediaType, MessageServiceType, ParseMode, PollType
 from oxigram.types import Chat, Message, Photo, Poll, PollOption, Thumbnail
 
 
@@ -20,7 +20,7 @@ def test_message_from_dict_text():
             "caption": None,
             "date": 1750000000,
             "outgoing": False,
-            "service": False,
+            "service": None,
             "chat": {
                 "v": 1,
                 "id": 111,
@@ -94,7 +94,8 @@ def test_service_message():
             "caption": None,
             "date": 0,
             "outgoing": False,
-            "service": True,
+            "service": "new_chat_title",
+            "new_chat_title": "Renamed",
             "chat": None,
             "from_user": None,
             "sender_chat": None,
@@ -102,8 +103,51 @@ def test_service_message():
             "media": False,
         },
     )
-    assert m.service is True
+    assert m.service is MessageServiceType.NEW_CHAT_TITLE
+    assert m.new_chat_title == "Renamed"
     assert m.text is None
+
+
+def test_message_carries_forward_via_and_service_fields():
+    import asyncio
+
+    from oxigram import filters
+
+    m = Message._from_dict(
+        None,
+        {
+            "id": 2,
+            "text": "fwd",
+            "date": 1,
+            "chat": {"id": -100, "type": "supergroup"},
+            "media": False,
+            "mentioned": True,
+            "media_group_id": "123",
+            "edit_date": 2,
+            "views": 7,
+            "via_bot": {"id": 9, "is_bot": True, "username": "helper"},
+            "forward_from": {"id": 5, "first_name": "Ann"},
+            "forward_date": 3,
+        },
+    )
+    assert m.via_bot.username == "helper"
+    assert m.forward_from.first_name == "Ann"
+    assert m.forward_date is not None and m.edit_date is not None
+    for flt in (filters.forwarded, filters.via_bot, filters.mentioned, filters.media_group):
+        assert asyncio.run(flt(None, m)), flt
+
+    joined = Message._from_dict(
+        None,
+        {
+            "id": 3,
+            "service": "new_chat_members",
+            "new_chat_members": [{"id": 5, "first_name": "Ann"}],
+            "chat": {"id": -100, "type": "supergroup"},
+        },
+    )
+    assert joined.new_chat_members[0].first_name == "Ann"
+    assert asyncio.run(filters.new_chat_members(None, joined))
+    assert asyncio.run(filters.service(None, joined))
 
 
 def test_chat_types():
@@ -190,7 +234,7 @@ def _msg(client, chat_type="private"):
             "caption": None,
             "date": 0,
             "outgoing": False,
-            "service": False,
+            "service": None,
             "chat": {
                 "v": 1,
                 "id": 111,
@@ -366,7 +410,7 @@ def test_message_photo_media():
             "caption": "look at this",
             "date": 1750000000,
             "outgoing": False,
-            "service": False,
+            "service": None,
             "chat": None,
             "from_user": None,
             "sender_chat": None,
@@ -405,7 +449,7 @@ def test_message_media_unknown_stays_flag():
             "caption": None,
             "date": 0,
             "outgoing": False,
-            "service": False,
+            "service": None,
             "chat": None,
             "from_user": None,
             "sender_chat": None,
@@ -426,7 +470,7 @@ def test_message_media_unknown_stays_flag():
             "caption": None,
             "date": 0,
             "outgoing": False,
-            "service": False,
+            "service": None,
             "chat": None,
             "from_user": None,
             "sender_chat": None,
@@ -499,7 +543,7 @@ def _poll_message_dict(**overrides):
         "caption": None,
         "date": 1750000000,
         "outgoing": True,
-        "service": False,
+        "service": None,
         "chat": {
             "v": 1,
             "id": 111,

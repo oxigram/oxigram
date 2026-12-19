@@ -59,6 +59,27 @@ class ChatMembersFilter(AutoName):
     ADMINISTRATORS = "administrators"
 
 
+class MessageServiceType(AutoName):
+    """Kinds of service message (``Message.service``)."""
+
+    NEW_CHAT_MEMBERS = auto()
+    LEFT_CHAT_MEMBERS = auto()
+    NEW_CHAT_TITLE = auto()
+    NEW_CHAT_PHOTO = auto()
+    DELETE_CHAT_PHOTO = auto()
+    GROUP_CHAT_CREATED = auto()
+    CHANNEL_CHAT_CREATED = auto()
+    MIGRATE_TO_CHAT_ID = auto()
+    MIGRATE_FROM_CHAT_ID = auto()
+    PINNED_MESSAGE = auto()
+    GAME_HIGH_SCORE = auto()
+    VIDEO_CHAT_STARTED = auto()
+    VIDEO_CHAT_ENDED = auto()
+    VIDEO_CHAT_SCHEDULED = auto()
+    VIDEO_CHAT_MEMBERS_INVITED = auto()
+    WEB_APP_DATA = auto()
+
+
 class MessageMediaType(AutoName):
     """Message media type enumeration used in ``Message``."""
 
@@ -223,6 +244,8 @@ __all__ = [
     "ChatType",
     "MessageEntityType",
     "MessageMediaType",
+    "MessageServiceType",
     "ParseMode",
     "PollType",
+    "SentCodeType",
 ]

@@ -6,8 +6,9 @@ from datetime import datetime
 from io import BytesIO
 from typing import TYPE_CHECKING, Any
 
-from ..enums import ChatType, MessageMediaType, PollType
+from ..enums import ChatType, MessageMediaType, MessageServiceType, PollType
 from ..errors import ContinuePropagation, MessageIdsEmpty, StopPropagation
+from ..utils import timestamp_to_datetime
 from .chat import Chat
 from .contact import Contact
 from .dice import Dice
@@ -55,7 +56,7 @@ class Message(Update):
         self.caption: str | None = None
         self.date: datetime | None = None
         self.outgoing: bool = False
-        self.service: bool = False
+        self.service: MessageServiceType | None = None
         self.empty: bool = False
         self.chat: Chat | None = None
         self.from_user: User | None = None
@@ -84,13 +85,21 @@ class Message(Update):
         self.has_media_spoiler: bool | None = None
         self.mentioned: bool | None = None
         self.via_bot: User | None = None
-        self.forward_date: int | None = None
+        self.forward_date: datetime | None = None
         self.forward_from: User | None = None
+        self.forward_sender_name: str | None = None
         self.forward_from_chat: Chat | None = None
-        self.new_chat_members: Any | None = None
+        self.forward_from_message_id: int | None = None
+        self.forward_signature: str | None = None
+        self.edit_date: datetime | None = None
+        self.views: int | None = None
+        self.forwards: int | None = None
+        self.author_signature: str | None = None
+        self.has_protected_content: bool | None = None
+        self.new_chat_members: list[User] | None = None
         self.left_chat_member: User | None = None
         self.new_chat_title: str | None = None
-        self.new_chat_photo: Any | None = None
+        self.new_chat_photo: Photo | None = None
         self.delete_chat_photo: bool | None = None
         self.group_chat_created: bool | None = None
         self.supergroup_chat_created: bool | None = None
@@ -98,11 +107,12 @@ class Message(Update):
         self.migrate_to_chat_id: int | None = None
         self.migrate_from_chat_id: int | None = None
         self.pinned_message: Message | None = None
+        self._pinned_message_id: int | None = None
         self.game_high_score: int | None = None
         self.video_chat_started: bool | None = None
         self.video_chat_ended: bool | None = None
         self.video_chat_members_invited: Any | None = None
-        self.media_group_id: int | None = None
+        self.media_group_id: str | None = None
         self.scheduled: bool | None = None
         self.from_scheduled: bool | None = None
         self.command: Any | None = None
@@ -118,16 +128,46 @@ class Message(Update):
         self.id = data.get("id")
         self.text = data.get("text")
         self.caption = data.get("caption")
-        self.date = datetime.fromtimestamp(data["date"]) if data.get("date") else None
+        self.date = timestamp_to_datetime(data.get("date"))
         self.outgoing = bool(data.get("outgoing"))
-        self.service = bool(data.get("service"))
+        self.service = MessageServiceType(data["service"]) if data.get("service") else None
         self.empty = bool(data.get("empty"))
         self.chat = Chat._from_dict(data.get("chat"))
         if self.chat is not None and client is not None:
             self.chat._bind(client)
         self.from_user = User._from_dict(data.get("from_user"))
         self.sender_chat = Chat._from_dict(data.get("sender_chat"))
+        if self.sender_chat is not None and client is not None:
+            self.sender_chat._bind(client)
         self.reply_to_message_id = data.get("reply_to_message_id")
+        self.mentioned = data.get("mentioned")
+        self.from_scheduled = data.get("from_scheduled")
+        self.has_protected_content = data.get("has_protected_content")
+        self.media_group_id = data.get("media_group_id")
+        self.author_signature = data.get("author_signature")
+        self.edit_date = timestamp_to_datetime(data.get("edit_date"))
+        self.views = data.get("views")
+        self.forwards = data.get("forwards")
+        self.via_bot = User._from_dict(data.get("via_bot"))
+        self.forward_from = User._from_dict(data.get("forward_from"))
+        self.forward_sender_name = data.get("forward_sender_name")
+        self.forward_from_chat = Chat._from_dict(data.get("forward_from_chat"))
+        self.forward_from_message_id = data.get("forward_from_message_id")
+        self.forward_signature = data.get("forward_signature")
+        self.forward_date = timestamp_to_datetime(data.get("forward_date"))
+        self.new_chat_members = [
+            User(**user) for user in data.get("new_chat_members") or []
+        ] or None
+        self.left_chat_member = User._from_dict(data.get("left_chat_member"))
+        self.new_chat_title = data.get("new_chat_title")
+        self.new_chat_photo = Photo._from_dict(data.get("new_chat_photo"))
+        self.delete_chat_photo = data.get("delete_chat_photo")
+        self.group_chat_created = data.get("group_chat_created")
+        self.channel_chat_created = data.get("channel_chat_created")
+        self.migrate_to_chat_id = data.get("migrate_to_chat_id")
+        self.migrate_from_chat_id = data.get("migrate_from_chat_id")
+        self.game_high_score = data.get("game_high_score")
+        self._pinned_message_id = data.get("pinned_message_id")
         # `media` is a `MessageMediaType`; `True` marks a document the core
         # could not type (an empty document object).
         media = data.get("media") or None
@@ -183,6 +223,9 @@ class Message(Update):
         cached, exactly like Pyrogram.
         """
         self = cls._from_dict(client, data)
+        if self.service is MessageServiceType.PINNED_MESSAGE and replies > 0:
+            # the pinned message is the one this service message replies to
+            self.pinned_message = await self._fetch_replied(client)
         if self.empty or self.service:
             return self
         if (
@@ -194,14 +237,7 @@ class Message(Update):
             and self.chat.id is not None
             and self.id is not None
         ):
-            cached = client.message_cache[(self.chat.id, self.reply_to_message_id)]
-            if cached is not None:
-                self.reply_to_message = cached
-            else:
-                with contextlib.suppress(MessageIdsEmpty):
-                    self.reply_to_message = await client.get_messages(
-                        self.chat.id, reply_to_message_ids=self.id, replies=0
-                    )
+            self.reply_to_message = await self._fetch_replied(client)
         # Every regular parsed message is cached (Pyrogram skips poll
         # messages only — they are stateful and re-fetching keeps the
         # votes fresh) so later replies resolve without a fetch.
@@ -214,6 +250,21 @@ class Message(Update):
         ):
             client.message_cache[(self.chat.id, self.id)] = self
         return self
+
+    async def _fetch_replied(self, client: Client | None) -> Message | None:
+        """The message this one replies to: from the client's message cache,
+        else fetched (a vanished one is ``None``)."""
+        reply_id = self.reply_to_message_id or self._pinned_message_id
+        if client is None or reply_id is None or self.id is None:
+            return None
+        if self.chat is None or self.chat.id is None:
+            return None
+        cached = client.message_cache[(self.chat.id, reply_id)]
+        if cached is not None:
+            return cached
+        with contextlib.suppress(MessageIdsEmpty):
+            return await client.get_messages(self.chat.id, reply_to_message_ids=self.id, replies=0)
+        return None
 
     # -- properties -----------------------------------------------------------
 

@@ -38,7 +38,7 @@ def make_message(
             "caption": caption,
             "date": 0,
             "outgoing": outgoing,
-            "service": False,
+            "service": None,
             "chat": {
                 "v": 1,
                 "id": 111 if chat_type in ("private", "bot") else -1001234,

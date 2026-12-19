@@ -27,7 +27,7 @@ def envelope(
         "caption": None,
         "date": 1750000000,
         "outgoing": False,
-        "service": False,
+        "service": None,
         "chat": {
             "v": 1,
             "id": chat_id,

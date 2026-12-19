@@ -23,7 +23,7 @@ def message_dict(message_id, text, chat_id=111, date=1750000000, **overrides):
         "caption": None,
         "date": date,
         "outgoing": False,
-        "service": False,
+        "service": None,
         "chat": {
             "v": 1,
             "id": chat_id,

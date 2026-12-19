@@ -22,7 +22,7 @@ def message_dict(message_id, text, reply_to=None, chat_id=111, **overrides):
         "caption": None,
         "date": 1750000000,
         "outgoing": False,
-        "service": False,
+        "service": None,
         "chat": {
             "v": 1,
             "id": chat_id,
@@ -275,7 +275,9 @@ def test_parse_skips_service_messages_and_unbound_clients():
     async def main():
         # service messages carry no reply fetch (Pyrogram parses them
         # without the reply block)
-        message = await Message._parse(app, message_dict(5, None, reply_to=3, service=True))
+        message = await Message._parse(
+            app, message_dict(5, None, reply_to=3, service="new_chat_title")
+        )
         assert message.reply_to_message is None
         assert _calls(native) == []
         # without a client the parse is a plain _from_dict
