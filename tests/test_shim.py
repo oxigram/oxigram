@@ -128,7 +128,10 @@ NEW_IN_OXIGRAM = {
     "handlers": {
         "MessageReactionCountUpdatedHandler",
         "MessageReactionUpdatedHandler",
+        "StealthModeHandler",
+        "StoriesReadHandler",
         "StoryHandler",
+        "StoryReactionHandler",
     },
 }
 

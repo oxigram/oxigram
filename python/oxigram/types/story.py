@@ -426,3 +426,58 @@ class StoryAlbum(Object):
             icon_photo=Photo._from_dict(data.get("icon_photo")),
             icon_video=Video(**video) if video else None,
         )
+
+
+class StoriesRead(Update):
+    """The account saw a chat's stories up to ``max_id`` (on any of its
+    devices)."""
+
+    def __init__(self, *, chat: Chat | None, max_id: int, client: Client | None = None) -> None:
+        self._client = client
+        self.chat = chat
+        self.max_id = max_id
+
+    @classmethod
+    def _parse(cls, client: Client | None, data: dict[str, Any]) -> StoriesRead:
+        return cls(chat=_chat(client, data.get("chat")), max_id=data["max_id"], client=client)
+
+
+class StoryReactionUpdated(Update):
+    """A reaction to a story.
+
+    With ``is_outgoing``, the account reacted (on another device) to story
+    ``story_id`` of ``chat``; otherwise ``user`` (or ``actor_chat``) reacted
+    to one of the account's own stories, and ``chat`` is None.
+    """
+
+    def __init__(
+        self,
+        *,
+        chat: Chat | None,
+        story_id: int,
+        reaction: Reaction | None,
+        user: User | None = None,
+        actor_chat: Chat | None = None,
+        is_outgoing: bool = False,
+        client: Client | None = None,
+    ) -> None:
+        self._client = client
+        self.chat = chat
+        self.story_id = story_id
+        self.reaction = reaction
+        self.user = user
+        self.actor_chat = actor_chat
+        self.is_outgoing = is_outgoing
+
+    @classmethod
+    def _parse(cls, client: Client | None, data: dict[str, Any]) -> StoryReactionUpdated:
+        reaction = data.get("reaction")
+        return cls(
+            chat=_chat(client, data.get("chat")),
+            story_id=data["story_id"],
+            reaction=Reaction(**reaction) if reaction else None,
+            user=User._parse(client, data.get("user")),
+            actor_chat=_chat(client, data.get("actor_chat")),
+            is_outgoing=bool(data.get("is_outgoing")),
+            client=client,
+        )

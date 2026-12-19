@@ -520,6 +520,65 @@ pub(crate) fn story_update_json(
     }))
 }
 
+/// A chat's stories seen up to `max_id` (on another device too), as
+/// envelope `stories_read`.
+pub(crate) fn stories_read_json(
+    update: &tl::types::UpdateReadStories,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
+    versioned(json!({
+        "type": "stories_read",
+        "stories_read": {
+            "chat": raw_peer_chat_json(&update.peer, users, chats),
+            "max_id": update.max_id,
+        },
+    }))
+}
+
+/// A reaction to a story as envelope `story_reaction`: the account's own
+/// (on another device) to a story of `chat`, or someone's (`user` or
+/// `actor_chat`) to one of the account's stories (`chat` null).
+pub(crate) fn story_reaction_update_json(
+    update: &tl::enums::Update,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Option<Value> {
+    let (chat, actor, story_id, reaction, outgoing) = match update {
+        tl::enums::Update::SentStoryReaction(u) => (
+            raw_peer_chat_json(&u.peer, users, chats),
+            None,
+            u.story_id,
+            &u.reaction,
+            true,
+        ),
+        tl::enums::Update::NewStoryReaction(u) => {
+            (Value::Null, Some(&u.peer), u.story_id, &u.reaction, false)
+        }
+        _ => return None,
+    };
+    let (user, actor_chat) = raw_sender_json(actor, users, chats);
+    Some(versioned(json!({
+        "type": "story_reaction",
+        "story_reaction": {
+            "chat": chat,
+            "story_id": story_id,
+            "user": user,
+            "actor_chat": actor_chat,
+            "reaction": reaction_json(reaction),
+            "is_outgoing": outgoing,
+        },
+    })))
+}
+
+/// The account's stealth mode changing, as envelope `stealth_mode`.
+pub(crate) fn stealth_mode_update_json(update: &tl::types::UpdateStoriesStealthMode) -> Value {
+    versioned(json!({
+        "type": "stealth_mode",
+        "stealth_mode": stealth_mode_json(&update.stealth_mode),
+    }))
+}
+
 /// A `messageMediaStory` (a story shared in a chat) as schema `story`: the
 /// full story when Telegram sent it along, else its id and chat.
 pub(crate) fn story_media_json(
@@ -861,5 +920,63 @@ mod tests {
             story_albums_json(&tl::enums::stories::Albums::NotModified),
             json!([])
         );
+    }
+
+    #[test]
+    fn story_reads_reactions_and_stealth_become_envelopes() {
+        let users = [crate::convert::tests::raw_user(None)];
+        let read = stories_read_json(
+            &tl::types::UpdateReadStories {
+                peer: user_peer(),
+                max_id: 4,
+            },
+            &users,
+            &[],
+        );
+        assert_eq!(read["type"], "stories_read");
+        assert_eq!(read["stories_read"]["max_id"], 4);
+
+        let fire = tl::enums::Reaction::Emoji(tl::types::ReactionEmoji {
+            emoticon: "🔥".into(),
+        });
+        let sent = story_reaction_update_json(
+            &tl::enums::Update::SentStoryReaction(tl::types::UpdateSentStoryReaction {
+                peer: user_peer(),
+                story_id: 3,
+                reaction: fire.clone(),
+            }),
+            &users,
+            &[],
+        )
+        .unwrap();
+        let sent = &sent["story_reaction"];
+        assert_eq!(
+            (sent["is_outgoing"].clone(), sent["chat"]["id"].clone()),
+            (json!(true), json!(42))
+        );
+        assert!(sent["user"].is_null());
+
+        let received = story_reaction_update_json(
+            &tl::enums::Update::NewStoryReaction(tl::types::UpdateNewStoryReaction {
+                story_id: 3,
+                peer: user_peer(),
+                reaction: fire,
+            }),
+            &users,
+            &[],
+        )
+        .unwrap();
+        let received = &received["story_reaction"];
+        assert_eq!(received["user"]["id"], 42);
+        assert!(received["chat"].is_null());
+        assert_eq!(received["reaction"], json!({"emoji": "🔥"}));
+
+        let stealth = stealth_mode_update_json(&tl::types::UpdateStoriesStealthMode {
+            stealth_mode: tl::enums::StoriesStealthMode::Mode(tl::types::StoriesStealthMode {
+                active_until_date: Some(5),
+                cooldown_until_date: Some(9),
+            }),
+        });
+        assert_eq!(stealth["stealth_mode"]["cooldown_until_date"], 9);
     }
 }

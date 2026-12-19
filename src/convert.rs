@@ -960,6 +960,12 @@ fn raw_update_json(
             updates::chat_join_request_json(request, users, chats)
         }
         tl::enums::Update::Story(update) => stories::story_update_json(update, users, chats),
+        tl::enums::Update::ReadStories(update) => stories::stories_read_json(update, users, chats),
+        tl::enums::Update::StoriesStealthMode(update) => stories::stealth_mode_update_json(update),
+        update @ (tl::enums::Update::SentStoryReaction(_)
+        | tl::enums::Update::NewStoryReaction(_)) => {
+            stories::story_reaction_update_json(update, users, chats).unwrap_or_else(raw_envelope)
+        }
         tl::enums::Update::BotMessageReaction(update) => {
             updates::message_reaction_json(update, users, chats)
         }

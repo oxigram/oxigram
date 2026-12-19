@@ -138,6 +138,9 @@ what the shims show instead):
 - **Story albums**: `create_story_album`, `edit_story_album`,
   `delete_story_album`, `reorder_story_albums`, `get_story_albums`
   (`StoryAlbum`), `get_album_stories`, and `album_ids` on `send_story`.
+- **Story updates**: besides `@app.on_story`, `@app.on_stories_read`
+  (`StoriesRead`), `@app.on_story_reaction` (`StoryReactionUpdated`) and
+  `@app.on_stealth_mode` (`StealthMode`).
 
 `python/hydrogram` exposes the same implementation under Hydrogram's import
 paths, with its `helpers` (`ikb`, `kb`, …) and `raw.all.layer`, so Hydrogram

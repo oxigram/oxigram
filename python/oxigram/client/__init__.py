@@ -22,7 +22,10 @@ from ..handlers import (
     MessageReactionCountUpdatedHandler,
     MessageReactionUpdatedHandler,
     PollHandler,
+    StealthModeHandler,
+    StoriesReadHandler,
     StoryHandler,
+    StoryReactionHandler,
     UserStatusHandler,
 )
 from ..sync import resolve
@@ -538,4 +541,7 @@ class Client(ClientBase):
     on_message_reaction = _HybridDecorator(MessageReactionUpdatedHandler)
     on_message_reaction_count = _HybridDecorator(MessageReactionCountUpdatedHandler)
     on_story = _HybridDecorator(StoryHandler)
+    on_stories_read = _HybridDecorator(StoriesReadHandler)
+    on_story_reaction = _HybridDecorator(StoryReactionHandler)
+    on_stealth_mode = _HybridDecorator(StealthModeHandler)
     on_disconnect = _DisconnectHybridDecorator()

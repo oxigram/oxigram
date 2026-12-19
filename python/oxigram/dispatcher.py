@@ -22,7 +22,10 @@ from .handlers import (
     MessageReactionUpdatedHandler,
     PollHandler,
     RawUpdateHandler,
+    StealthModeHandler,
+    StoriesReadHandler,
     StoryHandler,
+    StoryReactionHandler,
     UserStatusHandler,
 )
 from .types import (
@@ -36,7 +39,10 @@ from .types import (
     MessageReactionCountUpdated,
     MessageReactionUpdated,
     Poll,
+    StealthMode,
+    StoriesRead,
     Story,
+    StoryReactionUpdated,
     User,
 )
 from .utils import timestamp_to_datetime
@@ -271,4 +277,11 @@ class Dispatcher:
             return counts, MessageReactionCountUpdatedHandler
         if update_type == "story":
             return Story._parse(client, raw["story"]), StoryHandler
+        if update_type == "stories_read":
+            return StoriesRead._parse(client, raw["stories_read"]), StoriesReadHandler
+        if update_type == "story_reaction":
+            story_reaction = StoryReactionUpdated._parse(client, raw["story_reaction"])
+            return story_reaction, StoryReactionHandler
+        if update_type == "stealth_mode":
+            return StealthMode._parse(raw["stealth_mode"]), StealthModeHandler
         return None, None

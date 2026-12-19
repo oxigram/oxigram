@@ -114,9 +114,11 @@ from .story import (
     ReportOption,
     ReportResult,
     StealthMode,
+    StoriesRead,
     Story,
     StoryAlbum,
     StoryInteraction,
+    StoryReactionUpdated,
     StoryViews,
 )
 from .story_area import (
@@ -241,6 +243,7 @@ __all__ = [
     "SentWebAppMessage",
     "StealthMode",
     "Sticker",
+    "StoriesRead",
     "Story",
     "StoryAlbum",
     "StoryArea",
@@ -253,6 +256,7 @@ __all__ = [
     "StoryAreaVenue",
     "StoryAreaWeather",
     "StoryInteraction",
+    "StoryReactionUpdated",
     "StoryViews",
     "StrippedThumbnail",
     "TermsOfService",

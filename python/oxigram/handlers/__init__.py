@@ -12,7 +12,10 @@ from .message_reaction_count_updated_handler import MessageReactionCountUpdatedH
 from .message_reaction_updated_handler import MessageReactionUpdatedHandler
 from .poll_handler import PollHandler
 from .raw_update_handler import RawUpdateHandler
+from .stealth_mode_handler import StealthModeHandler
+from .stories_read_handler import StoriesReadHandler
 from .story_handler import StoryHandler
+from .story_reaction_handler import StoryReactionHandler
 from .user_status_handler import UserStatusHandler
 
 __all__ = [
@@ -30,6 +33,9 @@ __all__ = [
     "MessageReactionUpdatedHandler",
     "PollHandler",
     "RawUpdateHandler",
+    "StealthModeHandler",
+    "StoriesReadHandler",
     "StoryHandler",
+    "StoryReactionHandler",
     "UserStatusHandler",
 ]
