@@ -65,15 +65,31 @@ def test_helpers_ikb():
 
     markup = ikb(
         [
-            [("One", "data1"), ("Two", "data2", "data")],
-            [("Docs", "https://example.com", "url")],
+            [("One", "data1"), "Two"],
+            [("Docs", "https://example.com", "url"), ("Share", "q", "switch_inline_query")],
         ]
     )
     rows = markup._to_native()["rows"]
     assert rows == [
-        [{"text": "One", "callback_data": "data1"}, {"text": "Two", "callback_data": "data2"}],
-        [{"text": "Docs", "url": "https://example.com"}],
+        [{"text": "One", "callback_data": "data1"}, {"text": "Two", "callback_data": "Two"}],
+        [
+            {"text": "Docs", "url": "https://example.com"},
+            {"text": "Share", "switch_inline_query": "q"},
+        ],
     ]
+
+
+def test_helpers_round_trip_and_reply_keyboards():
+    from hydrogram.helpers import bki, force_reply, ikb, kb, kbtn
+
+    rows = [[["One", "data1"], ["Docs", "https://example.com", "url"]]]
+    assert bki(ikb(rows)) == rows
+
+    keyboard = kb([["Yes", {"text": "Where?", "request_location": True}]], resize_keyboard=True)
+    assert keyboard.keyboard[0][1].request_location is True
+    assert keyboard.resize_keyboard is True
+    assert kbtn("x").text == "x"
+    assert force_reply().selective is True
 
 
 def test_helpers_array_chunk():
