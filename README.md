@@ -17,77 +17,52 @@ async def start(client, message):
 app.run()
 ```
 
-…except every byte of MTProto (auth, encryption, serialization, update flow)
-executes in a compiled Rust core instead of pure-Python asyncio code.
+The MTProto layer (authorization, encryption, serialization, the update
+stream) is grammers, compiled into a native extension; the Pyrogram API on
+top of it, including the parse-mode parser and the dispatcher, is Python.
 
 ## Features
 
-- **Sign-in & sessions**: bot tokens, interactive user login (`send_code` /
-  `sign_in` / `check_password` / `log_out`, incl. the console flow without a
-  bot token), sqlite sessions (`{name}.oxigram.session`); Pyrogram's login
-  errors (`SessionPasswordNeeded`, `PHONE_CODE_INVALID`, …) raise their
-  Pyrogram classes
-- **Messaging**: `send_message`, `edit_message_text`,
-  `edit_message_caption`, `edit_message_media` (the `InputMedia*` family:
-  upload, URL or `file_id`), `edit_message_reply_markup`, `delete_messages`,
-  Pyrogram's reply semantics (`Message.reply_to_message` served from the
-  10000-entry message cache or fetched over the wire), full
-  `get_messages(..., replies=...)` with chain following; an inline
-  keyboard now echoes back on every parsed message (`Message.reply_markup`)
-- **History & dialogs**: `get_chat_history` / `get_dialogs` as Pyrogram's
-  generators (paging, `offset`/`offset_id`/`offset_date`, `limit`) with
-  the `Dialog` type (chat, top message, unread counters) and the
-  `get_chat_history_count` / `get_dialogs_count` figures
-- **Media end to end**: `send_photo/document/video/audio/voice/animation` in
-  all four Pyrogram input kinds (path, bytes, HTTP URL, `file_id`), with
-  thumbs and `force_document`; typed objects with Bot API-compatible
-  `file_id`s; streaming `download_media` / `get_file` on grammers'
-  DC-migrating iterator
-- **The send tier**: `send_sticker` (path, bytes, URL or `file_id`),
-  `send_video_note` (round video, with `thumb`/`duration`/`length`),
-  `send_location`, `send_venue`, `send_contact`, `send_dice`,
-  `send_media_group` (albums of the `InputMedia*` family, 2–10 members,
-  per-member captions), `send_cached_media` (any `file_id`, the kind is
-  the one it decodes to), `send_chat_action` (the `ChatAction` enum),
-  `send_game` (bot short names) and `send_reaction` (send or retract) —
-  each with its typed object (`Location`, `Venue`, `Contact`, `Dice`,
-  `Game`) and Pyrogram's bound `Message.reply_*` shortcuts; media
-  captions now honor `caption_entities` on every send, like Pyrogram
-- **Polls**: regular and quiz, anonymous or public, layer-227 wire shapes
-  flattened to Pyrogram's; `Message.poll` rides sends, edits and updates
-- **Parse modes**: Pyrogram's exact combined Markdown+HTML dialect
-  (`MARKDOWN`, `HTML`, `DISABLED`, `entities=` override) — byte-identical
-  output, pinned by a corpus generated with real Pyrogram
-- **Raw TL escape hatch**: every constructor of the bundled layer-227 schema
-  via `pyrogram.raw` / `oxigram.raw` / `hydrogram.raw`, plus
-  `Client.invoke(...)` to run any raw function on the wire
-- **Updates**: new/edited messages (grammers `UpdateStream`, gap resolution,
-  catch-up), callback and inline queries (incl. `answer_*`), inline keyboards
-  on send/edit, handler groups, `StopPropagation`/`ContinuePropagation` —
-  Pyrogram's exact dispatcher semantics
-- **Chats**: `get_chat` (full metadata — bio/description, member count,
-  invite link, linked chat, pinned message), `get_chat_member[s[_count]]`,
-  `ban/unban/restrict/promote_chat_member`, `pin/unpin_chat_message(s)`
-- **Plugin system**: `plugins={"root": ..., "exclude": [...]}` plus the
-  class-level `@Client.on_*` decorators
-- **filters**: full algebra (`&` `|` `~`), `command` (quoting, `@botname`
-  suffixes), `regex`, `user`, `chat`, the builtins and media kinds, `create()`
-- **Errors**: Pyrogram's full hierarchy — code families (`BadRequest`,
-  `Forbidden`, …) and the named errors (`PeerIdInvalid`, `FloodWait`, …);
-  unresolvable chat ids map to `PeerIdInvalid`
-- **Types & enums**: `Message` (every `reply_*` helper, `download`, `edit`,
-  `delete`, `json`), `User`, `Chat` (with bound admin methods), `ChatMember`,
-  `CallbackQuery`, `InlineQuery`, `Poll`, and the Pyrogram enums
-- **Coroutine bridge**: every native call is a pyo3 coroutine driving the
-  tokio runtime — no executor thread per in-flight call
+- **Sign-in and sessions**: bot tokens and interactive user login
+  (`send_code` / `sign_in` / `check_password` / `log_out`), sqlite sessions
+  (`{name}.oxigram.session`), and Pyrogram's login errors
+  (`SessionPasswordNeeded`, `PhoneCodeInvalid`, …).
+- **Messages**: `send_message`, `edit_message_text/caption/media/reply_markup`,
+  `delete_messages`, `get_messages` (with reply chains), `pin_chat_message`;
+  replies resolve `reply_to_message` from a 10 000-entry message cache or
+  the wire. Every sender takes `disable_notification`, `schedule_date`,
+  `protect_content` and `reply_markup`.
+- **Media**: photos, documents, video, audio, voice, animations, stickers,
+  video notes, albums (`send_media_group`) and `send_cached_media`, from a
+  path, bytes, an HTTP URL or a `file_id` (Bot API-compatible ids);
+  `download_media` (with progress) and the streaming `get_file`.
+- **Other content**: locations, venues, contacts, dice, games, polls
+  (regular and quiz), reactions and chat actions.
+- **Keyboards**: inline keyboards (callback, URL, user, switch-inline, game
+  and web-app buttons) and reply keyboards, `ReplyKeyboardRemove`,
+  `ForceReply`.
+- **History and dialogs**: `get_chat_history` / `get_dialogs` generators and
+  their counts (user accounts only, as in Telegram).
+- **Chats**: `get_chat`, `get_chat_member`, the `get_chat_members`
+  generator, `ban/unban/restrict/promote_chat_member`, and the bound
+  `Chat`/`Message`/`CallbackQuery` methods.
+- **Updates**: new and edited messages, callback and inline queries
+  (`answer_*`), raw updates; handler groups and
+  `StopPropagation`/`ContinuePropagation` follow Pyrogram's dispatcher.
+- **Parse modes**: Pyrogram's combined Markdown+HTML dialect, checked
+  byte for byte against a corpus generated with real Pyrogram.
+- **Filters**: the `&`/`|`/`~` algebra, `command`, `regex`, `user`, `chat`,
+  the media, forward and service-message filters, `create()`.
+- **Errors**: Pyrogram's hierarchy, with the named error for every
+  Telegram error id (`FloodWait`, `MessageNotModified`, …).
+- **Raw API**: every constructor of the bundled layer-227 schema under
+  `pyrogram.raw` / `oxigram.raw` / `hydrogram.raw`, and `Client.invoke`.
+- **Plugins**: `plugins={"root": ..., "exclude": [...]}` and the
+  class-level `@Client.on_*` decorators.
 
-A second shim ships next to `python/pyrogram`: **`python/hydrogram`** exposes
-the same implementation under Hydrogram's import paths (plus Hydrogram's
-`helpers` and `raw.all.layer`) — so Hydrogram bots such as EduuRobot run
-unmodified.
-
-Not implemented yet: callback-query message stubs beyond chat/id, the full
-inline result set, poll vote updates, sync `with app:`.
+`python/hydrogram` exposes the same implementation under Hydrogram's import
+paths, with its `helpers` (`ikb`, `kb`, …) and `raw.all.layer`, so Hydrogram
+bots run unmodified as well.
 
 ## Build & install
 
@@ -95,8 +70,8 @@ Requirements: Rust ≥ 1.85, Python ≥ 3.9.
 
 ```sh
 python3 -m venv .venv && source .venv/bin/activate
-pip install maturin pytest
-maturin develop          # builds the Rust core and installs oxigram + pyrogram shim
+pip install --group dev  # maturin and the checks (pip >= 25.1)
+maturin develop          # builds the Rust core and installs oxigram and the shims
 pytest                   # test suite (see Testing below)
 ```
 
@@ -164,38 +139,28 @@ working user account (interactive login works too). Pyrogram does not store
 
 ## Known divergences from Pyrogram
 
-| Divergence | Why / plan |
+| Divergence | Why |
 |---|---|
-| unknown RPC error *names* map to their code family (any unknown 400 is a `BadRequest`) | more forgiving than Pyrogram's `UnknownError`; `except BadRequest` keeps working |
-| `CallbackQuery.message` is a stub (chat + id, no content) | the native envelope carries ids, not the full message; refetch is a later item |
-| mime-type guessing uses the `mime_guess` crate | same results for common extensions; exotic ones differ |
-| `Client.invoke` runs requests verbatim — no flood-sleep retry policy | raw callers opt into raw behavior; the typed surface keeps the retry policy |
-| command names containing regex metacharacters match literally | Pyrogram splices them into a regex (raising `re.error` on invalid ones); literal matching is intentional |
-| session files are `{name}.oxigram.session` (sqlite, grammers format) | conversion from Pyrogram sessions: `python -m oxigram.convert` |
-| sync `with app:` not supported (use `async with` / `run()`) | Pyrogram's sync magic wraps every method; the native core doesn't replicate it |
-| text_mention entities whose user the session never saw bind with access hash 0 | Pyrogram drops them; a 0-hash mention fails server-side instead of silently losing the entity |
-| basic-group member listings carry no `user` objects | `messages.getFullChat` returns no users; supergroups (the common case) do |
+| unknown RPC error ids map to their code family (an unknown 400 is a `BadRequest`) | Pyrogram raises `UnknownError`; this keeps `except BadRequest` working |
+| `CallbackQuery.message` is a stub (chat and id, no content) | the update carries ids, not the message |
+| on live updates, users a message only references (forward origin, `via_bot`, new members) carry their id alone | grammers does not expose an update's user list; fetched messages have full users |
+| `Message.scheduled` is never set | the update kind it comes from is not surfaced by grammers |
+| upload `progress` callbacks are not called | uploads stream inside the native core; download progress works |
+| `login_url` buttons raise `NotImplementedError` | they need the bot as an input user |
+| no `DeletedMessagesHandler`, `UserStatusHandler`, `PollHandler`, `ChatMemberUpdatedHandler`, `ChatJoinRequestHandler`, `DisconnectHandler` | not implemented yet |
+| no sync `with app:` (use `async with` / `run()`) | Pyrogram wraps every method for sync use; oxigram does not |
+| `Client.invoke` sends requests verbatim, with no flood-wait retry | raw callers get raw behavior; the typed methods keep the retry policy |
+| command names with regex metacharacters match literally | Pyrogram splices them into a regex (and raises on invalid ones) |
+| MIME types are guessed by the `mime_guess` crate | same results for common extensions; rare ones can differ |
+| session files are `{name}.oxigram.session` (grammers' sqlite format) | convert Pyrogram sessions with `python -m oxigram.convert` |
+| `text_mention` entities for users the session never saw go out with access hash 0 | Telegram rejects them; Pyrogram drops the entity silently |
 
-## Code quality
+## Development
 
-All commands run from the project root with `.venv` active:
-
-```sh
-pytest                                   # live tests need creds, see Testing
-cargo clippy -- -D warnings              # Rust lints
-cargo fmt --check                        # Rust formatting
-ruff check python examples tests          # Python lints (config in pyproject.toml)
-ruff format --check python examples tests
-mypy python/oxigram examples/            # type checking (stubs included)
-pyright                                  # same, from the editor's perspective
-```
-
-`python/oxigram/_oxigram.pyi` — the compiled core's type stub — is generated,
-not hand-written. Regenerate it whenever the native surface changes:
-
-```sh
-maturin develop --generate-stubs    # rebuild, regenerate the .pyi, reinstall
-```
+The checks every change keeps green are listed in [AGENTS.md](AGENTS.md#verification-gates).
+`python/oxigram/_oxigram.pyi` (the native module's stub) and
+`python/oxigram/_rpc_errors.py` (the error classes) are generated; see
+AGENTS.md for how to regenerate them.
 
 ## License
 
