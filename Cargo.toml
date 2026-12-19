@@ -6,6 +6,8 @@ rust-version = "1.85"
 description = "Native MTProto engine for oxigram, powered by grammers"
 authors = ["Amano LLC <contact@amanoteam.com>"]
 license = "MIT OR Apache-2.0"
+# built only as the Python extension, never published to crates.io
+publish = false
 
 [lib]
 name = "_oxigram"
@@ -30,11 +32,8 @@ grammers-tl-parser = "2"
 grammers-tl-types = "0.12"
 mime_guess = "2"
 pyo3 = { version = "0.30", features = [
-    # NOTE: no `extension-module` feature — pyo3 0.29 deprecated it in favor
-    # of the `PYO3_BUILD_EXTENSION_MODULE` env var, which maturin (>= 1.9.4)
-    # sets when building the wheel. Without the feature, `cargo test` links
-    # libpython and the Rust unit tests run; the shipped .so still skips it
-    # (manylinux-compliant) because maturin sets the env var.
+    # no `extension-module`: maturin sets PYO3_BUILD_EXTENSION_MODULE for
+    # the wheel instead, so `cargo test` can still link libpython
     "experimental-async",
     "experimental-inspect",
     # lets the #[pymethods] blocks live one-per-file in src/client/methods/
