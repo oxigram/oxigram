@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from ...types import BotCommandScope, BotCommandScopeDefault
@@ -20,7 +19,7 @@ async def delete_bot_commands(
     return bool(
         await self._call(
             self._require_client().delete_bot_commands,
-            json.dumps(await scope._to_dict(self)),
+            await scope._to_dict(self),
             language_code,
         )
     )

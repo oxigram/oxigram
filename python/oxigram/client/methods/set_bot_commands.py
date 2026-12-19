@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from ...types import BotCommand, BotCommandScope, BotCommandScopeDefault
@@ -23,8 +22,8 @@ async def set_bot_commands(
     return bool(
         await self._call(
             self._require_client().set_bot_commands,
-            json.dumps([command._to_dict() for command in commands]),
-            json.dumps(await scope._to_dict(self)),
+            [command._to_dict() for command in commands],
+            await scope._to_dict(self),
             language_code,
         )
     )

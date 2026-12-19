@@ -200,13 +200,15 @@ use crate::client::admin::{
     edit_admin_raw, edit_banned_raw, no_admin_rights, Permissions, Privileges,
 };
 use crate::client::auth::{complete_user_login, sent_code_json};
-use crate::client::bots::{command_scope, menu_button, menu_button_json};
+use crate::client::bots::{
+    command_scope, menu_button, menu_button_json, BotCommandArg, CommandScopeArg, MenuButtonArg,
+};
 use crate::client::bridge::{
     config_err, err_payload, invocation_payload, peer_id_invalid, rpc_payload_name, to_py_err, Arg,
     Schema,
 };
 use crate::client::downloads::{download_location, DownloadOutcome};
-use crate::client::inline_results::{inline_result, ResultSpec};
+use crate::client::inline_results::{InlineResultArg, ResultSpec};
 use crate::client::markup::{tl_reply_markup, ReplyMarkupArg};
 use crate::client::media::{
     external_media, file_id_media, input_document_media, input_photo_media, reupload_reference,

@@ -13,7 +13,6 @@
 use grammers_tl_types as tl;
 use pyo3::prelude::*;
 use serde::Deserialize;
-use serde_json::Value;
 
 use crate::client::admin::{admin_rights_from_privileges, Privileges};
 use crate::client::bridge::{config_err, flag, Arg};
@@ -56,16 +55,6 @@ pub(crate) fn tl_reply_markup(
     markup: Option<Arg<ReplyMarkupArg>>,
 ) -> PyResult<Option<tl::enums::ReplyMarkup>> {
     markup.map(|Arg(markup)| markup.into_tl()).transpose()
-}
-
-/// A markup nested in a larger argument (null for none).
-pub(crate) fn reply_markup_from_value(value: &Value) -> PyResult<Option<tl::enums::ReplyMarkup>> {
-    if value.is_null() {
-        return Ok(None);
-    }
-    let markup = ReplyMarkupArg::deserialize(value)
-        .map_err(|e| config_err(format!("invalid reply markup: {e}")))?;
-    tl_reply_markup(Some(Arg(markup)))
 }
 
 impl ReplyMarkupArg {
@@ -442,8 +431,8 @@ mod tests {
     use super::*;
 
     fn decode(json: &str) -> Result<Option<tl::enums::ReplyMarkup>, String> {
-        let value: Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
-        reply_markup_from_value(&value).map_err(|e| e.to_string())
+        let markup: ReplyMarkupArg = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        tl_reply_markup(Some(Arg(markup))).map_err(|e| e.to_string())
     }
 
     #[test]

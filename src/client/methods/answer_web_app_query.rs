@@ -5,18 +5,15 @@ impl PyClient {
     /// Answer a web app query with an inline result descriptor (see
     /// `inline_results`); returns the sent message's inline message id, if
     /// any.
-    #[pyo3(signature = (web_app_query_id, result_json))]
+    #[pyo3(signature = (web_app_query_id, result: "dict[str, Any]"))]
     async fn answer_web_app_query(
         &self,
         web_app_query_id: String,
-        result_json: String,
+        result: Arg<InlineResultArg>,
     ) -> PyResult<Option<String>> {
-        let item: Value = serde_json::from_str(&result_json)
-            .map_err(|e| config_err(format!("invalid inline result: {e}")))?;
-        let spec = ResultSpec::parse(item)?;
+        let spec = ResultSpec::new(result.0)?;
         self.run(move |ctx| async move {
-            let entities = resolve_mention_entities(&ctx.session, spec.entities).await;
-            let result = inline_result(&spec.item, entities, spec.reply_markup)?;
+            let result = spec.resolve(&ctx.session).await?;
             let tl::enums::WebViewMessageSent::Sent(sent) = ctx
                 .invoke(&tl::functions::messages::SendWebViewResultMessage {
                     bot_query_id: web_app_query_id,

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -30,7 +29,7 @@ async def answer_inline_query(
     await self._call(
         self._require_client().answer_inline_query,
         int(inline_query_id),
-        json.dumps(payload),
+        payload,
         cache_time,
         is_gallery,
         is_personal,

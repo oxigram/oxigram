@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from ...types import SentWebAppMessage
@@ -20,6 +19,6 @@ async def answer_web_app_query(
     inline_message_id = await self._call(
         self._require_client().answer_web_app_query,
         web_app_query_id,
-        json.dumps(await result._write(self)),
+        await result._write(self),
     )
     return SentWebAppMessage(inline_message_id=inline_message_id)

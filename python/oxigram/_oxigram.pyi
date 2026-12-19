@@ -59,13 +59,13 @@ class PyClient:
         """
         Answer an inline callback button press.
         """
-    async def answer_inline_query(self, /, query_id: SupportsIndex, results_json: str, cache_time: SupportsIndex = 300, is_gallery: bool = False, is_personal: bool = False, next_offset: str | None = None, switch_pm_text: str | None = None, switch_pm_param: str | None = None) -> None:
+    async def answer_inline_query(self, /, query_id: SupportsIndex, results: "list[dict[str, Any]]", cache_time: SupportsIndex = 300, is_gallery: bool = False, is_personal: bool = False, next_offset: str | None = None, switch_pm_text: str | None = None, switch_pm_param: str | None = None) -> None:
         """
-        Answer an inline query with result descriptors (a JSON array; see
+        Answer an inline query with result descriptors (see
         `inline_results`), their texts and entities already parsed by the
         Python layer.
         """
-    async def answer_web_app_query(self, /, web_app_query_id: str, result_json: str) -> str | None:
+    async def answer_web_app_query(self, /, web_app_query_id: str, result: "dict[str, Any]") -> str | None:
         """
         Answer a web app query with an inline result descriptor (see
         `inline_results`); returns the sent message's inline message id, if
@@ -123,7 +123,7 @@ class PyClient:
         Create a story album holding some of a chat's profile stories, as
         schema `story_album`.
         """
-    async def delete_bot_commands(self, /, scope_json: str, language_code: str = ...) -> bool:
+    async def delete_bot_commands(self, /, scope: "dict[str, Any]", language_code: str = ...) -> bool:
         """
         Remove the bot's command list for a scope and language.
         """
@@ -277,7 +277,7 @@ class PyClient:
         Every emoji reaction Telegram offers, as a list of
         `{"emoji", "title", "is_premium", "is_active"}`.
         """
-    async def get_bot_commands(self, /, scope_json: str, language_code: str = ...) -> Any:
+    async def get_bot_commands(self, /, scope: "dict[str, Any]", language_code: str = ...) -> Any:
         """
         The bot's command list for a scope and language, as a list of
         `{"command", "description"}`.
@@ -776,7 +776,7 @@ class PyClient:
         Set the custom title of a supergroup owner or administrator, keeping
         their rights; anyone else raises `ValueError`.
         """
-    async def set_bot_commands(self, /, commands_json: str, scope_json: str, language_code: str = ...) -> bool:
+    async def set_bot_commands(self, /, commands: "list[dict[str, Any]]", scope: "dict[str, Any]", language_code: str = ...) -> bool:
         """
         Set the bot's command list (`[{"command", "description"}]`) for a
         scope and language.
@@ -792,7 +792,7 @@ class PyClient:
         Set the description of a group or channel; a user raises
         `ValueError`.
         """
-    async def set_chat_menu_button(self, /, chat_id: SupportsIndex | None, button_json: str) -> None:
+    async def set_chat_menu_button(self, /, chat_id: SupportsIndex | None, button: "dict[str, Any]") -> None:
         """
         Set the bot's menu button in one private chat, or (no `chat_id`) the
         default for every chat.

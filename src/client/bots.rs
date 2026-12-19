@@ -1,64 +1,97 @@
-//! Bot command scopes and menu buttons, from and to the JSON the Python
-//! layer's `BotCommandScope*` and `MenuButton*` types use (their Pyrogram
-//! `type` values).
+//! Bot commands, command scopes and menu buttons, from and to the forms the
+//! Python layer's `BotCommand`, `BotCommandScope*` and `MenuButton*` types
+//! use (their Pyrogram `type` values).
 
 use grammers_tl_types as tl;
+use serde::Deserialize;
 use serde_json::{json, Value};
 
-use crate::client::bridge::{err_payload, CoreResult};
+use crate::client::bridge::CoreResult;
 use crate::client::context::Ctx;
 
-/// The wire scope of `{"type", "chat_id"?, "user_id"?}`.
+/// A bot command scope, by its Pyrogram `type`.
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub(crate) enum CommandScopeArg {
+    Default,
+    AllPrivateChats,
+    AllGroupChats,
+    AllChatAdministrators,
+    Chat { chat_id: i64 },
+    ChatAdministrators { chat_id: i64 },
+    ChatMember { chat_id: i64, user_id: i64 },
+}
+
+/// One bot command.
+#[derive(Deserialize)]
+pub(crate) struct BotCommandArg {
+    #[serde(default)]
+    command: String,
+    #[serde(default)]
+    description: String,
+}
+
+impl BotCommandArg {
+    pub(crate) fn into_tl(self) -> tl::enums::BotCommand {
+        tl::enums::BotCommand::Command(tl::types::BotCommand {
+            ephemeral: false,
+            command: self.command,
+            description: self.description,
+        })
+    }
+}
+
+/// The wire scope, resolving the chats it names.
 pub(crate) async fn command_scope(
     ctx: &Ctx,
-    scope: &Value,
+    scope: CommandScopeArg,
 ) -> CoreResult<tl::enums::BotCommandScope> {
-    let id = |key: &str| {
-        scope[key]
-            .as_i64()
-            .ok_or_else(|| err_payload("config", format!("the command scope needs a {key}")))
-    };
     use tl::enums::BotCommandScope as S;
-    Ok(match scope["type"].as_str().unwrap_or("default") {
-        "default" => S::Default,
-        "all_private_chats" => S::Users,
-        "all_group_chats" => S::Chats,
-        "all_chat_administrators" => S::ChatAdmins,
-        "chat" => S::Peer(tl::types::BotCommandScopePeer {
-            peer: ctx.peer_ref(id("chat_id")?).await?.into(),
+    Ok(match scope {
+        CommandScopeArg::Default => S::Default,
+        CommandScopeArg::AllPrivateChats => S::Users,
+        CommandScopeArg::AllGroupChats => S::Chats,
+        CommandScopeArg::AllChatAdministrators => S::ChatAdmins,
+        CommandScopeArg::Chat { chat_id } => S::Peer(tl::types::BotCommandScopePeer {
+            peer: ctx.peer_ref(chat_id).await?.into(),
         }),
-        "chat_administrators" => S::PeerAdmins(tl::types::BotCommandScopePeerAdmins {
-            peer: ctx.peer_ref(id("chat_id")?).await?.into(),
-        }),
-        "chat_member" => S::PeerUser(tl::types::BotCommandScopePeerUser {
-            peer: ctx.peer_ref(id("chat_id")?).await?.into(),
-            user_id: ctx.peer_ref(id("user_id")?).await?.into(),
-        }),
-        other => {
-            return Err(err_payload(
-                "config",
-                format!("unknown bot command scope {other:?}"),
-            ))
+        CommandScopeArg::ChatAdministrators { chat_id } => {
+            S::PeerAdmins(tl::types::BotCommandScopePeerAdmins {
+                peer: ctx.peer_ref(chat_id).await?.into(),
+            })
+        }
+        CommandScopeArg::ChatMember { chat_id, user_id } => {
+            S::PeerUser(tl::types::BotCommandScopePeerUser {
+                peer: ctx.peer_ref(chat_id).await?.into(),
+                user_id: ctx.peer_ref(user_id).await?.into(),
+            })
         }
     })
 }
 
-/// The wire menu button of `{"type", "text"?, "url"?}`.
-pub(crate) fn menu_button(button: &Value) -> CoreResult<tl::enums::BotMenuButton> {
-    Ok(match button["type"].as_str().unwrap_or("default") {
-        "default" => tl::enums::BotMenuButton::Default,
-        "commands" => tl::enums::BotMenuButton::Commands,
-        "web_app" => tl::enums::BotMenuButton::Button(tl::types::BotMenuButton {
-            text: button["text"].as_str().unwrap_or_default().to_string(),
-            url: button["url"].as_str().unwrap_or_default().to_string(),
-        }),
-        other => {
-            return Err(err_payload(
-                "config",
-                format!("unknown menu button {other:?}"),
-            ))
+/// A menu button, by its Pyrogram `type`.
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub(crate) enum MenuButtonArg {
+    Default,
+    Commands,
+    WebApp {
+        #[serde(default)]
+        text: String,
+        #[serde(default)]
+        url: String,
+    },
+}
+
+/// The wire menu button.
+pub(crate) fn menu_button(button: MenuButtonArg) -> tl::enums::BotMenuButton {
+    match button {
+        MenuButtonArg::Default => tl::enums::BotMenuButton::Default,
+        MenuButtonArg::Commands => tl::enums::BotMenuButton::Commands,
+        MenuButtonArg::WebApp { text, url } => {
+            tl::enums::BotMenuButton::Button(tl::types::BotMenuButton { text, url })
         }
-    })
+    }
 }
 
 /// A wire menu button as `{"type", "text"?, "url"?}`.
@@ -83,8 +116,9 @@ mod tests {
             json!({"type": "commands"}),
             json!({"type": "web_app", "text": "Open", "url": "https://x"}),
         ] {
-            assert_eq!(menu_button_json(&menu_button(&button).unwrap()), button);
+            let arg = serde_json::from_value(button.clone()).unwrap();
+            assert_eq!(menu_button_json(&menu_button(arg)), button);
         }
-        assert!(menu_button(&json!({"type": "nope"})).is_err());
+        assert!(serde_json::from_value::<MenuButtonArg>(json!({"type": "nope"})).is_err());
     }
 }

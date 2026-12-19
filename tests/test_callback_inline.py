@@ -92,7 +92,6 @@ def test_inline_query_parses():
 
 
 def test_inline_article_text_is_parsed_client_side():
-    import json
 
     from oxigram.enums import ParseMode
 
@@ -115,7 +114,7 @@ def test_inline_article_text_is_parsed_client_side():
 
     call = native.calls[0]
     assert call.name == "answer_inline_query"
-    payload = json.loads(call["results_json"])
+    payload = call["results"]
     assert payload[0]["id"] == "r1"
     assert payload[0]["kind"] == "result"
     assert payload[0]["type"] == "article"
@@ -188,13 +187,12 @@ def test_queries_are_updates_with_propagation_control():
 
 
 def _answer(results):
-    import json
 
     app = make_client()
     native = NativeRecorder()
     app._client = native
     app.answer_inline_query("5", results)
-    return json.loads(native.calls[0]["results_json"])
+    return native.calls[0]["results"]
 
 
 def test_media_results_send_their_media_with_a_parsed_caption():

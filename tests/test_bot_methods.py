@@ -52,14 +52,14 @@ def test_bot_commands_by_scope(scope, expected):
     commands = [types.BotCommand("start", "Start")]
     assert run(app.set_bot_commands(commands, scope, "en")) is True
     call = native.last("set_bot_commands")
-    assert json.loads(call["commands_json"]) == [{"command": "start", "description": "Start"}]
-    assert json.loads(call["scope_json"]) == expected
+    assert call["commands"] == [{"command": "start", "description": "Start"}]
+    assert call["scope"] == expected
     assert call["language_code"] == "en"
 
     assert run(app.get_bot_commands(scope)) == commands
-    assert json.loads(native.last("get_bot_commands")["scope_json"]) == expected
+    assert native.last("get_bot_commands")["scope"] == expected
     assert run(app.delete_bot_commands(scope)) is True
-    assert json.loads(native.last("delete_bot_commands")["scope_json"]) == expected
+    assert native.last("delete_bot_commands")["scope"] == expected
 
 
 def test_menu_buttons():
@@ -70,7 +70,7 @@ def test_menu_buttons():
     assert run(app.set_chat_menu_button(5, button)) is True
     call = native.last("set_chat_menu_button")
     assert call["chat_id"] == 5
-    assert json.loads(call["button_json"]) == {
+    assert call["button"] == {
         "type": "web_app",
         "text": "Open",
         "url": "https://x",
@@ -78,7 +78,7 @@ def test_menu_buttons():
     run(app.set_chat_menu_button())
     call = native.last("set_chat_menu_button")
     assert call["chat_id"] is None
-    assert json.loads(call["button_json"]) == {"type": "default"}
+    assert call["button"] == {"type": "default"}
 
     got = run(app.get_chat_menu_button(5))
     assert isinstance(got, types.MenuButtonWebApp)
@@ -112,7 +112,7 @@ def test_answer_web_app_query_sends_the_result_descriptor():
     assert sent.inline_message_id == "AgAA"
     call = native.last("answer_web_app_query")
     assert call["web_app_query_id"] == "q1"
-    assert json.loads(call["result_json"])["send_message"]["message"] == "hi"
+    assert call["result"]["send_message"]["message"] == "hi"
 
 
 def test_game_scores():

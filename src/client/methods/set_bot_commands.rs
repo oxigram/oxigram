@@ -4,33 +4,18 @@ use super::*;
 impl PyClient {
     /// Set the bot's command list (`[{"command", "description"}]`) for a
     /// scope and language.
-    #[pyo3(signature = (commands_json, scope_json, language_code = String::new()))]
+    #[pyo3(signature = (commands: "list[dict[str, Any]]", scope: "dict[str, Any]", language_code = String::new()))]
     async fn set_bot_commands(
         &self,
-        commands_json: String,
-        scope_json: String,
+        commands: Arg<Vec<BotCommandArg>>,
+        scope: Arg<CommandScopeArg>,
         language_code: String,
     ) -> PyResult<bool> {
-        let commands: Vec<Value> = serde_json::from_str(&commands_json)
-            .map_err(|e| config_err(format!("invalid bot commands: {e}")))?;
-        let scope: Value = serde_json::from_str(&scope_json)
-            .map_err(|e| config_err(format!("invalid command scope: {e}")))?;
+        let Arg(scope) = scope;
         self.run(move |ctx| async move {
-            let commands = commands
-                .iter()
-                .map(|command| {
-                    tl::enums::BotCommand::Command(tl::types::BotCommand {
-                        ephemeral: false,
-                        command: command["command"].as_str().unwrap_or_default().to_string(),
-                        description: command["description"]
-                            .as_str()
-                            .unwrap_or_default()
-                            .to_string(),
-                    })
-                })
-                .collect();
+            let commands = commands.0.into_iter().map(BotCommandArg::into_tl).collect();
             ctx.invoke(&tl::functions::bots::SetBotCommands {
-                scope: command_scope(&ctx, &scope).await?,
+                scope: command_scope(&ctx, scope).await?,
                 lang_code: language_code,
                 commands,
             })
