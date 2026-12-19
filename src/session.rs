@@ -103,7 +103,7 @@ CREATE TABLE IF NOT EXISTS oxigram_channel_state
 (
     id      INTEGER PRIMARY KEY,
     pts     INTEGER NOT NULL,
-    user_id INTEGER
+    user_id INTEGER NOT NULL
 );
 ";
 
@@ -266,17 +266,6 @@ impl PyrogramSession {
             migrate(&db)?;
         }
         db.execute_batch(OXIGRAM_SCHEMA)?;
-        // Before the channel states had their account, they all belonged to
-        // the account of the primary state.
-        if !has_columns(&db, "oxigram_channel_state", &["user_id"])? {
-            db.execute_batch(
-                "BEGIN; \
-                 ALTER TABLE oxigram_channel_state ADD user_id INTEGER; \
-                 UPDATE oxigram_channel_state \
-                 SET user_id = (SELECT user_id FROM oxigram_update_state); \
-                 COMMIT;",
-            )?;
-        }
         if let Some(seed) = seed {
             write_seed(&db, &seed)?;
         }
@@ -1056,37 +1045,6 @@ mod tests {
             assert_eq!((state.pts, state.qts, state.date, state.seq), (20, 0, 8, 9));
             assert_eq!(state.channels, [ChannelState { id: 555, pts: 3 }]);
         });
-    }
-
-    /// A file written before the channel states had their account gives
-    /// them to the account of its primary state.
-    #[test]
-    fn old_channel_states_belong_to_the_primary_account() {
-        let dir = std::env::temp_dir().join(format!("oxigram-channels-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("old.session");
-        let _ = std::fs::remove_file(&path);
-        {
-            let db = Connection::open(&path).unwrap();
-            create(&db).unwrap();
-            db.execute_batch(
-                "UPDATE sessions SET auth_key = zeroblob(256), user_id = 777, is_bot = 0; \
-                 CREATE TABLE oxigram_update_state (id INTEGER PRIMARY KEY CHECK (id = 0), \
-                 user_id INTEGER NOT NULL, pts INTEGER NOT NULL, qts INTEGER NOT NULL, \
-                 date INTEGER NOT NULL, seq INTEGER NOT NULL); \
-                 CREATE TABLE oxigram_channel_state (id INTEGER PRIMARY KEY, pts INTEGER NOT NULL); \
-                 INSERT INTO oxigram_update_state VALUES (0, 777, 10, 2, 3, 4); \
-                 INSERT INTO oxigram_channel_state VALUES (1234, 50);",
-            )
-            .unwrap();
-        }
-
-        let session = PyrogramSession::open(Some(&path), 1, false, None).unwrap();
-        let state = runtime().block_on(session.updates_state()).unwrap();
-        assert_eq!(state.pts, 10);
-        assert_eq!(state.channels, [ChannelState { id: 1234, pts: 50 }]);
-        drop(session);
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     fn total_changes(session: &PyrogramSession) -> i64 {
