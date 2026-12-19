@@ -124,6 +124,8 @@ NEW_IN_OXIGRAM = {
         "general_forum_topic_unhidden",
         "story",
         "topic_message",
+        "users_shared",
+        "chat_shared",
     },
     "handlers": {
         "MessageReactionCountUpdatedHandler",

@@ -99,14 +99,24 @@ from .photo import Photo, Thumbnail
 from .poll import Poll, PollOption
 from .profile import ChatPhoto, EmojiStatus, Restriction
 from .reply import ReplyParameters, TextQuote
-from .reply_keyboard import ForceReply, KeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove
+from .reply_keyboard import (
+    ForceReply,
+    KeyboardButton,
+    KeyboardButtonRequestChat,
+    KeyboardButtonRequestUsers,
+    ReplyKeyboardMarkup,
+    ReplyKeyboardRemove,
+)
 from .sent_code import SentCode, TermsOfService
 from .service import (
     AvailableReaction,
     ChatReactions,
+    ChatShared,
     MessageReactions,
     Reaction,
+    SharedUser,
     StrippedThumbnail,
+    UsersShared,
     VideoChatEnded,
     VideoChatMembersInvited,
     VideoChatScheduled,
@@ -171,6 +181,7 @@ __all__ = [
     "ChatPreview",
     "ChatPrivileges",
     "ChatReactions",
+    "ChatShared",
     "ChatStories",
     "ChosenInlineResult",
     "Contact",
@@ -221,6 +232,8 @@ __all__ = [
     "InputTextMessageContent",
     "InviteLinkImporter",
     "KeyboardButton",
+    "KeyboardButtonRequestChat",
+    "KeyboardButtonRequestUsers",
     "LinkPreviewOptions",
     "List",
     "Location",
@@ -248,6 +261,7 @@ __all__ = [
     "Restriction",
     "SentCode",
     "SentWebAppMessage",
+    "SharedUser",
     "StealthMode",
     "Sticker",
     "StoriesRead",
@@ -272,6 +286,7 @@ __all__ = [
     "Thumbnail",
     "Update",
     "User",
+    "UsersShared",
     "Venue",
     "Video",
     "VideoChatEnded",

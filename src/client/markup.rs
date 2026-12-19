@@ -14,6 +14,7 @@ use grammers_tl_types as tl;
 use pyo3::prelude::*;
 use serde_json::Value;
 
+use crate::client::admin::admin_rights_from_privileges;
 use crate::client::bridge::config_err;
 use crate::file_id::b64_urlsafe_decode;
 
@@ -257,6 +258,10 @@ fn reply_button(button: &Value, text: String) -> PyResult<tl::enums::KeyboardBut
         tl::enums::ButtonType::SimpleWebView(tl::types::ButtonTypeSimpleWebView {
             url: url.to_string(),
         })
+    } else if let Some(request) = button.get("request_users") {
+        request_peer_type(request, users_peer_type(request))?
+    } else if let Some(request) = button.get("request_chat") {
+        request_peer_type(request, chat_peer_type(request))?
     } else {
         tl::enums::ButtonType::Default
     };
@@ -267,6 +272,70 @@ fn reply_button(button: &Value, text: String) -> PyResult<tl::enums::KeyboardBut
             r#type,
         },
     ))
+}
+
+/// A peer-request button (`request_users` / `request_chat`, the Bot API's
+/// fields) asking for `peer_type`.
+fn request_peer_type(
+    request: &Value,
+    peer_type: tl::enums::RequestPeerType,
+) -> PyResult<tl::enums::ButtonType> {
+    let flag = |name: &str| request.get(name).and_then(Value::as_bool).unwrap_or(false);
+    let button_id = request
+        .get("request_id")
+        .and_then(Value::as_i64)
+        .ok_or_else(|| config_err("a peer-request button needs its request_id"))?;
+    Ok(tl::enums::ButtonType::InputButtonTypeRequestPeer(
+        tl::types::InputButtonTypeRequestPeer {
+            name_requested: flag("request_name") || flag("request_title"),
+            username_requested: flag("request_username"),
+            photo_requested: flag("request_photo"),
+            button_id: button_id as i32,
+            peer_type,
+            max_quantity: request
+                .get("max_quantity")
+                .and_then(Value::as_i64)
+                .unwrap_or(1) as i32,
+        },
+    ))
+}
+
+fn users_peer_type(request: &Value) -> tl::enums::RequestPeerType {
+    let optional = |name: &str| request.get(name).and_then(Value::as_bool);
+    tl::enums::RequestPeerType::User(tl::types::RequestPeerTypeUser {
+        bot: optional("user_is_bot"),
+        premium: optional("user_is_premium"),
+    })
+}
+
+fn chat_peer_type(request: &Value) -> tl::enums::RequestPeerType {
+    let optional = |name: &str| request.get(name).and_then(Value::as_bool);
+    let flag = |name: &str| optional(name).unwrap_or(false);
+    let rights = |name: &str| {
+        request
+            .get(name)
+            .filter(|value| value.is_object())
+            .map(|privileges| {
+                tl::enums::ChatAdminRights::Rights(admin_rights_from_privileges(privileges))
+            })
+    };
+    if flag("chat_is_channel") {
+        tl::enums::RequestPeerType::Broadcast(tl::types::RequestPeerTypeBroadcast {
+            creator: flag("chat_is_created"),
+            has_username: optional("chat_has_username"),
+            user_admin_rights: rights("user_administrator_rights"),
+            bot_admin_rights: rights("bot_administrator_rights"),
+        })
+    } else {
+        tl::enums::RequestPeerType::Chat(tl::types::RequestPeerTypeChat {
+            creator: flag("chat_is_created"),
+            bot_participant: flag("bot_is_member"),
+            has_username: optional("chat_has_username"),
+            forum: optional("chat_is_forum"),
+            user_admin_rights: rights("user_administrator_rights"),
+            bot_admin_rights: rights("bot_administrator_rights"),
+        })
+    }
 }
 
 #[cfg(test)]
@@ -324,6 +393,43 @@ mod tests {
             T::InputInlineButtonTypeUrlAuth(b)
                 if !b.request_write_access && b.fwd_text.is_none()
                     && matches!(b.bot, Some(tl::enums::InputUser::UserSelf))
+        ));
+    }
+
+    #[test]
+    fn peer_request_buttons_decode() {
+        let json = r#"{"type": "reply", "rows": [[
+            {"text": "pick", "request_users": {"request_id": 4, "max_quantity": 3,
+                "user_is_bot": false, "request_username": true}},
+            {"text": "chan", "request_chat": {"request_id": 5, "chat_is_channel": true,
+                "user_administrator_rights": {"can_post_messages": true}}}
+        ]]}"#;
+        let Some(tl::enums::ReplyMarkup::ReplyKeyboardMarkup(markup)) =
+            reply_markup_from_json(Some(json)).unwrap()
+        else {
+            panic!("not a reply keyboard");
+        };
+        let tl::enums::KeyboardButtonRow::Row(row) = &markup.rows[0];
+        let types: Vec<_> = row
+            .buttons
+            .iter()
+            .map(|tl::enums::KeyboardButton::Button(b)| &b.r#type)
+            .collect();
+        use tl::enums::ButtonType as T;
+        assert!(matches!(
+            types[0],
+            T::InputButtonTypeRequestPeer(b)
+                if b.button_id == 4 && b.max_quantity == 3 && b.username_requested
+                    && !b.name_requested
+                    && matches!(&b.peer_type,
+                        tl::enums::RequestPeerType::User(u) if u.bot == Some(false))
+        ));
+        assert!(matches!(
+            types[1],
+            T::InputButtonTypeRequestPeer(b)
+                if matches!(&b.peer_type, tl::enums::RequestPeerType::Broadcast(c)
+                    if matches!(&c.user_admin_rights,
+                        Some(tl::enums::ChatAdminRights::Rights(r)) if r.post_messages))
         ));
     }
 

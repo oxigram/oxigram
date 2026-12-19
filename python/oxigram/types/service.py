@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..utils import timestamp_to_datetime
 from .object import Object
+from .photo import Photo
 
 if TYPE_CHECKING:
     from .user import User
@@ -58,6 +59,87 @@ class WebAppData(Object):
 
     def __repr__(self) -> str:
         return f"WebAppData(button_text={self.button_text!r})"
+
+
+class SharedUser(Object):
+    """A user shared through a request button (``UsersShared.users``); the
+    name, username and photo are there when the button asked for them."""
+
+    def __init__(
+        self,
+        *,
+        user_id: int,
+        first_name: str | None = None,
+        last_name: str | None = None,
+        username: str | None = None,
+        photo: Photo | None = None,
+    ) -> None:
+        self.user_id = user_id
+        self.first_name = first_name
+        self.last_name = last_name
+        self.username = username
+        self.photo = photo
+
+    @classmethod
+    def _from_dict(cls, data: dict[str, Any]) -> SharedUser:
+        return cls(
+            user_id=data["user_id"],
+            first_name=data.get("first_name"),
+            last_name=data.get("last_name"),
+            username=data.get("username"),
+            photo=Photo._from_dict(data.get("photo")),
+        )
+
+
+class UsersShared(Object):
+    """The users picked with a ``request_users`` button
+    (``Message.users_shared``); ``request_id`` names the button."""
+
+    def __init__(self, *, request_id: int, users: list[SharedUser]) -> None:
+        self.request_id = request_id
+        self.users = users
+
+    @classmethod
+    def _from_dict(cls, data: dict[str, Any] | None) -> UsersShared | None:
+        if data is None:
+            return None
+        return cls(
+            request_id=data["request_id"],
+            users=[SharedUser._from_dict(user) for user in data.get("users") or []],
+        )
+
+
+class ChatShared(Object):
+    """The chat picked with a ``request_chat`` button
+    (``Message.chat_shared``); ``request_id`` names the button, and the
+    title, username and photo are there when it asked for them."""
+
+    def __init__(
+        self,
+        *,
+        request_id: int,
+        chat_id: int,
+        title: str | None = None,
+        username: str | None = None,
+        photo: Photo | None = None,
+    ) -> None:
+        self.request_id = request_id
+        self.chat_id = chat_id
+        self.title = title
+        self.username = username
+        self.photo = photo
+
+    @classmethod
+    def _from_dict(cls, data: dict[str, Any] | None) -> ChatShared | None:
+        if data is None:
+            return None
+        return cls(
+            request_id=data["request_id"],
+            chat_id=data["chat_id"],
+            title=data.get("title"),
+            username=data.get("username"),
+            photo=Photo._from_dict(data.get("photo")),
+        )
 
 
 class Reaction(Object):

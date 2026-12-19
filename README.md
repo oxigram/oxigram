@@ -126,6 +126,12 @@ what the shims show instead):
 - **Inline buttons**: `copy_text` (`CopyTextButton`) and
   `switch_inline_query_chosen_chat` (`SwitchInlineQueryChosenChat`) on
   `InlineKeyboardButton`, sent and received.
+- **Requesting users and chats**: `KeyboardButton` takes `request_users`
+  (`KeyboardButtonRequestUsers`) and `request_chat`
+  (`KeyboardButtonRequestChat`); the choice arrives as
+  `Message.users_shared` (`UsersShared` of `SharedUser`) or
+  `Message.chat_shared` (`ChatShared`), service kinds `USERS_SHARED` and
+  `CHAT_SHARED`, with `filters.users_shared` and `filters.chat_shared`.
 - **Rights**: `ChatPermissions` grants media kinds one by one
   (`can_send_photos`, `can_send_videos`, `can_send_video_notes`,
   `can_send_audios`, `can_send_voice_notes`, `can_send_documents`; a kind

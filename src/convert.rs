@@ -20,6 +20,7 @@ mod forum;
 mod invites;
 mod profile;
 mod reactions;
+mod shared_peers;
 mod stories;
 mod updates;
 
@@ -647,8 +648,14 @@ fn keyboard_button_json(button: &tl::enums::KeyboardButton) -> Value {
         T::SimpleWebView(b) => json!({"text": text, "web_app_url": b.url}),
         T::RequestPhone => json!({"text": text, "request_contact": true}),
         T::RequestGeoLocation => json!({"text": text, "request_location": true}),
+        T::RequestPeer(b) => {
+            match shared_peers::request_button_json(b.button_id, &b.peer_type, b.max_quantity) {
+                Some((key, value)) => json!({"text": text, key: value}),
+                None => json!({"text": text}),
+            }
+        }
         // Plain buttons, and kinds Pyrogram has no field for: the text alone.
-        T::Default | T::RequestPoll(_) | T::RequestPeer(_) | T::InputButtonTypeRequestPeer(_) => {
+        T::Default | T::RequestPoll(_) | T::InputButtonTypeRequestPeer(_) => {
             json!({"text": text})
         }
     }
@@ -1782,6 +1789,16 @@ fn service_action_fields(
             "web_app_data",
             json!({"data": a.data, "button_text": a.text}),
         ),
+        A::RequestedPeerSentMe(a) => {
+            let (kind, value) =
+                shared_peers::shared_peers_fields(a.button_id, Some(&a.peers), None);
+            (kind, kind, value)
+        }
+        A::RequestedPeer(a) => {
+            let (kind, value) =
+                shared_peers::shared_peers_fields(a.button_id, None, Some(&a.peers));
+            (kind, kind, value)
+        }
         action => {
             let mut map = serde_json::Map::new();
             if let Some((kind, value)) = forum::topic_action_fields(action) {

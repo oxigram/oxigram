@@ -256,6 +256,8 @@ general_forum_topic_hidden = _bool_filter("general_forum_topic_hidden")
 general_forum_topic_unhidden = _bool_filter("general_forum_topic_unhidden")
 topic_message = _bool_filter("is_topic_message")
 story = _bool_filter("story")
+users_shared = _bool_filter("users_shared")
+chat_shared = _bool_filter("chat_shared")
 scheduled = _bool_filter("scheduled")
 from_scheduled = _bool_filter("from_scheduled")
 
@@ -436,6 +438,7 @@ __all__ = [
     "channel",
     "channel_chat_created",
     "chat",
+    "chat_shared",
     "command",
     "contact",
     "create",
@@ -485,6 +488,7 @@ __all__ = [
     "text",
     "topic_message",
     "user",
+    "users_shared",
     "venue",
     "via_bot",
     "video",

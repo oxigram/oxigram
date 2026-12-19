@@ -85,6 +85,8 @@ class MessageServiceType(AutoName):
     FORUM_TOPIC_REOPENED = auto()
     GENERAL_FORUM_TOPIC_HIDDEN = auto()
     GENERAL_FORUM_TOPIC_UNHIDDEN = auto()
+    USERS_SHARED = auto()
+    CHAT_SHARED = auto()
 
 
 class MessageMediaType(AutoName):

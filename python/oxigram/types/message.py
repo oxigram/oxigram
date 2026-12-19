@@ -36,7 +36,9 @@ from .poll import Poll
 from .reply import ReplyParameters, TextQuote
 from .reply_keyboard import ReplyKeyboardMarkup, ReplyMarkup, reply_markup_from_dict
 from .service import (
+    ChatShared,
     MessageReactions,
+    UsersShared,
     VideoChatEnded,
     VideoChatMembersInvited,
     VideoChatScheduled,
@@ -155,6 +157,8 @@ class Message(Update):
         self.forum_topic_reopened: ForumTopicReopened | None = None
         self.general_forum_topic_hidden: GeneralForumTopicHidden | None = None
         self.general_forum_topic_unhidden: GeneralForumTopicUnhidden | None = None
+        self.users_shared: UsersShared | None = None
+        self.chat_shared: ChatShared | None = None
         self.media_group_id: str | None = None
         self.scheduled: bool | None = None
         self.from_scheduled: bool | None = None
@@ -250,6 +254,8 @@ class Message(Update):
             value = data.get(key)
             setattr(self, key, service_cls(**value) if value is not None else None)
         self._pinned_message_id = data.get("pinned_message_id")
+        self.users_shared = UsersShared._from_dict(data.get("users_shared"))
+        self.chat_shared = ChatShared._from_dict(data.get("chat_shared"))
         # `media` is a `MessageMediaType`; `True` marks a document the core
         # could not type (an empty document object).
         media = data.get("media") or None
