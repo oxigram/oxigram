@@ -16,12 +16,8 @@ def test_shim_reexports_same_objects():
 
 def test_shim_submodules():
     import oxigram
-    import pyrogram
 
-    assert pyrogram.types.Message is oxigram.types.Message
-    assert pyrogram.types.User is oxigram.types.User
-    assert pyrogram.types.Chat is oxigram.types.Chat
-
+    # types: see test_shims_export_every_public_type
     from pyrogram.enums import ChatType, ParseMode
 
     assert ChatType is oxigram.enums.ChatType

@@ -1,8 +1,7 @@
-"""The client surface without Telegram: argument marshaling of the
-new send methods, the download naming rules, the auth-flow mapping, the
-coroutine-bridge `_call`, and `resolve_peer`'s InputPeer mapping (a mock
-native client stands in for the core; everything real is
-``test_live_telegram.py``)."""
+"""The client surface without Telegram: argument marshaling of the media
+senders and edits, download naming, the auth flow, the `_call` bridge,
+`get_chat` and `resolve_peer`, against a mock native client (the wire
+itself is ``test_live_telegram.py``)."""
 
 from __future__ import annotations
 
@@ -234,15 +233,8 @@ def _client() -> tuple[Client, NativeRecorder]:
     return app, native
 
 
-def _started(app: Client) -> Client:
-    # `run` and friends need a loop; the mock needs no real start
-    app.loop = asyncio.new_event_loop()
-    return app
-
-
 def test_send_document_marshal():
     app, native = _client()
-    app = _started(app)
 
     async def main():
         message = await app.send_document(111, "file.bin", caption="cap", file_name="a.bin")
@@ -263,7 +255,6 @@ def test_send_document_marshal():
 
 def test_send_document_parses_captions():
     app, native = _client()
-    app = _started(app)
 
     async def main():
         await app.send_document(111, "f", caption="**bold**")
@@ -275,7 +266,6 @@ def test_send_document_parses_captions():
 
 def test_send_video_marshal():
     app, native = _client()
-    app = _started(app)
 
     async def main():
         await app.send_video(
@@ -296,7 +286,6 @@ def test_send_video_marshal():
 
 def test_send_poll_marshal():
     app, native = _client()
-    app = _started(app)
 
     async def main():
         from datetime import datetime
@@ -340,7 +329,6 @@ def test_send_poll_marshal():
 
 def test_send_poll_regular_defaults():
     app, native = _client()
-    app = _started(app)
 
     async def main():
         # any iterable of options works, and the type accepts the raw
@@ -363,7 +351,6 @@ def test_send_poll_regular_defaults():
 def test_download_media_in_memory_and_paths(tmp_path):
     tmp = str(tmp_path)
     app, native = _client()
-    app = _started(app)
 
     async def main():
         data = await app.download_media("FILEID", in_memory=True)
@@ -418,7 +405,6 @@ def test_download_media_reports_progress_chunk_by_chunk(tmp_path):
 
 def test_get_file_streams_chunks():
     app, _native = _client()
-    app = _started(app)
 
     async def main():
         chunks = [chunk async for chunk in app.get_file("FILEID", chunk_size=4096)]
@@ -429,7 +415,6 @@ def test_get_file_streams_chunks():
 
 def test_auth_flow_maps_the_native_surface():
     app, native = _client()
-    app = _started(app)
 
     async def main():
         sent_code = await app.send_code("+55 11 99999-9999")
@@ -451,7 +436,6 @@ def test_auth_flow_maps_the_native_surface():
 
 def test_sign_in_maps_the_sign_up_required_status():
     app, native = _client()
-    app = _started(app)
 
     async def main():
         native.replies["sign_in_user"] = json.dumps(
@@ -467,11 +451,20 @@ def test_sign_in_maps_the_sign_up_required_status():
     asyncio.run(main())
 
 
+def test_start_without_credentials_raises():
+    app = Client("t_nocreds", api_id=None, api_hash=None, workers=1)
+
+    async def main():
+        with pytest.raises(ValueError):
+            await app.start()
+
+    asyncio.run(main())
+
+
 def test_call_awaits_native_coroutines_and_maps_native_errors():
     from oxigram._oxigram import OxigramError
 
     app, native = _client()
-    app = _started(app)
 
     async def failing():
         raise OxigramError(json.dumps({"kind": "rpc", "code": 400, "name": "PEER_ID_INVALID"}))
@@ -486,7 +479,6 @@ def test_call_awaits_native_coroutines_and_maps_native_errors():
 
 def test_message_bound_reply_video():
     app, native = _client()
-    app = _started(app)
 
     async def main():
         message = types.Message._from_dict(
@@ -516,7 +508,6 @@ def test_message_bound_reply_video():
 
 def test_get_chat_parses_full_metadata():
     app, native = _client()
-    app = _started(app)
 
     async def main():
         from oxigram.enums import ChatType
@@ -541,8 +532,7 @@ def test_get_chat_parses_full_metadata():
         assert chat.linked_chat.id == -100456
         assert chat.linked_chat.type == ChatType.CHANNEL
 
-        # the pinned message is fetched over the wire, like Pyrogram's
-        # second get_messages call, using the id the full chat carried
+        # the pinned message is fetched by the id the full chat carried
         assert isinstance(chat.pinned_message, types.Message)
         assert chat.pinned_message.id == 9
         assert chat.pinned_message.text == "pinned!"
@@ -563,7 +553,6 @@ def test_get_chat_parses_full_metadata():
 
 def test_get_chat_private_bio_and_username_resolution():
     app, native = _client()
-    app = _started(app)
 
     async def main():
         native.replies["get_chat"] = json.dumps(
@@ -616,7 +605,6 @@ def _wire_id(obj) -> int:
 
 def test_resolve_peer_maps_the_three_input_peer_kinds():
     app, native = _client()
-    app = _started(app)
 
     async def main():
         from oxigram.raw import types as raw_types
@@ -649,7 +637,6 @@ def test_resolve_peer_maps_the_three_input_peer_kinds():
 
 def test_resolve_peer_me_and_self_map_to_input_peer_self():
     app, native = _client()
-    app = _started(app)
 
     async def main():
         from oxigram.raw import types as raw_types
@@ -691,7 +678,6 @@ def test_resolve_peer_rejects_phone_numbers():
     that still fails `int()` (a dash, a letter) is treated as a username
     instead; oxigram routes it the same way."""
     app, native = _client()
-    app = _started(app)
 
     async def main():
         for peer_id in ("+15551234567", "5511999999999"):
@@ -729,7 +715,6 @@ def test_edit_message_caption_delegates_to_the_text_path():
     `edit_message_text` — the caption travels the text path, entities and
     keyboard included."""
     app, native = _client()
-    app = _started(app)
 
     async def main():
         message = await app.edit_message_caption(
@@ -763,7 +748,6 @@ def test_edit_message_caption_delegates_to_the_text_path():
 
 def test_edit_message_media_marshal():
     app, native = _client()
-    app = _started(app)
 
     async def main():
         media = types.InputMediaVideo(
@@ -809,7 +793,6 @@ def test_edit_message_media_keeps_the_caption_when_none():
     """A caption of None leaves the message text unset on the wire —
     Pyrogram's contract: only an explicit caption is written."""
     app, native = _client()
-    app = _started(app)
 
     async def main():
         media = types.InputMediaPhoto("https://example.com/p.png", caption=None)
@@ -831,7 +814,6 @@ def test_edit_message_media_reads_file_objects():
     """A binary file object is read into bytes, its ``.name`` naming the
     upload (the same normalization every send method applies)."""
     app, native = _client()
-    app = _started(app)
 
     async def main():
         import io
@@ -849,7 +831,6 @@ def test_edit_message_media_reads_file_objects():
 
 def test_edit_message_reply_markup_marshal():
     app, native = _client()
-    app = _started(app)
 
     async def main():
         message = await app.edit_message_reply_markup(
@@ -882,7 +863,6 @@ def test_edit_message_reply_markup_marshal():
 
 def test_message_bound_edit_methods():
     app, native = _client()
-    app = _started(app)
 
     async def main():
         message = types.Message._from_dict(
@@ -917,9 +897,8 @@ def test_message_bound_edit_methods():
 
 def test_callback_query_bound_edits():
     """The three `CallbackQuery.edit_message_*` shortcuts target the stub
-    message's chat and id, like Pyrogram's bound methods."""
+    message's chat and id."""
     app, native = _client()
-    app = _started(app)
 
     async def main():
         cq = types.CallbackQuery._from_dict(
@@ -1031,7 +1010,7 @@ def test_get_chat_members_pages_through_the_core():
 
     everyone = asyncio.run(collect())
     assert [m.user.id for m in everyone] == list(range(450))
-    # like Pyrogram, paging ends on an empty page
+    # paging stops at the first empty page
     assert [call["offset"] for call in native.calls] == [0, 200, 400, 450]
     assert native.calls[0]["filter"] == "search"
 

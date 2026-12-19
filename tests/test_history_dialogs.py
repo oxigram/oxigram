@@ -272,7 +272,7 @@ def test_get_dialogs_parses_fields_and_caches_the_top_message():
         assert dialog.unread_mentions_count == 2
         assert dialog.unread_mark is False
         assert dialog.is_pinned is False
-        # the parsed top message rides the message cache, like Pyrogram's
+        # the parsed top message is cached
         assert app.message_cache[(-100123, 30)] is dialog.top_message
 
     asyncio.run(main())

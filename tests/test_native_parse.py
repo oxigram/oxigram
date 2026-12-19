@@ -3,8 +3,7 @@
 ``tests/parse_command.jsonl`` encodes Pyrogram 2.0.106's
 ``filters.command`` semantics. The Rust core implements it natively
 (``cargo test`` runs the same corpus); these tests pin the real native
-core to it, so ``filters.command`` behaves like Pyrogram on live
-traffic.
+core to it.
 """
 
 from __future__ import annotations

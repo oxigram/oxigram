@@ -373,7 +373,7 @@ def test_delete_bound_method():
     assert client.calls[-1]["message_ids"] == 7
 
 
-# -- photo media tier -----------------------------------------------------------
+# -- photos ---------------------------------------------------------------------
 
 
 def _photo_schema_dict():
@@ -506,7 +506,7 @@ def test_reply_photo_quote_defaults():
     assert {call.name for call in client.calls} == {"send_photo"}
 
 
-# -- poll media tier -----------------------------------------------------------
+# -- polls ----------------------------------------------------------------------
 
 
 def _poll_schema_dict():

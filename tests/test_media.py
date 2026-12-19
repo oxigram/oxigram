@@ -1,11 +1,10 @@
-"""The document media tier: message parsing, filters, and bound
-methods — everything except the wire itself (that is
-``test_live_telegram.py``)."""
+"""Document-family media without Telegram: message parsing, filters and
+serialization (the wire itself is ``test_live_telegram.py``)."""
 
 from __future__ import annotations
 
 from conftest import envelope
-from oxigram.enums import MessageMediaType
+from oxigram.enums import MessageEntityType, MessageMediaType
 from oxigram.types import (
     Animation,
     Audio,
@@ -51,6 +50,7 @@ def test_video_message_parses():
             "supports_streaming": True,
             "thumbs": None,
         },
+        entities=[{"type": "bold", "offset": 0, "length": 1}],
     )
     message = Message._from_dict(None, update["message"])
     assert message.media == MessageMediaType.VIDEO
@@ -61,7 +61,9 @@ def test_video_message_parses():
     assert message.video.supports_streaming is True
     assert message.caption == "a caption"
     assert message.text is None
-    assert message.caption_entities is not None or message.entities is None
+    # a captioned message's entities belong to the caption
+    assert [e.type for e in message.caption_entities] == [MessageEntityType.BOLD]
+    assert message.entities is None
 
 
 def test_animation_wins_over_video_attributes():
@@ -151,7 +153,7 @@ def test_media_kind_json_round_trip():
     assert data["video"]["duration"] == 61
 
 
-# -- the media filters (real now that the tiers exist) --------------------------
+# -- media filters ---------------------------------------------------------------
 
 
 def test_media_kind_filters():

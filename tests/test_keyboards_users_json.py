@@ -1,4 +1,4 @@
-"""The new client surface: keyboards, users, message serialization."""
+"""Inline and reply keyboards, `User` fields and `Message.json()`."""
 
 from __future__ import annotations
 

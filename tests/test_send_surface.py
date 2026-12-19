@@ -1,7 +1,6 @@
-"""The send tier without Telegram: argument marshaling of the geo/contact
-senders, chat actions, cached media, media groups and reactions (a mock
-native client stands in for the core; everything real is
-``test_live_telegram.py``)."""
+"""Send methods without Telegram: argument marshaling of the geo/contact
+senders, chat actions, cached media, media groups and reactions against a
+mock native client (the wire itself is ``test_live_telegram.py``)."""
 
 from __future__ import annotations
 
@@ -49,7 +48,7 @@ def _run(coro):
     return asyncio.run(coro)
 
 
-# -- the geo/contact tier ---------------------------------------------------------
+# -- geo, contact and dice ----------------------------------------------------------
 
 
 def test_send_location_marshal():
@@ -251,8 +250,7 @@ def test_send_chat_action_maps_the_enum():
     assert native.calls[0].name == "send_chat_action"
     assert native.calls[0].args == {"chat_id": 111, "action": "typing"}
 
-    # the upload actions keep their plain names — the progress=0 flag is
-    # the core's business, exactly like Pyrogram's `.value(progress=0)`
+    # upload actions go by their plain names; the core adds progress=0
     _run(app.send_chat_action(111, ChatAction.UPLOAD_VIDEO))
     assert native.calls[1].name == "send_chat_action"
     assert native.calls[1].args == {"chat_id": 111, "action": "upload_video"}
@@ -491,7 +489,7 @@ def test_message_bound_reply_cached_media_media_group_and_action():
     assert native.calls[2].args == {"chat_id": -100123, "action": "upload_photo"}
 
 
-# -- the new media types ---------------------------------------------------------------
+# -- the geo, contact, dice and game types ---------------------------------------------
 
 
 def test_geo_contact_dice_types_parse_the_schema_dicts():

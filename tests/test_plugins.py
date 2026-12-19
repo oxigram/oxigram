@@ -65,7 +65,6 @@ def make_client(**kwargs):
 def test_class_level_decorator_attaches_handlers():
     from bot_plugins.sub.panel import panel
 
-    assert hasattr(panel, "handlers")
     assert len(panel.handlers) == 1
     _, func, _flt, group = panel.handlers[0]
     assert func is panel

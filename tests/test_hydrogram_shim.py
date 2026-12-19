@@ -16,14 +16,9 @@ def test_shim_reexports_same_objects():
 
 
 def test_shim_submodules():
-    import hydrogram
     import oxigram
 
-    assert hydrogram.types.Message is oxigram.types.Message
-    assert hydrogram.types.CallbackQuery is oxigram.types.CallbackQuery
-    assert hydrogram.types.InlineKeyboardMarkup is oxigram.types.InlineKeyboardMarkup
-    assert hydrogram.types.ChatPrivileges is oxigram.types.ChatPrivileges
-
+    # types are covered by test_shim.py's full sweep
     from hydrogram.enums import ChatMemberStatus, ChatType
 
     assert ChatType is oxigram.enums.ChatType

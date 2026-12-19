@@ -24,6 +24,7 @@ import pytest
 from oxigram import Client
 from oxigram.enums import MessageMediaType, ParseMode
 from oxigram.types import (
+    Document,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     InputMediaPhoto,
@@ -96,7 +97,7 @@ def test_sign_in_and_get_me(tmp_path, session_dir):
             assert me.id == app.me.id
             assert me.is_bot is True
 
-            # starting twice is a client error, like Pyrogram
+            # starting twice is a client error
             with pytest.raises(ConnectionError):
                 await app.start()
 
@@ -129,7 +130,7 @@ def test_send_edit_delete_roundtrip(tmp_path, session_dir):
 @needs_chat
 def test_reply_message_roundtrip(tmp_path, session_dir):
     """`Message.reply_to_message` end to end: a sent reply carries the
-    replied-to message (Pyrogram's `replies=1` send path), `get_messages`
+    replied-to message, `get_messages`
     fetches by id and by reply, and a deleted message parses as empty."""
     chat_id = CHAT_ID
 
@@ -179,7 +180,7 @@ def test_reply_message_roundtrip(tmp_path, session_dir):
 
 @needs_chat
 def test_send_photo_roundtrip(tmp_path, session_dir):
-    """The photo tier end to end: upload by path, reply, resend by file_id."""
+    """Photos end to end: upload by path, reply, resend by file_id."""
     chat_id = CHAT_ID
 
     async def main():
@@ -218,9 +219,8 @@ def test_send_photo_roundtrip(tmp_path, session_dir):
 
 @needs_chat
 def test_edit_media_roundtrip(tmp_path, session_dir):
-    """The edit tier end to end: caption edits, markup-only edits, and
-    media replacement — by upload and by the packed file_id (Pyrogram's
-    `edit_message_media` flow)."""
+    """Edits end to end: caption edits, markup-only edits, and media
+    replacement by upload and by the packed file_id."""
     chat_id = CHAT_ID
 
     async def main():
@@ -280,7 +280,7 @@ def test_edit_media_roundtrip(tmp_path, session_dir):
 
 @needs_chat
 def test_send_document_family_roundtrip(tmp_path, session_dir):
-    """The document tier end to end: document, video, voice, animation —
+    """Document-family media end to end: document, video, voice, animation —
     each sent by path/bytes, received with its typed object, and re-sent
     by the packed file_id."""
     chat_id = CHAT_ID
@@ -292,11 +292,11 @@ def test_send_document_family_roundtrip(tmp_path, session_dir):
 
             doc_path = tmp_path / "live_test_doc.bin"
             doc_path.write_bytes(b"oxigram live document payload" * 64)
-            doc = await app.send_document(chat_id, str(doc_path), caption="doc tier")
+            doc = await app.send_document(chat_id, str(doc_path), caption="a document")
             assert doc.media == MessageMediaType.DOCUMENT
-            assert isinstance(doc.document, type(doc).document.__class__)
+            assert isinstance(doc.document, Document)
             assert doc.document.file_name == "live_test_doc.bin"
-            assert doc.caption == "doc tier"
+            assert doc.caption == "a document"
             ids.append(doc.id)
 
             resent = await app.send_document(chat_id, doc.document.file_id)
@@ -334,8 +334,8 @@ def test_send_document_family_roundtrip(tmp_path, session_dir):
 
 
 @needs_chat
-def test_send_tier_roundtrip(tmp_path, session_dir):
-    """The send tier end to end: location, venue, contact, dice, video
+def test_send_geo_contact_actions_albums_reactions_roundtrip(tmp_path, session_dir):
+    """End to end: location, venue, contact, dice, video
     note, chat actions, media groups, cached media and reactions — each
     sent, received with its typed object and re-sent where the wire allows
     it. (Stickers need a real .webp asset and games a BotFather game, so
@@ -430,7 +430,7 @@ def test_send_tier_roundtrip(tmp_path, session_dir):
 
 @needs_chat
 def test_send_poll_roundtrip(tmp_path, session_dir):
-    """The poll tier end to end: a regular poll and a quiz, each returned
+    """Polls end to end: a regular poll and a quiz, each returned
     with its typed object and the Pyrogram field mapping, plus the bound
     method."""
     chat_id = CHAT_ID
@@ -476,8 +476,7 @@ def test_send_poll_roundtrip(tmp_path, session_dir):
 def test_get_chat(tmp_path, session_dir):
     """`get_chat` end to end: the full-chat metadata of the test chat —
     whichever peer-kind path it exercises (private user, basic group,
-    supergroup or channel) — with the pinned message fetched like
-    Pyrogram's second get_messages call."""
+    supergroup or channel) — with its pinned message fetched."""
     chat_id = CHAT_ID
 
     async def main():
