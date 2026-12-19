@@ -83,7 +83,8 @@ impl PyClient {
                     // The stateless re-send: the packed file_id carries the
                     // photo's identity (id, access hash, reference).
                     MediaInput::FileId(file_id) => {
-                        let (id, access_hash, file_reference) = unpack_photo_file_id(&file_id)?;
+                        let (id, access_hash, file_reference) =
+                            unpack_file_id_of_type(&file_id, FILE_TYPE_PHOTO)?;
                         tl::enums::InputMedia::Photo(tl::types::InputMediaPhoto {
                             spoiler: has_spoiler,
                             live_photo: false,

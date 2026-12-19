@@ -61,7 +61,7 @@ impl PyClient {
                 .map_err(|e| config_err(format!("internal: bad echo: {e}")))?;
             if let Some(file_id) = value.pointer("/animation/file_id").and_then(Value::as_str) {
                 let Ok((id, access_hash, file_reference)) =
-                    unpack_document_file_id(file_id, FILE_TYPE_ANIMATION)
+                    unpack_file_id_of_type(file_id, FILE_TYPE_ANIMATION)
                 else {
                     return Ok(message);
                 };

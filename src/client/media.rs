@@ -27,7 +27,7 @@ use crate::client::messaging::{
 use crate::client::peers::{ingest_updates, peer_to_ref, resolve_peer_obj};
 use crate::client::PyClient;
 use crate::convert::sent_message_json;
-use crate::file_id::unpack_document_file_id;
+use crate::file_id::unpack_file_id_of_type;
 use crate::runtime::runtime;
 
 /// The `inputMediaUploadedPhoto` for a to-be-uploaded photo — grammers'
@@ -523,7 +523,7 @@ impl PyClient {
                     // method accepts, exactly Pyrogram's error.
                     MediaInput::FileId(file_id) => {
                         let (id, access_hash, file_reference) =
-                            unpack_document_file_id(&file_id, expected_file_type)?;
+                            unpack_file_id_of_type(&file_id, expected_file_type)?;
                         tl::enums::InputMedia::Document(tl::types::InputMediaDocument {
                             spoiler,
                             id: tl::enums::InputDocument::Document(tl::types::InputDocument {

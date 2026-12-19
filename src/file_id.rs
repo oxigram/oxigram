@@ -23,12 +23,15 @@ pub(crate) const FILE_TYPE_STICKER: i32 = 8;
 pub(crate) const FILE_TYPE_AUDIO: i32 = 9;
 pub(crate) const FILE_TYPE_ANIMATION: i32 = 10;
 pub(crate) const FILE_TYPE_VIDEO_NOTE: i32 = 13;
+const FILE_TYPE_CHAT_PHOTO: i32 = 1;
+const FILE_TYPE_ENCRYPTED_THUMBNAIL: i32 = 11;
+const FILE_TYPE_WALLPAPER: i32 = 12;
 
 // Pyrogram's `FileType` names, for its exact type-mismatch error text.
 fn file_type_name(file_type: i32) -> Option<&'static str> {
     Some(match file_type {
-        0 => "THUMBNAIL",
-        1 => "CHAT_PHOTO",
+        FILE_TYPE_THUMBNAIL => "THUMBNAIL",
+        FILE_TYPE_CHAT_PHOTO => "CHAT_PHOTO",
         FILE_TYPE_PHOTO => "PHOTO",
         FILE_TYPE_VOICE => "VOICE",
         FILE_TYPE_VIDEO => "VIDEO",
@@ -38,8 +41,8 @@ fn file_type_name(file_type: i32) -> Option<&'static str> {
         FILE_TYPE_STICKER => "STICKER",
         FILE_TYPE_AUDIO => "AUDIO",
         FILE_TYPE_ANIMATION => "ANIMATION",
-        11 => "ENCRYPTED_THUMBNAIL",
-        12 => "WALLPAPER",
+        FILE_TYPE_ENCRYPTED_THUMBNAIL => "ENCRYPTED_THUMBNAIL",
+        FILE_TYPE_WALLPAPER => "WALLPAPER",
         FILE_TYPE_VIDEO_NOTE => "VIDEO_NOTE",
         14 => "SECURE_RAW",
         15 => "SECURE",
@@ -52,7 +55,14 @@ fn file_type_name(file_type: i32) -> Option<&'static str> {
 /// True for the file types Pyrogram groups as `PHOTO_TYPES` — the ids that
 /// carry the photo-specific location fields (volume, thumbnail source, …).
 pub(crate) fn is_photo_file_type(file_type: i32) -> bool {
-    matches!(file_type, 0 | 1 | FILE_TYPE_PHOTO | 11 | 12)
+    matches!(
+        file_type,
+        FILE_TYPE_THUMBNAIL
+            | FILE_TYPE_CHAT_PHOTO
+            | FILE_TYPE_PHOTO
+            | FILE_TYPE_ENCRYPTED_THUMBNAIL
+            | FILE_TYPE_WALLPAPER
+    )
 }
 
 // The 4 bytes allocated for the file type also carry two flags (TDLib's
@@ -74,13 +84,18 @@ const FILE_UNIQUE_TYPE_DOCUMENT: i32 = 2;
 // ---------------------------------------------------------------------------
 // Primitives
 
-/// TDLib's `zero_encode`: runs of zero bytes collapse into `00 <count>`.
+/// TDLib's `zero_encode`: runs of zero bytes collapse into `00 <count>`, a
+/// count byte holding at most 255 (longer runs take several pairs).
 fn rle_encode(input: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(input.len());
     let mut zeros = 0usize;
     for &b in input {
         if b == 0 {
             zeros += 1;
+            if zeros == usize::from(u8::MAX) {
+                out.extend([0, u8::MAX]);
+                zeros = 0;
+            }
         } else {
             if zeros > 0 {
                 out.push(0);
@@ -355,11 +370,11 @@ fn undecodable_file_id(file_id: &str) -> Value {
     )
 }
 
-/// The `(id, access_hash, file_reference)` of a **document-family** file_id,
-/// checked against the one type the calling send method accepts — the
-/// stateless `send_video(file_id=…)`-style re-sends, with Pyrogram's exact
-/// type-mismatch error text (`Expected VIDEO, got DOCUMENT file id instead`).
-pub fn unpack_document_file_id(
+/// The `(id, access_hash, file_reference)` of a file_id, checked against the
+/// one type the calling send method accepts (`send_video(file_id)`-style
+/// re-sends), with Pyrogram's type-mismatch error text (`Expected VIDEO, got
+/// DOCUMENT file id instead`).
+pub fn unpack_file_id_of_type(
     file_id: &str,
     expected_file_type: i32,
 ) -> Result<(i64, i64, Vec<u8>), Value> {
@@ -377,14 +392,16 @@ pub fn unpack_document_file_id(
     ))
 }
 
-/// The decoded identity fields every file_id layout shares.
+/// The decoded identity fields every file_id layout shares, plus the body
+/// and where the photo location fields start in it. (The DC is skipped:
+/// grammers' downloads follow `FILE_MIGRATE` themselves.)
 struct RawFileId {
     file_type: i32,
-    #[allow(dead_code)] // the DC is not needed to re-send, only to download
-    dc_id: i32,
     file_reference: Vec<u8>,
     id: i64,
     access_hash: i64,
+    body: Vec<u8>,
+    location_offset: usize,
 }
 
 /// Decode the common prefix of any file_id: type + flags, DC, optional
@@ -422,8 +439,8 @@ fn unpack_raw_file_id(file_id: &str) -> Result<RawFileId, Value> {
     if file_type_name(file_type).is_none() {
         return Err(invalid());
     }
-    let dc_id = i32::from_le_bytes(body[4..8].try_into().expect("checked length"));
 
+    // past the type word and the DC
     let mut offset = 8usize;
     let file_reference = if has_file_reference {
         tl_read_bytes(body, &mut offset).ok_or_else(invalid)?
@@ -443,10 +460,11 @@ fn unpack_raw_file_id(file_id: &str) -> Result<RawFileId, Value> {
 
     Ok(RawFileId {
         file_type,
-        dc_id,
         file_reference,
         id,
         access_hash,
+        body: body.to_vec(),
+        location_offset: offset + 16,
     })
 }
 
@@ -454,17 +472,10 @@ fn unpack_raw_file_id(file_id: &str) -> Result<RawFileId, Value> {
 /// inside its thumbnail-source triple). Only `ThumbnailSource::THUMBNAIL`
 /// ids — the only kind this core packs, and the only kind Bot API photo
 /// ids use — are accepted.
-fn unpack_photo_location(file_id: &str, body: &[u8]) -> Result<String, Value> {
+fn unpack_photo_location(file_id: &str, decoded: &RawFileId) -> Result<String, Value> {
     let invalid = || undecodable_file_id(file_id);
-
-    // Where the photo location fields start: past the optional reference
-    // (already consumed by `unpack_raw_file_id`) and the id/access-hash pair.
-    let mut cursor = 8usize;
-    let raw_type = i32::from_le_bytes(body[0..4].try_into().expect("checked length"));
-    if raw_type & FILE_REFERENCE_FLAG != 0 && tl_read_bytes(body, &mut cursor).is_none() {
-        return Err(invalid());
-    }
-    let ids_end = cursor + 16;
+    let body = &decoded.body;
+    let ids_end = decoded.location_offset;
 
     // volume_id (8) + thumbnail_source (4) + the THUMBNAIL source triple
     // (file type, size letter, local id — 12 bytes).
@@ -486,23 +497,6 @@ fn unpack_photo_location(file_id: &str, body: &[u8]) -> Result<String, Value> {
             .expect("checked length"),
     );
     Ok((size as u8 as char).to_string())
-}
-
-/// The `(id, access_hash, file_reference)` a photo `file_id` carries — the
-/// stateless way `send_photo(file_id=…)` re-sends an existing photo, exactly
-/// like Pyrogram's `get_input_media_from_file_id(photo, FileType.PHOTO)`.
-pub fn unpack_photo_file_id(file_id: &str) -> Result<(i64, i64, Vec<u8>), Value> {
-    let decoded = unpack_raw_file_id(file_id)?;
-
-    if decoded.file_type == FILE_TYPE_PHOTO {
-        return Ok((decoded.id, decoded.access_hash, decoded.file_reference));
-    }
-
-    let got = file_type_name(decoded.file_type).unwrap_or("UNKNOWN");
-    Err(err_payload(
-        "invalid_file_id",
-        format!("Expected PHOTO, got {got} file id instead"),
-    ))
 }
 
 /// The `file_id` payload of `send_cached_media` — Pyrogram's
@@ -529,7 +523,10 @@ pub fn unpack_sendable_file_id(file_id: &str) -> Result<SendableFileId, Value> {
 
     // Pyrogram's `FileType.THUMBNAIL` / `FileType.CHAT_PHOTO`: "This file id
     // can only be used for download".
-    if matches!(decoded.file_type, FILE_TYPE_THUMBNAIL | 1) {
+    if matches!(
+        decoded.file_type,
+        FILE_TYPE_THUMBNAIL | FILE_TYPE_CHAT_PHOTO
+    ) {
         return Err(err_payload(
             "invalid_file_id",
             format!("This file id can only be used for download: {file_id}"),
@@ -568,17 +565,7 @@ pub fn unpack_download_file_id(file_id: &str) -> Result<DownloadFileId, Value> {
     let decoded = unpack_raw_file_id(file_id)?;
 
     let thumb_size = if is_photo_file_type(decoded.file_type) {
-        // Re-derive the body: the photo location fields follow the shared
-        // prefix, so re-decode with the raw bytes the same way.
-        let data = b64_urlsafe_decode(file_id).ok_or_else(|| undecodable_file_id(file_id))?;
-        let data = rle_decode(&data);
-        let major = data[data.len() - 1];
-        let body = if major >= 4 {
-            &data[..data.len() - 2]
-        } else {
-            &data[..data.len() - 1]
-        };
-        unpack_photo_location(file_id, body)?
+        unpack_photo_location(file_id, &decoded)?
     } else {
         String::new()
     };
@@ -665,12 +652,15 @@ mod tests {
         );
         let packed = pack_photo_file_id(id, access_hash, 4, &file_reference, "x");
         assert_eq!(
-            unpack_photo_file_id(&packed),
+            unpack_file_id_of_type(&packed, FILE_TYPE_PHOTO),
             Ok((id, access_hash, file_reference))
         );
 
         let empty_ref = pack_photo_file_id(-1, -2, 3, b"", "w");
-        assert_eq!(unpack_photo_file_id(&empty_ref), Ok((-1, -2, Vec::new())));
+        assert_eq!(
+            unpack_file_id_of_type(&empty_ref, FILE_TYPE_PHOTO),
+            Ok((-1, -2, Vec::new()))
+        );
     }
 
     /// Only photo file ids decode through the photo path; documents, web ids
@@ -688,12 +678,12 @@ mod tests {
         buf.extend_from_slice(&30u8.to_le_bytes());
         buf.push(4);
         let document = b64_urlsafe_encode(&rle_encode(&buf));
-        assert!(unpack_photo_file_id(&document).is_err());
+        assert!(unpack_file_id_of_type(&document, FILE_TYPE_PHOTO).is_err());
 
         // Truncated, web-location, and non-base64 input.
-        assert!(unpack_photo_file_id("A").is_err());
-        assert!(unpack_photo_file_id("").is_err());
-        assert!(unpack_photo_file_id("!!!!").is_err());
+        assert!(unpack_file_id_of_type("A", FILE_TYPE_PHOTO).is_err());
+        assert!(unpack_file_id_of_type("", FILE_TYPE_PHOTO).is_err());
+        assert!(unpack_file_id_of_type("!!!!", FILE_TYPE_PHOTO).is_err());
     }
 
     // -- document family -----------------------------------------------------
@@ -760,12 +750,12 @@ mod tests {
     fn unpack_document_round_trips_and_type_checks() {
         let packed = pack_document_file_id(FILE_TYPE_VIDEO, 42, -43, 4, b"ref\x00");
         assert_eq!(
-            unpack_document_file_id(&packed, FILE_TYPE_VIDEO),
+            unpack_file_id_of_type(&packed, FILE_TYPE_VIDEO),
             Ok((42, -43, b"ref\x00".to_vec()))
         );
 
         // A video id offered to send_document: Pyrogram's exact error.
-        let err = unpack_document_file_id(&packed, FILE_TYPE_DOCUMENT).unwrap_err();
+        let err = unpack_file_id_of_type(&packed, FILE_TYPE_DOCUMENT).unwrap_err();
         assert_eq!(
             err.get("message").and_then(|m| m.as_str()),
             Some("Expected DOCUMENT, got VIDEO file id instead")
@@ -775,14 +765,14 @@ mod tests {
         // trailing noise to the decoder, like Pyrogram's).
         let empty = pack_document_file_id(FILE_TYPE_ANIMATION, 5, 6, 1, b"");
         assert_eq!(
-            unpack_document_file_id(&empty, FILE_TYPE_ANIMATION),
+            unpack_file_id_of_type(&empty, FILE_TYPE_ANIMATION),
             Ok((5, 6, Vec::new()))
         );
 
         // Garbage and photos are rejected.
-        assert!(unpack_document_file_id("!!!!", FILE_TYPE_DOCUMENT).is_err());
+        assert!(unpack_file_id_of_type("!!!!", FILE_TYPE_DOCUMENT).is_err());
         let photo = pack_photo_file_id(1, 2, 1, b"r", "x");
-        assert!(unpack_document_file_id(&photo, FILE_TYPE_DOCUMENT).is_err());
+        assert!(unpack_file_id_of_type(&photo, FILE_TYPE_DOCUMENT).is_err());
     }
 
     /// The download decoder pulls the location fields out of both families.
@@ -859,5 +849,17 @@ mod tests {
 
         // Garbage is the undecodable-file-id payload.
         assert!(unpack_sendable_file_id("!!!!").is_err());
+    }
+
+    /// Runs of 256+ zero bytes take several `00 <count>` pairs instead of
+    /// wrapping the count byte.
+    #[test]
+    fn rle_round_trips_long_zero_runs() {
+        for run in [1usize, 254, 255, 256, 600] {
+            let mut data = vec![7u8];
+            data.extend(std::iter::repeat_n(0u8, run));
+            data.push(9);
+            assert_eq!(rle_decode(&rle_encode(&data)), data, "run of {run}");
+        }
     }
 }

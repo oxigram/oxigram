@@ -129,7 +129,8 @@ async fn group_item_media(
     if let MediaInput::FileId(file_id) = &item.input {
         return match item.kind {
             GroupKind::Photo => {
-                let (id, access_hash, file_reference) = unpack_photo_file_id(file_id)?;
+                let (id, access_hash, file_reference) =
+                    unpack_file_id_of_type(file_id, FILE_TYPE_PHOTO)?;
                 Ok(tl::enums::InputMedia::Photo(tl::types::InputMediaPhoto {
                     spoiler: false,
                     live_photo: false,
@@ -144,7 +145,7 @@ async fn group_item_media(
             }
             _ => {
                 let (id, access_hash, file_reference) =
-                    unpack_document_file_id(file_id, item.kind.file_type())?;
+                    unpack_file_id_of_type(file_id, item.kind.file_type())?;
                 Ok(tl::enums::InputMedia::Document(
                     tl::types::InputMediaDocument {
                         spoiler: false,

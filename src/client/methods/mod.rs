@@ -112,8 +112,8 @@ use crate::convert::{
     sent_message_json, update_json, user_json, value_to_pyobject,
 };
 use crate::file_id::{
-    unpack_document_file_id, unpack_photo_file_id, unpack_sendable_file_id, FILE_TYPE_ANIMATION,
-    FILE_TYPE_AUDIO, FILE_TYPE_DOCUMENT, FILE_TYPE_PHOTO, FILE_TYPE_STICKER, FILE_TYPE_VIDEO,
-    FILE_TYPE_VIDEO_NOTE, FILE_TYPE_VOICE,
+    unpack_file_id_of_type, unpack_sendable_file_id, FILE_TYPE_ANIMATION, FILE_TYPE_AUDIO,
+    FILE_TYPE_DOCUMENT, FILE_TYPE_PHOTO, FILE_TYPE_STICKER, FILE_TYPE_VIDEO, FILE_TYPE_VIDEO_NOTE,
+    FILE_TYPE_VOICE,
 };
 use crate::runtime::runtime;

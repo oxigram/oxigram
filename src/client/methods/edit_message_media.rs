@@ -424,7 +424,8 @@ impl PyClient {
                     // branches set no spoiler.
                     MediaInput::FileId(file_id) => match kind {
                         EditKind::Photo => {
-                            let (id, access_hash, file_reference) = unpack_photo_file_id(&file_id)?;
+                            let (id, access_hash, file_reference) =
+                                unpack_file_id_of_type(&file_id, FILE_TYPE_PHOTO)?;
                             tl::enums::InputMedia::Photo(tl::types::InputMediaPhoto {
                                 spoiler: false,
                                 live_photo: false,
@@ -439,7 +440,7 @@ impl PyClient {
                         }
                         _ => {
                             let (id, access_hash, file_reference) =
-                                unpack_document_file_id(&file_id, kind.expected_file_type())?;
+                                unpack_file_id_of_type(&file_id, kind.expected_file_type())?;
                             tl::enums::InputMedia::Document(tl::types::InputMediaDocument {
                                 spoiler: false,
                                 id: tl::enums::InputDocument::Document(tl::types::InputDocument {
