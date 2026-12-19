@@ -180,7 +180,7 @@ class ClientBase:
                 raise TypeError(f"Client() got an unexpected keyword argument {key!r}")
         for key in kwargs:
             if key in _IGNORED_KWARGS:
-                log.warning("Client argument %r is accepted but has no effect in oxigram yet", key)
+                log.warning("Client argument %r is accepted but has no effect in oxigram", key)
 
         self.bot_token: str | None = kwargs.get("bot_token")
         self.phone_number: str | None = kwargs.get("phone_number")
