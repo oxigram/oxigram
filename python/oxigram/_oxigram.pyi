@@ -30,7 +30,7 @@ class PyClient:
         """
         Answer an inline callback button press.
         """
-    async def answer_inline_query(self, /, query_id: int, results_json: str, cache_time: int = 5, is_personal: bool = False, next_offset: str |None = None, switch_pm_text: str |None = None, switch_pm_param: str |None = None) -> None:
+    async def answer_inline_query(self, /, query_id: int, results_json: str, cache_time: int = 300, is_gallery: bool = False, is_personal: bool = False, next_offset: str |None = None, switch_pm_text: str |None = None, switch_pm_param: str |None = None) -> None:
         """
         Answer an inline query with a list of article results (JSON):
         `[{"title", "description"?, "id"?, "message_text", "entities"?,

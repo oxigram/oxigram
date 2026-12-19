@@ -11,13 +11,14 @@ if TYPE_CHECKING:
 
 async def answer_inline_query(
     self: Client,
-    query_id: int,
+    inline_query_id: str,
     results: list[Any],
-    cache_time: int = 5,
+    cache_time: int = 300,
+    is_gallery: bool = False,
     is_personal: bool = False,
-    next_offset: str | None = None,
-    switch_pm_text: str | None = None,
-    switch_pm_parameter: str | None = None,
+    next_offset: str = "",
+    switch_pm_text: str = "",
+    switch_pm_parameter: str = "",
 ) -> bool:
     """Answer an inline query with a list of results (articles)."""
     from ...types.inline import InlineQueryResultArticle
@@ -38,12 +39,13 @@ async def answer_inline_query(
 
     await self._call(
         self._require_client().answer_inline_query,
-        int(query_id),
+        int(inline_query_id),
         json.dumps(payload),
-        int(cache_time),
-        bool(is_personal),
-        next_offset,
-        switch_pm_text,
-        switch_pm_parameter,
+        cache_time,
+        is_gallery,
+        is_personal,
+        next_offset or None,
+        switch_pm_text or None,
+        switch_pm_parameter or None,
     )
     return True

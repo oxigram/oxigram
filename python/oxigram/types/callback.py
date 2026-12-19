@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 from typing import TYPE_CHECKING, Any
 
 from .message import Message
@@ -13,20 +14,24 @@ class CallbackQuery:
 
     def __init__(
         self,
-        id: int | None = None,
+        id: str | None = None,
         from_user: Any | None = None,
+        chat_instance: str | None = None,
         chat: Any | None = None,
         message_id: int | None = None,
-        data: str | None = None,
         inline_message_id: str | None = None,
+        data: str | bytes | None = None,
+        game_short_name: str | None = None,
         **_extra: Any,
     ) -> None:
         self.id = id
         self.from_user = from_user
+        self.chat_instance = chat_instance
         self.chat = chat
         self._message_id = message_id
-        self.data = data
         self.inline_message_id = inline_message_id
+        self.data = data
+        self.game_short_name = game_short_name
         self._client: Client | None = None
         self._message: Message | None = None
         self.__dict__.update(_extra)
@@ -36,12 +41,19 @@ class CallbackQuery:
         from .chat import Chat
         from .user import User
 
+        payload: str | bytes | None = data.get("data")
+        if "data_b64" in data:
+            encoded = data["data_b64"]
+            payload = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4))
         self = cls(
             id=data.get("id"),
             from_user=User._from_dict(data.get("from_user")),
+            chat_instance=data.get("chat_instance"),
             chat=Chat._from_dict(data.get("chat")),
             message_id=data.get("message_id"),
-            data=data.get("data"),
+            inline_message_id=data.get("inline_message_id"),
+            data=payload,
+            game_short_name=data.get("game_short_name"),
         )
         self._client = client
         return self
@@ -53,6 +65,11 @@ class CallbackQuery:
         if self._client is None:
             raise ConnectionError("this CallbackQuery is not bound to a client")
         return self._client
+
+    def _bound_id(self) -> str:
+        if self.id is None:
+            raise ValueError("this callback query has no id; it cannot be answered")
+        return self.id
 
     @property
     def message(self) -> Message:
@@ -76,7 +93,7 @@ class CallbackQuery:
     ) -> bool:
         """Answer this callback query (stop the client's loading spinner)."""
         await self.client.answer_callback_query(
-            query_id=self.id or 0,
+            callback_query_id=self._bound_id(),
             text=text,
             show_alert=show_alert,
             url=url,

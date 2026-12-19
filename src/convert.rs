@@ -12,9 +12,9 @@ use pyo3::prelude::*;
 use serde_json::{json, Value};
 
 use crate::file_id::{
-    pack_document_file_id, pack_document_unique_id, pack_photo_file_id, pack_thumbnail_file_id,
-    FILE_TYPE_ANIMATION, FILE_TYPE_AUDIO, FILE_TYPE_DOCUMENT, FILE_TYPE_STICKER,
-    FILE_TYPE_THUMBNAIL, FILE_TYPE_VIDEO, FILE_TYPE_VIDEO_NOTE, FILE_TYPE_VOICE,
+    b64_urlsafe_encode, pack_document_file_id, pack_document_unique_id, pack_photo_file_id,
+    pack_thumbnail_file_id, FILE_TYPE_ANIMATION, FILE_TYPE_AUDIO, FILE_TYPE_DOCUMENT,
+    FILE_TYPE_STICKER, FILE_TYPE_THUMBNAIL, FILE_TYPE_VIDEO, FILE_TYPE_VIDEO_NOTE, FILE_TYPE_VOICE,
 };
 
 pub const SCHEMA_VERSION: i32 = 1;
@@ -363,7 +363,7 @@ pub fn document_media_json(
 /// A voice waveform, URL-safe base64 without padding (the Python layer
 /// decodes it back into Pyrogram's raw `bytes` attribute).
 fn b64_waveform(waveform: &[u8]) -> String {
-    crate::file_id::b64_urlsafe_encode(waveform)
+    b64_urlsafe_encode(waveform)
 }
 
 /// A link preview as schema `web_page`: Pyrogram's `WebPage` scalars.
@@ -535,7 +535,7 @@ fn keyboard_button_json(button: &tl::enums::KeyboardButton) -> Value {
             Ok(data) => json!({"text": b.text, "callback_data": data}),
             Err(_) => json!({
                 "text": b.text,
-                "callback_data_b64": crate::file_id::b64_urlsafe_encode(&b.data),
+                "callback_data_b64": b64_urlsafe_encode(&b.data),
             }),
         },
         B::Url(b) => json!({"text": b.text, "url": b.url}),
@@ -867,7 +867,7 @@ pub fn poll_media_json(media: &tl::types::MessageMediaPoll) -> Value {
         options.push(json!({
             "text": text,
             "voter_count": voter_count,
-            "data": crate::file_id::b64_urlsafe_encode(&answer.option),
+            "data": b64_urlsafe_encode(&answer.option),
         }));
     }
 
@@ -978,27 +978,67 @@ pub fn callback_query_json(query: &CallbackQuery) -> Value {
     };
     let chat = query.peer().map(peer_json);
 
-    let (id, message_id, data) = match &query.raw {
-        tl::enums::Update::BotCallbackQuery(update) => (
-            update.query_id,
-            Some(update.msg_id),
-            update.data.clone().unwrap_or_default(),
-        ),
-        tl::enums::Update::InlineBotCallbackQuery(update) => (
-            update.query_id,
+    let (id, chat_instance, message_id, inline_message_id, game_short_name, data) = match &query.raw
+    {
+        tl::enums::Update::BotCallbackQuery(u) => (
+            u.query_id,
+            u.chat_instance,
+            Some(u.msg_id),
             None,
-            update.data.clone().unwrap_or_default(),
+            &u.game_short_name,
+            u.data.as_deref(),
         ),
-        _ => (0, None, Vec::new()),
+        tl::enums::Update::InlineBotCallbackQuery(u) => (
+            u.query_id,
+            u.chat_instance,
+            None,
+            Some(pack_inline_message_id(&u.msg_id)),
+            &u.game_short_name,
+            u.data.as_deref(),
+        ),
+        // grammers builds callback queries from the two updates above only
+        _ => return Value::Null,
     };
 
-    versioned(json!({
-        "id": id,
+    let mut value = json!({
+        "id": id.to_string(),
         "from_user": from_user,
         "chat": chat,
+        "chat_instance": chat_instance.to_string(),
         "message_id": message_id,
-        "data": String::from_utf8_lossy(&data),
-    }))
+        "inline_message_id": inline_message_id,
+        "game_short_name": game_short_name,
+        "data": Value::Null,
+    });
+    // Pyrogram decodes the data when it is UTF-8 and keeps the bytes
+    // otherwise; bytes travel as URL-safe base64.
+    if let Some(data) = data {
+        match std::str::from_utf8(data) {
+            Ok(text) => value["data"] = json!(text),
+            Err(_) => value["data_b64"] = json!(b64_urlsafe_encode(data)),
+        }
+    }
+    versioned(value)
+}
+
+/// The Bot API's string form of an inline message id: its fields packed
+/// little-endian, URL-safe base64 without padding.
+fn pack_inline_message_id(id: &tl::enums::InputBotInlineMessageId) -> String {
+    let mut packed = Vec::with_capacity(28);
+    match id {
+        tl::enums::InputBotInlineMessageId::Id(id) => {
+            packed.extend_from_slice(&id.dc_id.to_le_bytes());
+            packed.extend_from_slice(&id.id.to_le_bytes());
+            packed.extend_from_slice(&id.access_hash.to_le_bytes());
+        }
+        tl::enums::InputBotInlineMessageId::Id64(id) => {
+            packed.extend_from_slice(&id.dc_id.to_le_bytes());
+            packed.extend_from_slice(&id.owner_id.to_le_bytes());
+            packed.extend_from_slice(&id.id.to_le_bytes());
+            packed.extend_from_slice(&id.access_hash.to_le_bytes());
+        }
+    }
+    b64_urlsafe_encode(&packed)
 }
 
 /// An `InlineQuery` update as schema `inline_query`.
@@ -1006,7 +1046,7 @@ pub fn inline_query_json(query: &InlineQuery) -> Value {
     let from_user = query.sender().map(user_json);
 
     versioned(json!({
-        "id": query.query_id(),
+        "id": query.query_id().to_string(),
         "from_user": from_user,
         "query": query.text(),
         "offset": query.offset(),
@@ -3623,5 +3663,26 @@ mod tests {
         assert_eq!(value["can_manage_chat"], json!(true));
         assert_eq!(value["can_delete_messages"], json!(true));
         assert_eq!(value["can_change_info"], json!(false));
+    }
+
+    /// Inline message ids use the Bot API's packed string form.
+    #[test]
+    fn pack_inline_message_id_matches_the_bot_api_format() {
+        let id = tl::enums::InputBotInlineMessageId::Id(tl::types::InputBotInlineMessageId {
+            dc_id: 2,
+            id: 123456789,
+            access_hash: -42,
+        });
+        assert_eq!(pack_inline_message_id(&id), "AgAAABXNWwcAAAAA1v________8");
+        let id64 = tl::enums::InputBotInlineMessageId::Id64(tl::types::InputBotInlineMessageId64 {
+            dc_id: 4,
+            owner_id: 777,
+            id: 55,
+            access_hash: -9,
+        });
+        assert_eq!(
+            pack_inline_message_id(&id64),
+            "BAAAAAkDAAAAAAAANwAAAPf_________"
+        );
     }
 }

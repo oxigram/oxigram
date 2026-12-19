@@ -17,7 +17,7 @@ def make_client():
     return Client("t_cq", api_id=1, api_hash="h", workers=1)
 
 
-def callback_envelope(data="pick", chat_id=-100123, message_id=5, query_id=77):
+def callback_envelope(data="pick", chat_id=-100123, message_id=5, query_id="77"):
     return {
         "v": 1,
         "type": "callback_query",
@@ -46,7 +46,7 @@ def callback_envelope(data="pick", chat_id=-100123, message_id=5, query_id=77):
     }
 
 
-def inline_envelope(query="what is 2+2", query_id=88):
+def inline_envelope(query="what is 2+2", query_id="88"):
     return {
         "v": 1,
         "type": "inline_query",
@@ -73,7 +73,7 @@ def test_callback_query_parses():
     app = make_client()
     cq = CallbackQuery._from_dict(app, callback_envelope()["callback_query"])
     assert isinstance(cq, CallbackQuery)
-    assert cq.id == 77
+    assert cq.id == "77"
     assert cq.data == "pick"
     assert cq.from_user.id == 222
     assert cq.chat.type is not None
@@ -123,3 +123,39 @@ def test_inline_article_text_is_parsed_client_side():
     assert payload[1]["entities"] is None
     assert payload[1]["no_webpage"] is True
     assert "parse_mode" not in payload[1]
+
+
+def test_callback_query_keeps_binary_data_and_inline_ids():
+    payload = callback_envelope()["callback_query"]
+    del payload["data"]
+    payload.update(
+        data_b64="_wA",
+        message_id=None,
+        chat=None,
+        inline_message_id="AgAAABXNWwcAAAAA1v________8",
+        chat_instance="-5",
+    )
+    cq = CallbackQuery._from_dict(make_client(), payload)
+    assert cq.data == b"\xff\x00"
+    assert cq.inline_message_id == "AgAAABXNWwcAAAAA1v________8"
+    assert cq.chat_instance == "-5"
+
+
+def test_answers_use_pyrogram_parameter_names():
+    import asyncio
+
+    from conftest import NativeRecorder
+
+    app = make_client()
+    native = NativeRecorder()
+    app._client = native
+
+    cq = CallbackQuery._from_dict(app, callback_envelope()["callback_query"])
+    asyncio.run(cq.answer("done", show_alert=True))
+    assert native.last("answer_callback_query")["query_id"] == 77
+    assert native.last("answer_callback_query")["show_alert"] is True
+
+    iq = InlineQuery._from_dict(app, inline_envelope()["inline_query"])
+    asyncio.run(iq.answer([], is_gallery=True))
+    call = native.last("answer_inline_query")
+    assert (call["query_id"], call["cache_time"], call["is_gallery"]) == (88, 300, True)

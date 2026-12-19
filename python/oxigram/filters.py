@@ -323,7 +323,8 @@ def regex(pattern: str | Pattern, flags: int = 0) -> Filter:
         if isinstance(update, Message):
             value = update.text or update.caption
         elif isinstance(update, CallbackQuery):
-            value = update.data
+            # binary callback data never matches a text pattern
+            value = update.data if isinstance(update.data, str) else None
         elif isinstance(update, InlineQuery):
             value = update.query
         else:

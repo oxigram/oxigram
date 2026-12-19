@@ -10,7 +10,8 @@ impl PyClient {
     #[pyo3(signature = (
         query_id,
         results_json,
-        cache_time = 5,
+        cache_time = 300,
+        is_gallery = false,
         is_personal = false,
         next_offset = None,
         switch_pm_text = None,
@@ -21,7 +22,8 @@ impl PyClient {
         &self,
         query_id: i64,
         results_json: String,
-        cache_time: i64,
+        cache_time: i32,
+        is_gallery: bool,
         is_personal: bool,
         next_offset: Option<String>,
         switch_pm_text: Option<String>,
@@ -87,11 +89,11 @@ impl PyClient {
 
                 client
                     .invoke(&tl::functions::messages::SetInlineBotResults {
-                        gallery: false,
+                        gallery: is_gallery,
                         private: is_personal,
                         query_id,
                         results,
-                        cache_time: cache_time as i32,
+                        cache_time,
                         next_offset,
                         switch_pm,
                         switch_webview: None,

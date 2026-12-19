@@ -174,7 +174,7 @@ class Dispatcher:
             return await Message._parse(client, raw["message"]), MessageHandler
         if update_type == "edited_message":
             return await Message._parse(client, raw["message"]), EditedMessageHandler
-        if update_type == "callback_query":
+        if update_type == "callback_query" and raw.get("callback_query"):
             return CallbackQuery._from_dict(client, raw["callback_query"]), CallbackQueryHandler
         if update_type == "inline_query":
             return InlineQuery._from_dict(client, raw["inline_query"]), InlineQueryHandler

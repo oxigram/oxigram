@@ -11,7 +11,7 @@ class InlineQuery:
 
     def __init__(
         self,
-        id: int | None = None,
+        id: str | None = None,
         from_user: Any | None = None,
         query: str | None = None,
         offset: str | None = None,
@@ -46,25 +46,26 @@ class InlineQuery:
     async def answer(
         self,
         results: list[Any],
-        cache_time: int = 5,
+        cache_time: int = 300,
+        is_gallery: bool = False,
         is_personal: bool = False,
-        next_offset: str | None = None,
-        switch_pm_text: str | None = None,
-        switch_pm_parameter: str | None = None,
-        *args: Any,
-        **kwargs: Any,
+        next_offset: str = "",
+        switch_pm_text: str = "",
+        switch_pm_parameter: str = "",
     ) -> bool:
         """Answer this inline query with a list of results."""
-        await self.client.answer_inline_query(
-            query_id=self.id or 0,
+        if self.id is None:
+            raise ValueError("this inline query has no id; it cannot be answered")
+        return await self.client.answer_inline_query(
+            inline_query_id=self.id,
             results=results,
             cache_time=cache_time,
+            is_gallery=is_gallery,
             is_personal=is_personal,
             next_offset=next_offset,
             switch_pm_text=switch_pm_text,
             switch_pm_parameter=switch_pm_parameter,
         )
-        return True
 
     def __repr__(self) -> str:
         return f"InlineQuery(id={self.id!r}, query={self.query!r})"

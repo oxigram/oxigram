@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 
 async def answer_callback_query(
     self: Client,
-    query_id: int,
+    callback_query_id: str,
     text: str | None = None,
     show_alert: bool = False,
     url: str | None = None,
@@ -19,7 +19,7 @@ async def answer_callback_query(
     """Answer an inline keyboard button press."""
     await self._call(
         self._require_client().answer_callback_query,
-        int(query_id),
+        int(callback_query_id),
         text,
         bool(show_alert),
         url,
