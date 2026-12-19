@@ -9,6 +9,7 @@ import asyncio
 import json
 from datetime import datetime, timezone
 
+from conftest import NativeRecorder
 from oxigram import Client
 from oxigram.types import Dialog, Message, User
 
@@ -62,8 +63,8 @@ def dialog_dict(chat_id, chat_type, title, top, unread=0, pinned=False, unread_m
     }
 
 
-class MockNative:
-    """The native history/dialog surface: id-keyed message and dialog stores
+class HistoryStore:
+    """The native history/dialog replies: id-keyed message and dialog stores
     answering with the windows `messages.getHistory` / `messages.getDialogs`
     would serve."""
 
@@ -71,45 +72,80 @@ class MockNative:
         # messages: newest first; dialogs: newest first
         self.messages = sorted(messages, key=lambda m: m["id"], reverse=True)
         self.dialogs = dialogs
-        self.calls: list[tuple] = []
 
-    async def get_chat_history(self, chat_id, limit=100, offset=0, offset_id=0, offset_date=0):
-        self.calls.append(("history", chat_id, limit, offset, offset_id, offset_date))
+    def get_chat_history(self, params):
         window = self.messages
-        if offset_id:
-            window = [m for m in window if m["id"] < offset_id]
-        start = max(offset, 0)
-        return json.dumps(window[start : start + limit])
+        if params["offset_id"]:
+            window = [m for m in window if m["id"] < params["offset_id"]]
+        start = max(params["offset"], 0)
+        return json.dumps(window[start : start + params["limit"]])
 
-    async def get_chat_history_count(self, chat_id):
-        self.calls.append(("history_count", chat_id))
+    def get_chat_history_count(self, params):
         return len(self.messages)
 
-    async def get_dialogs(self, offset_date=0, offset_id=0, offset_peer_id=None, limit=100):
-        self.calls.append(("dialogs", offset_date, offset_id, offset_peer_id, limit))
+    def get_dialogs(self, params):
         window = self.dialogs
+        offset_date, offset_id = params["offset_date"], params["offset_id"]
         if offset_id:
             window = [
                 d
                 for d in window
                 if (d["top_message"]["date"], d["top_message"]["id"]) < (offset_date, offset_id)
             ]
-        return json.dumps(window[:limit])
+        return json.dumps(window[: params["limit"]])
 
-    async def get_dialogs_count(self, pinned_only=False):
-        self.calls.append(("dialogs_count", pinned_only))
-        if pinned_only:
+    def get_dialogs_count(self, params):
+        if params["pinned_only"]:
             return len([d for d in self.dialogs if d["is_pinned"]])
         return len(self.dialogs)
 
 
 def _client(messages=(), dialogs=(), me_id=None):
     app = Client("t_history_dialogs", api_id=1, api_hash="h", workers=1)
-    native = MockNative(list(messages), list(dialogs))
+    store = HistoryStore(list(messages), list(dialogs))
+    native = NativeRecorder(
+        {
+            "get_chat_history": store.get_chat_history,
+            "get_chat_history_count": store.get_chat_history_count,
+            "get_dialogs": store.get_dialogs,
+            "get_dialogs_count": store.get_dialogs_count,
+        }
+    )
     object.__setattr__(app, "_client", native)
     if me_id is not None:
         app.me = User(id=me_id, first_name="Me")
     return app, native
+
+
+def _calls(native):
+    return [(call.name, call.args) for call in native.calls]
+
+
+def _history(chat_id, limit, offset, offset_id, offset_date):
+    """The expected native `get_chat_history` call, every parameter named."""
+    return (
+        "get_chat_history",
+        {
+            "chat_id": chat_id,
+            "limit": limit,
+            "offset": offset,
+            "offset_id": offset_id,
+            "offset_date": offset_date,
+        },
+    )
+
+
+def _dialogs(offset_date, offset_id, offset_peer_id, limit):
+    """The expected native `get_dialogs` call, every parameter named."""
+    return (
+        "get_dialogs",
+        {
+            "offset_date": offset_date,
+            "offset_id": offset_id,
+            "offset_peer_id": offset_peer_id,
+            "limit": limit,
+        },
+    )
 
 
 def history(n):
@@ -128,11 +164,11 @@ def test_get_chat_history_pages_tracking_the_offset_id():
         assert seen == list(range(250, 0, -1))
         # each window after the previous one's last message, and a final
         # empty window ends the iteration (Pyrogram keeps going until one)
-        assert native.calls == [
-            ("history", 111, 100, 0, 0, 0),
-            ("history", 111, 100, 0, 151, 0),
-            ("history", 111, 100, 0, 51, 0),
-            ("history", 111, 100, 0, 1, 0),
+        assert _calls(native) == [
+            _history(111, 100, 0, 0, 0),
+            _history(111, 100, 0, 151, 0),
+            _history(111, 100, 0, 51, 0),
+            _history(111, 100, 0, 1, 0),
         ]
 
     asyncio.run(main())
@@ -154,9 +190,9 @@ def test_get_chat_history_resolves_usernames_and_me():
 
     async def main():
         assert [m.id async for m in app.get_chat_history("me")] == [2, 1]
-        assert native.calls[0] == ("history", 999, 100, 0, 0, 0)
+        assert _calls(native)[0] == _history(999, 100, 0, 0, 0)
         assert [m.id async for m in app.get_chat_history(111)] == [2, 1]
-        assert native.calls[2] == ("history", 111, 100, 0, 0, 0)
+        assert _calls(native)[2] == _history(111, 100, 0, 0, 0)
 
     asyncio.run(main())
 
@@ -177,7 +213,7 @@ def test_get_chat_history_chunk_marshals_offset_and_date():
             from_date=when,
         )
         assert [m.id for m in got] == [2, 1]
-        assert native.calls == [("history", 111, 2, 2, 5, int(when.timestamp()))]
+        assert _calls(native) == [_history(111, 2, 2, 5, int(when.timestamp()))]
 
     asyncio.run(main())
 
@@ -187,7 +223,7 @@ def test_get_chat_history_count_delegates():
 
     async def main():
         assert await app.get_chat_history_count(111) == 42
-        assert native.calls == [("history_count", 111)]
+        assert _calls(native) == [("get_chat_history_count", {"chat_id": 111})]
 
     asyncio.run(main())
 
@@ -263,10 +299,10 @@ def test_get_dialogs_pages_by_the_top_message_position():
         assert seen == list(range(1150, 1000, -1))
         # each window after the last dialog's top message (its date, its
         # id, its chat), and a final empty window ends the iteration
-        assert native.calls == [
-            ("dialogs", 0, 0, None, 100),
-            ("dialogs", 51, 51, 1051, 100),
-            ("dialogs", 1, 1, 1001, 100),
+        assert _calls(native) == [
+            _dialogs(0, 0, None, 100),
+            _dialogs(51, 51, 1051, 100),
+            _dialogs(1, 1, 1001, 100),
         ]
 
     asyncio.run(main())
@@ -309,7 +345,10 @@ def test_get_dialogs_count_pinned_passthrough():
     async def main():
         assert await app.get_dialogs_count() == 4
         assert await app.get_dialogs_count(pinned_only=True) == 1
-        assert native.calls == [("dialogs_count", False), ("dialogs_count", True)]
+        assert _calls(native) == [
+            ("get_dialogs_count", {"pinned_only": False}),
+            ("get_dialogs_count", {"pinned_only": True}),
+        ]
 
     asyncio.run(main())
 

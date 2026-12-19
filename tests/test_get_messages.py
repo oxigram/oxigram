@@ -8,6 +8,7 @@ import asyncio
 import json
 
 import pytest
+from conftest import NativeRecorder
 from oxigram import Client, errors
 from oxigram.types import Message
 
@@ -40,8 +41,8 @@ def message_dict(message_id, text, reply_to=None, chat_id=111, **overrides):
     return message
 
 
-class MockNative:
-    """The native `get_messages` surface: an id -> message-dict store.
+class MessageStore:
+    """The native `get_messages` reply: an id -> message-dict store.
 
     Reply lookups (`reply_to_message_ids`) answer with the message those
     ids reply to — the wire's `InputMessageReplyTo` behavior — and ids the
@@ -50,11 +51,11 @@ class MockNative:
 
     def __init__(self, messages):
         self.messages = messages
-        self.calls: list[tuple] = []
         self.reply_error = None
 
-    async def get_messages(self, chat_id, message_ids=None, reply_to_message_ids=None):
-        self.calls.append((chat_id, message_ids, reply_to_message_ids))
+    def __call__(self, params):
+        message_ids = params["message_ids"]
+        reply_to_message_ids = params["reply_to_message_ids"]
         if reply_to_message_ids:
             if self.reply_error is not None:
                 raise self.reply_error
@@ -75,13 +76,30 @@ class MockNative:
 
 def _client(messages):
     app = Client("t_get_messages", api_id=1, api_hash="h", workers=1)
-    native = MockNative(messages)
+    store = MessageStore(messages)
+    native = NativeRecorder({"get_messages": store})
     object.__setattr__(app, "_client", native)
-    return app, native
+    return app, native, store
+
+
+def _calls(native):
+    return [(call.name, call.args) for call in native.calls]
+
+
+def _lookup(message_ids=None, reply_to_message_ids=None, chat_id=111):
+    """The expected native `get_messages` call, every parameter named."""
+    return (
+        "get_messages",
+        {
+            "chat_id": chat_id,
+            "message_ids": message_ids,
+            "reply_to_message_ids": reply_to_message_ids,
+        },
+    )
 
 
 def test_get_messages_by_id_marshals_the_lookup():
-    app, native = _client({5: message_dict(5, "hello")})
+    app, native, _store = _client({5: message_dict(5, "hello")})
 
     async def main():
         message = await app.get_messages(111, 5)
@@ -89,13 +107,13 @@ def test_get_messages_by_id_marshals_the_lookup():
         assert message.id == 5
         assert message.text == "hello"
         # a single id is one native id-lookup call
-        assert native.calls == [(111, [5], None)]
+        assert _calls(native) == [_lookup([5])]
 
     asyncio.run(main())
 
 
 def test_get_messages_list_form_and_missing_single():
-    app, native = _client({5: message_dict(5, "hello")})
+    app, native, _store = _client({5: message_dict(5, "hello")})
 
     async def main():
         assert await app.get_messages(111, [5]) == [
@@ -107,13 +125,13 @@ def test_get_messages_list_form_and_missing_single():
         assert missing.empty is True
         assert missing.id == 9
         assert missing.text is None
-        assert native.calls == [(111, [5], None), (111, [9], None)]
+        assert _calls(native) == [_lookup([5]), _lookup([9])]
 
     asyncio.run(main())
 
 
 def test_get_messages_without_ids_raises():
-    app, _ = _client({})
+    app, _native, _store = _client({})
 
     async def main():
         with pytest.raises(ValueError):
@@ -127,13 +145,13 @@ def test_reply_lookup_passes_the_replying_ids():
         5: message_dict(5, "a reply", reply_to=3),
         3: message_dict(3, "original"),
     }
-    app, native = _client(store)
+    app, native, _store = _client(store)
 
     async def main():
         message = await app.get_messages(111, reply_to_message_ids=5)
         assert message.id == 3
         assert message.text == "original"
-        assert native.calls == [(111, None, [5])]
+        assert _calls(native) == [_lookup(reply_to_message_ids=[5])]
 
     asyncio.run(main())
 
@@ -144,12 +162,12 @@ def test_replies_wire_the_reply_to_message_batched():
         6: message_dict(6, "plain"),
         3: message_dict(3, "original"),
     }
-    app, native = _client(store)
+    app, native, _store = _client(store)
 
     async def main():
         messages = await app.get_messages(111, [5, 6])
         # the id lookup first, then one batched reply fetch by reply-to ids
-        assert native.calls == [(111, [5, 6], None), (111, None, [5])]
+        assert _calls(native) == [_lookup([5, 6]), _lookup(reply_to_message_ids=[5])]
         assert messages[0].reply_to_message is not None
         assert messages[0].reply_to_message.id == 3
         assert messages[0].reply_to_message.text == "original"
@@ -160,12 +178,12 @@ def test_replies_wire_the_reply_to_message_batched():
 
 
 def test_replies_zero_skips_the_fetch():
-    app, native = _client({5: message_dict(5, "a reply", reply_to=3)})
+    app, native, _store = _client({5: message_dict(5, "a reply", reply_to=3)})
 
     async def main():
         message = await app.get_messages(111, 5, replies=0)
         assert message.reply_to_message is None
-        assert native.calls == [(111, [5], None)]
+        assert _calls(native) == [_lookup([5])]
 
     asyncio.run(main())
 
@@ -176,7 +194,7 @@ def test_replies_chain_follows_the_whole_thread():
         4: message_dict(4, "middle", reply_to=3),
         3: message_dict(3, "top"),
     }
-    app, native = _client(store)
+    app, native, _store = _client(store)
 
     async def main():
         message = await app.get_messages(111, 5, replies=-1)
@@ -184,17 +202,17 @@ def test_replies_chain_follows_the_whole_thread():
         assert message.reply_to_message.reply_to_message is not None
         assert message.reply_to_message.reply_to_message.id == 3
         # one lookup per chain level, batched by level
-        assert native.calls == [
-            (111, [5], None),
-            (111, None, [5]),
-            (111, None, [4]),
+        assert _calls(native) == [
+            _lookup([5]),
+            _lookup(reply_to_message_ids=[5]),
+            _lookup(reply_to_message_ids=[4]),
         ]
 
     asyncio.run(main())
 
 
 def test_deleted_messages_parse_with_the_empty_flag():
-    app, _ = _client({})
+    app, _native, _store = _client({})
 
     async def main():
         message = await app.get_messages(111, 9)
@@ -208,7 +226,7 @@ def test_deleted_messages_parse_with_the_empty_flag():
 
 
 def test_parse_resolves_the_reply_over_the_wire():
-    app, native = _client(
+    app, native, _store = _client(
         {5: message_dict(5, "a reply", reply_to=3), 3: message_dict(3, "original")}
     )
 
@@ -217,7 +235,7 @@ def test_parse_resolves_the_reply_over_the_wire():
         assert message.reply_to_message is not None
         assert message.reply_to_message.text == "original"
         # the fetch passes the replying message's own id
-        assert native.calls == [(111, None, [5])]
+        assert _calls(native) == [_lookup(reply_to_message_ids=[5])]
         # the parsed message itself is cached for later lookups
         assert app.message_cache[(111, 5)] is message
 
@@ -225,21 +243,23 @@ def test_parse_resolves_the_reply_over_the_wire():
 
 
 def test_parse_serves_the_reply_from_the_cache():
-    app, native = _client({})
+    app, native, _store = _client({})
     original = Message._from_dict(app, message_dict(3, "original"))
     app.message_cache[(111, 3)] = original
 
     async def main():
         message = await Message._parse(app, message_dict(5, "a reply", reply_to=3))
         assert message.reply_to_message is original
-        assert native.calls == []  # no wire round trip
+        assert _calls(native) == []  # no wire round trip
 
     asyncio.run(main())
 
 
 def test_parse_leaves_the_reply_unset_when_it_vanished():
-    app, native = _client({5: message_dict(5, "a reply", reply_to=3), 3: message_dict(3, "x")})
-    native.reply_error = errors.MessageIdsEmpty
+    app, _native, store = _client(
+        {5: message_dict(5, "a reply", reply_to=3), 3: message_dict(3, "x")}
+    )
+    store.reply_error = errors.MessageIdsEmpty
 
     async def main():
         message = await Message._parse(app, message_dict(5, "a reply", reply_to=3))
@@ -250,14 +270,14 @@ def test_parse_leaves_the_reply_unset_when_it_vanished():
 
 
 def test_parse_skips_service_messages_and_unbound_clients():
-    app, native = _client({3: message_dict(3, "original")})
+    app, native, _store = _client({3: message_dict(3, "original")})
 
     async def main():
         # service messages carry no reply fetch (Pyrogram parses them
         # without the reply block)
         message = await Message._parse(app, message_dict(5, None, reply_to=3, service=True))
         assert message.reply_to_message is None
-        assert native.calls == []
+        assert _calls(native) == []
         # without a client the parse is a plain _from_dict
         unbound = await Message._parse(None, message_dict(5, "a reply", reply_to=3))
         assert unbound.reply_to_message is None

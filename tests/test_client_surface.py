@@ -9,282 +9,217 @@ from __future__ import annotations
 import asyncio
 import json
 import struct
-from typing import ClassVar
 
 import pytest
+from conftest import NativeRecorder
 from oxigram import Client, errors, types
 
 
-class MockNative:
-    """The native core's method surface, as async functions returning
-    canned JSON — the shape the coroutine bridge produces."""
+def _edited_message(caption="new caption", markup=None):
+    """A media message the way an edit echo emits one — caption on a
+    photo, and (optionally) the inline keyboard riding along."""
+    message = {
+        "v": 1,
+        "id": 5,
+        "text": None,
+        "caption": caption,
+        "date": 1,
+        "outgoing": True,
+        "service": False,
+        "chat": {"v": 1, "id": 111, "type": "private"},
+        "from_user": None,
+        "sender_chat": None,
+        "reply_to_message_id": None,
+        "media": "photo",
+        "photo": {"file_id": "F", "file_unique_id": "U", "width": 2, "height": 2, "date": 1},
+        "entities": None,
+        "reply_markup": None,
+    }
+    if markup is not None:
+        message["reply_markup"] = markup
+    return json.dumps(message)
 
-    def __init__(self):
-        self.calls: list[tuple] = []
 
-    async def _record(self, name, *args):
-        self.calls.append((name, *args))
-        return getattr(self, f"_{name}")(*args)
+_DOCUMENT_MESSAGE = json.dumps(
+    {
+        "v": 1,
+        "id": 5,
+        "text": None,
+        "caption": "cap",
+        "date": 1,
+        "outgoing": True,
+        "service": False,
+        "chat": None,
+        "from_user": None,
+        "sender_chat": None,
+        "reply_to_message_id": None,
+        "media": "document",
+        "document": {"file_name": "a.bin", "file_id": "F", "file_size": 1},
+        "entities": None,
+    }
+)
 
-    async def send_document(self, *args):
-        return await self._record("send_document", *args)
-
-    async def send_video(self, *args):
-        return await self._record("send_video", *args)
-
-    async def send_voice(self, *args):
-        return await self._record("send_voice", *args)
-
-    async def send_animation(self, *args):
-        return await self._record("send_animation", *args)
-
-    async def send_poll(self, *args):
-        return await self._record("send_poll", *args)
-
-    async def download_media(self, *args):
-        return await self._record("download_media", *args)
-
-    async def download_chunk(self, *args):
-        return await self._record("download_chunk", *args)
-
-    async def send_code(self, *args):
-        return await self._record("send_code", *args)
-
-    async def sign_in_user(self, *args):
-        return await self._record("sign_in_user", *args)
-
-    async def check_password(self, *args):
-        return await self._record("check_password", *args)
-
-    async def get_password_hint(self, *args):
-        return await self._record("get_password_hint", *args)
-
-    async def resolve_peer(self, *args):
-        return await self._record("resolve_peer", *args)
-
-    async def resolve_username(self, *args):
-        return await self._record("resolve_username", *args)
-
-    async def get_chat(self, *args):
-        return await self._record("get_chat", *args)
-
-    async def get_messages(self, *args):
-        return await self._record("get_messages", *args)
-
-    async def edit_message_text(self, *args):
-        return await self._record("edit_message_text", *args)
-
-    async def edit_message_media(self, *args):
-        return await self._record("edit_message_media", *args)
-
-    async def edit_message_reply_markup(self, *args):
-        return await self._record("edit_message_reply_markup", *args)
-
-    # canned replies ------------------------------------------------------
-
-    def _edited_message(self, caption="new caption", markup=None):
-        """A media message the way an edit echo emits one — caption on a
-        photo, and (optionally) the inline keyboard riding along."""
-        message = {
+# a poll message the way the native core emits one
+_POLL_MESSAGE = json.dumps(
+    {
+        "v": 1,
+        "id": 5,
+        "text": None,
+        "caption": None,
+        "date": 1,
+        "outgoing": True,
+        "service": False,
+        "chat": None,
+        "from_user": None,
+        "sender_chat": None,
+        "reply_to_message_id": None,
+        "media": "poll",
+        "poll": {
             "v": 1,
-            "id": 5,
-            "text": None,
-            "caption": caption,
-            "date": 1,
-            "outgoing": True,
-            "service": False,
-            "chat": {"v": 1, "id": 111, "type": "private"},
-            "from_user": None,
-            "sender_chat": None,
-            "reply_to_message_id": None,
-            "media": "photo",
-            "photo": {"file_id": "F", "file_unique_id": "U", "width": 2, "height": 2, "date": 1},
-            "entities": None,
-            "reply_markup": None,
-        }
-        if markup is not None:
-            message["reply_markup"] = markup
-        return json.dumps(message)
+            "id": "123",
+            "question": "Q?",
+            "options": [
+                {"text": "Yes", "voter_count": 0, "data": "AA"},
+                {"text": "No", "voter_count": 0, "data": "AQ"},
+            ],
+            "total_voter_count": 0,
+            "is_closed": False,
+            "is_anonymous": True,
+            "type": "regular",
+            "allows_multiple_answers": False,
+            "chosen_option_id": None,
+            "correct_option_id": None,
+            "explanation": None,
+            "explanation_entities": None,
+            "open_period": None,
+            "close_date": None,
+        },
+        "entities": None,
+    }
+)
 
-    def _edit_message_text(self, *args):
-        return self._edited_message()
+# a supergroup's full chat, the way the native core emits one
+_FULL_CHAT = json.dumps(
+    {
+        "v": 1,
+        "id": -100123,
+        "type": "supergroup",
+        "title": "Test Group",
+        "username": "test_group",
+        "first_name": None,
+        "last_name": None,
+        "dc_id": 4,
+        "bio": None,
+        "description": "the description",
+        "members_count": 7,
+        "invite_link": "https://t.me/+abc",
+        "has_protected_content": True,
+        "sticker_set_name": None,
+        "can_set_sticker_set": None,
+        "linked_chat": {
+            "v": 1,
+            "id": -100456,
+            "type": "channel",
+            "title": "Linked Channel",
+            "username": "test_channel",
+            "first_name": None,
+            "last_name": None,
+        },
+        "pinned_message_id": 9,
+    }
+)
 
-    _edit_message_media = _edit_message_text
+# marked id -> the `resolve_peer` payload: kind, bare id, access hash
+_RESOLVE_PEERS = {
+    42: {"v": 1, "type": "user", "id": 42, "access_hash": 111},
+    -456: {"v": 1, "type": "chat", "id": 456, "access_hash": None},
+    -1000000001234: {"v": 1, "type": "channel", "id": 1234, "access_hash": 222},
+}
 
-    def _edit_message_reply_markup(self, *args):
-        return self._edited_message(
-            caption="kept caption",
-            markup={"v": 1, "inline_keyboard": [[{"text": "A", "callback_data": "a"}]]},
-        )
 
-    def _send_document(self, *args):
-        return json.dumps(
+def _download_media(params):
+    return b"bytes" if params["file_path"] is None else params["file_path"]
+
+
+def _download_chunk(params):
+    # two chunks then EOF
+    return b"x" * params["chunk_size"] if params["chunk_offset"] < 1 else b"ab"
+
+
+def _sign_in_user(params):
+    code = params["phone_code"]
+    if code == "bad":
+        raise errors.PhoneCodeInvalid  # not raised by the mock's contract
+    if code == "2fa":
+        raise Exception("mock: session password needed")
+    return json.dumps(
+        {"status": "signed_in", "user": {"v": 1, "id": 42, "is_bot": False, "first_name": "A"}}
+    )
+
+
+def _check_password(params):
+    if params["password"] == "wrong":
+        raise errors.PasswordHashInvalid
+    return json.dumps({"v": 1, "id": 42, "is_bot": False, "first_name": "A"})
+
+
+def _get_messages(params):
+    ids = params["message_ids"] or params["reply_to_message_ids"] or []
+    return json.dumps(
+        [
             {
                 "v": 1,
-                "id": 5,
-                "text": None,
-                "caption": "cap",
-                "date": 1,
-                "outgoing": True,
-                "service": False,
-                "chat": None,
-                "from_user": None,
-                "sender_chat": None,
-                "reply_to_message_id": None,
-                "media": "document",
-                "document": {"file_name": "a.bin", "file_id": "F", "file_size": 1},
-                "entities": None,
-            }
-        )
-
-    _send_video = _send_document
-    _send_voice = _send_document
-    _send_animation = _send_document
-
-    def _send_poll(self, *args):
-        # a poll message the way the native core emits one
-        return json.dumps(
-            {
-                "v": 1,
-                "id": 5,
-                "text": None,
+                "id": message_id,
+                "text": "pinned!",
                 "caption": None,
                 "date": 1,
-                "outgoing": True,
+                "outgoing": False,
                 "service": False,
                 "chat": None,
                 "from_user": None,
                 "sender_chat": None,
                 "reply_to_message_id": None,
-                "media": "poll",
-                "poll": {
-                    "v": 1,
-                    "id": "123",
-                    "question": "Q?",
-                    "options": [
-                        {"text": "Yes", "voter_count": 0, "data": "AA"},
-                        {"text": "No", "voter_count": 0, "data": "AQ"},
-                    ],
-                    "total_voter_count": 0,
-                    "is_closed": False,
-                    "is_anonymous": True,
-                    "type": "regular",
-                    "allows_multiple_answers": False,
-                    "chosen_option_id": None,
-                    "correct_option_id": None,
-                    "explanation": None,
-                    "explanation_entities": None,
-                    "open_period": None,
-                    "close_date": None,
-                },
-                "entities": None,
+                "media": False,
             }
-        )
+            for message_id in ids
+        ]
+    )
 
-    def _download_media(self, file_id, path=None):
-        if path is None:
-            return b"bytes"
-        return path
 
-    def _download_chunk(self, file_id, offset, size):
-        # two chunks then EOF
-        return b"x" * size if offset < 1 else b"ab"
-
-    def _send_code(self, phone):
-        return json.dumps({"phone_code_hash": "hash", "type": "app", "timeout": 60})
-
-    def _sign_in_user(self, phone, hash_, code):
-        if code == "bad":
-            raise errors.PhoneCodeInvalid  # not raised by the mock's contract
-        if code == "2fa":
-            raise Exception("mock: session password needed")
-        return json.dumps(
-            {
-                "status": "signed_in",
-                "user": {"v": 1, "id": 42, "is_bot": False, "first_name": "A"},
-            }
-        )
-
-    def _check_password(self, password):
-        if password == "wrong":
-            raise errors.PasswordHashInvalid
-        return json.dumps({"v": 1, "id": 42, "is_bot": False, "first_name": "A"})
-
-    # marked id -> the `resolve_peer` payload: kind, bare id, access hash
-    _RESOLVE_PEERS: ClassVar[dict] = {
-        42: {"v": 1, "type": "user", "id": 42, "access_hash": 111},
-        -456: {"v": 1, "type": "chat", "id": 456, "access_hash": None},
-        -1000000001234: {"v": 1, "type": "channel", "id": 1234, "access_hash": 222},
+def _replies() -> dict:
+    """The native core's canned JSON replies — the shape the coroutine
+    bridge produces."""
+    return {
+        "edit_message_text": lambda params: _edited_message(),
+        "edit_message_media": lambda params: _edited_message(),
+        "edit_message_reply_markup": lambda params: _edited_message(
+            caption="kept caption",
+            markup={"v": 1, "inline_keyboard": [[{"text": "A", "callback_data": "a"}]]},
+        ),
+        "send_document": _DOCUMENT_MESSAGE,
+        "send_video": _DOCUMENT_MESSAGE,
+        "send_voice": _DOCUMENT_MESSAGE,
+        "send_animation": _DOCUMENT_MESSAGE,
+        "send_poll": _POLL_MESSAGE,
+        "download_media": _download_media,
+        "download_chunk": _download_chunk,
+        "send_code": json.dumps({"phone_code_hash": "hash", "type": "app", "timeout": 60}),
+        "sign_in_user": _sign_in_user,
+        "check_password": _check_password,
+        "get_password_hint": "hint",
+        "resolve_peer": lambda params: json.dumps(_RESOLVE_PEERS[params["chat_id"]]),
+        # every username in these tests belongs to user 42
+        "resolve_username": lambda params: json.dumps(
+            {"v": 1, "id": 42, "type": "bot", "username": params["username"]}
+        ),
+        "get_chat": _FULL_CHAT,
+        "get_messages": _get_messages,
     }
 
-    def _resolve_peer(self, chat_id):
-        return json.dumps(self._RESOLVE_PEERS[chat_id])
 
-    def _resolve_username(self, username):
-        # every username in these tests belongs to user 42
-        return json.dumps({"v": 1, "id": 42, "type": "bot", "username": username})
-
-    def _get_chat(self, chat_id):
-        # a supergroup's full chat, the way the native core emits one
-        return json.dumps(
-            {
-                "v": 1,
-                "id": -100123,
-                "type": "supergroup",
-                "title": "Test Group",
-                "username": "test_group",
-                "first_name": None,
-                "last_name": None,
-                "dc_id": 4,
-                "bio": None,
-                "description": "the description",
-                "members_count": 7,
-                "invite_link": "https://t.me/+abc",
-                "has_protected_content": True,
-                "sticker_set_name": None,
-                "can_set_sticker_set": None,
-                "linked_chat": {
-                    "v": 1,
-                    "id": -100456,
-                    "type": "channel",
-                    "title": "Linked Channel",
-                    "username": "test_channel",
-                    "first_name": None,
-                    "last_name": None,
-                },
-                "pinned_message_id": 9,
-            }
-        )
-
-    def _get_messages(self, chat_id, message_ids=None, reply_to_message_ids=None):
-        ids = message_ids or reply_to_message_ids or []
-        return json.dumps(
-            [
-                {
-                    "v": 1,
-                    "id": message_id,
-                    "text": "pinned!",
-                    "caption": None,
-                    "date": 1,
-                    "outgoing": False,
-                    "service": False,
-                    "chat": None,
-                    "from_user": None,
-                    "sender_chat": None,
-                    "reply_to_message_id": None,
-                    "media": False,
-                }
-                for message_id in ids
-            ]
-        )
-
-    async def get_password_hint(self, *args):  # noqa: F811 — not reached
-        return "hint"
-
-
-def _client() -> tuple[Client, MockNative]:
+def _client() -> tuple[Client, NativeRecorder]:
     app = Client("t_surface", api_id=1, api_hash="h", workers=1)
-    native = MockNative()
+    native = NativeRecorder(_replies())
     # stand the mocked core in for the started client
     object.__setattr__(app, "_client", native)
     return app, native
@@ -304,13 +239,14 @@ def test_send_document_marshal():
         message = await app.send_document(111, "file.bin", caption="cap", file_name="a.bin")
         assert isinstance(message, types.Message)
         assert isinstance(message.document, types.Document)
-        name, chat_id, doc, _thumb, file_name, caption, _mode, _ents, force, *_ = native.calls[0]
-        assert name == "send_document"
-        assert chat_id == 111
-        assert doc == "file.bin"  # not a path, not a URL: stays as given
-        assert file_name == "a.bin"
-        assert caption == "cap"
-        assert force is False
+        call = native.calls[0]
+        assert call.name == "send_document"
+        assert call["chat_id"] == 111
+        assert call["document"] == "file.bin"  # not a path, not a URL: stays as given
+        assert call["file_name"] == "a.bin"
+        assert call["caption"] == "cap"
+        assert call["force_document"] is False
+        assert call["disable_notification"] is False
         assert message.document.file_name == "a.bin"
 
     asyncio.run(main())
@@ -322,7 +258,7 @@ def test_send_document_parses_captions():
 
     async def main():
         await app.send_document(111, "f", caption="**bold**")
-        entities = native.calls[0][6]
+        entities = native.calls[0]["entities_json"]
         assert json.loads(entities) == [{"type": "bold", "offset": 0, "length": 4}]
 
     asyncio.run(main())
@@ -337,15 +273,14 @@ def test_send_video_marshal():
             111, b"bytes", duration=61.0, width=1280, height=720, supports_streaming=False
         )
         call = native.calls[0]
-        assert call[0] == "send_video"
-        # chat, video, caption, entities, spoiler, ttl, duration, w, h...
-        assert call[1] == 111
-        assert call[2] == b"bytes"
-        assert call[3] == ""  # caption
-        assert call[6] is None  # ttl
-        assert call[7] == 61.0  # duration
-        assert (call[8], call[9]) == (1280, 720)
-        assert call[12] is False  # supports_streaming
+        assert call.name == "send_video"
+        assert call["chat_id"] == 111
+        assert call["video"] == b"bytes"
+        assert call["caption"] == ""
+        assert call["ttl_seconds"] is None
+        assert call["duration"] == 61.0
+        assert (call["width"], call["height"]) == (1280, 720)
+        assert call["supports_streaming"] is False
 
     asyncio.run(main())
 
@@ -375,33 +310,21 @@ def test_send_poll_marshal():
         assert message.poll.question == "Q?"  # from the canned reply
         assert [option.text for option in message.poll.options] == ["Yes", "No"]
 
-        (
-            name,
-            chat_id,
-            question,
-            options_json,
-            is_anonymous,
-            quiz,
-            _allows_multiple_answers,
-            correct_option_id,
-            solution,
-            solution_entities,
-            open_period,
-            close_date,
-            *_rest,
-        ) = native.calls[0]
-        assert name == "send_poll"
-        assert chat_id == 111
-        assert question == "Is this a poll question?"
-        assert json.loads(options_json) == ["Yes", "No", "Maybe"]
-        assert is_anonymous is True
-        assert quiz is True
-        assert correct_option_id == 1
+        call = native.calls[0]
+        assert call.name == "send_poll"
+        assert call["chat_id"] == 111
+        assert call["question"] == "Is this a poll question?"
+        assert json.loads(call["options_json"]) == ["Yes", "No", "Maybe"]
+        assert call["is_anonymous"] is True
+        assert call["quiz"] is True
+        assert call["correct_option_id"] == 1
         # the explanation parsed with the Pyrogram dialect, like every text
-        assert solution == "Nope"
-        assert json.loads(solution_entities) == [{"type": "bold", "offset": 0, "length": 4}]
-        assert open_period == 300
-        assert close_date == 1750000000
+        assert call["solution"] == "Nope"
+        assert json.loads(call["solution_entities_json"]) == [
+            {"type": "bold", "offset": 0, "length": 4}
+        ]
+        assert call["open_period"] == 300
+        assert call["close_date"] == 1750000000
 
     asyncio.run(main())
 
@@ -414,30 +337,16 @@ def test_send_poll_regular_defaults():
         # any iterable of options works, and the type accepts the raw
         # string value (Pyrogram's enums compare by value)
         await app.send_poll(111, "Q?", ("a", "b"), type="regular")
-        (
-            _name,
-            _chat_id,
-            _question,
-            options_json,
-            is_anonymous,
-            quiz,
-            allows_multiple_answers,
-            correct_option_id,
-            solution,
-            solution_entities,
-            open_period,
-            close_date,
-            *_rest,
-        ) = native.calls[0]
-        assert json.loads(options_json) == ["a", "b"]
-        assert is_anonymous is True  # Pyrogram's anonymous default
-        assert quiz is False
-        assert allows_multiple_answers is False
-        assert correct_option_id is None
-        assert solution is None  # no explanation: the wire flag stays unset
-        assert solution_entities is None
-        assert open_period is None
-        assert close_date is None
+        call = native.calls[0]
+        assert json.loads(call["options_json"]) == ["a", "b"]
+        assert call["is_anonymous"] is True  # Pyrogram's anonymous default
+        assert call["quiz"] is False
+        assert call["allows_multiple_answers"] is False
+        assert call["correct_option_id"] is None
+        assert call["solution"] is None  # no explanation: the wire flag stays unset
+        assert call["solution_entities_json"] is None
+        assert call["open_period"] is None
+        assert call["close_date"] is None
 
     asyncio.run(main())
 
@@ -449,11 +358,13 @@ def test_download_media_in_memory_and_paths():
     async def main():
         data = await app.download_media("FILEID", in_memory=True)
         assert data.read() == b"bytes"
-        assert native.calls[0] == ("download_media", "FILEID", None)
+        assert native.calls[0].name == "download_media"
+        assert native.calls[0].args == {"file_id": "FILEID", "file_path": None}
 
         path = await app.download_media("FILEID", file_name="out/thing.bin")
         assert path == "out/thing.bin"
-        assert native.calls[1] == ("download_media", "FILEID", "out/thing.bin")
+        assert native.calls[1].name == "download_media"
+        assert native.calls[1].args == {"file_id": "FILEID", "file_path": "out/thing.bin"}
 
     asyncio.run(main())
 
@@ -477,7 +388,8 @@ def test_auth_flow_maps_the_native_surface():
         sent_code = await app.send_code("+55 11 99999-9999")
         assert sent_code.phone_code_hash == "hash"
         # the phone number is stripped to its digits, Pyrogram-style
-        assert native.calls[0] == ("send_code", "551199999-9999")
+        assert native.calls[0].name == "send_code"
+        assert native.calls[0].args == {"phone_number": "551199999-9999"}
 
         user = await app.sign_in("551199999-9999", "hash", "12345")
         assert isinstance(user, types.User)
@@ -495,14 +407,14 @@ def test_sign_in_maps_the_sign_up_required_status():
     app = _started(app)
 
     async def main():
-        native._sign_in_user = lambda *a: json.dumps(
+        native.replies["sign_in_user"] = json.dumps(
             {"status": "sign_up_required", "terms": {"id": "1", "text": "read me"}}
         )
         result = await app.sign_in("55", "hash", "123")
         assert isinstance(result, types.TermsOfService)
         assert result.text == "read me"
 
-        native._sign_in_user = lambda *a: json.dumps({"status": "sign_up_required", "terms": None})
+        native.replies["sign_in_user"] = json.dumps({"status": "sign_up_required", "terms": None})
         assert await app.sign_in("55", "hash", "123") is False
 
     asyncio.run(main())
@@ -544,11 +456,11 @@ def test_message_bound_reply_video():
         )
         await message.reply_video("clip.mp4", quote=True, duration=5)
         call = native.calls[0]
-        assert call[0] == "send_video"
-        assert call[1] == -100123
-        assert call[7] == 5.0  # duration
+        assert call.name == "send_video"
+        assert call["chat_id"] == -100123
+        assert call["duration"] == 5.0
         # quote=True in a supergroup: replies to the triggering message
-        assert call[-2] == 9 or 9 in call
+        assert call["reply_to_message_id"] == 9
 
     asyncio.run(main())
 
@@ -588,9 +500,12 @@ def test_get_chat_parses_full_metadata():
         assert isinstance(chat.pinned_message, types.Message)
         assert chat.pinned_message.id == 9
         assert chat.pinned_message.text == "pinned!"
-        assert native.calls == [
-            ("get_chat", -100123),
-            ("get_messages", -100123, [9], None),
+        assert [(call.name, call.args) for call in native.calls] == [
+            ("get_chat", {"chat_id": -100123}),
+            (
+                "get_messages",
+                {"chat_id": -100123, "message_ids": [9], "reply_to_message_ids": None},
+            ),
         ]
 
         # bound to the client: the bound admin methods work
@@ -605,7 +520,7 @@ def test_get_chat_private_bio_and_username_resolution():
     app = _started(app)
 
     async def main():
-        native._get_chat = lambda chat_id: json.dumps(
+        native.replies["get_chat"] = json.dumps(
             {
                 "v": 1,
                 "id": 42,
@@ -637,9 +552,9 @@ def test_get_chat_private_bio_and_username_resolution():
         assert chat.linked_chat is None
         # no pinned message id: no second round trip
         assert chat.pinned_message is None
-        assert native.calls == [
-            ("resolve_username", "alice"),
-            ("get_chat", 42),
+        assert [(call.name, call.args) for call in native.calls] == [
+            ("resolve_username", {"username": "alice"}),
+            ("get_chat", {"chat_id": 42}),
         ]
 
     asyncio.run(main())
@@ -677,10 +592,10 @@ def test_resolve_peer_maps_the_three_input_peer_kinds():
         assert channel.access_hash == 222
         assert _wire_id(channel) == raw_types.InputPeerChannel.CONSTRUCTOR_ID
 
-        assert native.calls == [
-            ("resolve_peer", 42),
-            ("resolve_peer", -456),
-            ("resolve_peer", -1000000001234),
+        assert [(call.name, call.args) for call in native.calls] == [
+            ("resolve_peer", {"chat_id": 42}),
+            ("resolve_peer", {"chat_id": -456}),
+            ("resolve_peer", {"chat_id": -1000000001234}),
         ]
 
     asyncio.run(main())
@@ -714,7 +629,10 @@ def test_resolve_peer_resolves_usernames_through_the_core():
         assert user.access_hash == 111
         # the username is handed to the core without the @; the marked id
         # it resolved to is what resolve_peer receives
-        assert native.calls == [("resolve_username", "durov"), ("resolve_peer", 42)]
+        assert [(call.name, call.args) for call in native.calls] == [
+            ("resolve_username", {"username": "durov"}),
+            ("resolve_peer", {"chat_id": 42}),
+        ]
 
     asyncio.run(main())
 
@@ -739,9 +657,9 @@ def test_resolve_peer_rejects_phone_numbers():
         # the Pyrogram quirk: "99999-9999" is not int()-able, so the
         # cleaned string goes to the username path, not the phone path
         await app.resolve_peer("+55 11 99999-9999")
-        assert native.calls == [
-            ("resolve_username", "551199999-9999"),
-            ("resolve_peer", 42),
+        assert [(call.name, call.args) for call in native.calls] == [
+            ("resolve_username", {"username": "551199999-9999"}),
+            ("resolve_peer", {"chat_id": 42}),
         ]
 
     asyncio.run(main())
@@ -778,13 +696,21 @@ def test_edit_message_caption_delegates_to_the_text_path():
         assert message.caption == "new caption"  # from the canned reply
         assert message.photo.file_id == "F"
 
-        name, chat_id, message_id, text, preview, markup_json, entities_json = native.calls[0]
-        assert name == "edit_message_text"
-        assert (chat_id, message_id) == (111, 5)
-        assert text == "cap two"  # the Pyrogram dialect ran, like every text
-        assert preview is True
-        assert json.loads(markup_json) == [[{"text": "A", "callback_data": "a"}]]
-        assert json.loads(entities_json) == [{"type": "bold", "offset": 4, "length": 3}]
+        call = native.calls[0]
+        assert call.name == "edit_message_text"
+        assert set(call.args) == {
+            "chat_id",
+            "message_id",
+            "text",
+            "link_preview",
+            "reply_markup_json",
+            "entities_json",
+        }
+        assert (call["chat_id"], call["message_id"]) == (111, 5)
+        assert call["text"] == "cap two"  # the Pyrogram dialect ran, like every text
+        assert call["link_preview"] is True
+        assert json.loads(call["reply_markup_json"]) == [[{"text": "A", "callback_data": "a"}]]
+        assert json.loads(call["entities_json"]) == [{"type": "bold", "offset": 4, "length": 3}]
 
     asyncio.run(main())
 
@@ -813,21 +739,11 @@ def test_edit_message_media_marshal():
         assert isinstance(message, types.Message)
         assert message.caption == "new caption"  # from the canned reply
 
-        (
-            name,
-            chat_id,
-            message_id,
-            value,
-            media_json,
-            thumb,
-            caption,
-            entities_json,
-            markup_json,
-        ) = native.calls[0]
-        assert name == "edit_message_media"
-        assert (chat_id, message_id) == (111, 5)
-        assert value == b"bytes"
-        assert json.loads(media_json) == {
+        call = native.calls[0]
+        assert call.name == "edit_message_media"
+        assert (call["chat_id"], call["message_id"]) == (111, 5)
+        assert call["media"] == b"bytes"
+        assert json.loads(call["media_json"]) == {
             "kind": "video",
             "has_spoiler": True,
             "width": 1280,
@@ -835,10 +751,10 @@ def test_edit_message_media_marshal():
             "duration": 61,
             "supports_streaming": False,
         }
-        assert thumb == b"thumb"
-        assert caption == "v cap"  # the Pyrogram dialect ran
-        assert json.loads(entities_json) == [{"type": "bold", "offset": 2, "length": 3}]
-        assert json.loads(markup_json) == [[{"text": "A", "callback_data": "a"}]]
+        assert call["thumb"] == b"thumb"
+        assert call["caption"] == "v cap"  # the Pyrogram dialect ran
+        assert json.loads(call["entities_json"]) == [{"type": "bold", "offset": 2, "length": 3}]
+        assert json.loads(call["reply_markup_json"]) == [[{"text": "A", "callback_data": "a"}]]
 
     asyncio.run(main())
 
@@ -853,14 +769,14 @@ def test_edit_message_media_keeps_the_caption_when_none():
         media = types.InputMediaPhoto("https://example.com/p.png", caption=None)
         await app.edit_message_media(111, 5, media)
 
-        name, _chat, _id, value, media_json, thumb, caption, entities_json, markup = native.calls[0]
-        assert name == "edit_message_media"
-        assert value == "https://example.com/p.png"
-        assert json.loads(media_json) == {"kind": "photo", "has_spoiler": False}
-        assert thumb is None  # photos carry no thumb attribute
-        assert caption is None
-        assert entities_json is None
-        assert markup is None
+        call = native.calls[0]
+        assert call.name == "edit_message_media"
+        assert call["media"] == "https://example.com/p.png"
+        assert json.loads(call["media_json"]) == {"kind": "photo", "has_spoiler": False}
+        assert call["thumb"] is None  # photos carry no thumb attribute
+        assert call["caption"] is None
+        assert call["entities_json"] is None
+        assert call["reply_markup_json"] is None
 
     asyncio.run(main())
 
@@ -878,9 +794,9 @@ def test_edit_message_media_reads_file_objects():
         buf.name = "clip.mp4"
         await app.edit_message_media(111, 5, types.InputMediaVideo(buf))
 
-        _name, _chat, _id, value, media_json, *_ = native.calls[0]
-        assert value == b"data"
-        assert json.loads(media_json)["file_name"] == "clip.mp4"
+        call = native.calls[0]
+        assert call["media"] == b"data"
+        assert json.loads(call["media_json"])["file_name"] == "clip.mp4"
 
     asyncio.run(main())
 
@@ -895,12 +811,12 @@ def test_edit_message_reply_markup_marshal():
             5,
             types.InlineKeyboardMarkup([[types.InlineKeyboardButton("A", callback_data="a")]]),
         )
-        assert native.calls[0] == (
-            "edit_message_reply_markup",
-            111,
-            5,
-            json.dumps([[{"text": "A", "callback_data": "a"}]]),
-        )
+        assert native.calls[0].name == "edit_message_reply_markup"
+        assert native.calls[0].args == {
+            "chat_id": 111,
+            "message_id": 5,
+            "reply_markup_json": json.dumps([[{"text": "A", "callback_data": "a"}]]),
+        }
 
         # the echo's keyboard parses back into the markup type
         assert isinstance(message.reply_markup, types.InlineKeyboardMarkup)
@@ -912,7 +828,8 @@ def test_edit_message_reply_markup_marshal():
 
         # no markup argument clears the keyboard
         await app.edit_message_reply_markup(111, 5)
-        assert native.calls[1] == ("edit_message_reply_markup", 111, 5, None)
+        assert native.calls[1].name == "edit_message_reply_markup"
+        assert native.calls[1].args == {"chat_id": 111, "message_id": 5, "reply_markup_json": None}
 
     asyncio.run(main())
 
@@ -934,15 +851,20 @@ def test_message_bound_edit_methods():
             },
         )
         await message.edit_caption("new cap", caption_entities=[])
-        assert native.calls[0][0] == "edit_message_text"
-        assert native.calls[0][1:3] == (-100123, 9)
+        assert native.calls[0].name == "edit_message_text"
+        assert (native.calls[0]["chat_id"], native.calls[0]["message_id"]) == (-100123, 9)
 
         await message.edit_media(types.InputMediaPhoto("FID"))
-        assert native.calls[1][0] == "edit_message_media"
-        assert native.calls[1][1:3] == (-100123, 9)
+        assert native.calls[1].name == "edit_message_media"
+        assert (native.calls[1]["chat_id"], native.calls[1]["message_id"]) == (-100123, 9)
 
         await message.edit_reply_markup()
-        assert native.calls[2] == ("edit_message_reply_markup", -100123, 9, None)
+        assert native.calls[2].name == "edit_message_reply_markup"
+        assert native.calls[2].args == {
+            "chat_id": -100123,
+            "message_id": 9,
+            "reply_markup_json": None,
+        }
 
     asyncio.run(main())
 
@@ -966,15 +888,20 @@ def test_callback_query_bound_edits():
             },
         )
         await cq.edit_message_caption("c")
-        assert native.calls[0][0] == "edit_message_text"
-        assert native.calls[0][1:3] == (-100123, 5)
+        assert native.calls[0].name == "edit_message_text"
+        assert (native.calls[0]["chat_id"], native.calls[0]["message_id"]) == (-100123, 5)
 
         await cq.edit_message_media(types.InputMediaPhoto("FID"))
-        assert native.calls[1][0] == "edit_message_media"
-        assert native.calls[1][1:3] == (-100123, 5)
+        assert native.calls[1].name == "edit_message_media"
+        assert (native.calls[1]["chat_id"], native.calls[1]["message_id"]) == (-100123, 5)
 
         await cq.edit_message_reply_markup()
-        assert native.calls[2] == ("edit_message_reply_markup", -100123, 5, None)
+        assert native.calls[2].name == "edit_message_reply_markup"
+        assert native.calls[2].args == {
+            "chat_id": -100123,
+            "message_id": 5,
+            "reply_markup_json": None,
+        }
 
         # an inline-mode callback carries no message to edit
         inline = types.CallbackQuery._from_dict(

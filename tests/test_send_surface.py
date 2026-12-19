@@ -9,33 +9,9 @@ import asyncio
 import json
 
 import pytest
+from conftest import NativeRecorder
 from oxigram import Client, types
 from oxigram.enums import ChatAction, MessageMediaType
-
-
-class MockNative:
-    """The native core's method surface as a generic recorder — every call
-    is logged verbatim and answered with a canned JSON reply the same
-    schema the core emits."""
-
-    def __init__(self):
-        self.calls: list[tuple] = []
-
-    def __getattr__(self, name: str):
-        if name.startswith("_"):
-            raise AttributeError(name)
-        calls = self.calls
-
-        async def record(*args):
-            calls.append((name, *args))
-            if name == "send_media_group":
-                return json.dumps([_CANNED_MESSAGE, _CANNED_MESSAGE])
-            if name in ("send_chat_action", "send_reaction"):
-                return True
-            return json.dumps(_CANNED_MESSAGE)
-
-        return record
-
 
 _CANNED_MESSAGE = {
     "v": 1,
@@ -54,9 +30,17 @@ _CANNED_MESSAGE = {
 }
 
 
-def _client() -> tuple[Client, MockNative]:
+def _client() -> tuple[Client, NativeRecorder]:
     app = Client("t_send", api_id=1, api_hash="h", workers=1)
-    native = MockNative()
+    # every call answered with a canned reply in the schema the core emits
+    native = NativeRecorder(
+        {
+            "send_media_group": json.dumps([_CANNED_MESSAGE, _CANNED_MESSAGE]),
+            "send_chat_action": True,
+            "send_reaction": True,
+        },
+        default=json.dumps(_CANNED_MESSAGE),
+    )
     object.__setattr__(app, "_client", native)
     return app, native
 
@@ -73,7 +57,16 @@ def test_send_location_marshal():
 
     message = _run(app.send_location(111, -23.55, -46.65, disable_notification=True))
     assert isinstance(message, types.Message)
-    assert native.calls == [("send_location", 111, -23.55, -46.65, True, None, None)]
+    assert native.calls[0].name == "send_location"
+    assert native.calls[0].args == {
+        "chat_id": 111,
+        "latitude": -23.55,
+        "longitude": -46.65,
+        "disable_notification": True,
+        "reply_to_message_id": None,
+        "reply_markup_json": None,
+    }
+    assert len(native.calls) == 1
 
 
 def test_send_venue_marshal():
@@ -90,61 +83,76 @@ def test_send_venue_marshal():
             foursquare_type="food/icecream",
         )
     )
-    assert native.calls == [
-        (
-            "send_venue",
-            111,
-            -23.55,
-            -46.65,
-            "Venue title",
-            "Venue address",
-            "4bf5",
-            "food/icecream",
-            False,
-            None,
-            None,
-        )
-    ]
+    assert len(native.calls) == 1
+    assert native.calls[0].name == "send_venue"
+    assert native.calls[0].args == {
+        "chat_id": 111,
+        "latitude": -23.55,
+        "longitude": -46.65,
+        "title": "Venue title",
+        "address": "Venue address",
+        "foursquare_id": "4bf5",
+        "foursquare_type": "food/icecream",
+        "disable_notification": False,
+        "reply_to_message_id": None,
+        "reply_markup_json": None,
+    }
 
     # the foursquare optionals default to the empty wire strings
     _run(app.send_venue(111, 1.0, 2.0, "T", "A"))
-    assert native.calls[1][6:8] == ("", "")
+    assert (native.calls[1]["foursquare_id"], native.calls[1]["foursquare_type"]) == ("", "")
 
 
 def test_send_contact_marshal():
     app, native = _client()
 
     _run(app.send_contact(111, "+1-123-456-7890", "Name", last_name="McName"))
-    assert native.calls == [
-        (
-            "send_contact",
-            111,
-            "+1-123-456-7890",
-            "Name",
-            "McName",
-            None,
-            False,
-            None,
-            None,
-        )
-    ]
+    assert len(native.calls) == 1
+    assert native.calls[0].name == "send_contact"
+    assert native.calls[0].args == {
+        "chat_id": 111,
+        "phone_number": "+1-123-456-7890",
+        "first_name": "Name",
+        "last_name": "McName",
+        "vcard": None,
+        "disable_notification": False,
+        "reply_to_message_id": None,
+        "reply_markup_json": None,
+    }
 
 
 def test_send_dice_defaults_to_the_dice_emoji():
     app, native = _client()
 
     _run(app.send_dice(111))
-    assert native.calls == [("send_dice", 111, "🎲", False, None, None)]
+    assert len(native.calls) == 1
+    assert native.calls[0].name == "send_dice"
+    assert native.calls[0].args == {
+        "chat_id": 111,
+        "emoji": "🎲",
+        "disable_notification": False,
+        "reply_to_message_id": None,
+        "reply_markup_json": None,
+    }
 
     _run(app.send_dice(111, "🎯"))
-    assert native.calls[1][2] == "🎯"
+    assert native.calls[1]["emoji"] == "🎯"
 
 
 def test_send_sticker_marshal():
     app, native = _client()
 
     _run(app.send_sticker(111, "sticker.webp", disable_notification=True))
-    assert native.calls == [("send_sticker", 111, "sticker.webp", None, True, None, None)]
+    assert len(native.calls) == 1
+    assert native.calls[0].name == "send_sticker"
+    assert native.calls[0].args == {
+        "chat_id": 111,
+        "sticker": "sticker.webp",
+        "file_name": None,
+        "disable_notification": True,
+        "reply_to_message_id": None,
+        "reply_markup_json": None,
+    }
 
     # a binary file object uploads as bytes under its own name
     import io
@@ -152,8 +160,8 @@ def test_send_sticker_marshal():
     buf = io.BytesIO(b"webp")
     buf.name = "kitty.webp"
     _run(app.send_sticker(111, buf))
-    assert native.calls[1][2] == b"webp"
-    assert native.calls[1][3] == "kitty.webp"
+    assert native.calls[1]["sticker"] == b"webp"
+    assert native.calls[1]["file_name"] == "kitty.webp"
 
 
 def test_send_video_note_marshal():
@@ -168,40 +176,56 @@ def test_send_video_note_marshal():
             thumb=b"thumb",
         )
     )
-    name, chat_id, video_note, duration, length, thumb, file_name, *_ = native.calls[0]
-    assert name == "send_video_note"
-    assert (chat_id, video_note, duration, length) == (111, b"round", 7, 25)
-    assert thumb == b"thumb"
-    assert file_name is None  # raw bytes with no .name carry none
+    call = native.calls[0]
+    assert call.name == "send_video_note"
+    assert (call["chat_id"], call["video_note"], call["duration"], call["length"]) == (
+        111,
+        b"round",
+        7,
+        25,
+    )
+    assert call["thumb"] == b"thumb"
+    assert call["file_name"] is None  # raw bytes with no .name carry none
 
 
 def test_send_game_marshal():
     app, native = _client()
 
     _run(app.send_game(111, "gamename"))
-    assert native.calls == [("send_game", 111, "gamename", False, None, None)]
+    assert len(native.calls) == 1
+    assert native.calls[0].name == "send_game"
+    assert native.calls[0].args == {
+        "chat_id": 111,
+        "game_short_name": "gamename",
+        "disable_notification": False,
+        "reply_to_message_id": None,
+        "reply_markup_json": None,
+    }
 
 
 def test_send_cached_media_parses_the_caption():
     app, native = _client()
 
     _run(app.send_cached_media(111, "FID", caption="**bold** cap"))
-    name, chat_id, file_id, caption, entities_json, *_ = native.calls[0]
-    assert name == "send_cached_media"
-    assert (chat_id, file_id) == (111, "FID")
-    assert caption == "bold cap"
-    assert json.loads(entities_json) == [{"type": "bold", "offset": 0, "length": 4}]
+    call = native.calls[0]
+    assert call.name == "send_cached_media"
+    assert (call["chat_id"], call["file_id"]) == (111, "FID")
+    assert call["caption"] == "bold cap"
+    assert json.loads(call["entities_json"]) == [{"type": "bold", "offset": 0, "length": 4}]
 
 
 def test_send_reaction_marshal():
     app, native = _client()
 
     assert _run(app.send_reaction(111, 42, "🔥", big=True)) is True
-    assert native.calls == [("send_reaction", 111, 42, "🔥", True)]
+    assert len(native.calls) == 1
+    assert native.calls[0].name == "send_reaction"
+    assert native.calls[0].args == {"chat_id": 111, "message_id": 42, "emoji": "🔥", "big": True}
 
     # the default emoji retracts the reaction
     _run(app.send_reaction(111, 42))
-    assert native.calls[1] == ("send_reaction", 111, 42, "", False)
+    assert native.calls[1].name == "send_reaction"
+    assert native.calls[1].args == {"chat_id": 111, "message_id": 42, "emoji": "", "big": False}
 
 
 # -- chat actions -------------------------------------------------------------------
@@ -211,15 +235,19 @@ def test_send_chat_action_maps_the_enum():
     app, native = _client()
 
     assert _run(app.send_chat_action(111, ChatAction.TYPING)) is True
-    assert native.calls == [("send_chat_action", 111, "typing")]
+    assert len(native.calls) == 1
+    assert native.calls[0].name == "send_chat_action"
+    assert native.calls[0].args == {"chat_id": 111, "action": "typing"}
 
     # the upload actions keep their plain names — the progress=0 flag is
     # the core's business, exactly like Pyrogram's `.value(progress=0)`
     _run(app.send_chat_action(111, ChatAction.UPLOAD_VIDEO))
-    assert native.calls[1] == ("send_chat_action", 111, "upload_video")
+    assert native.calls[1].name == "send_chat_action"
+    assert native.calls[1].args == {"chat_id": 111, "action": "upload_video"}
 
     _run(app.send_chat_action(111, ChatAction.CANCEL))
-    assert native.calls[2] == ("send_chat_action", 111, "cancel")
+    assert native.calls[2].name == "send_chat_action"
+    assert native.calls[2].args == {"chat_id": 111, "action": "cancel"}
 
 
 def test_send_chat_action_accepts_the_raw_strings():
@@ -228,10 +256,12 @@ def test_send_chat_action_accepts_the_raw_strings():
     app, native = _client()
 
     _run(app.send_chat_action(111, "typing"))
-    assert native.calls[0] == ("send_chat_action", 111, "typing")
+    assert native.calls[0].name == "send_chat_action"
+    assert native.calls[0].args == {"chat_id": 111, "action": "typing"}
 
     _run(app.send_chat_action(111, "TYPING"))
-    assert native.calls[1] == ("send_chat_action", 111, "typing")
+    assert native.calls[1].name == "send_chat_action"
+    assert native.calls[1].args == {"chat_id": 111, "action": "typing"}
 
     with pytest.raises(ValueError, match="invalid chat action"):
         _run(app.send_chat_action(111, "flapping"))
@@ -257,9 +287,15 @@ def test_send_media_group_marshal():
     assert [isinstance(message, types.Message) for message in messages]
     assert len(messages) == 2  # the canned group reply
 
-    name, chat_id, items, disable, reply_to = native.calls[0]
-    assert name == "send_media_group"
-    assert (chat_id, disable, reply_to) == (111, True, None)
+    call = native.calls[0]
+    assert call.name == "send_media_group"
+    assert set(call.args) == {"chat_id", "items", "disable_notification", "reply_to_message_id"}
+    assert (call["chat_id"], call["disable_notification"], call["reply_to_message_id"]) == (
+        111,
+        True,
+        None,
+    )
+    items = call["items"]
     assert len(items) == 3
 
     (media, thumb, meta_json) = items[0]
@@ -328,7 +364,7 @@ def test_send_media_group_normalizes_thumbs_and_file_objects():
             ],
         )
     )
-    (media, thumb, meta_json) = native.calls[0][2][0]
+    (media, thumb, meta_json) = native.calls[0]["items"][0]
     assert media == b"data"
     assert thumb == b"thumb"
     meta = json.loads(meta_json)
@@ -359,40 +395,50 @@ def test_message_bound_reply_geo_and_contact():
     message = _bound_message(app)
 
     _run(message.reply_location(-23.55, -46.65, quote=True))
-    assert native.calls[0] == (
-        "send_location",
-        -100123,
-        -23.55,
-        -46.65,
-        False,
-        9,
-        None,
-    )
+    assert native.calls[0].name == "send_location"
+    assert native.calls[0].args == {
+        "chat_id": -100123,
+        "latitude": -23.55,
+        "longitude": -46.65,
+        "disable_notification": False,
+        "reply_to_message_id": 9,
+        "reply_markup_json": None,
+    }
 
     _run(message.reply_contact("+1-123-456-7890", "Name", quote=True))
-    assert native.calls[1][0] == "send_contact"
-    assert native.calls[1][1:3] == (-100123, "+1-123-456-7890")
-
-    _run(message.reply_venue(1.0, 2.0, "T", "A", quote=True))
-    assert native.calls[2][0] == "send_venue"
-
-    _run(message.reply_sticker("sticker.webp", quote=True))
-    assert native.calls[3] == (
-        "send_sticker",
+    assert native.calls[1].name == "send_contact"
+    assert (native.calls[1]["chat_id"], native.calls[1]["phone_number"]) == (
         -100123,
-        "sticker.webp",
-        None,
-        False,
-        9,
-        None,
+        "+1-123-456-7890",
     )
 
+    _run(message.reply_venue(1.0, 2.0, "T", "A", quote=True))
+    assert native.calls[2].name == "send_venue"
+
+    _run(message.reply_sticker("sticker.webp", quote=True))
+    assert native.calls[3].name == "send_sticker"
+    assert native.calls[3].args == {
+        "chat_id": -100123,
+        "sticker": "sticker.webp",
+        "file_name": None,
+        "disable_notification": False,
+        "reply_to_message_id": 9,
+        "reply_markup_json": None,
+    }
+
     _run(message.reply_video_note(b"round", quote=True, duration=7, length=25))
-    assert native.calls[4][0] == "send_video_note"
-    assert native.calls[4][3:5] == (7, 25)
+    assert native.calls[4].name == "send_video_note"
+    assert (native.calls[4]["duration"], native.calls[4]["length"]) == (7, 25)
 
     _run(message.reply_game("gamename", quote=True))
-    assert native.calls[5] == ("send_game", -100123, "gamename", False, 9, None)
+    assert native.calls[5].name == "send_game"
+    assert native.calls[5].args == {
+        "chat_id": -100123,
+        "game_short_name": "gamename",
+        "disable_notification": False,
+        "reply_to_message_id": 9,
+        "reply_markup_json": None,
+    }
 
 
 def test_message_bound_reply_cached_media_media_group_and_action():
@@ -400,10 +446,10 @@ def test_message_bound_reply_cached_media_media_group_and_action():
     message = _bound_message(app)
 
     _run(message.reply_cached_media("FID", quote=True, caption="**c**"))
-    name, chat_id, file_id, caption, entities_json, *_ = native.calls[0]
-    assert (name, chat_id, file_id) == ("send_cached_media", -100123, "FID")
-    assert caption == "c"
-    assert json.loads(entities_json) == [{"type": "bold", "offset": 0, "length": 1}]
+    call = native.calls[0]
+    assert (call.name, call["chat_id"], call["file_id"]) == ("send_cached_media", -100123, "FID")
+    assert call["caption"] == "c"
+    assert json.loads(call["entities_json"]) == [{"type": "bold", "offset": 0, "length": 1}]
 
     _run(
         message.reply_media_group(
@@ -411,12 +457,13 @@ def test_message_bound_reply_cached_media_media_group_and_action():
             quote=True,
         )
     )
-    name, chat_id, items, *_ = native.calls[1]
-    assert (name, chat_id) == ("send_media_group", -100123)
-    assert len(items) == 2
+    call = native.calls[1]
+    assert (call.name, call["chat_id"]) == ("send_media_group", -100123)
+    assert len(call["items"]) == 2
 
     assert _run(message.reply_chat_action(ChatAction.UPLOAD_PHOTO)) is True
-    assert native.calls[2] == ("send_chat_action", -100123, "upload_photo")
+    assert native.calls[2].name == "send_chat_action"
+    assert native.calls[2].args == {"chat_id": -100123, "action": "upload_photo"}
 
 
 # -- the new media types ---------------------------------------------------------------

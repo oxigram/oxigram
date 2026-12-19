@@ -219,11 +219,15 @@ def test_new_messages_resolve_their_reply():
     """The update path populates `reply_to_message` (Pyrogram's replies=1):
     the client's message cache is consulted first, the native core's
     `get_messages` only on a miss."""
+    from conftest import NativeRecorder
     from conftest import envelope as envelope_dict
-    from test_get_messages import MockNative, message_dict
+    from test_get_messages import MessageStore, message_dict
 
     app = make_client()
-    native = MockNative({7: message_dict(7, "a reply", reply_to=3), 3: message_dict(3, "original")})
+    store = MessageStore(
+        {7: message_dict(7, "a reply", reply_to=3), 3: message_dict(3, "original")}
+    )
+    native = NativeRecorder({"get_messages": store})
     object.__setattr__(app, "_client", native)
     received = []
 
@@ -237,7 +241,9 @@ def test_new_messages_resolve_their_reply():
     assert received[0].reply_to_message is not None
     assert received[0].reply_to_message.id == 3
     assert received[0].reply_to_message.text == "original"
-    assert native.calls == [(111, None, [7])]
+    assert [(call.name, call.args) for call in native.calls] == [
+        ("get_messages", {"chat_id": 111, "message_ids": None, "reply_to_message_ids": [7]})
+    ]
     # the message itself was cached: a second look at the same envelope
     # resolves the reply without another fetch — and the *reply* now cached
     # means a reply to message 7 would not hit the wire either

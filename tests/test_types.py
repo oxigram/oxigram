@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
+from typing import ClassVar
 
+from conftest import NativeCall
 from oxigram.enums import ChatType, MessageMediaType, ParseMode, PollType
 from oxigram.types import Chat, Message, Photo, Poll, PollOption, Thumbnail
 
@@ -147,24 +150,34 @@ def test_message_equality():
 
 
 class RecordingClient:
+    """Stands in for ``oxigram.Client`` under the bound methods
+    (``Message.reply_*`` and friends): every call is bound against the real
+    ``Client`` method's signature, so a misspelled keyword or a wrong arity
+    fails the test. ``calls`` records each as a ``NativeCall`` (name plus
+    every parameter by name, defaults applied)."""
+
+    _REPLIES: ClassVar[dict] = {"delete_messages": True}
+
     def __init__(self):
-        self.calls = []
+        self.calls: list[NativeCall] = []
 
-    async def send_message(self, chat_id, text, **kwargs):
-        self.calls.append({"chat_id": chat_id, "text": text, **kwargs})
-        return None
+    def __getattr__(self, name: str):
+        from oxigram import Client
 
-    async def send_photo(self, chat_id, photo, **kwargs):
-        self.calls.append({"chat_id": chat_id, "photo": photo, **kwargs})
-        return None
+        method = getattr(Client, name, None) if not name.startswith("_") else None
+        if not callable(method):
+            raise AttributeError(name)
+        signature = inspect.signature(method)
 
-    async def send_poll(self, chat_id, question, options, **kwargs):
-        self.calls.append({"chat_id": chat_id, "question": question, "options": options, **kwargs})
-        return None
+        async def call(*args, **kwargs):
+            bound = signature.bind(None, *args, **kwargs)
+            bound.apply_defaults()
+            params = dict(bound.arguments)
+            params.pop("self")
+            self.calls.append(NativeCall(name, params))
+            return self._REPLIES.get(name)
 
-    async def delete_messages(self, chat_id, message_ids, revoke=True):
-        self.calls.append({"chat_id": chat_id, "message_ids": message_ids})
-        return True
+        return call
 
 
 def _msg(client, chat_type="private"):
@@ -210,6 +223,7 @@ def test_reply_text_quote_defaults():
     assert client.calls[-1]["reply_to_message_id"] == 7
     asyncio.run(_msg(client, "supergroup").reply_text("pong", quote=False))
     assert client.calls[-1]["reply_to_message_id"] is None
+    assert {call.name for call in client.calls} == {"send_message"}
 
 
 def test_reply_is_alias_of_reply_text():
@@ -219,6 +233,7 @@ def test_reply_is_alias_of_reply_text():
 def test_delete_bound_method():
     client = RecordingClient()
     asyncio.run(_msg(client).delete())
+    assert client.calls[-1].name == "delete_messages"
     assert client.calls[-1]["message_ids"] == [7]
 
 
@@ -352,6 +367,7 @@ def test_reply_photo_quote_defaults():
     asyncio.run(_msg(client).reply_photo("/tmp/pic.jpg", caption="hi"))
     assert client.calls[-1]["photo"] == "/tmp/pic.jpg"
     assert client.calls[-1]["caption"] == "hi"
+    assert {call.name for call in client.calls} == {"send_photo"}
 
 
 # -- poll media tier -----------------------------------------------------------
@@ -512,6 +528,7 @@ def test_reply_poll_quote_defaults():
     assert client.calls[-1]["question"] == "Q?"
     assert client.calls[-1]["options"] == ["Yes", "No"]
     assert client.calls[-1]["is_anonymous"] is False
+    assert {call.name for call in client.calls} == {"send_poll"}
 
 
 def test_chat_member_status_uses_pyrogram_values():

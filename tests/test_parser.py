@@ -13,6 +13,7 @@ import json
 import os
 
 import pytest
+from conftest import NativeRecorder
 from oxigram.enums import ParseMode
 from oxigram.parser import Parser
 from oxigram.types import MessageEntity
@@ -84,6 +85,17 @@ def test_plain_text_sends_no_entities():
     assert entities_json is None
 
 
+def _send_message_recorder() -> NativeRecorder:
+    """A native core whose `send_message` echoes the sent text back."""
+    return NativeRecorder(
+        {
+            "send_message": lambda params: json.dumps(
+                {"v": 1, "id": 1, "chat": None, "text": params["text"]}
+            )
+        }
+    )
+
+
 @pytest.mark.parametrize(
     ("text", "mode", "sent"),
     [
@@ -97,33 +109,25 @@ def test_text_without_entities_reaches_the_core_verbatim(text, mode, sent):
     no parse mode to re-parse it with (escaped HTML must not turn bold)."""
     from oxigram.client import Client
 
-    calls = []
-
-    class Native:
-        async def send_message(self, *args):
-            calls.append(args)
-            return json.dumps({"v": 1, "id": 1, "chat": None, "text": args[1]})
-
+    native = _send_message_recorder()
     app = Client("t_verbatim", api_id=1, api_hash="h", workers=1)
-    app._client = Native()
+    app._client = native
     asyncio.run(app.send_message(111, text, parse_mode=mode))
-    chat_id, sent_text, *rest = calls[0]
-    assert (chat_id, sent_text) == (111, sent)
-    assert rest[-1] is None  # entities_json
+    call = native.calls[0]
+    assert call.name == "send_message"
+    assert (call["chat_id"], call["text"]) == (111, sent)
+    assert call["entities_json"] is None
+    rest = [value for param, value in call.args.items() if param not in ("chat_id", "text")]
     assert not any(arg in ("markdown", "html", "none") for arg in rest)
 
 
 def test_send_message_passes_disable_notification():
     from oxigram.client import Client
 
-    calls = []
-
-    class Native:
-        async def send_message(self, *args):
-            calls.append(args)
-            return json.dumps({"v": 1, "id": 1, "chat": None, "text": args[1]})
-
+    native = _send_message_recorder()
     app = Client("t_silent", api_id=1, api_hash="h", workers=1)
-    app._client = Native()
+    app._client = native
     asyncio.run(app.send_message(111, "hi", disable_notification=True))
-    assert calls[0][:3] == (111, "hi", True)
+    call = native.calls[0]
+    assert call.name == "send_message"
+    assert (call["chat_id"], call["text"], call["disable_notification"]) == (111, "hi", True)

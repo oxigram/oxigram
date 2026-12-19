@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from conftest import NativeRecorder
 from oxigram import Client
 from oxigram.types import (
     CallbackQuery,
@@ -95,16 +96,7 @@ def test_inline_article_text_is_parsed_client_side():
     from oxigram.enums import ParseMode
 
     app = make_client()
-    calls = []
-
-    async def answer_inline_query(*args):
-        calls.append(args)
-
-    class Native:
-        pass
-
-    native = Native()
-    native.answer_inline_query = answer_inline_query
+    native = NativeRecorder()
     app._client = native
 
     results = [
@@ -120,7 +112,9 @@ def test_inline_article_text_is_parsed_client_side():
     ]
     asyncio.run(app.answer_inline_query("5", results))
 
-    payload = json.loads(calls[0][1])
+    call = native.calls[0]
+    assert call.name == "answer_inline_query"
+    payload = json.loads(call["results_json"])
     assert payload[0]["id"] == "r1"
     assert payload[0]["message_text"] == "hi there"
     assert payload[0]["entities"] == [{"type": "bold", "offset": 0, "length": 2}]
