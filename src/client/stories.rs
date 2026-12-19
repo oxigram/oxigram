@@ -9,7 +9,7 @@ use serde_json::Value;
 use crate::client::bridge::{config_err, err_payload, CoreResult};
 use crate::client::context::Ctx;
 use crate::client::media::{file_id_media, uploaded_media, MediaFields, MediaInput, MediaKind};
-use crate::client::messaging::entities_from_json;
+use crate::client::messaging::entities_from_value;
 use crate::file_id::{unpack_file_id_of_type, FILE_TYPE_AUDIO};
 
 /// A story's media, parsed from an `InputMediaPhoto`/`InputMediaVideo`
@@ -41,7 +41,7 @@ impl StoryMedia {
             kind,
             fields: MediaFields::from_descriptor(&meta, kind),
             caption: meta["caption"].as_str().unwrap_or_default().to_string(),
-            entities: entities_from_json(meta["entities_json"].as_str())?,
+            entities: entities_from_value(&meta["entities"])?,
         })
     }
 

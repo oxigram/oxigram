@@ -9,7 +9,7 @@ impl PyClient {
     /// duration, `has_spoiler`, `show_caption_above_media`, performer/title,
     /// `file_name`). A `caption`
     /// of `None` keeps the original caption; `""` clears it.
-    #[pyo3(signature = (chat_id, message_id, media, media_json, thumb = None, caption = None, entities_json = None, reply_markup_json = None))]
+    #[pyo3(signature = (chat_id, message_id, media, media_json, thumb = None, caption = None, entities: "list[dict[str, Any]] | None" = None, reply_markup_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn edit_message_media(
         &self,
@@ -19,7 +19,7 @@ impl PyClient {
         media_json: String,
         thumb: Option<Py<PyAny>>,
         caption: Option<String>,
-        entities_json: Option<String>,
+        entities: Option<Arg<Vec<Entity>>>,
         reply_markup_json: Option<String>,
     ) -> PyResult<Schema> {
         let meta: Value = serde_json::from_str(&media_json)
@@ -32,7 +32,7 @@ impl PyClient {
         let invert_media = meta["show_caption_above_media"].as_bool().unwrap_or(false);
         let input = MediaInput::classify(&media, kind.kind_string())?;
         let thumb = MediaInput::classify_opt(thumb, "thumb")?;
-        let entities = entities_from_json(entities_json.as_deref())?;
+        let entities = tl_entities(entities)?;
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
 
         self.run(move |ctx| async move {

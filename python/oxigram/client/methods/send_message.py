@@ -38,9 +38,9 @@ async def send_message(
     ``parse_mode=ParseMode.DEFAULT`` parses Markdown *and* HTML together,
     ``MARKDOWN`` is strict Markdown, and ``entities`` overrides both.
     """
-    message, entities_json = await self._parse_text_entities(text, parse_mode, entities)
+    message, parsed_entities = await self._parse_text_entities(text, parse_mode, entities)
     link_preview, above_text, web_page_json = self._link_preview(
-        message, entities_json, disable_web_page_preview, link_preview_options
+        message, parsed_entities, disable_web_page_preview, link_preview_options
     )
     return await self._send(
         self._require_client().send_message,
@@ -58,6 +58,6 @@ async def send_message(
         ),
         link_preview,
         await self._reply_markup_json(reply_markup),
-        entities_json,
+        parsed_entities,
         web_page_json,
     )

@@ -3,11 +3,11 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Edit a story: its media (`(media, thumb, meta_json)` as in
-    /// `send_story`), its caption (`caption` with `entities_json`; an
+    /// `send_story`), its caption (`caption` with `entities`; an
     /// empty one removes it) or who may see it (`privacy_json`). What is
     /// left `None` stays; `areas_json` replaces the clickable areas and
     /// `music_file_id` the audio. Returns the story as schema `story`.
-    #[pyo3(signature = (chat_id, story_id, media = None, thumb = None, meta_json = None, caption = None, entities_json = None, privacy_json = None, areas_json = None, music_file_id = None))]
+    #[pyo3(signature = (chat_id, story_id, media = None, thumb = None, meta_json = None, caption = None, entities: "list[dict[str, Any]] | None" = None, privacy_json = None, areas_json = None, music_file_id = None))]
     #[allow(clippy::too_many_arguments)]
     async fn edit_story(
         &self,
@@ -17,7 +17,7 @@ impl PyClient {
         thumb: Option<Py<PyAny>>,
         meta_json: Option<String>,
         caption: Option<String>,
-        entities_json: Option<String>,
+        entities: Option<Arg<Vec<Entity>>>,
         privacy_json: Option<String>,
         areas_json: Option<String>,
         music_file_id: Option<String>,
@@ -27,7 +27,7 @@ impl PyClient {
             (Some(media), Some(meta)) => Some(StoryMedia::parse(media, thumb, &meta)?),
             _ => None,
         };
-        let entities = entities_from_json(entities_json.as_deref())?;
+        let entities = tl_entities(entities)?;
         let privacy = privacy_json.as_deref().map(Privacy::parse).transpose()?;
 
         self.run(move |ctx| async move {

@@ -46,7 +46,7 @@ async def send_video(
     """Send a video. Returns the sent Message."""
     thumb = _normalize_thumb(thumb)
     video, file_name = _normalize_media_input(video, file_name, "video")
-    caption, entities_json = await self._parse_text_entities(
+    caption, parsed_entities = await self._parse_text_entities(
         caption or "", parse_mode, caption_entities
     )
     return await self._send_upload(
@@ -54,7 +54,7 @@ async def send_video(
         chat_id,
         video,
         caption,
-        entities_json,
+        parsed_entities,
         bool(has_spoiler),
         ttl_seconds or None,
         duration or 0,

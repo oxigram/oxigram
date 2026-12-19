@@ -24,16 +24,16 @@ async def edit_inline_media(
     value, name = _normalize_media_input(media.media, None, "media")
     if name is not None:
         meta["file_name"] = name
-    text, entities_json = None, None
+    text, parsed_entities = None, None
     if media.caption is not None:
-        text, entities_json = await self._parse_text_entities(
+        text, parsed_entities = await self._parse_text_entities(
             media.caption, media.parse_mode, media.caption_entities
         )
     return await self._call(
         self._require_client().edit_inline_message,
         inline_message_id,
         text,
-        entities_json,
+        parsed_entities,
         media=value,
         media_json=json.dumps(meta),
         thumb=_normalize_thumb(getattr(media, "thumb", None)),

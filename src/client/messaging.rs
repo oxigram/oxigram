@@ -9,9 +9,10 @@ use grammers_session::types::PeerId;
 use grammers_session::Session as _;
 use grammers_tl_types as tl;
 use pyo3::prelude::*;
+use serde::Deserialize;
 use serde_json::Value;
 
-use crate::client::bridge::{config_err, err_payload, CoreResult};
+use crate::client::bridge::{config_err, err_payload, Arg, CoreResult};
 use crate::client::context::Ctx;
 use crate::convert::{chat_json_stub, peer_json};
 
@@ -101,10 +102,7 @@ impl ReplyTo {
             return Ok(None);
         }
         let int = |key: &str| value.get(key).and_then(Value::as_i64);
-        let quote_entities = match value.get("quote_entities") {
-            Some(list @ Value::Array(_)) => entities_from_json(Some(&list.to_string()))?,
-            _ => Vec::new(),
-        };
+        let quote_entities = entities_from_value(&value["quote_entities"])?;
         let reply = Self {
             message_id: int("message_id").map(|id| id as i32),
             thread_id: int("message_thread_id").map(|id| id as i32),
@@ -262,99 +260,107 @@ pub(crate) async fn patch_short_sent_chat(ctx: &Ctx, chat_id: i64, message_value
     message_value["chat"] = chat;
 }
 
-/// The entity list the Python layer produced (parsed text or the caller's
-/// `entities=`) as TL entities; no list means plain text.
-pub(crate) fn entities_from_json(
-    entities_json: Option<&str>,
-) -> PyResult<Vec<tl::enums::MessageEntity>> {
-    let Some(text) = entities_json else {
-        return Ok(Vec::new());
-    };
-    let list: Vec<Value> =
-        serde_json::from_str(text).map_err(|e| config_err(format!("invalid entities: {e}")))?;
+/// One message entity as the Python layer describes it: Pyrogram's
+/// `MessageEntity`, its `type` as the enum value.
+#[derive(Deserialize)]
+pub(crate) struct Entity {
+    #[serde(default)]
+    offset: i32,
+    #[serde(default)]
+    length: i32,
+    #[serde(flatten)]
+    kind: EntityKind,
+}
 
-    let mut entities = Vec::with_capacity(list.len());
-    for entity in list {
-        let ty = entity
-            .get("type")
-            .and_then(Value::as_str)
-            .ok_or_else(|| config_err("every entity needs a type"))?;
-        let offset = entity.get("offset").and_then(Value::as_i64).unwrap_or(0) as i32;
-        let length = entity.get("length").and_then(Value::as_i64).unwrap_or(0) as i32;
-        let field = |name: &str| {
-            entity
-                .get(name)
-                .and_then(Value::as_str)
-                .map(|value| value.to_string())
-        };
-        let entity = match ty {
-            "mention" => tl::enums::MessageEntity::Mention(tl::types::MessageEntityMention {
+/// An entity's `type` and the fields that type carries.
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum EntityKind {
+    Mention,
+    Hashtag,
+    Cashtag,
+    BotCommand,
+    Url,
+    Email,
+    PhoneNumber,
+    BankCard,
+    Bold,
+    Italic,
+    Underline,
+    Strikethrough,
+    Spoiler,
+    Code,
+    Pre {
+        #[serde(default)]
+        language: Option<String>,
+    },
+    Blockquote,
+    ExpandableBlockquote,
+    DateTime {
+        unix_time: i32,
+        #[serde(default)]
+        date_time_format: Option<String>,
+    },
+    TextLink {
+        #[serde(default)]
+        url: Option<String>,
+    },
+    TextMention {
+        #[serde(default)]
+        user_id: Option<i64>,
+    },
+    CustomEmoji {
+        #[serde(default)]
+        custom_emoji_id: Option<i64>,
+    },
+}
+
+impl Entity {
+    /// The TL entity; a `date_time` entity's format is checked here.
+    fn into_tl(self) -> PyResult<tl::enums::MessageEntity> {
+        use tl::enums::MessageEntity as E;
+        use tl::types as t;
+        let Self {
+            offset,
+            length,
+            kind,
+        } = self;
+        Ok(match kind {
+            EntityKind::Mention => E::Mention(t::MessageEntityMention { offset, length }),
+            EntityKind::Hashtag => E::Hashtag(t::MessageEntityHashtag { offset, length }),
+            EntityKind::Cashtag => E::Cashtag(t::MessageEntityCashtag { offset, length }),
+            EntityKind::BotCommand => E::BotCommand(t::MessageEntityBotCommand { offset, length }),
+            EntityKind::Url => E::Url(t::MessageEntityUrl { offset, length }),
+            EntityKind::Email => E::Email(t::MessageEntityEmail { offset, length }),
+            EntityKind::PhoneNumber => E::Phone(t::MessageEntityPhone { offset, length }),
+            EntityKind::BankCard => E::BankCard(t::MessageEntityBankCard { offset, length }),
+            EntityKind::Bold => E::Bold(t::MessageEntityBold { offset, length }),
+            EntityKind::Italic => E::Italic(t::MessageEntityItalic { offset, length }),
+            EntityKind::Underline => E::Underline(t::MessageEntityUnderline { offset, length }),
+            EntityKind::Strikethrough => E::Strike(t::MessageEntityStrike { offset, length }),
+            EntityKind::Spoiler => E::Spoiler(t::MessageEntitySpoiler { offset, length }),
+            EntityKind::Code => E::Code(t::MessageEntityCode { offset, length }),
+            EntityKind::Pre { language } => E::Pre(t::MessageEntityPre {
                 offset,
                 length,
+                language: language.unwrap_or_default(),
             }),
-            "hashtag" => tl::enums::MessageEntity::Hashtag(tl::types::MessageEntityHashtag {
-                offset,
-                length,
-            }),
-            "cashtag" => tl::enums::MessageEntity::Cashtag(tl::types::MessageEntityCashtag {
-                offset,
-                length,
-            }),
-            "bot_command" => {
-                tl::enums::MessageEntity::BotCommand(tl::types::MessageEntityBotCommand {
+            EntityKind::Blockquote | EntityKind::ExpandableBlockquote => {
+                E::Blockquote(t::MessageEntityBlockquote {
                     offset,
                     length,
+                    collapsed: matches!(kind, EntityKind::ExpandableBlockquote),
                 })
             }
-            "url" => tl::enums::MessageEntity::Url(tl::types::MessageEntityUrl { offset, length }),
-            "email" => {
-                tl::enums::MessageEntity::Email(tl::types::MessageEntityEmail { offset, length })
-            }
-            "phone_number" => {
-                tl::enums::MessageEntity::Phone(tl::types::MessageEntityPhone { offset, length })
-            }
-            "bank_card" => tl::enums::MessageEntity::BankCard(tl::types::MessageEntityBankCard {
-                offset,
-                length,
-            }),
-            "bold" => {
-                tl::enums::MessageEntity::Bold(tl::types::MessageEntityBold { offset, length })
-            }
-            "italic" => {
-                tl::enums::MessageEntity::Italic(tl::types::MessageEntityItalic { offset, length })
-            }
-            "underline" => tl::enums::MessageEntity::Underline(tl::types::MessageEntityUnderline {
-                offset,
-                length,
-            }),
-            "strikethrough" => {
-                tl::enums::MessageEntity::Strike(tl::types::MessageEntityStrike { offset, length })
-            }
-            "spoiler" => tl::enums::MessageEntity::Spoiler(tl::types::MessageEntitySpoiler {
-                offset,
-                length,
-            }),
-            "code" => {
-                tl::enums::MessageEntity::Code(tl::types::MessageEntityCode { offset, length })
-            }
-            "pre" => tl::enums::MessageEntity::Pre(tl::types::MessageEntityPre {
-                offset,
-                length,
-                language: field("language").unwrap_or_default(),
-            }),
-            "blockquote" | "expandable_blockquote" => {
-                tl::enums::MessageEntity::Blockquote(tl::types::MessageEntityBlockquote {
-                    offset,
-                    length,
-                    collapsed: ty == "expandable_blockquote",
-                })
-            }
-            "date_time" => {
-                let format = field("date_time_format").unwrap_or_default();
+            EntityKind::DateTime {
+                unix_time,
+                date_time_format,
+            } => {
+                let format = date_time_format.unwrap_or_default();
                 if !is_date_time_format(&format) {
                     return Err(config_err(format!("invalid date_time_format {format:?}")));
                 }
-                tl::enums::MessageEntity::FormattedDate(tl::types::MessageEntityFormattedDate {
+                E::FormattedDate(t::MessageEntityFormattedDate {
                     relative: format == "r",
                     short_time: format.contains('t'),
                     long_time: format.contains('T'),
@@ -363,43 +369,52 @@ pub(crate) fn entities_from_json(
                     day_of_week: format.contains('w'),
                     offset,
                     length,
-                    date: entity
-                        .get("unix_time")
-                        .and_then(Value::as_i64)
-                        .ok_or_else(|| config_err("a date_time entity needs a unix_time"))?
-                        as i32,
+                    date: unix_time,
                 })
             }
-            "text_link" => tl::enums::MessageEntity::TextUrl(tl::types::MessageEntityTextUrl {
+            EntityKind::TextLink { url } => E::TextUrl(t::MessageEntityTextUrl {
                 offset,
                 length,
-                url: field("url").unwrap_or_default(),
+                url: url.unwrap_or_default(),
             }),
-            "text_mention" => {
-                tl::enums::MessageEntity::MentionName(tl::types::MessageEntityMentionName {
+            EntityKind::TextMention { user_id } => E::MentionName(t::MessageEntityMentionName {
+                offset,
+                length,
+                user_id: user_id.unwrap_or_default(),
+            }),
+            EntityKind::CustomEmoji { custom_emoji_id } => {
+                E::CustomEmoji(t::MessageEntityCustomEmoji {
                     offset,
                     length,
-                    user_id: entity
-                        .get("user_id")
-                        .and_then(Value::as_i64)
-                        .unwrap_or_default(),
+                    document_id: custom_emoji_id.unwrap_or_default(),
                 })
             }
-            "custom_emoji" => {
-                tl::enums::MessageEntity::CustomEmoji(tl::types::MessageEntityCustomEmoji {
-                    offset,
-                    length,
-                    document_id: entity
-                        .get("custom_emoji_id")
-                        .and_then(Value::as_i64)
-                        .unwrap_or_default(),
-                })
-            }
-            _ => return Err(config_err(format!("unsupported entity type {ty:?}"))),
-        };
-        entities.push(entity);
+        })
     }
-    Ok(entities)
+}
+
+/// The entity list the Python layer produced (parsed text or the caller's
+/// `entities=`) as TL entities; no list means plain text.
+pub(crate) fn tl_entities(
+    entities: Option<Arg<Vec<Entity>>>,
+) -> PyResult<Vec<tl::enums::MessageEntity>> {
+    entities
+        .map(|Arg(entities)| entities)
+        .unwrap_or_default()
+        .into_iter()
+        .map(Entity::into_tl)
+        .collect()
+}
+
+/// An entity list nested in a larger argument (null for none), as TL
+/// entities.
+pub(crate) fn entities_from_value(value: &Value) -> PyResult<Vec<tl::enums::MessageEntity>> {
+    if value.is_null() {
+        return Ok(Vec::new());
+    }
+    let entities = Vec::<Entity>::deserialize(value)
+        .map_err(|e| config_err(format!("invalid entities: {e}")))?;
+    tl_entities(Some(Arg(entities)))
 }
 
 /// Whether `format` is a Bot API `date_time_format`: `r`, or an optional
@@ -524,7 +539,7 @@ mod tests {
             .enumerate()
             .map(|(i, kind)| serde_json::json!({"type": kind, "offset": i, "length": 1}))
             .collect();
-        let entities = entities_from_json(Some(&Value::Array(list).to_string())).unwrap();
+        let entities = entities_from_value(&Value::Array(list)).unwrap();
         let back = entities_value(Some(&entities));
         let types: Vec<&str> = back
             .as_array()
@@ -577,7 +592,7 @@ mod tests {
                 "type": "date_time", "offset": 0, "length": 5,
                 "unix_time": 1_647_531_900, "date_time_format": format,
             }]);
-            let entities = entities_from_json(Some(&json.to_string())).unwrap();
+            let entities = entities_from_value(&json).unwrap();
             let back = entities_value(Some(&entities));
             assert_eq!(back[0]["date_time_format"], format, "{format}");
             assert_eq!(back[0]["unix_time"], 1_647_531_900);
@@ -585,8 +600,10 @@ mod tests {
         for bad in ["rw", "Dw", "dD", "tT", "x", "Td"] {
             assert!(!is_date_time_format(bad), "{bad}");
         }
-        let missing = r#"[{"type": "date_time", "offset": 0, "length": 1}]"#;
-        assert!(entities_from_json(Some(missing)).is_err());
+        let missing = serde_json::json!([{"type": "date_time", "offset": 0, "length": 1}]);
+        assert!(entities_from_value(&missing).is_err());
+        let unknown = serde_json::json!([{"type": "sparkle", "offset": 0, "length": 1}]);
+        assert!(entities_from_value(&unknown).is_err());
     }
 
     fn reply(json: &str) -> Option<ReplyTo> {

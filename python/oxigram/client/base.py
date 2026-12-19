@@ -273,10 +273,10 @@ class ClientBase:
 
     async def _parse_text_entities(
         self, text: str, parse_mode: ParseMode | None, entities: list[MessageEntity] | None
-    ) -> tuple[str, str | None]:
-        """The text and its entities as JSON (``None`` for plain text). An
-        ``entities`` list overrides the parse mode and keeps the text verbatim,
-        as in Pyrogram's `parse_text_entities`. Parsed mentions of users the
+    ) -> tuple[str, list[dict[str, Any]] | None]:
+        """The text and its entities as the core takes them (``None`` for
+        plain text). An ``entities`` list overrides the parse mode and keeps
+        the text verbatim, as in Pyrogram's `parse_text_entities`. Parsed mentions of users the
         session cannot resolve are dropped; given ones raise PeerIdInvalid."""
         if entities:
             serialized = [
@@ -288,10 +288,10 @@ class ClientBase:
                 # raises PeerIdInvalid
                 if entity.get("type") == "text_mention" and entity.get("user_id") is not None:
                     await cast("Client", self).resolve_peer(entity["user_id"])
-            return str(text), json.dumps(serialized)
+            return str(text), serialized
         parsed = await Parser(cast("Client", self)).parse(text, self._parse_mode_enum(parse_mode))
         if parsed["entities"]:
-            return parsed["message"], json.dumps(parsed["entities"])
+            return parsed["message"], parsed["entities"]
         return parsed["message"], None
 
     async def _reply_markup_json(self, reply_markup: ReplyMarkup | None) -> str | None:
@@ -378,7 +378,7 @@ class ClientBase:
                     reply_parameters.quote, mode, reply_parameters.quote_entities
                 )
                 reply["quote"] = quote
-                reply["quote_entities"] = json.loads(entities) if entities else None
+                reply["quote_entities"] = entities
             reply["quote_position"] = reply_parameters.quote_position
         if reply["message_id"] is None and reply["message_thread_id"] is None:
             return None
@@ -387,7 +387,7 @@ class ClientBase:
     @staticmethod
     def _link_preview(
         text: str,
-        entities_json: str | None,
+        entities: list[dict[str, Any]] | None,
         disable_web_page_preview: bool | None,
         link_preview_options: LinkPreviewOptions | None,
     ) -> tuple[bool, bool, str | None]:
@@ -405,9 +405,7 @@ class ClientBase:
         url = options.url
         if url is None and (options.prefer_small_media or options.prefer_large_media):
             links = [
-                entity["url"]
-                for entity in json.loads(entities_json or "[]")
-                if entity.get("type") == "text_link"
+                entity["url"] for entity in entities or () if entity.get("type") == "text_link"
             ]
             found = _URL.search(text)
             url = links[0] if links else found.group(0) if found else None

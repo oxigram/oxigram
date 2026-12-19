@@ -41,7 +41,7 @@ async def send_cached_media(
     ``file_id``, saving the hassle of using the correct method for the
     media the ``file_id`` is pointing to.
     """
-    caption, entities_json = await self._parse_text_entities(
+    caption, parsed_entities = await self._parse_text_entities(
         caption or "", parse_mode, caption_entities
     )
     return await self._send(
@@ -49,7 +49,7 @@ async def send_cached_media(
         chat_id,
         file_id,
         caption,
-        entities_json,
+        parsed_entities,
         await self._send_options_json(
             reply_to_message_id,
             message_thread_id,

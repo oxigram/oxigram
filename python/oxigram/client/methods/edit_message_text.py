@@ -30,9 +30,9 @@ async def edit_message_text(
 
     ``show_caption_above_media`` applies when the text is a caption (see
     :meth:`edit_message_caption`); left out, the caption goes below."""
-    message, entities_json = await self._parse_text_entities(text, parse_mode, entities)
+    message, parsed_entities = await self._parse_text_entities(text, parse_mode, entities)
     link_preview, above_text, web_page_json = self._link_preview(
-        message, entities_json, disable_web_page_preview, link_preview_options
+        message, parsed_entities, disable_web_page_preview, link_preview_options
     )
     return await self._send(
         self._require_client().edit_message_text,
@@ -41,7 +41,7 @@ async def edit_message_text(
         message,
         link_preview,
         await self._reply_markup_json(reply_markup),
-        entities_json,
+        parsed_entities,
         bool(show_caption_above_media) or above_text,
         web_page_json,
     )

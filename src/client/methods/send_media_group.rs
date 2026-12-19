@@ -36,7 +36,7 @@ impl PyClient {
     /// per member; `meta_json` is the `InputMedia*` descriptor (`kind` of
     /// photo/video/audio/document, `has_spoiler`, dimensions/duration,
     /// `supports_streaming`, performer/title, `file_name`, `caption`,
-    /// `entities_json`). Returns the sent messages as a JSON list, in order.
+    /// `entities`). Returns the sent messages as a JSON list, in order.
     #[pyo3(signature = (chat_id, items, send_options = None))]
     async fn send_media_group(
         &self,
@@ -64,7 +64,7 @@ impl PyClient {
                 kind,
                 fields: MediaFields::from_descriptor(&meta, kind),
                 caption: meta["caption"].as_str().unwrap_or_default().to_string(),
-                entities: entities_from_json(meta["entities_json"].as_str())?,
+                entities: entities_from_value(&meta["entities"])?,
             });
         }
 

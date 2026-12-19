@@ -31,12 +31,12 @@ async def story_media(
     if caption is None:
         caption, parse_mode = media.caption or "", media.parse_mode
         caption_entities = media.caption_entities
-    text, entities_json = await client._parse_text_entities(caption, parse_mode, caption_entities)
+    text, parsed_entities = await client._parse_text_entities(caption, parse_mode, caption_entities)
     meta = {
         **media._to_native_meta(),
         "file_name": file_name,
         "caption": text,
-        "entities_json": entities_json,
+        "entities": parsed_entities,
     }
     return value, _normalize_thumb(getattr(media, "thumb", None)), json.dumps(meta)
 

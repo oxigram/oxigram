@@ -49,7 +49,7 @@ async def send_animation(
     """
     thumb = _normalize_thumb(thumb)
     animation, file_name = _normalize_media_input(animation, file_name, "animation")
-    caption, entities_json = await self._parse_text_entities(
+    caption, parsed_entities = await self._parse_text_entities(
         caption or "", parse_mode, caption_entities
     )
     return await self._send_upload(
@@ -58,7 +58,7 @@ async def send_animation(
         animation,
         caption,
         unsave,
-        entities_json,
+        parsed_entities,
         bool(has_spoiler),
         duration or 0,
         width or 0,

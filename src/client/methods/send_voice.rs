@@ -3,14 +3,14 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Send a voice note. Returns the sent message (schema `message`).
-    #[pyo3(signature = (chat_id, voice, caption = "", entities_json = None, duration = 0, send_options = None, reply_markup_json = None, progress = None))]
+    #[pyo3(signature = (chat_id, voice, caption = "", entities: "list[dict[str, Any]] | None" = None, duration = 0, send_options = None, reply_markup_json = None, progress = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_voice(
         &self,
         chat_id: i64,
         voice: Py<PyAny>,
         caption: &str,
-        entities_json: Option<String>,
+        entities: Option<Arg<Vec<Entity>>>,
         duration: i32,
         send_options: Option<String>,
         reply_markup_json: Option<String>,
@@ -22,7 +22,7 @@ impl PyClient {
             MediaKind::Voice,
             MediaSend {
                 caption: caption.to_string(),
-                entities_json,
+                entities,
                 fields: MediaFields {
                     progress,
                     duration: f64::from(duration),

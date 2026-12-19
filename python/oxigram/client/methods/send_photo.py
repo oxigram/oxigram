@@ -58,7 +58,7 @@ async def send_photo(
             file_name = os.path.basename(name)
         photo = data
 
-    caption, entities_json = await self._parse_text_entities(
+    caption, parsed_entities = await self._parse_text_entities(
         caption or "", parse_mode, caption_entities
     )
     return await self._send_upload(
@@ -80,7 +80,7 @@ async def send_photo(
             protect_content=protect_content,
         ),
         await self._reply_markup_json(reply_markup),
-        entities_json,
+        parsed_entities,
         progress=progress,
         progress_args=progress_args,
     )

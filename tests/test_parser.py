@@ -54,23 +54,21 @@ def test_entities_argument_overrides_the_parse_mode():
 
     app = Client("t_entities", api_id=1, api_hash="h", workers=1)
     entities = [MessageEntity(type="bold", offset=0, length=2)]
-    text, entities_json = asyncio.run(
+    text, native = asyncio.run(
         app._parse_text_entities("**no** parse", ParseMode.DISABLED, entities)
     )
     assert text == "**no** parse"
-    assert json.loads(entities_json) == [{"type": "bold", "offset": 0, "length": 2}]
+    assert native == [{"type": "bold", "offset": 0, "length": 2}]
 
 
-def test_parse_returns_entities_json_for_the_native_layer():
+def test_parse_returns_entities_for_the_native_layer():
     from oxigram.client import Client
 
     app = Client("t_parse", api_id=1, api_hash="h", workers=1)
-    text, entities_json = asyncio.run(
-        app._parse_text_entities("**bold** and <i>ital</i>", None, None)
-    )
+    text, entities = asyncio.run(app._parse_text_entities("**bold** and <i>ital</i>", None, None))
     # the combined default dialect: both markdown and html parsed
     assert text == "bold and ital"
-    assert json.loads(entities_json) == [
+    assert entities == [
         {"type": "bold", "offset": 0, "length": 4},
         {"type": "italic", "offset": 9, "length": 4},
     ]
@@ -80,9 +78,9 @@ def test_plain_text_sends_no_entities():
     from oxigram.client import Client
 
     app = Client("t_plain", api_id=1, api_hash="h", workers=1)
-    text, entities_json = asyncio.run(app._parse_text_entities("plain", None, None))
+    text, entities = asyncio.run(app._parse_text_entities("plain", None, None))
     assert text == "plain"
-    assert entities_json is None
+    assert entities is None
 
 
 def _send_message_recorder() -> NativeRecorder:
@@ -112,7 +110,7 @@ def test_text_without_entities_reaches_the_core_verbatim(text, mode, sent):
     call = native.calls[0]
     assert call.name == "send_message"
     assert (call["chat_id"], call["text"]) == (111, sent)
-    assert call["entities_json"] is None
+    assert call["entities"] is None
     rest = [value for param, value in call.args.items() if param not in ("chat_id", "text")]
     assert not any(arg in ("markdown", "html", "none") for arg in rest)
 
@@ -155,7 +153,7 @@ def test_mentions_of_unknown_users_are_dropped():
         )
     )
     assert text == "known unknown b"
-    assert [(e["type"], e["offset"]) for e in json.loads(entities or "[]")] == [
+    assert [(e["type"], e["offset"]) for e in entities or []] == [
         ("text_mention", 0),
         ("bold", 14),
     ]

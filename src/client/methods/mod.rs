@@ -202,7 +202,7 @@ use crate::client::admin::{
 use crate::client::auth::{complete_user_login, sent_code_json};
 use crate::client::bots::{command_scope, menu_button, menu_button_json};
 use crate::client::bridge::{
-    config_err, err_payload, invocation_payload, peer_id_invalid, rpc_payload_name, to_py_err,
+    config_err, err_payload, invocation_payload, peer_id_invalid, rpc_payload_name, to_py_err, Arg,
     Schema,
 };
 use crate::client::downloads::{download_location, DownloadOutcome};
@@ -214,8 +214,8 @@ use crate::client::media::{
     MediaSend,
 };
 use crate::client::messaging::{
-    entities_from_json, generate_random_id, messages_filter, patch_short_sent_chat,
-    resolve_mention_entities, web_page_media, Caption, SendOptions,
+    entities_from_value, generate_random_id, messages_filter, patch_short_sent_chat,
+    resolve_mention_entities, tl_entities, web_page_media, Caption, Entity, SendOptions,
 };
 use crate::client::peers::{input_peer_json, updates_peer_lists};
 use crate::client::stories::{

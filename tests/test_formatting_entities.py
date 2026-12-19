@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-import json
 
 import hydrogram
 import oxigram
@@ -126,7 +125,7 @@ def test_the_shims_keep_pyrogram_dialect(shim):
 def test_sending_dates():
     app, native = _client()
     run(app.send_message(111, '<tg-time unix="9" format="d">today</tg-time>'))
-    entities = json.loads(native.last("send_message")["entities_json"])
+    entities = native.last("send_message")["entities"]
     assert entities == [
         {"type": "date_time", "offset": 0, "length": 5, "unix_time": 9, "date_time_format": "d"}
     ]

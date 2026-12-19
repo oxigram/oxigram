@@ -47,14 +47,14 @@ async def send_media_group(
             )
         value, file_name = _normalize_media_input(descriptor.media, None, kind)
         thumb = _normalize_thumb(getattr(descriptor, "thumb", None))
-        caption, entities_json = await self._parse_text_entities(
+        caption, parsed_entities = await self._parse_text_entities(
             descriptor.caption or "", descriptor.parse_mode, descriptor.caption_entities
         )
         meta = {
             **descriptor._to_native_meta(),
             "file_name": file_name,
             "caption": caption,
-            "entities_json": entities_json,
+            "entities": parsed_entities,
         }
         items.append((value, thumb, json.dumps(meta)))
 

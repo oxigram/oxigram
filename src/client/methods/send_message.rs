@@ -5,7 +5,7 @@ impl PyClient {
     /// Send a text message with the entities the Python layer parsed;
     /// `web_page_json` picks its link preview (see [`web_page_media`]).
     /// Returns the sent message.
-    #[pyo3(signature = (chat_id, text, send_options = None, link_preview = true, reply_markup_json = None, entities_json = None, web_page_json = None))]
+    #[pyo3(signature = (chat_id, text, send_options = None, link_preview = true, reply_markup_json = None, entities: "list[dict[str, Any]] | None" = None, web_page_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_message(
         &self,
@@ -14,11 +14,11 @@ impl PyClient {
         send_options: Option<String>,
         link_preview: bool,
         reply_markup_json: Option<String>,
-        entities_json: Option<String>,
+        entities: Option<Arg<Vec<Entity>>>,
         web_page_json: Option<String>,
     ) -> PyResult<Schema> {
         let options = SendOptions::new(send_options.as_deref())?;
-        let entities = entities_from_json(entities_json.as_deref())?;
+        let entities = tl_entities(entities)?;
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
         let web_page = web_page_media(web_page_json.as_deref())?;
 

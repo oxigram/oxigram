@@ -42,7 +42,7 @@ async def send_audio(
     """Send an audio file. Returns the sent Message."""
     thumb = _normalize_thumb(thumb)
     audio, file_name = _normalize_media_input(audio, file_name, "audio")
-    caption, entities_json = await self._parse_text_entities(
+    caption, parsed_entities = await self._parse_text_entities(
         caption or "", parse_mode, caption_entities
     )
     return await self._send_upload(
@@ -50,7 +50,7 @@ async def send_audio(
         chat_id,
         audio,
         caption,
-        entities_json,
+        parsed_entities,
         duration or 0,
         performer,
         title,

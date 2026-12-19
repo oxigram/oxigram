@@ -39,9 +39,11 @@ async def edit_story(
     if media is not None:
         value, thumb, meta = await story_media(self, media, None, None, None)
     text: str | None = None
-    entities_json: str | None = None
+    parsed_entities: list[dict[str, Any]] | None = None
     if caption is not None:
-        text, entities_json = await self._parse_text_entities(caption, parse_mode, caption_entities)
+        text, parsed_entities = await self._parse_text_entities(
+            caption, parse_mode, caption_entities
+        )
     payload = await self._call(
         self._require_client().edit_story,
         await self._resolve_chat_id(chat_id),
@@ -50,7 +52,7 @@ async def edit_story(
         thumb,
         meta,
         text,
-        entities_json,
+        parsed_entities,
         await privacy_json(self, privacy, allowed_users, disallowed_users)
         if privacy is not None
         else None,

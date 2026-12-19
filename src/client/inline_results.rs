@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use crate::client::bridge::{config_err, err_payload, CoreResult};
 use crate::client::markup::reply_markup_from_json;
-use crate::client::messaging::entities_from_json;
+use crate::client::messaging::entities_from_value;
 use crate::file_id::unpack_sendable_file_id;
 
 /// A result descriptor with the parts parsed while holding the GIL: its
@@ -23,7 +23,7 @@ impl ResultSpec {
     pub(crate) fn parse(item: Value) -> PyResult<Self> {
         let message = &item["send_message"];
         let entities = match message.get("entities") {
-            Some(list) if !list.is_null() => entities_from_json(Some(&list.to_string()))?,
+            Some(list) if !list.is_null() => entities_from_value(list)?,
             _ => Vec::new(),
         };
         let reply_markup = match message.get("reply_markup") {

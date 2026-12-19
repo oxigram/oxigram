@@ -344,7 +344,7 @@ def test_edit_inline_text_caption_and_markup():
     call = native.last("edit_inline_message")
     assert call["inline_message_id"] == INLINE_ID
     assert call["text"] == "hi"
-    assert json.loads(call["entities_json"])[0]["type"] == "bold"
+    assert call["entities"][0]["type"] == "bold"
     assert call["link_preview"] is False
     assert call["media"] is None
 

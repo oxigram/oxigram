@@ -55,11 +55,11 @@ async def send_poll(
     """
     # A None explanation stays unset on the wire instead of parsing to "".
     if explanation is not None:
-        solution, solution_entities_json = await self._parse_text_entities(
+        solution, parsed_solution_entities = await self._parse_text_entities(
             explanation, explanation_parse_mode, explanation_entities
         )
     else:
-        solution, solution_entities_json = None, None
+        solution, parsed_solution_entities = None, None
     return await self._send(
         self._require_client().send_poll,
         chat_id,
@@ -70,7 +70,7 @@ async def send_poll(
         bool(allows_multiple_answers),
         correct_option_id,
         solution,
-        solution_entities_json,
+        parsed_solution_entities,
         open_period or None,
         datetime_to_timestamp(close_date),
         bool(is_closed),

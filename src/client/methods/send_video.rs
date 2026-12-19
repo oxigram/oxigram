@@ -3,14 +3,14 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Send a video. Returns the sent message (schema `message`).
-    #[pyo3(signature = (chat_id, video, caption = "", entities_json = None, has_spoiler = false, ttl_seconds = None, duration = 0.0, width = 0, height = 0, thumb = None, file_name = None, supports_streaming = true, send_options = None, reply_markup_json = None, progress = None))]
+    #[pyo3(signature = (chat_id, video, caption = "", entities: "list[dict[str, Any]] | None" = None, has_spoiler = false, ttl_seconds = None, duration = 0.0, width = 0, height = 0, thumb = None, file_name = None, supports_streaming = true, send_options = None, reply_markup_json = None, progress = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_video(
         &self,
         chat_id: i64,
         video: Py<PyAny>,
         caption: &str,
-        entities_json: Option<String>,
+        entities: Option<Arg<Vec<Entity>>>,
         has_spoiler: bool,
         ttl_seconds: Option<i32>,
         duration: f64,
@@ -30,7 +30,7 @@ impl PyClient {
             MediaSend {
                 thumb,
                 caption: caption.to_string(),
-                entities_json,
+                entities,
                 fields: MediaFields {
                     progress,
                     file_name,

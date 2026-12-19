@@ -208,7 +208,7 @@ def test_send_cached_media_parses_the_caption():
     assert call.name == "send_cached_media"
     assert (call["chat_id"], call["file_id"]) == (111, "FID")
     assert call["caption"] == "bold cap"
-    assert json.loads(call["entities_json"]) == [{"type": "bold", "offset": 0, "length": 4}]
+    assert call["entities"] == [{"type": "bold", "offset": 0, "length": 4}]
 
 
 def test_send_reaction_marshal():
@@ -339,7 +339,7 @@ def test_send_media_group_marshal():
     (media, thumb, meta_json) = items[1]
     meta = json.loads(meta_json)
     assert meta["caption"] == "photo caption"
-    assert json.loads(meta["entities_json"]) == [{"type": "bold", "offset": 6, "length": 7}]
+    assert meta["entities"] == [{"type": "bold", "offset": 6, "length": 7}]
 
     # the video rides its URL, its caption verbatim (its parse_mode is None:
     # the client default, no dialect markers to parse)
@@ -476,7 +476,7 @@ def test_message_bound_reply_cached_media_media_group_and_action():
     call = native.calls[0]
     assert (call.name, call["chat_id"], call["file_id"]) == ("send_cached_media", -100123, "FID")
     assert call["caption"] == "c"
-    assert json.loads(call["entities_json"]) == [{"type": "bold", "offset": 0, "length": 1}]
+    assert call["entities"] == [{"type": "bold", "offset": 0, "length": 1}]
 
     _run(
         message.reply_media_group(

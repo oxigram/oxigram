@@ -1,5 +1,5 @@
-//! What crosses the Rust→Python boundary: error payloads, and the `Schema`
-//! values native methods return.
+//! What crosses the Rust↔Python boundary: error payloads, the `Schema`
+//! values native methods return, and the typed `Arg`s they take.
 //!
 //! Every native fault — RPC errors from Telegram, transport faults, bridge
 //! and config mistakes — becomes one JSON payload
@@ -10,6 +10,8 @@
 use grammers_client::InvocationError;
 use pyo3::inspect::PyStaticExpr;
 use pyo3::prelude::*;
+use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyString, PyTuple};
+use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 
 use crate::convert::value_to_pyobject;
@@ -100,6 +102,79 @@ impl<'py> IntoPyObject<'py> for Schema {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Arguments
+
+/// A structured argument: the dicts, lists and primitives the Python layer
+/// passes, deserialized into the typed `T` that describes them. A value of
+/// the wrong shape raises a config error naming what was wrong with it.
+pub(crate) struct Arg<T>(pub(crate) T);
+
+impl<'a, 'py, T: DeserializeOwned> FromPyObject<'a, 'py> for Arg<T> {
+    type Error = PyErr;
+
+    const INPUT_TYPE: PyStaticExpr = <Py<PyAny> as FromPyObject<'a, 'py>>::INPUT_TYPE;
+
+    fn extract(obj: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        let value = pyobject_to_value(&obj)?;
+        serde_json::from_value(value)
+            .map(Arg)
+            .map_err(|e| config_err(format!("invalid {}: {e}", short_type_name::<T>())))
+    }
+}
+
+/// `T`'s name without its module path, for error messages.
+fn short_type_name<T>() -> &'static str {
+    let name = std::any::type_name::<T>();
+    let base = name.split('<').next().unwrap_or(name);
+    base.rsplit("::").next().unwrap_or(base)
+}
+
+/// A Python value built from dicts (string keys), lists, tuples, strings,
+/// numbers, booleans and `None`, as a schema `Value`.
+pub(crate) fn pyobject_to_value(obj: &Bound<'_, PyAny>) -> PyResult<Value> {
+    if obj.is_none() {
+        return Ok(Value::Null);
+    }
+    // `bool` first: it is a subclass of `int`.
+    if let Ok(flag) = obj.cast::<PyBool>() {
+        return Ok(Value::Bool(flag.is_true()));
+    }
+    if obj.is_instance_of::<PyInt>() {
+        return match obj.extract::<i64>() {
+            Ok(int) => Ok(int.into()),
+            Err(_) => Ok(obj.extract::<u64>()?.into()),
+        };
+    }
+    if let Ok(float) = obj.cast::<PyFloat>() {
+        return Ok(serde_json::Number::from_f64(float.value()).map_or(Value::Null, Value::Number));
+    }
+    if let Ok(text) = obj.cast::<PyString>() {
+        return Ok(Value::String(text.to_cow()?.into_owned()));
+    }
+    if let Ok(dict) = obj.cast::<PyDict>() {
+        let mut map = serde_json::Map::with_capacity(dict.len());
+        for (key, item) in dict.iter() {
+            let key = key
+                .cast::<PyString>()
+                .map_err(|_| config_err(format!("a non-string key in an argument: {key}")))?;
+            map.insert(key.to_cow()?.into_owned(), pyobject_to_value(&item)?);
+        }
+        return Ok(Value::Object(map));
+    }
+    if obj.is_instance_of::<PyList>() || obj.is_instance_of::<PyTuple>() {
+        return obj
+            .try_iter()?
+            .map(|item| pyobject_to_value(&item?))
+            .collect::<PyResult<Vec<_>>>()
+            .map(Value::Array);
+    }
+    Err(config_err(format!(
+        "unsupported argument value of type {}",
+        obj.get_type().name()?
+    )))
+}
+
 pub(crate) fn to_py_err(payload: Value) -> PyErr {
     PyErr::new::<OxigramError, String>(payload.to_string())
 }
@@ -143,5 +218,47 @@ mod tests {
             request_name(grammers_tl_types::functions::Ping::CONSTRUCTOR_ID),
             "Ping"
         );
+    }
+
+    /// Runs `code` and converts the value it leaves in `value`.
+    fn convert(code: &str) -> PyResult<Value> {
+        Python::initialize();
+        Python::attach(|py| {
+            let code = std::ffi::CString::new(code).unwrap();
+            let locals = pyo3::types::PyDict::new(py);
+            py.run(&code, None, Some(&locals))?;
+            pyobject_to_value(&locals.get_item("value")?.unwrap())
+        })
+    }
+
+    #[test]
+    fn python_arguments_become_schema_values() {
+        assert_eq!(
+            convert("value = {'a': [1, True, None, 'x', 1.5], 'b': (2,), 'c': 2**63}").unwrap(),
+            json!({"a": [1, true, null, "x", 1.5], "b": [2], "c": 9_223_372_036_854_775_808_u64})
+        );
+        assert!(convert("value = {1: 'non-string key'}").is_err());
+        assert!(convert("value = object()").is_err());
+    }
+
+    #[test]
+    fn typed_arguments_name_their_type_when_malformed() {
+        #[derive(serde::Deserialize)]
+        struct Point {
+            x: i32,
+        }
+        Python::initialize();
+        Python::attach(|py| {
+            let good = pyo3::types::PyDict::new(py);
+            good.set_item("x", 3).unwrap();
+            assert_eq!(good.extract::<Arg<Point>>().unwrap().0.x, 3);
+            let bad = pyo3::types::PyDict::new(py);
+            bad.set_item("x", "three").unwrap();
+            let Err(error) = bad.extract::<Arg<Point>>() else {
+                panic!("a string x was accepted");
+            };
+            let error = error.to_string();
+            assert!(error.contains("invalid Point"), "{error}");
+        });
     }
 }

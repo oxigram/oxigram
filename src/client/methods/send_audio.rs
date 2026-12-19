@@ -3,14 +3,14 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Send an audio file. Returns the sent message (schema `message`).
-    #[pyo3(signature = (chat_id, audio, caption = "", entities_json = None, duration = 0, performer = None, title = None, thumb = None, file_name = None, send_options = None, reply_markup_json = None, progress = None))]
+    #[pyo3(signature = (chat_id, audio, caption = "", entities: "list[dict[str, Any]] | None" = None, duration = 0, performer = None, title = None, thumb = None, file_name = None, send_options = None, reply_markup_json = None, progress = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_audio(
         &self,
         chat_id: i64,
         audio: Py<PyAny>,
         caption: &str,
-        entities_json: Option<String>,
+        entities: Option<Arg<Vec<Entity>>>,
         duration: i32,
         performer: Option<String>,
         title: Option<String>,
@@ -27,7 +27,7 @@ impl PyClient {
             MediaSend {
                 thumb,
                 caption: caption.to_string(),
-                entities_json,
+                entities,
                 fields: MediaFields {
                     progress,
                     file_name,

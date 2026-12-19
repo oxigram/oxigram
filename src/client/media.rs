@@ -15,13 +15,13 @@ use serde_json::Value;
 use tokio::io::{AsyncRead, ReadBuf};
 
 use crate::client::bridge::{
-    config_err, err_payload, invocation_payload, to_py_err, CoreResult, Schema,
+    config_err, err_payload, invocation_payload, to_py_err, Arg, CoreResult, Schema,
 };
 use crate::client::context::Ctx;
 use crate::client::markup::reply_markup_from_json;
 use crate::client::messaging::{
-    entities_from_json, generate_random_id, patch_short_sent_chat, resolve_mention_entities,
-    Caption, SendOptions,
+    generate_random_id, patch_short_sent_chat, resolve_mention_entities, tl_entities, Caption,
+    Entity, SendOptions,
 };
 use crate::client::PyClient;
 use crate::convert::sent_message_json;
@@ -693,7 +693,7 @@ pub(crate) struct MediaSend {
     pub media: Py<PyAny>,
     pub thumb: Option<Py<PyAny>>,
     pub caption: String,
-    pub entities_json: Option<String>,
+    pub entities: Option<Arg<Vec<Entity>>>,
     pub fields: MediaFields,
 }
 
@@ -703,7 +703,7 @@ impl MediaSend {
             media,
             thumb: None,
             caption: String::new(),
-            entities_json: None,
+            entities: None,
             fields: MediaFields::default(),
         }
     }
@@ -724,7 +724,7 @@ impl PyClient {
             media,
             thumb,
             caption,
-            entities_json,
+            entities,
             fields,
         } = doc;
         let what = kind.kind_string();
@@ -739,7 +739,7 @@ impl PyClient {
             )));
         }
         let thumb = MediaInput::classify_opt(thumb, "thumb")?;
-        let entities = entities_from_json(entities_json.as_deref())?;
+        let entities = tl_entities(entities)?;
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
 
         self.run(move |ctx| async move {

@@ -46,7 +46,7 @@ async def send_document(
     """
     thumb = _normalize_thumb(thumb)
     document, file_name = _normalize_media_input(document, file_name, "document")
-    caption, entities_json = await self._parse_text_entities(
+    caption, parsed_entities = await self._parse_text_entities(
         caption or "", parse_mode, caption_entities
     )
     return await self._send_upload(
@@ -56,7 +56,7 @@ async def send_document(
         thumb,
         file_name,
         caption,
-        entities_json,
+        parsed_entities,
         bool(force_document),
         await self._send_options_json(
             reply_to_message_id,

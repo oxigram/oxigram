@@ -3,7 +3,7 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Send an animation (GIF). Returns the sent message (schema `message`).
-    #[pyo3(signature = (chat_id, animation, caption = "", unsave = false, entities_json = None, has_spoiler = false, duration = 0.0, width = 0, height = 0, thumb = None, file_name = None, send_options = None, reply_markup_json = None, progress = None))]
+    #[pyo3(signature = (chat_id, animation, caption = "", unsave = false, entities: "list[dict[str, Any]] | None" = None, has_spoiler = false, duration = 0.0, width = 0, height = 0, thumb = None, file_name = None, send_options = None, reply_markup_json = None, progress = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_animation(
         &self,
@@ -11,7 +11,7 @@ impl PyClient {
         animation: Py<PyAny>,
         caption: &str,
         unsave: bool,
-        entities_json: Option<String>,
+        entities: Option<Arg<Vec<Entity>>>,
         has_spoiler: bool,
         duration: f64,
         width: i32,
@@ -30,7 +30,7 @@ impl PyClient {
                 MediaSend {
                     thumb,
                     caption: caption.to_string(),
-                    entities_json,
+                    entities,
                     fields: MediaFields {
                         progress,
                         file_name,

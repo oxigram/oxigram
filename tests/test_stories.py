@@ -72,7 +72,7 @@ def test_send_story_posts_the_media_with_its_audience():
     assert call["media"] == b"\x89PNG"
     meta = json.loads(call["meta_json"])
     assert (meta["kind"], meta["caption"]) == ("photo", "hello")
-    assert json.loads(meta["entities_json"])[0]["type"] == "bold"
+    assert meta["entities"][0]["type"] == "bold"
     assert json.loads(call["privacy_json"]) == {
         "kind": "contacts",
         "allowed_users": [],

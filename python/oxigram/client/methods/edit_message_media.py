@@ -39,9 +39,9 @@ async def edit_message_media(
     # leaves the message text unset — so it must not be parsed at all.
     caption = media.caption
     if caption is None:
-        entities_json = None
+        parsed_entities = None
     else:
-        caption, entities_json = await self._parse_text_entities(
+        caption, parsed_entities = await self._parse_text_entities(
             caption, media.parse_mode, media.caption_entities
         )
 
@@ -53,6 +53,6 @@ async def edit_message_media(
         json.dumps(meta),
         _normalize_thumb(getattr(media, "thumb", None)),
         caption,
-        entities_json,
+        parsed_entities,
         await self._reply_markup_json(reply_markup),
     )

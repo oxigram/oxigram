@@ -37,7 +37,7 @@ async def send_voice(
 ) -> Message | None:
     """Send a voice note. Returns the sent Message."""
     voice, _ = _normalize_media_input(voice, None, "voice")
-    caption, entities_json = await self._parse_text_entities(
+    caption, parsed_entities = await self._parse_text_entities(
         caption or "", parse_mode, caption_entities
     )
     return await self._send_upload(
@@ -45,7 +45,7 @@ async def send_voice(
         chat_id,
         voice,
         caption,
-        entities_json,
+        parsed_entities,
         duration or 0,
         await self._send_options_json(
             reply_to_message_id,

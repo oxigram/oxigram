@@ -74,7 +74,7 @@ class InputTextMessageContent(InputMessageContent):
         return {
             "kind": "text",
             "message": text,
-            "entities": json.loads(entities) if entities else None,
+            "entities": entities,
             "no_webpage": bool(self.disable_web_page_preview),
             "reply_markup": await _markup(client, reply_markup),
         }
@@ -132,7 +132,7 @@ class _CaptionedResult(InlineQueryResult):
         return {
             "kind": "auto",
             "message": text,
-            "entities": json.loads(entities) if entities else None,
+            "entities": entities,
         }
 
 

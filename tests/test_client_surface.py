@@ -249,8 +249,8 @@ def test_send_document_parses_captions():
 
     async def main():
         await app.send_document(111, "f", caption="**bold**")
-        entities = native.calls[0]["entities_json"]
-        assert json.loads(entities) == [{"type": "bold", "offset": 0, "length": 4}]
+        entities = native.calls[0]["entities"]
+        assert entities == [{"type": "bold", "offset": 0, "length": 4}]
 
     asyncio.run(main())
 
@@ -309,9 +309,7 @@ def test_send_poll_marshal():
         assert call["correct_option_id"] == 1
         # the explanation parsed with the Pyrogram dialect, like every text
         assert call["solution"] == "Nope"
-        assert json.loads(call["solution_entities_json"]) == [
-            {"type": "bold", "offset": 0, "length": 4}
-        ]
+        assert call["solution_entities"] == [{"type": "bold", "offset": 0, "length": 4}]
         assert call["open_period"] == 300
         assert call["close_date"] == 1750000000
 
@@ -332,7 +330,7 @@ def test_send_poll_regular_defaults():
         assert call["allows_multiple_answers"] is False
         assert call["correct_option_id"] is None
         assert call["solution"] is None  # no explanation: the wire flag stays unset
-        assert call["solution_entities_json"] is None
+        assert call["solution_entities"] is None
         assert call["open_period"] is None
         assert call["close_date"] is None
 
@@ -723,7 +721,7 @@ def test_edit_message_caption_delegates_to_the_text_path():
             "text",
             "link_preview",
             "reply_markup_json",
-            "entities_json",
+            "entities",
             "invert_media",
             "web_page_json",
         }
@@ -732,7 +730,7 @@ def test_edit_message_caption_delegates_to_the_text_path():
         assert call["text"] == "cap two"  # the Pyrogram dialect ran, like every text
         assert call["link_preview"] is True
         assert json.loads(call["reply_markup_json"]) == _KEYBOARD_JSON
-        assert json.loads(call["entities_json"]) == [{"type": "bold", "offset": 4, "length": 3}]
+        assert call["entities"] == [{"type": "bold", "offset": 4, "length": 3}]
 
     asyncio.run(main())
 
@@ -775,7 +773,7 @@ def test_edit_message_media_marshal():
         }
         assert call["thumb"] == b"thumb"
         assert call["caption"] == "v cap"  # the Pyrogram dialect ran
-        assert json.loads(call["entities_json"]) == [{"type": "bold", "offset": 2, "length": 3}]
+        assert call["entities"] == [{"type": "bold", "offset": 2, "length": 3}]
         assert json.loads(call["reply_markup_json"]) == _KEYBOARD_JSON
 
     asyncio.run(main())
@@ -800,7 +798,7 @@ def test_edit_message_media_keeps_the_caption_when_none():
         }
         assert call["thumb"] is None  # photos carry no thumb attribute
         assert call["caption"] is None
-        assert call["entities_json"] is None
+        assert call["entities"] is None
         assert call["reply_markup_json"] is None
 
     asyncio.run(main())
