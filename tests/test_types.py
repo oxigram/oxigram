@@ -693,3 +693,14 @@ def test_message_entities_use_the_entity_type_enum():
     }
     assert MessageEntity(type="something_new").type is MessageEntityType.UNKNOWN
     assert MessageEntity(type=MessageEntityType.HASHTAG).type is MessageEntityType.HASHTAG
+
+
+def test_pyrogram_enums_added_for_search_status_and_event_log():
+    from oxigram import enums
+
+    assert enums.MessagesFilter.AUDIO_VIDEO_NOTE is enums.MessagesFilter.VIDEO_NOTE
+    assert enums.MessagesFilter.PHOTO_VIDEO.value == "photo_video"
+    assert enums.UserStatus.LAST_WEEK.value == "last_week"
+    assert enums.NextCodeType("fragment_sms") is enums.NextCodeType.FRAGMENT_SMS
+    assert enums.ChatEventAction.UNKNOWN.value == "unknown"
+    assert len(enums.ChatEventAction) == 25

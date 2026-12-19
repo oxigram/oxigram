@@ -170,16 +170,94 @@ class MessageEntityType(AutoName):
     UNKNOWN = auto()
 
 
+class MessagesFilter(AutoName):
+    """Kinds of message to search for (``Client.search_messages``)."""
+
+    EMPTY = auto()
+    PHOTO = auto()
+    VIDEO = auto()
+    PHOTO_VIDEO = auto()
+    DOCUMENT = auto()
+    URL = auto()
+    ANIMATION = auto()
+    VOICE_NOTE = auto()
+    VIDEO_NOTE = auto()
+    # An alias, as in Pyrogram: Telegram has one filter for round videos.
+    AUDIO_VIDEO_NOTE = "video_note"
+    AUDIO = auto()
+    CHAT_PHOTO = auto()
+    PHONE_CALL = auto()
+    MENTION = auto()
+    LOCATION = auto()
+    CONTACT = auto()
+    PINNED = auto()
+
+
+class NextCodeType(AutoName):
+    """How the next login code will be delivered (``SentCode.next_type``)."""
+
+    CALL = auto()
+    FLASH_CALL = auto()
+    MISSED_CALL = auto()
+    SMS = auto()
+    FRAGMENT_SMS = auto()
+
+
+class UserStatus(AutoName):
+    """A user's last-seen status (``User.status``)."""
+
+    ONLINE = auto()
+    OFFLINE = auto()
+    RECENTLY = auto()
+    LAST_WEEK = auto()
+    LAST_MONTH = auto()
+    LONG_AGO = auto()
+
+
+class ChatEventAction(AutoName):
+    """Kinds of admin-log event (``ChatEvent.action``)."""
+
+    DESCRIPTION_CHANGED = auto()
+    HISTORY_TTL_CHANGED = auto()
+    LINKED_CHAT_CHANGED = auto()
+    PHOTO_CHANGED = auto()
+    TITLE_CHANGED = auto()
+    USERNAME_CHANGED = auto()
+    CHAT_PERMISSIONS_CHANGED = auto()
+    MESSAGE_DELETED = auto()
+    MESSAGE_EDITED = auto()
+    INVITE_LINK_EDITED = auto()
+    INVITE_LINK_REVOKED = auto()
+    INVITE_LINK_DELETED = auto()
+    MEMBER_INVITED = auto()
+    MEMBER_JOINED = auto()
+    MEMBER_LEFT = auto()
+    ADMINISTRATOR_PRIVILEGES_CHANGED = auto()
+    MEMBER_PERMISSIONS_CHANGED = auto()
+    POLL_STOPPED = auto()
+    INVITES_ENABLED = auto()
+    HISTORY_HIDDEN = auto()
+    SIGNATURES_ENABLED = auto()
+    SLOW_MODE_CHANGED = auto()
+    MESSAGE_PINNED = auto()
+    MESSAGE_UNPINNED = auto()
+    UNKNOWN = auto()
+
+
 __all__ = [
     "AutoName",
     "ChatAction",
+    "ChatEventAction",
     "ChatMemberStatus",
     "ChatMembersFilter",
     "ChatType",
     "MessageEntityType",
     "MessageMediaType",
     "MessageServiceType",
+    "MessagesFilter",
+    "NextCodeType",
     "ParseMode",
     "PollType",
     "SentCodeType",
+    "UserStatus",
 ]
