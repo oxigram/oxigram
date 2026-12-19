@@ -1034,6 +1034,14 @@ class Message(Update):
         """The messages of the album this message belongs to."""
         return await self.client.get_media_group(self._bound_chat_id(), self._bound_message_id())
 
+    async def vote(self, option: int) -> Poll:
+        """Vote for an option (0-based) of this message's poll."""
+        return await self.client.vote_poll(self._bound_chat_id(), self._bound_message_id(), option)
+
+    async def retract_vote(self) -> Poll:
+        """Take back the vote in this message's poll."""
+        return await self.client.retract_vote(self._bound_chat_id(), self._bound_message_id())
+
     async def react(self, emoji: str = "", big: bool = False) -> bool:
         """React to this message (an empty ``emoji`` removes the reaction)."""
         return await self.client.send_reaction(

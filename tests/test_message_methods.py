@@ -162,3 +162,147 @@ def test_peer_id_helpers():
     with pytest.raises(ValueError):
         utils.get_peer_type(0)
     assert enums.ChatType.PRIVATE
+
+
+def _poll_message(message_id=5):
+    poll = {
+        "id": "777",
+        "question": "Q?",
+        "options": [
+            {"text": "a", "voter_count": 0, "data": "AA"},
+            {"text": "b", "voter_count": 0, "data": "AQ"},
+        ],
+        "type": "regular",
+    }
+    return _message(message_id, media="poll", poll=poll)
+
+
+def _poll_json(chosen=None):
+    return json.dumps(
+        {
+            "v": 1,
+            "id": "777",
+            "question": "Q?",
+            "options": [{"text": "a", "voter_count": 1, "data": "AA"}],
+            "total_voter_count": 1,
+            "chosen_option_id": chosen,
+            "type": "regular",
+        }
+    )
+
+
+def test_vote_poll_sends_the_option_data():
+    app, native = _client(
+        get_messages=json.dumps([_poll_message()]), send_vote=_poll_json(chosen=1)
+    )
+    poll = run(app.vote_poll(-1001, 5, 1))
+    assert poll.chosen_option_id == 1
+    assert native.last("send_vote").args == {
+        "chat_id": -1001,
+        "message_id": 5,
+        "options": [b"\x01"],
+    }
+    run(app.vote_poll(-1001, 5, [0, 1]))
+    assert native.last("send_vote")["options"] == [b"\x00", b"\x01"]
+
+
+def test_retract_vote_refetches_when_the_reply_has_no_poll():
+    app, native = _client(send_vote=None, get_messages=json.dumps([_poll_message()]))
+    poll = run(app.retract_vote(-1001, 5))
+    assert poll.id == "777"
+    assert native.last("send_vote")["options"] == []
+
+
+def test_stop_poll_closes_by_poll_id():
+    app, native = _client(get_messages=json.dumps([_poll_message()]), stop_poll=_poll_json())
+    assert run(app.stop_poll(-1001, 5)).id == "777"
+    assert native.last("stop_poll").args == {
+        "chat_id": -1001,
+        "message_id": 5,
+        "poll_id": 777,
+        "reply_markup_json": None,
+    }
+
+
+def test_message_vote_and_retract():
+    app, native = _client(get_messages=json.dumps([_poll_message()]), send_vote=_poll_json())
+    message = types.Message._from_dict(app, _poll_message())
+    run(message.vote(0))
+    assert native.last("send_vote")["options"] == [b"\x00"]
+    run(message.retract_vote())
+    assert native.last("send_vote")["options"] == []
+
+
+def _pages(pages):
+    """A native reply answering each call with the next page."""
+    replies = iter(pages)
+
+    def reply(_params):
+        messages = next(replies, [])
+        return json.dumps({"count": 42, "messages": messages})
+
+    return reply
+
+
+def test_search_messages_pages_by_offset_and_honors_limit():
+    first = [_message(i, text="x") for i in (9, 8)]
+    second = [_message(7, text="x")]
+    app, native = _client(search_messages=_pages([first, second]))
+
+    async def collect():
+        return [
+            m.id
+            async for m in app.search_messages(
+                -1001, "x", filter=enums.MessagesFilter.PHOTO, from_user=5
+            )
+        ]
+
+    assert run(collect()) == [9, 8, 7]
+    calls = [c for c in native.calls if c.name == "search_messages"]
+    assert [c["offset"] for c in calls] == [0, 2, 3]
+    assert calls[0].args == {
+        "chat_id": -1001,
+        "query": "x",
+        "filter": "photo",
+        "offset": 0,
+        "limit": 100,
+        "from_user": 5,
+    }
+
+    app, native = _client(search_messages=_pages([first, second]))
+
+    async def first_one():
+        return [m.id async for m in app.search_messages(-1001, limit=1)]
+
+    assert run(first_one()) == [9]
+    assert native.last("search_messages")["limit"] == 1
+
+
+def test_search_global_continues_after_the_last_message():
+    first = [_message(9, chat_id=-1001, text="x"), _message(4, chat_id=-1002, text="x")]
+    app, native = _client(search_global=_pages([first, []]))
+
+    async def collect():
+        return [m.id async for m in app.search_global("x")]
+
+    assert run(collect()) == [9, 4]
+    calls = [c for c in native.calls if c.name == "search_global"]
+    assert calls[0].args == {
+        "query": "x",
+        "filter": "empty",
+        "offset_date": 0,
+        "offset_chat_id": None,
+        "offset_id": 0,
+        "limit": 100,
+    }
+    assert calls[1]["offset_chat_id"] == -1002
+    assert calls[1]["offset_id"] == 4
+    assert calls[1]["offset_date"] == 1
+
+
+def test_search_counts():
+    app, native = _client(search_messages=_pages([[]]), search_global=_pages([[]]))
+    assert run(app.search_messages_count(-1001, "x")) == 42
+    assert native.last("search_messages")["limit"] == 1
+    assert run(app.search_global_count("x", enums.MessagesFilter.URL)) == 42
+    assert native.last("search_global")["filter"] == "url"

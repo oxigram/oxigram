@@ -1137,6 +1137,24 @@ pub(crate) fn messages_envelope_parts(
     }
 }
 
+/// A `messages.Messages` reply as `{"count", "messages"}`: the total the
+/// server reports (the page's length when it reports none) and the page as
+/// schema `message` objects.
+pub(crate) fn messages_page_json(res: &tl::enums::messages::Messages) -> Value {
+    let count = match res {
+        tl::enums::messages::Messages::Slice(m) => m.count as usize,
+        tl::enums::messages::Messages::ChannelMessages(m) => m.count as usize,
+        tl::enums::messages::Messages::NotModified(m) => m.count as usize,
+        tl::enums::messages::Messages::Messages(m) => m.messages.len(),
+    };
+    let (messages, users, chats) = messages_envelope_parts(res);
+    let messages: Vec<Value> = messages
+        .iter()
+        .map(|message| raw_message_json(message, users, chats))
+        .collect();
+    json!({"count": count, "messages": messages})
+}
+
 /// A raw TL message as schema `message`, its peers looked up in the reply's
 /// user/chat lists.
 pub(crate) fn raw_message_json(
@@ -1562,6 +1580,34 @@ pub(crate) fn first_new_message_json(updates: &tl::enums::Updates) -> Option<Val
     let (list, users, chats) = updates_parts(updates);
     let message = list?.iter().find_map(new_message)?;
     Some(raw_message_json(message, users, chats))
+}
+
+/// The poll an `Updates` reply carries, as schema `poll`: a poll-results
+/// update (votes), or an edited message's poll (a stopped poll). `None` when
+/// neither is there.
+pub(crate) fn updates_poll_json(updates: &tl::enums::Updates) -> Option<Value> {
+    let (list, _, _) = updates_parts(updates);
+    list?.iter().find_map(|update| match update {
+        tl::enums::Update::MessagePoll(update) => update.poll.as_ref().map(|poll| {
+            poll_media_json(&tl::types::MessageMediaPoll {
+                poll: poll.clone(),
+                results: update.results.clone(),
+                attached_media: None,
+            })
+        }),
+        tl::enums::Update::EditMessage(tl::types::UpdateEditMessage { message, .. })
+        | tl::enums::Update::EditChannelMessage(tl::types::UpdateEditChannelMessage {
+            message,
+            ..
+        }) => match message {
+            tl::enums::Message::Message(tl::types::Message {
+                media: Some(tl::enums::MessageMedia::Poll(poll)),
+                ..
+            }) => Some(poll_media_json(poll)),
+            _ => None,
+        },
+        _ => None,
+    })
 }
 
 /// Every new message of an `Updates` reply, in order, as schema `message`
@@ -2737,6 +2783,47 @@ mod tests {
 
     /// A freshly sent poll: string id, `is_anonymous` from `public_voters`,
     /// no votes yet.
+    #[test]
+    fn updates_poll_json_reads_vote_results_and_edited_polls() {
+        let media = tl_poll_media(false);
+        let vote = tl::enums::Update::MessagePoll(tl::types::UpdateMessagePoll {
+            peer: None,
+            msg_id: None,
+            top_msg_id: None,
+            poll_id: 123456789,
+            poll: Some(media.poll.clone()),
+            results: media.results.clone(),
+        });
+        let updates = tl::enums::Updates::Updates(tl::types::Updates {
+            updates: vec![vote],
+            users: Vec::new(),
+            chats: Vec::new(),
+            date: 0,
+            seq: 0,
+        });
+        let poll = updates_poll_json(&updates).expect("a poll");
+        assert_eq!(poll.pointer("/id"), Some(&json!("123456789")));
+
+        let mut message = bare_message(5, 42, "", true);
+        message.media = Some(tl::enums::MessageMedia::Poll(Box::new(media)));
+        let edited = tl::enums::Update::EditMessage(tl::types::UpdateEditMessage {
+            message: tl::enums::Message::Message(message),
+            pts: 0,
+            pts_count: 0,
+        });
+        let updates = tl::enums::Updates::Updates(tl::types::Updates {
+            updates: vec![edited],
+            users: Vec::new(),
+            chats: Vec::new(),
+            date: 0,
+            seq: 0,
+        });
+        assert!(updates_poll_json(&updates).is_some());
+
+        let empty = tl::enums::Updates::TooLong;
+        assert!(updates_poll_json(&empty).is_none());
+    }
+
     #[test]
     fn poll_media_json_builds_the_pyrogram_poll() {
         let value = poll_media_json(&tl_poll_media(false));

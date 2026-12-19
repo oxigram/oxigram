@@ -33,6 +33,7 @@ from ..types import (
     InlineKeyboardMarkup,
     Message,
     MessageEntity,
+    Poll,
     ReplyKeyboardMarkup,
     ReplyKeyboardRemove,
     User,
@@ -280,6 +281,23 @@ class ClientBase:
         by ``args``, and parse the message it returns."""
         payload = await self._call(method, await self._resolve_chat_id(chat_id), *args)
         return await Message._parse(cast("Client", self), json.loads(payload))
+
+    async def _send_vote(self, chat_id: int | str, message_id: int, options: list[bytes]) -> Poll:
+        """Vote with the given options' data (none retracts) and return the
+        updated poll, refetched when Telegram's reply does not carry it."""
+        payload = await self._call(
+            self._require_client().send_vote,
+            await self._resolve_chat_id(chat_id),
+            message_id,
+            options,
+        )
+        poll = Poll._from_dict(json.loads(payload)) if payload else None
+        if poll is None:
+            fetched: Any = await cast("Client", self).get_messages(chat_id, message_id)
+            poll = fetched.poll if fetched is not None else None
+        if poll is None:
+            raise errors.OxigramError(f"message {message_id} holds no poll")
+        return poll
 
     async def _fetch_update(self) -> dict | None:
         """The next update envelope (a schema v1 dict), or ``None`` once the

@@ -69,7 +69,12 @@ from .methods.promote_chat_member import promote_chat_member
 from .methods.read_chat_history import read_chat_history
 from .methods.resolve_peer import resolve_peer
 from .methods.restrict_chat_member import restrict_chat_member
+from .methods.retract_vote import retract_vote
 from .methods.run import _run_idle, run
+from .methods.search_global import search_global
+from .methods.search_global_count import search_global_count
+from .methods.search_messages import search_messages
+from .methods.search_messages_count import search_messages_count
 from .methods.send_animation import send_animation
 from .methods.send_audio import send_audio
 from .methods.send_cached_media import send_cached_media
@@ -102,10 +107,12 @@ from .methods.set_slow_mode import set_slow_mode
 from .methods.sign_in import sign_in
 from .methods.start import start
 from .methods.stop import _do_stop, _hard_stop, stop
+from .methods.stop_poll import stop_poll
 from .methods.unarchive_chats import unarchive_chats
 from .methods.unban_chat_member import unban_chat_member
 from .methods.unpin_all_chat_messages import unpin_all_chat_messages
 from .methods.unpin_chat_message import unpin_chat_message
+from .methods.vote_poll import vote_poll
 
 __all__ = ["WORKERS", "Client", "ainput", "compose", "idle", "random_id"]
 
@@ -169,6 +176,13 @@ class Client(ClientBase):
     copy_media_group = copy_media_group
     get_media_group = get_media_group
     read_chat_history = read_chat_history
+    search_messages = search_messages
+    search_messages_count = search_messages_count
+    search_global = search_global
+    search_global_count = search_global_count
+    vote_poll = vote_poll
+    retract_vote = retract_vote
+    stop_poll = stop_poll
 
     # -- callbacks and inline queries -------------------------------------------
 

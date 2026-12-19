@@ -11,7 +11,7 @@ use grammers_tl_types as tl;
 use pyo3::prelude::*;
 use serde_json::Value;
 
-use crate::client::bridge::config_err;
+use crate::client::bridge::{config_err, err_payload};
 use crate::client::context::Ctx;
 use crate::convert::{chat_json_stub, peer_json};
 
@@ -56,6 +56,39 @@ pub(crate) fn generate_random_id() -> i64 {
     }
 
     LAST_ID.fetch_add(1, Ordering::SeqCst)
+}
+
+/// The search filter a Pyrogram `MessagesFilter` value names.
+pub(crate) fn messages_filter(name: &str) -> Result<tl::enums::MessagesFilter, Value> {
+    use tl::enums::MessagesFilter as F;
+    Ok(match name {
+        "empty" => F::InputMessagesFilterEmpty,
+        "photo" => F::InputMessagesFilterPhotos,
+        "video" => F::InputMessagesFilterVideo,
+        "photo_video" => F::InputMessagesFilterPhotoVideo,
+        "document" => F::InputMessagesFilterDocument,
+        "url" => F::InputMessagesFilterUrl,
+        "animation" => F::InputMessagesFilterGif,
+        "voice_note" => F::InputMessagesFilterVoice,
+        "video_note" => F::InputMessagesFilterRoundVideo,
+        "audio" => F::InputMessagesFilterMusic,
+        "chat_photo" => F::InputMessagesFilterChatPhotos,
+        "phone_call" => {
+            F::InputMessagesFilterPhoneCalls(tl::types::InputMessagesFilterPhoneCalls {
+                missed: false,
+            })
+        }
+        "mention" => F::InputMessagesFilterMyMentions,
+        "location" => F::InputMessagesFilterGeo,
+        "contact" => F::InputMessagesFilterContacts,
+        "pinned" => F::InputMessagesFilterPinned,
+        other => {
+            return Err(err_payload(
+                "config",
+                format!("unknown messages filter {other:?}"),
+            ))
+        }
+    })
 }
 
 /// A plain reply to a message id.
@@ -255,6 +288,35 @@ pub(crate) async fn resolve_mention_entities(
 mod tests {
     use super::*;
     use crate::convert::entities_value;
+
+    #[test]
+    fn every_pyrogram_messages_filter_has_a_wire_filter() {
+        for name in [
+            "empty",
+            "photo",
+            "video",
+            "photo_video",
+            "document",
+            "url",
+            "animation",
+            "voice_note",
+            "video_note",
+            "audio",
+            "chat_photo",
+            "phone_call",
+            "mention",
+            "location",
+            "contact",
+            "pinned",
+        ] {
+            assert!(messages_filter(name).is_ok(), "{name}");
+        }
+        assert!(matches!(
+            messages_filter("animation"),
+            Ok(tl::enums::MessagesFilter::InputMessagesFilterGif)
+        ));
+        assert!(messages_filter("polls").is_err());
+    }
 
     /// Every entity type a received message carries can be sent back as-is
     /// (`send_message(m.text, entities=m.entities)`).

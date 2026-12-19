@@ -253,6 +253,18 @@ class PyClient:
         Restrict a member. `permissions_json` is a pyrogram `ChatPermissions`
         object (true == allowed).
         """
+    async def search_global(self, /, query: str = ..., filter: str = ..., offset_date: int = 0, offset_chat_id: int |None = None, offset_id: int = 0, limit: int = 100) -> str:
+        """
+        One page of a search across every chat as `{"count", "messages"}`
+        JSON, newest first. The next page starts after the previous page's
+        last message: its date (`offset_date`), chat and id.
+        """
+    async def search_messages(self, /, chat_id: int, query: str = ..., filter: str = ..., offset: int = 0, limit: int = 100, from_user: int |None = None) -> str:
+        """
+        One page of a chat's search results as `{"count", "messages"}`
+        JSON, newest first; `filter` is a `MessagesFilter` value and
+        `from_user` limits the results to one sender.
+        """
     async def send_animation(self, /, chat_id: int, animation: Any, caption: str = "", unsave: bool = False, entities_json: str |None = None, has_spoiler: bool = False, duration: float = 0.0, width: int = 0, height: int = 0, thumb: Any |None = None, file_name: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
         Send an animation (GIF). Returns the sent message JSON (schema `message`).
@@ -353,6 +365,12 @@ class PyClient:
         """
         Send a voice note. Returns the sent message JSON (schema `message`).
         """
+    async def send_vote(self, /, chat_id: int, message_id: int, options: Sequence[Sequence[int]]) -> str |None:
+        """
+        Vote in a poll with the given options' data (none retracts the
+        vote). Returns the updated poll as `poll` JSON, or `None` when the
+        reply carries no poll.
+        """
     async def set_administrator_title(self, /, chat_id: int, user_id: int, title: str) -> None:
         """
         Set the custom title of a supergroup owner or administrator, keeping
@@ -425,6 +443,12 @@ class PyClient:
         Cancel any in-flight `next_update`, sync update state, close connections.
         `updates_only` leaves the sender pool alive so in-flight handler calls
         (e.g. replies) can still complete while the dispatcher drains.
+        """
+    async def stop_poll(self, /, chat_id: int, message_id: int, poll_id: int, reply_markup_json: str |None = None) -> str |None:
+        """
+        Close a poll (`poll_id` is its id), optionally swapping the
+        message's inline keyboard. Returns the final poll as `poll` JSON, or
+        `None` when the reply carries no poll.
         """
     async def unban_chat_member(self, /, chat_id: int, user_id: int) -> None:
         """

@@ -47,6 +47,8 @@ mod read_chat_history;
 mod resolve_peer;
 mod resolve_username;
 mod restrict_chat_member;
+mod search_global;
+mod search_messages;
 mod send_animation;
 mod send_audio;
 mod send_cached_media;
@@ -67,6 +69,7 @@ mod send_venue;
 mod send_video;
 mod send_video_note;
 mod send_voice;
+mod send_vote;
 mod set_administrator_title;
 mod set_chat_description;
 mod set_chat_permissions;
@@ -82,6 +85,7 @@ mod sign_in_user;
 mod sign_out;
 mod start_updates;
 mod stop;
+mod stop_poll;
 mod unban_chat_member;
 mod unpin_all_chat_messages;
 mod unpin_chat_message;
@@ -120,7 +124,7 @@ use crate::client::media::{
     MediaSend,
 };
 use crate::client::messaging::{
-    entities_from_json, generate_random_id, input_reply_to, patch_short_sent_chat,
+    entities_from_json, generate_random_id, input_reply_to, messages_filter, patch_short_sent_chat,
     resolve_mention_entities, Caption, SendOptions,
 };
 use crate::client::peers::input_peer_json;
@@ -128,8 +132,9 @@ use crate::client::updates::StreamGuard;
 use crate::client::PyClient;
 use crate::convert::{
     channel_member_json, chat_member_json, dialog_json, edited_message_json,
-    first_new_message_json, messages_envelope_parts, new_messages_json, peer_json,
-    raw_message_json, sent_message_json, update_json, user_json, value_to_pyobject,
+    first_new_message_json, messages_envelope_parts, messages_page_json, new_messages_json,
+    peer_json, raw_message_json, sent_message_json, update_json, updates_poll_json, user_json,
+    value_to_pyobject,
 };
 use crate::file_id::{
     unpack_file_id_of_type, unpack_sendable_file_id, FILE_TYPE_ANIMATION, FILE_TYPE_PHOTO,
