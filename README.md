@@ -171,6 +171,7 @@ AGENTS.md for how to regenerate them.
 
 ## License
 
-MIT OR Apache-2.0 (dual), same as the underlying grammers/pyo3/tokio stack.
+MIT OR Apache-2.0 (dual; see [LICENSE-MIT](LICENSE-MIT) and [LICENSE-APACHE](LICENSE-APACHE)),
+same as the underlying grammers/pyo3/tokio stack.
 The `pyrogram` shim is a clean-room re-implementation of an API — no Pyrogram
 code, docstrings, or files are used (Pyrogram is LGPL-3). See [NOTICE.md](NOTICE.md).
