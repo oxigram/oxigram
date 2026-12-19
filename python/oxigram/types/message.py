@@ -157,6 +157,7 @@ class Message(Update):
         self.reply_to_message_id = data.get("reply_to_message_id")
         self.mentioned = data.get("mentioned")
         self.from_scheduled = data.get("from_scheduled")
+        self.scheduled = bool(data.get("scheduled"))
         self.has_protected_content = data.get("has_protected_content")
         self.media_group_id = data.get("media_group_id")
         self.author_signature = data.get("author_signature")

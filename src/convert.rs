@@ -867,17 +867,34 @@ pub(crate) fn update_json(
             tl::enums::Update::BotInlineSend(raw) => updates::chosen_inline_result_json(raw, users),
             _ => raw_envelope(),
         },
-        Update::Raw(raw) => match &raw.raw {
-            tl::enums::Update::UserStatus(status) => updates::user_status_json(status, users),
-            tl::enums::Update::MessagePoll(poll) => updates::poll_update_json(poll),
-            tl::enums::Update::BotChatInviteRequester(request) => {
-                updates::chat_join_request_json(request, users, chats)
-            }
-            other => {
-                updates::chat_member_updated_json(other, users, chats).unwrap_or_else(raw_envelope)
-            }
-        },
+        Update::Raw(raw) => raw_update_json(&raw.raw, users, chats),
         _ => raw_envelope(),
+    }
+}
+
+/// A raw update (one grammers has no type for) as its envelope: scheduled
+/// messages, user statuses, polls, join requests and member changes, else
+/// `raw`.
+fn raw_update_json(
+    update: &tl::enums::Update,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
+    match update {
+        // Scheduled messages reach message handlers, marked as such.
+        tl::enums::Update::NewScheduledMessage(update) => {
+            let mut message = raw_message_json(&update.message, users, chats);
+            message["scheduled"] = json!(true);
+            versioned(json!({"type": "new_message", "message": message}))
+        }
+        tl::enums::Update::UserStatus(status) => updates::user_status_json(status, users),
+        tl::enums::Update::MessagePoll(poll) => updates::poll_update_json(poll),
+        tl::enums::Update::BotChatInviteRequester(request) => {
+            updates::chat_join_request_json(request, users, chats)
+        }
+        other => {
+            updates::chat_member_updated_json(other, users, chats).unwrap_or_else(raw_envelope)
+        }
     }
 }
 
@@ -2014,6 +2031,17 @@ pub(crate) fn chat_member_json(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scheduled_messages_reach_message_handlers_marked() {
+        let update = tl::enums::Update::NewScheduledMessage(tl::types::UpdateNewScheduledMessage {
+            message: tl::enums::Message::Message(bare_message(4, 42, "later", true)),
+        });
+        let envelope = raw_update_json(&update, &[], &[]);
+        assert_eq!(envelope["type"], "new_message");
+        assert_eq!(envelope["message"]["scheduled"], true);
+        assert_eq!(envelope["message"]["id"], 4);
+    }
 
     fn avatar_photo(dc_id: i32) -> tl::enums::UserProfilePhoto {
         tl::enums::UserProfilePhoto::Photo(tl::types::UserProfilePhoto {

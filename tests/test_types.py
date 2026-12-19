@@ -825,3 +825,16 @@ def test_inline_query_web_page_and_terms_fields():
         {"id": "t", "text": "read", "entities": [{"type": "bold", "offset": 0, "length": 4}]}
     )
     assert terms.entities[0].type == enums.MessageEntityType.BOLD
+
+
+def test_scheduled_messages_are_flagged():
+    from oxigram import filters
+    from oxigram.types import Message
+
+    def message(**fields):
+        return Message._from_dict(None, {"id": 1, "chat": {"id": 5, "type": "private"}, **fields})
+
+    assert message(scheduled=True).scheduled is True
+    assert message().scheduled is False
+    assert asyncio.run(filters.scheduled(None, message(scheduled=True)))
+    assert not asyncio.run(filters.scheduled(None, message()))

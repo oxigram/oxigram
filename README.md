@@ -153,7 +153,6 @@ working user account (interactive login works too). Pyrogram does not store
 | unknown RPC error ids map to their code family (an unknown 400 is a `BadRequest`) | Pyrogram raises `UnknownError`; this keeps `except BadRequest` working |
 | `CallbackQuery.message` is a stub (chat and id, no content) | the update carries ids, not the message |
 | on live updates, users a message only references (forward origin, `via_bot`, new members) carry their id alone | grammers does not expose an update's user list; fetched messages have full users |
-| `Message.scheduled` is never set | the update kind it comes from is not surfaced by grammers |
 | upload `progress` callbacks are not called | uploads stream inside the native core; download progress works |
 | `login_url` buttons raise `NotImplementedError` | they need the bot as an input user |
 | `on_disconnect` fires once, when the client stops | grammers reconnects dropped connections itself, so there is no disconnect to report |

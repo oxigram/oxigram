@@ -231,8 +231,7 @@ inline_keyboard = create(inline_keyboard_filter)
 
 # -- service-message filters ---------------------------------------------------
 # `supergroup_chat_created` never matches, as in Pyrogram (a supergroup's
-# creation is `channel_chat_created`); neither does `scheduled`, which
-# oxigram does not fill.
+# creation is `channel_chat_created`).
 new_chat_members = _bool_filter("new_chat_members")
 left_chat_member = _bool_filter("left_chat_member")
 new_chat_title = _bool_filter("new_chat_title")
