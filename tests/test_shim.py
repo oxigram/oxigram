@@ -48,7 +48,8 @@ def test_shims_export_every_public_error():
     """The shims star-re-export ``oxigram.errors``, so a class missing from
     its ``__all__`` would silently vanish from ``pyrogram.errors`` /
     ``hydrogram.errors`` (EduuRobot hit exactly that with
-    ``UserNotParticipant``). Every class the module defines must be
+    ``UserNotParticipant``). Every error class reachable from the module,
+    its own, the code families and the generated ones, must be listed and
     importable through both shims."""
     import inspect
 
@@ -59,9 +60,12 @@ def test_shims_export_every_public_error():
     classes = {
         name
         for name, value in vars(oxigram.errors).items()
-        if inspect.isclass(value) and value.__module__ == "oxigram.errors"
+        if inspect.isclass(value)
+        and issubclass(value, BaseException)
+        and value.__module__.startswith(("oxigram.errors", "oxigram.rpc_error", "oxigram._rpc"))
     }
-    assert classes, "the error module defines no classes?"
+    assert len(classes) > 500
+    assert classes <= set(oxigram.errors.__all__)
 
     for name in classes:
         assert getattr(pyrogram.errors, name, None) is getattr(oxigram.errors, name)
