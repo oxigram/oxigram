@@ -22,9 +22,10 @@ async def _authorize(self: Client) -> User:
         if not value:
             continue
         if ":" in value:
-            user = User._from_dict(
-                json.loads(await self._call(self._require_client().sign_in_bot, value))
-            )
+            payload = await self._call(self._require_client().sign_in_bot, value)
+            if payload is None:  # the session is already signed in
+                return await self.get_me()
+            user = User._from_dict(json.loads(payload))
             assert user is not None
             return user
 
