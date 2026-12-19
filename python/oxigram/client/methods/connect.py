@@ -4,14 +4,18 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
 
 from ... import bridge, session_string
 
 if TYPE_CHECKING:
     from .. import Client
+
+log = logging.getLogger(__name__)
 
 
 async def connect(self: Client) -> bool:
@@ -54,8 +58,33 @@ async def connect(self: Client) -> bool:
         lang_code=self.lang_code,
         ipv6=self.ipv6,
         sleep_threshold=max(0, int(self.sleep_threshold)),
+        proxy_url=_proxy_url(self.proxy),
     )
     return bool(await self._call(self._require_client().is_authorized))
+
+
+def _proxy_url(proxy: dict[str, Any] | None) -> str | None:
+    """A Pyrogram ``proxy`` dict (``scheme``, ``hostname``, ``port``,
+    ``username``, ``password``) as the core's proxy URL. The core speaks
+    SOCKS5 only: another scheme is ignored with a warning, as oxigram
+    ignored every proxy before."""
+    if not proxy:
+        return None
+    scheme = str(proxy.get("scheme", "")).lower()
+    if scheme != "socks5":
+        log.warning("proxy scheme %r is not supported (only socks5); connecting directly", scheme)
+        return None
+    hostname, port = proxy.get("hostname"), proxy.get("port")
+    if not hostname or not port:
+        raise ValueError("a proxy needs its hostname and port")
+    host = f"[{hostname}]" if ":" in str(hostname) else str(hostname)
+    credentials = ""
+    if proxy.get("username"):
+        credentials = quote(str(proxy["username"]), safe="")
+        if proxy.get("password"):
+            credentials += ":" + quote(str(proxy["password"]), safe="")
+        credentials += "@"
+    return f"socks5://{credentials}{host}:{int(port)}"
 
 
 def _import_session_string(native: Any, text: str, session_path: Path) -> None:

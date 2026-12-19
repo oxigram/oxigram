@@ -143,9 +143,36 @@ def test_connection_settings_reach_the_core(native, tmp_path):
         "lang_code": "pt",
         "ipv6": True,
         "sleep_threshold": 30,
+        "proxy_url": None,
     }
 
     defaults = make_client(tmp_path)
     defaults.connect()
     assert native.params["app_version"].startswith("oxigram ")
     assert native.params["sleep_threshold"] == 10
+
+
+def test_socks5_proxies_reach_the_core(native, tmp_path):
+    proxy = {
+        "scheme": "SOCKS5",
+        "hostname": "proxy.example",
+        "port": 1080,
+        "username": "me",
+        "password": "p@ss",
+    }
+    app = Client("t_life", api_id=1, api_hash="h", workdir=str(tmp_path), proxy=proxy)
+    app.connect()
+    assert native.params["proxy_url"] == "socks5://me:p%40ss@proxy.example:1080"
+
+    ipv6 = {"scheme": "socks5", "hostname": "::1", "port": 9050}
+    app = Client("t_life2", api_id=1, api_hash="h", workdir=str(tmp_path), proxy=ipv6)
+    app.connect()
+    assert native.params["proxy_url"] == "socks5://[::1]:9050"
+
+
+def test_other_proxy_schemes_are_ignored_as_before(native, tmp_path, caplog):
+    proxy = {"scheme": "http", "hostname": "proxy.example", "port": 8080}
+    app = Client("t_life", api_id=1, api_hash="h", workdir=str(tmp_path), proxy=proxy)
+    app.connect()
+    assert native.params["proxy_url"] is None
+    assert "only socks5" in caplog.text

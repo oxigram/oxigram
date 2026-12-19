@@ -6,8 +6,10 @@ impl PyClient {
     /// Telegram. The device and app fields are what `initConnection`
     /// reports (grammers' defaults when left out); requests sleep through
     /// flood waits of up to `sleep_threshold` seconds, then raise.
+    /// `proxy_url` (`socks5://[user:password@]host:port`) routes every
+    /// connection through a SOCKS5 proxy.
     #[new]
-    #[pyo3(signature = (api_id, api_hash, session_path, device_model = None, system_version = None, app_version = None, lang_code = None, ipv6 = false, sleep_threshold = 10))]
+    #[pyo3(signature = (api_id, api_hash, session_path, device_model = None, system_version = None, app_version = None, lang_code = None, ipv6 = false, sleep_threshold = 10, proxy_url = None))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         api_id: i32,
@@ -19,6 +21,7 @@ impl PyClient {
         lang_code: Option<String>,
         ipv6: bool,
         sleep_threshold: u64,
+        proxy_url: Option<String>,
     ) -> PyResult<Self> {
         if api_id <= 0 {
             return Err(config_err("api_id must be a positive integer"));
@@ -29,6 +32,7 @@ impl PyClient {
                 threshold: Duration::from_secs(sleep_threshold),
                 ..AutoSleep::default()
             }),
+            proxy_url,
             ..Default::default()
         };
         if let Some(device_model) = device_model {
