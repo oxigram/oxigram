@@ -5,7 +5,8 @@ build-backend = "maturin"
 
 [project]
 name = "oxigram"
-version = "0.1.0"
+# the version lives in Cargo.toml only; maturin copies it into the wheel
+dynamic = ["version"]
 description = "Pyrogram-compatible Telegram MTProto client library, powered by grammers (Rust)"
 readme = "README.md"
 license = "MIT OR Apache-2.0"

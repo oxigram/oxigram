@@ -1,6 +1,13 @@
 """oxigram — Pyrogram-compatible Telegram MTProto client, powered by grammers (Rust)."""
 
-__version__ = "0.1.0"
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as _dist_version
+
+# Cargo.toml holds the version; maturin writes it into the installed metadata.
+try:
+    __version__ = _dist_version("oxigram")
+except PackageNotFoundError:  # running from a source tree that was never installed
+    __version__ = "0+unknown"
 __pyrogram_compat__ = "2.0.106"
 
 from . import emoji, enums, errors, filters, handlers, raw, types
