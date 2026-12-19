@@ -10,7 +10,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use grammers_session::storages::SqliteSession;
-use grammers_session::types::{ChannelKind, DcOption, PeerAuth, PeerId, PeerInfo};
+use grammers_session::types::{ChannelKind, DcOption, PeerAuth, PeerId, PeerInfo, PeerKind};
 use grammers_session::Session;
 use pyo3::prelude::*;
 use serde_json::{json, Value};
@@ -82,6 +82,13 @@ pub fn build_session(
         }
     };
 
+    if std::path::Path::new(&target).exists() {
+        return Err(to_py_err(err_payload(
+            "config",
+            format!("target session already exists: {target}"),
+        )));
+    }
+
     let key: [u8; 256] = auth_key.try_into().expect("length checked above");
 
     let summary: Result<Value, Value> = py.detach(move || {
@@ -152,30 +159,41 @@ pub fn build_session(
                     }
                 };
 
-                let info = match kind {
-                    "user" | "bot" => PeerInfo::User {
-                        id: peer_id.bare_id().unwrap_or(0),
-                        auth: hash.map(PeerAuth::from_hash),
-                        bot: Some(kind == "bot"),
-                        is_self: None,
-                    },
-                    "group" => PeerInfo::Chat {
-                        id: peer_id.bare_id().unwrap_or(0),
-                    },
-                    "supergroup" => PeerInfo::Channel {
-                        id: peer_id.bare_id().unwrap_or(0),
-                        auth: hash.map(PeerAuth::from_hash),
-                        kind: Some(ChannelKind::Megagroup),
-                    },
-                    "channel" => PeerInfo::Channel {
-                        id: peer_id.bare_id().unwrap_or(0),
-                        auth: hash.map(PeerAuth::from_hash),
-                        kind: Some(ChannelKind::Broadcast),
-                    },
+                // The type must agree with the kind the marked id encodes,
+                // or the peer would be cached under the wrong kind.
+                let expected = match kind {
+                    "user" | "bot" => PeerKind::User,
+                    "group" => PeerKind::Chat,
+                    "supergroup" | "channel" => PeerKind::Channel,
                     _ => {
                         skipped += 1;
                         continue;
                     }
+                };
+                if peer_id.kind() != expected {
+                    skipped += 1;
+                    continue;
+                }
+                let id = peer_id.bare_id_unchecked();
+
+                let info = match kind {
+                    "user" | "bot" => PeerInfo::User {
+                        id,
+                        auth: hash.map(PeerAuth::from_hash),
+                        bot: Some(kind == "bot"),
+                        is_self: None,
+                    },
+                    "group" => PeerInfo::Chat { id },
+                    "supergroup" => PeerInfo::Channel {
+                        id,
+                        auth: hash.map(PeerAuth::from_hash),
+                        kind: Some(ChannelKind::Megagroup),
+                    },
+                    _ => PeerInfo::Channel {
+                        id,
+                        auth: hash.map(PeerAuth::from_hash),
+                        kind: Some(ChannelKind::Broadcast),
+                    },
                 };
 
                 session.cache_peer(&info).await.map_err(session_error)?;

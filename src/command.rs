@@ -130,10 +130,9 @@ fn match_prefix(subject: &str, needle: &str, ignore_case: bool) -> Option<usize>
     Some(consumed)
 }
 
-/// The bytes of `rest` left after one parsed `@?{username}` suffix.
-///
-/// `with_user` selects between the alternatives of the group; the caller
-/// drives them in the regex engine's backtracking order (see below).
+/// How many bytes of `rest` one `@?{username}` alternative consumes
+/// (`at_sign`: whether it starts with "@"; `username` may be empty). The
+/// caller tries the alternatives in the regex engine's backtracking order.
 fn match_suffix(rest: &str, at_sign: bool, username: &str, ignore_case: bool) -> Option<usize> {
     let mut consumed = 0;
     if at_sign {
@@ -192,13 +191,13 @@ fn parse_command_inner(
             // The optional `@?{username}` group, tried in the regex
             // engine's backtracking order: "@user", "user", "" (with an
             // empty username the first candidate is a lone "@").
-            let alternatives: [(bool, bool); 3] = if username.is_empty() {
-                [(true, false), (false, false), (false, false)]
+            let alternatives: &[(bool, bool)] = if username.is_empty() {
+                &[(true, false), (false, false)]
             } else {
-                [(true, true), (false, true), (false, false)]
+                &[(true, true), (false, true), (false, false)]
             };
 
-            for (at_sign, with_user) in alternatives {
+            for &(at_sign, with_user) in alternatives {
                 let suffix_user = if with_user { username } else { "" };
                 let consumed = match match_suffix(after_cmd, at_sign, suffix_user, ignore_case) {
                     Some(consumed) => consumed,
