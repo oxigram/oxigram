@@ -213,5 +213,9 @@ def test_save_file_returns_the_raw_input_file(tmp_path):
     saved = app.save_file(str(path))
     assert isinstance(saved, types.InputFile)
     assert (saved.id, saved.name) == (7, "a.txt")
-    assert native.last("save_file").args == {"media": str(path), "file_name": None}
+    assert native.last("save_file").args == {
+        "media": str(path),
+        "file_name": None,
+        "progress": None,
+    }
     assert app.save_file(None) is None

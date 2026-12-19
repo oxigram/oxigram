@@ -30,8 +30,11 @@ async def send_photo(
     schedule_date: datetime | None = None,
     protect_content: bool | None = None,
     reply_markup: ReplyMarkup | None = None,
-) -> Message:
-    """Send a photo. Returns the sent Message.
+    progress: Any | None = None,
+    progress_args: tuple = (),
+) -> Message | None:
+    """Send a photo. Returns the sent Message, or None when ``progress``
+    stops the upload.
 
     ``photo`` is, in resolution order: a local
     file path (``str`` / ``Path``), an HTTP(S) URL, a photo ``file_id``
@@ -53,7 +56,7 @@ async def send_photo(
     caption, entities_json = await self._parse_text_entities(
         caption or "", parse_mode, caption_entities
     )
-    return await self._send(
+    return await self._send_upload(
         self._require_client().send_photo,
         chat_id,
         photo,
@@ -67,4 +70,6 @@ async def send_photo(
         reply_to_message_id,
         await self._reply_markup_json(reply_markup),
         entities_json,
+        progress=progress,
+        progress_args=progress_args,
     )

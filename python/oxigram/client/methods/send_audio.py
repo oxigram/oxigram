@@ -34,14 +34,14 @@ async def send_audio(
     reply_markup: ReplyMarkup | None = None,
     progress: Any | None = None,
     progress_args: tuple = (),
-) -> Message:
+) -> Message | None:
     """Send an audio file. Returns the sent Message."""
     thumb = _normalize_thumb(thumb)
     audio, file_name = _normalize_media_input(audio, file_name, "audio")
     caption, entities_json = await self._parse_text_entities(
         caption or "", parse_mode, caption_entities
     )
-    return await self._send(
+    return await self._send_upload(
         self._require_client().send_audio,
         chat_id,
         audio,
@@ -57,4 +57,6 @@ async def send_audio(
         bool(protect_content),
         reply_to_message_id,
         await self._reply_markup_json(reply_markup),
+        progress=progress,
+        progress_args=progress_args,
     )

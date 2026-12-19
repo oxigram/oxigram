@@ -4,7 +4,7 @@ use super::*;
 impl PyClient {
     /// Send a file as a document. `force_document` keeps Telegram from
     /// rendering it as another media kind. Returns the sent message JSON.
-    #[pyo3(signature = (chat_id, document, thumb = None, file_name = None, caption = "", entities_json = None, force_document = false, disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None, reply_markup_json = None))]
+    #[pyo3(signature = (chat_id, document, thumb = None, file_name = None, caption = "", entities_json = None, force_document = false, disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None, reply_markup_json = None, progress = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_document(
         &self,
@@ -20,6 +20,7 @@ impl PyClient {
         protect_content: bool,
         reply_to_message_id: Option<i32>,
         reply_markup_json: Option<String>,
+        progress: Option<Py<PyAny>>,
     ) -> PyResult<String> {
         self.send_media_message(
             chat_id,
@@ -29,6 +30,7 @@ impl PyClient {
                 caption: caption.to_string(),
                 entities_json,
                 fields: MediaFields {
+                    progress,
                     file_name,
                     force_file: force_document,
                     ..MediaFields::default()

@@ -3,6 +3,8 @@
 //! and the `messages.sendMedia` core every media sender funnels through.
 
 use std::path::PathBuf;
+use std::pin::Pin;
+use std::task::{ready, Context, Poll};
 
 use grammers_client::client::Client;
 use grammers_client::InvocationError;
@@ -10,6 +12,7 @@ use grammers_tl_types as tl;
 use pyo3::prelude::*;
 use pyo3::types::PyAny;
 use serde_json::Value;
+use tokio::io::{AsyncRead, ReadBuf};
 
 use crate::client::bridge::{config_err, err_payload, invocation_payload, to_py_err, CoreResult};
 use crate::client::context::Ctx;
@@ -262,6 +265,9 @@ pub(crate) struct MediaFields {
     pub height: i32,
     pub performer: Option<String>,
     pub title: Option<String>,
+    /// Called as `progress(read, total)` while the file uploads (see
+    /// [`ProgressReader`]).
+    pub progress: Option<Py<PyAny>>,
 }
 
 impl MediaFields {
@@ -290,6 +296,83 @@ fn upload_error(e: std::io::Error) -> Value {
         .unwrap_or_else(|| err_payload("io", e.to_string()))
 }
 
+/// Upload progress is reported once per this many bytes read (grammers'
+/// part size), and at the end.
+const PROGRESS_STEP: usize = 512 * 1024;
+
+/// A reader that reports how much of the upload it has read to a Python
+/// callable, `progress(read, total)`, once per part. The callable answers
+/// whether to stop: a truthy answer fails the read, ending the upload.
+pub(crate) struct ProgressReader<'a, R> {
+    inner: R,
+    read: usize,
+    reported: usize,
+    total: usize,
+    progress: &'a Py<PyAny>,
+}
+
+impl<'a, R> ProgressReader<'a, R> {
+    pub(crate) fn new(inner: R, total: usize, progress: &'a Py<PyAny>) -> Self {
+        Self {
+            inner,
+            read: 0,
+            reported: 0,
+            total,
+            progress,
+        }
+    }
+}
+
+impl<R: AsyncRead + Unpin> AsyncRead for ProgressReader<'_, R> {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        let this = self.get_mut();
+        let before = buf.filled().len();
+        ready!(Pin::new(&mut this.inner).poll_read(cx, buf))?;
+        this.read += buf.filled().len() - before;
+        let due = this.read >= this.reported + PROGRESS_STEP
+            || (this.read == this.total && this.reported < this.total);
+        if due {
+            this.reported = this.read;
+            let stop = Python::attach(|py| {
+                this.progress
+                    .call1(py, (this.read, this.total))
+                    .and_then(|answer| answer.bind(py).is_truthy())
+                    .unwrap_or(false)
+            });
+            if stop {
+                // a failed read leaves the buffer as it was
+                buf.set_filled(before);
+                return Poll::Ready(Err(std::io::Error::other("the upload was stopped")));
+            }
+        }
+        Poll::Ready(Ok(()))
+    }
+}
+
+/// Upload `size` bytes from `reader`, reporting progress when asked to.
+async fn upload_reader<R: AsyncRead + Unpin>(
+    client: &Client,
+    reader: R,
+    size: usize,
+    name: String,
+    progress: Option<&Py<PyAny>>,
+) -> std::io::Result<grammers_client::media::Uploaded> {
+    match progress {
+        Some(progress) => {
+            let mut reader = ProgressReader::new(reader, size, progress);
+            client.upload_stream(&mut reader, size, name).await
+        }
+        None => {
+            let mut reader = reader;
+            client.upload_stream(&mut reader, size, name).await
+        }
+    }
+}
+
 /// Stream a payload through grammers' `upload_stream`: files are read
 /// asynchronously in parts, never whole into memory.
 async fn upload(
@@ -297,6 +380,7 @@ async fn upload(
     payload: Payload,
     name: String,
     what: &str,
+    progress: Option<&Py<PyAny>>,
 ) -> Result<tl::enums::InputFile, Value> {
     let uploaded = match payload {
         Payload::Path(path) => {
@@ -306,13 +390,12 @@ async fn upload(
                     format!("failed to read {what} {}: {e}", path.display()),
                 )
             };
-            let mut file = tokio::fs::File::open(&path).await.map_err(read_err)?;
+            let file = tokio::fs::File::open(&path).await.map_err(read_err)?;
             let size = file.metadata().await.map_err(read_err)?.len() as usize;
-            client.upload_stream(&mut file, size, name).await
+            upload_reader(client, file, size, name, progress).await
         }
         Payload::Bytes(data) => {
-            let mut reader = data.as_slice();
-            client.upload_stream(&mut reader, data.len(), name).await
+            upload_reader(client, data.as_slice(), data.len(), name, progress).await
         }
     };
     uploaded.map(|u| u.raw).map_err(upload_error)
@@ -325,6 +408,7 @@ pub(crate) async fn upload_local(
     input: MediaInput,
     default_name: &str,
     what: &str,
+    progress: Option<&Py<PyAny>>,
 ) -> Result<tl::enums::InputFile, Value> {
     let MediaInput::Local(payload) = input else {
         return Err(err_payload(
@@ -335,7 +419,7 @@ pub(crate) async fn upload_local(
     let name = payload
         .name(None)
         .unwrap_or_else(|| default_name.to_string());
-    upload(client, payload, name, what).await
+    upload(client, payload, name, what, progress).await
 }
 
 /// Upload a thumbnail; Telegram fetches URL and file-id thumbs itself, so
@@ -350,7 +434,7 @@ async fn upload_thumb(
     let name = payload
         .name(None)
         .unwrap_or_else(|| "thumb.jpg".to_string());
-    upload(client, payload, name, "thumb").await.map(Some)
+    upload(client, payload, name, "thumb", None).await.map(Some)
 }
 
 /// Upload a payload as `kind`: an `inputMediaUploadedPhoto`, or an
@@ -368,7 +452,7 @@ pub(crate) async fn uploaded_media(
 
     if let MediaKind::Photo = kind {
         let name = given_name.unwrap_or_else(|| kind.default_name().to_string());
-        let file = upload(client, payload, name, what).await?;
+        let file = upload(client, payload, name, what, fields.progress.as_ref()).await?;
         return Ok(tl::enums::InputMedia::UploadedPhoto(
             tl::types::InputMediaUploadedPhoto {
                 spoiler: fields.spoiler,
@@ -391,7 +475,7 @@ pub(crate) async fn uploaded_media(
     let name = given_name.unwrap_or_else(|| kind.default_name().to_string());
     let attributes = kind.attributes(&fields, &name);
     let thumb = upload_thumb(client, thumb).await?;
-    let file = upload(client, payload, name, what).await?;
+    let file = upload(client, payload, name, what, fields.progress.as_ref()).await?;
 
     Ok(tl::enums::InputMedia::UploadedDocument(
         tl::types::InputMediaUploadedDocument {
@@ -687,6 +771,57 @@ impl PyClient {
 
 #[cfg(test)]
 mod tests {
+
+    /// Read everything through a `ProgressReader` whose Python callable
+    /// records `(read, total)` and answers `stop_at <= read`.
+    fn read_with_progress(data: &[u8], stop_at: usize) -> (std::io::Result<Vec<u8>>, String) {
+        use tokio::io::AsyncReadExt;
+
+        Python::initialize();
+        let progress = Python::attach(|py| {
+            py.eval(
+                &std::ffi::CString::new(format!(
+                    "(lambda calls: (calls, lambda r, t: calls.append((r, t)) or r >= {stop_at}))([])"
+                ))
+                .unwrap(),
+                None,
+                None,
+            )
+            .unwrap()
+            .unbind()
+        });
+        let (calls, callback): (Py<PyAny>, Py<PyAny>) =
+            Python::attach(|py| progress.extract(py).unwrap());
+        let read = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let mut reader = ProgressReader::new(data, data.len(), &callback);
+                let mut out = Vec::new();
+                reader.read_to_end(&mut out).await.map(|_| out)
+            });
+        let calls = Python::attach(|py| calls.bind(py).repr().unwrap().to_string());
+        (read, calls)
+    }
+
+    #[test]
+    fn upload_progress_is_reported_per_part_and_can_stop() {
+        let data = vec![7u8; PROGRESS_STEP * 2 + 10];
+        let (read, calls) = read_with_progress(&data, usize::MAX);
+        assert_eq!(read.unwrap(), data);
+        let total = data.len();
+        assert_eq!(
+            calls,
+            format!(
+                "[({PROGRESS_STEP}, {total}), ({}, {total}), ({total}, {total})]",
+                PROGRESS_STEP * 2
+            )
+        );
+
+        let (read, calls) = read_with_progress(&data, PROGRESS_STEP);
+        assert_eq!(read.unwrap_err().to_string(), "the upload was stopped");
+        assert_eq!(calls, format!("[({PROGRESS_STEP}, {total})]"));
+    }
     use super::*;
     use tl::enums::DocumentAttribute as Attr;
 

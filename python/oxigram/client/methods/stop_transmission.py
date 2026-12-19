@@ -1,4 +1,4 @@
-"""`Client.stop_transmission` — abort a download from its progress callback."""
+"""`Client.stop_transmission` — abort a transfer from its progress callback."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ if TYPE_CHECKING:
 
 
 def stop_transmission(self: Client) -> NoReturn:
-    """Abort the download whose progress callback calls this;
-    ``download_media`` then returns ``None``."""
+    """Abort the download or upload whose progress callback calls this:
+    ``download_media`` and the ``send_*`` methods then return ``None``,
+    and ``save_file`` raises `StopTransmission`."""
     raise StopTransmission

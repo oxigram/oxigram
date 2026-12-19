@@ -447,10 +447,12 @@ class PyClient:
         Restrict a member. `permissions_json` is a pyrogram `ChatPermissions`
         object (true == allowed). Returns the chat as `chat` JSON.
         """
-    async def save_file(self, /, media: Any, file_name: str |None = None) -> bytes:
+    async def save_file(self, /, media: Any, file_name: str |None = None, progress: Any |None = None) -> bytes:
         """
         Upload a local path or bytes and return the serialized raw
         `InputFile` (constructor id first) that raw requests take.
+        `progress(read, total)` is called once per part (see
+        `ProgressReader`).
         """
     async def search_global(self, /, query: str = ..., filter: str = ..., offset_date: int = 0, offset_chat_id: int |None = None, offset_id: int = 0, limit: int = 100) -> str:
         """
@@ -464,11 +466,11 @@ class PyClient:
         JSON, newest first; `filter` is a `MessagesFilter` value and
         `from_user` limits the results to one sender.
         """
-    async def send_animation(self, /, chat_id: int, animation: Any, caption: str = "", unsave: bool = False, entities_json: str |None = None, has_spoiler: bool = False, duration: float = 0.0, width: int = 0, height: int = 0, thumb: Any |None = None, file_name: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_animation(self, /, chat_id: int, animation: Any, caption: str = "", unsave: bool = False, entities_json: str |None = None, has_spoiler: bool = False, duration: float = 0.0, width: int = 0, height: int = 0, thumb: Any |None = None, file_name: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None, progress: Any |None = None) -> str:
         """
         Send an animation (GIF). Returns the sent message JSON (schema `message`).
         """
-    async def send_audio(self, /, chat_id: int, audio: Any, caption: str = "", entities_json: str |None = None, duration: int = 0, performer: str |None = None, title: str |None = None, thumb: Any |None = None, file_name: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_audio(self, /, chat_id: int, audio: Any, caption: str = "", entities_json: str |None = None, duration: int = 0, performer: str |None = None, title: str |None = None, thumb: Any |None = None, file_name: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None, progress: Any |None = None) -> str:
         """
         Send an audio file. Returns the sent message JSON (schema `message`).
         """
@@ -497,7 +499,7 @@ class PyClient:
         Send an animated dice with the given emoji; Telegram rolls the value.
         Returns the sent message JSON, value included.
         """
-    async def send_document(self, /, chat_id: int, document: Any, thumb: Any |None = None, file_name: str |None = None, caption: str = "", entities_json: str |None = None, force_document: bool = False, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_document(self, /, chat_id: int, document: Any, thumb: Any |None = None, file_name: str |None = None, caption: str = "", entities_json: str |None = None, force_document: bool = False, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None, progress: Any |None = None) -> str:
         """
         Send a file as a document. `force_document` keeps Telegram from
         rendering it as another media kind. Returns the sent message JSON.
@@ -524,7 +526,7 @@ class PyClient:
         Send a text message with the entities the Python layer parsed.
         Returns the sent message JSON.
         """
-    async def send_photo(self, /, chat_id: int, photo: Any, file_name: str |None = None, caption: str = "", has_spoiler: bool = False, ttl_seconds: int |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None, entities_json: str |None = None) -> str:
+    async def send_photo(self, /, chat_id: int, photo: Any, file_name: str |None = None, caption: str = "", has_spoiler: bool = False, ttl_seconds: int |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None, entities_json: str |None = None, progress: Any |None = None) -> str:
         """
         Send a photo from a local path, raw bytes (uploaded as `file_name`),
         an HTTP(S) URL or a photo `file_id`. Returns the sent message JSON.
@@ -547,7 +549,7 @@ class PyClient:
         E-mail a 2FA recovery code; returns the e-mail address pattern it
         went to.
         """
-    async def send_sticker(self, /, chat_id: int, sticker: Any, file_name: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_sticker(self, /, chat_id: int, sticker: Any, file_name: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None, progress: Any |None = None) -> str:
         """
         Send a static `.webp` or animated `.tgs` sticker. Returns the sent
         message JSON.
@@ -556,16 +558,16 @@ class PyClient:
         """
         Send a venue. Returns the sent message JSON.
         """
-    async def send_video(self, /, chat_id: int, video: Any, caption: str = "", entities_json: str |None = None, has_spoiler: bool = False, ttl_seconds: int |None = None, duration: float = 0.0, width: int = 0, height: int = 0, thumb: Any |None = None, file_name: str |None = None, supports_streaming: bool = True, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_video(self, /, chat_id: int, video: Any, caption: str = "", entities_json: str |None = None, has_spoiler: bool = False, ttl_seconds: int |None = None, duration: float = 0.0, width: int = 0, height: int = 0, thumb: Any |None = None, file_name: str |None = None, supports_streaming: bool = True, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None, progress: Any |None = None) -> str:
         """
         Send a video. Returns the sent message JSON (schema `message`).
         """
-    async def send_video_note(self, /, chat_id: int, video_note: Any, duration: int = 0, length: int = 1, thumb: Any |None = None, file_name: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_video_note(self, /, chat_id: int, video_note: Any, duration: int = 0, length: int = 1, thumb: Any |None = None, file_name: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None, progress: Any |None = None) -> str:
         """
         Send a round video note, `length` pixels square. URLs are rejected.
         Returns the sent message JSON.
         """
-    async def send_voice(self, /, chat_id: int, voice: Any, caption: str = "", entities_json: str |None = None, duration: int = 0, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_voice(self, /, chat_id: int, voice: Any, caption: str = "", entities_json: str |None = None, duration: int = 0, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None, progress: Any |None = None) -> str:
         """
         Send a voice note. Returns the sent message JSON (schema `message`).
         """

@@ -32,7 +32,7 @@ async def send_document(
     reply_markup: ReplyMarkup | None = None,
     progress: Any | None = None,
     progress_args: tuple = (),
-) -> Message:
+) -> Message | None:
     """Send a document (a file, sent as-is). Returns the sent Message.
 
     ``document`` accepts what Pyrogram does: a local path, an HTTP(S)
@@ -45,7 +45,7 @@ async def send_document(
     caption, entities_json = await self._parse_text_entities(
         caption or "", parse_mode, caption_entities
     )
-    return await self._send(
+    return await self._send_upload(
         self._require_client().send_document,
         chat_id,
         document,
@@ -59,4 +59,6 @@ async def send_document(
         bool(protect_content),
         reply_to_message_id,
         await self._reply_markup_json(reply_markup),
+        progress=progress,
+        progress_args=progress_args,
     )

@@ -42,6 +42,7 @@ from ..types import (
     User,
 )
 from ..types.reply_keyboard import ReplyMarkup
+from ._progress import UploadProgress
 
 if TYPE_CHECKING:
     from .._oxigram import PyClient as _PyClient
@@ -328,6 +329,29 @@ class ClientBase:
         by ``args``, and parse the message it returns."""
         payload = await self._call(method, await self._resolve_chat_id(chat_id), *args)
         return await Message._parse(cast("Client", self), json.loads(payload))
+
+    async def _send_upload(
+        self,
+        method: Callable[..., Awaitable[str]],
+        chat_id: int | str,
+        *args: Any,
+        progress: Callable[..., Any] | None,
+        progress_args: tuple = (),
+    ) -> Message | None:
+        """`_send` for a native sender that uploads: ``progress(current,
+        total, *progress_args)`` follows the upload, and a callback that
+        stops the transmission makes the send return None, as in Pyrogram."""
+        if progress is None:
+            return await self._send(method, chat_id, *args)
+        reporter = UploadProgress(asyncio.get_running_loop(), progress, progress_args)
+        try:
+            return await self._send(partial(method, progress=reporter), chat_id, *args)
+        except Exception:
+            if reporter.stopped:
+                return None
+            raise
+        finally:
+            await reporter.drain()
 
     async def _send_vote(self, chat_id: int | str, message_id: int, options: list[bytes]) -> Poll:
         """Vote with the given options' data (none retracts) and return the

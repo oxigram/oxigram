@@ -25,7 +25,7 @@ async def send_sticker(
     reply_markup: ReplyMarkup | None = None,
     progress: Any | None = None,
     progress_args: tuple = (),
-) -> Message:
+) -> Message | None:
     """Send a sticker. Returns the sent Message.
 
     ``sticker`` accepts what Pyrogram does: a local file path
@@ -35,7 +35,7 @@ async def send_sticker(
     the upload).
     """
     sticker, file_name = _normalize_media_input(sticker, None, "sticker")
-    return await self._send(
+    return await self._send_upload(
         self._require_client().send_sticker,
         chat_id,
         sticker,
@@ -45,4 +45,6 @@ async def send_sticker(
         bool(protect_content),
         reply_to_message_id,
         await self._reply_markup_json(reply_markup),
+        progress=progress,
+        progress_args=progress_args,
     )

@@ -4,7 +4,7 @@ use super::*;
 impl PyClient {
     /// Send a static `.webp` or animated `.tgs` sticker. Returns the sent
     /// message JSON.
-    #[pyo3(signature = (chat_id, sticker, file_name = None, disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None, reply_markup_json = None))]
+    #[pyo3(signature = (chat_id, sticker, file_name = None, disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None, reply_markup_json = None, progress = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_sticker(
         &self,
@@ -16,12 +16,14 @@ impl PyClient {
         protect_content: bool,
         reply_to_message_id: Option<i32>,
         reply_markup_json: Option<String>,
+        progress: Option<Py<PyAny>>,
     ) -> PyResult<String> {
         self.send_media_message(
             chat_id,
             MediaKind::Sticker,
             MediaSend {
                 fields: MediaFields {
+                    progress,
                     file_name,
                     ..MediaFields::default()
                 },

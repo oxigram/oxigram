@@ -14,11 +14,15 @@ impl PyClient {
         let video = MediaInput::classify_opt(video, "video")?;
         self.run(move |ctx| async move {
             let file = match photo {
-                Some(photo) => Some(upload_local(&ctx.client, photo, "photo.jpg", "photo").await?),
+                Some(photo) => {
+                    Some(upload_local(&ctx.client, photo, "photo.jpg", "photo", None).await?)
+                }
                 None => None,
             };
             let video = match video {
-                Some(video) => Some(upload_local(&ctx.client, video, "video.mp4", "video").await?),
+                Some(video) => {
+                    Some(upload_local(&ctx.client, video, "video.mp4", "video", None).await?)
+                }
                 None => None,
             };
             let tl::enums::photos::Photo::Photo(reply) = ctx

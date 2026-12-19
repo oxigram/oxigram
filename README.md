@@ -37,7 +37,9 @@ top of it, including the parse-mode parser and the dispatcher, is Python.
 - **Media**: photos, documents, video, audio, voice, animations, stickers,
   video notes, albums (`send_media_group`) and `send_cached_media`, from a
   path, bytes, an HTTP URL or a `file_id` (Bot API-compatible ids);
-  `download_media` (with progress) and the streaming `get_file`.
+  `download_media` (with progress) and the streaming `get_file`; uploads
+  report `progress` too (per 512 KB part read; `stop_transmission()`
+  aborts them).
 - **Other content**: locations, venues, contacts, dice, games, polls
   (regular and quiz), reactions and chat actions.
 - **Keyboards**: inline keyboards (callback, URL, user, switch-inline, game
@@ -153,7 +155,6 @@ working user account (interactive login works too). Pyrogram does not store
 | unknown RPC error ids map to their code family (an unknown 400 is a `BadRequest`) | Pyrogram raises `UnknownError`; this keeps `except BadRequest` working |
 | `CallbackQuery.message` is a stub (chat and id, no content) | the update carries ids, not the message |
 | on live updates, users a message only references (forward origin, `via_bot`, new members) carry their id alone | grammers does not expose an update's user list; fetched messages have full users |
-| upload `progress` callbacks are not called | uploads stream inside the native core; download progress works |
 | `login_url` buttons raise `NotImplementedError` | they need the bot as an input user |
 | `on_disconnect` fires once, when the client stops | grammers reconnects dropped connections itself, so there is no disconnect to report |
 | `Client.invoke` sends requests verbatim, with no flood-wait retry | raw callers get raw behavior; the typed methods sleep through flood waits up to `sleep_threshold` |

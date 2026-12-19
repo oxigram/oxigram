@@ -36,7 +36,7 @@ async def send_animation(
     reply_markup: ReplyMarkup | None = None,
     progress: Any | None = None,
     progress_args: tuple = (),
-) -> Message:
+) -> Message | None:
     """Send an animation (GIF). Returns the sent Message.
 
     ``unsave=True`` drops the animation from the chat's saved ones, like
@@ -47,7 +47,7 @@ async def send_animation(
     caption, entities_json = await self._parse_text_entities(
         caption or "", parse_mode, caption_entities
     )
-    return await self._send(
+    return await self._send_upload(
         self._require_client().send_animation,
         chat_id,
         animation,
@@ -65,4 +65,6 @@ async def send_animation(
         bool(protect_content),
         reply_to_message_id,
         await self._reply_markup_json(reply_markup),
+        progress=progress,
+        progress_args=progress_args,
     )

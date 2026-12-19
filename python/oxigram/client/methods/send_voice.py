@@ -30,13 +30,13 @@ async def send_voice(
     reply_markup: ReplyMarkup | None = None,
     progress: Any | None = None,
     progress_args: tuple = (),
-) -> Message:
+) -> Message | None:
     """Send a voice note. Returns the sent Message."""
     voice, _ = _normalize_media_input(voice, None, "voice")
     caption, entities_json = await self._parse_text_entities(
         caption or "", parse_mode, caption_entities
     )
-    return await self._send(
+    return await self._send_upload(
         self._require_client().send_voice,
         chat_id,
         voice,
@@ -48,4 +48,6 @@ async def send_voice(
         bool(protect_content),
         reply_to_message_id,
         await self._reply_markup_json(reply_markup),
+        progress=progress,
+        progress_args=progress_args,
     )

@@ -37,14 +37,14 @@ async def send_video(
     reply_markup: ReplyMarkup | None = None,
     progress: Any | None = None,
     progress_args: tuple = (),
-) -> Message:
+) -> Message | None:
     """Send a video. Returns the sent Message."""
     thumb = _normalize_thumb(thumb)
     video, file_name = _normalize_media_input(video, file_name, "video")
     caption, entities_json = await self._parse_text_entities(
         caption or "", parse_mode, caption_entities
     )
-    return await self._send(
+    return await self._send_upload(
         self._require_client().send_video,
         chat_id,
         video,
@@ -63,4 +63,6 @@ async def send_video(
         bool(protect_content),
         reply_to_message_id,
         await self._reply_markup_json(reply_markup),
+        progress=progress,
+        progress_args=progress_args,
     )

@@ -374,7 +374,7 @@ class Message(Update):
         reply_to_message_id: int | None = None,
         reply_markup: ReplyMarkup | None = None,
         **kwargs: Any,
-    ) -> Message:
+    ) -> Message | None:
         """Reply with a photo; see :meth:`Client.send_photo`."""
         return await self.client.send_photo(
             **self._reply_args(quote, reply_to_message_id),
@@ -406,7 +406,7 @@ class Message(Update):
         progress: Callable[..., Any] | None = None,
         progress_args: tuple = (),
         **kwargs: Any,
-    ) -> Message:
+    ) -> Message | None:
         """Reply with a document; see :meth:`Client.send_document`."""
         return await self.client.send_document(
             **self._reply_args(quote, reply_to_message_id),
@@ -445,7 +445,7 @@ class Message(Update):
         progress: Callable[..., Any] | None = None,
         progress_args: tuple = (),
         **kwargs: Any,
-    ) -> Message:
+    ) -> Message | None:
         """Reply with a video; see :meth:`Client.send_video`."""
         return await self.client.send_video(
             **self._reply_args(quote, reply_to_message_id),
@@ -484,7 +484,7 @@ class Message(Update):
         progress: Callable[..., Any] | None = None,
         progress_args: tuple = (),
         **kwargs: Any,
-    ) -> Message:
+    ) -> Message | None:
         """Reply with an audio file; see :meth:`Client.send_audio`."""
         return await self.client.send_audio(
             **self._reply_args(quote, reply_to_message_id),
@@ -517,7 +517,7 @@ class Message(Update):
         progress: Callable[..., Any] | None = None,
         progress_args: tuple = (),
         **kwargs: Any,
-    ) -> Message:
+    ) -> Message | None:
         """Reply with a voice note; see :meth:`Client.send_voice`."""
         return await self.client.send_voice(
             **self._reply_args(quote, reply_to_message_id),
@@ -551,7 +551,7 @@ class Message(Update):
         progress: Callable[..., Any] | None = None,
         progress_args: tuple = (),
         **kwargs: Any,
-    ) -> Message:
+    ) -> Message | None:
         """Reply with an animation; see :meth:`Client.send_animation`."""
         return await self.client.send_animation(
             **self._reply_args(quote, reply_to_message_id),
@@ -623,7 +623,7 @@ class Message(Update):
         progress: Callable[..., Any] | None = None,
         progress_args: tuple = (),
         **kwargs: Any,
-    ) -> Message:
+    ) -> Message | None:
         """Reply with a sticker; see :meth:`Client.send_sticker`."""
         return await self.client.send_sticker(
             **self._reply_args(quote, reply_to_message_id),
@@ -648,7 +648,7 @@ class Message(Update):
         progress: Callable[..., Any] | None = None,
         progress_args: tuple = (),
         **kwargs: Any,
-    ) -> Message:
+    ) -> Message | None:
         """Reply with a video note; see :meth:`Client.send_video_note`."""
         return await self.client.send_video_note(
             **self._reply_args(quote, reply_to_message_id),

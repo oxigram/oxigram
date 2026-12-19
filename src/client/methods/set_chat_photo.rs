@@ -31,15 +31,15 @@ impl PyClient {
                 }
                 photo => {
                     let file = match photo {
-                        Some(photo) => {
-                            Some(upload_local(&ctx.client, photo, "photo.jpg", "photo").await?)
-                        }
+                        Some(photo) => Some(
+                            upload_local(&ctx.client, photo, "photo.jpg", "photo", None).await?,
+                        ),
                         None => None,
                     };
                     let video = match video {
-                        Some(video) => {
-                            Some(upload_local(&ctx.client, video, "video.mp4", "video").await?)
-                        }
+                        Some(video) => Some(
+                            upload_local(&ctx.client, video, "video.mp4", "video", None).await?,
+                        ),
                         None => None,
                     };
                     tl::enums::InputChatPhoto::InputChatUploadedPhoto(

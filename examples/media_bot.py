@@ -72,7 +72,7 @@ async def start(client: Client, message: Message):
 async def png(client: Client, message: Message):
     """Send a photo from bytes, then download it back into memory."""
     sent = await message.reply_photo(png_bytes(), caption="made with zlib", quote=False)
-    if sent.photo is None:
+    if sent is None or sent.photo is None:
         await message.reply_text("Telegram did not keep it as a photo", quote=False)
         return
     file_id = sent.photo.file_id or ""
@@ -97,7 +97,7 @@ async def gif(client: Client, message: Message):
         caption="an **animated** thing",
         quote=False,
     )
-    if sent.animation is None:
+    if sent is None or sent.animation is None:
         await message.reply_text("Telegram did not keep it as an animation", quote=False)
         return
     LAST_ANIMATION["file_id"] = sent.animation.file_id
@@ -122,7 +122,7 @@ async def doc(client: Client, message: Message):
         with open(path, "w") as file:
             file.write("oxigram document demo\n" * 64)
         sent = await message.reply_document(path, caption="a plain file", quote=False)
-    if sent.document is None:
+    if sent is None or sent.document is None:
         return
 
     # the streaming download: get_file yields chunks

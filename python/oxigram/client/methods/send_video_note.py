@@ -28,7 +28,7 @@ async def send_video_note(
     reply_markup: ReplyMarkup | None = None,
     progress: Any | None = None,
     progress_args: tuple = (),
-) -> Message:
+) -> Message | None:
     """Send a video note (round video). Returns the sent Message.
 
     ``video_note`` accepts a local file path (``str`` / ``Path``), a video
@@ -40,7 +40,7 @@ async def send_video_note(
     """
     thumb = _normalize_thumb(thumb)
     video_note, file_name = _normalize_media_input(video_note, None, "video_note")
-    return await self._send(
+    return await self._send_upload(
         self._require_client().send_video_note,
         chat_id,
         video_note,
@@ -53,4 +53,6 @@ async def send_video_note(
         bool(protect_content),
         reply_to_message_id,
         await self._reply_markup_json(reply_markup),
+        progress=progress,
+        progress_args=progress_args,
     )

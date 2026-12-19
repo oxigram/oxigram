@@ -164,6 +164,7 @@ def test_send_sticker_marshal():
         "protect_content": False,
         "reply_to_message_id": None,
         "reply_markup_json": None,
+        "progress": None,
     }
 
     # a binary file object uploads as bytes under its own name
@@ -448,6 +449,7 @@ def test_message_bound_reply_geo_and_contact():
         "protect_content": False,
         "reply_to_message_id": 9,
         "reply_markup_json": None,
+        "progress": None,
     }
 
     _run(message.reply_video_note(b"round", quote=True, duration=7, length=25))
