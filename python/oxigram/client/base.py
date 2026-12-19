@@ -28,6 +28,7 @@ from ..dispatcher import Dispatcher
 from ..enums import ParseMode
 from ..parser import Parser
 from ..types import (
+    Chat,
     ForceReply,
     InlineKeyboardMarkup,
     Message,
@@ -115,6 +116,11 @@ class Cache:
 class ClientBase:
     """The state and plumbing shared by every `Client` method."""
 
+    # t.me/+hash and t.me/joinchat/hash invite links; group 1 is the hash.
+    INVITE_LINK_RE = re.compile(
+        r"^(?:https?://)?(?:www\.)?(?:t(?:elegram)?\.(?:org|me|dog)/(?:joinchat/|\+))([\w-]+)$"
+    )
+
     def __init__(
         self,
         name: str | None = None,
@@ -157,6 +163,15 @@ class ClientBase:
         # strong references to fire-and-forget tasks (block=False calls)
         self._background_tasks: set[asyncio.Task] = set()
         self._client: _PyClient | None = None
+
+    def _chat(self, data: dict[str, Any] | str) -> Chat:
+        """A schema ``chat`` (dict or JSON text) as a Chat bound to this client."""
+        if isinstance(data, str):
+            data = json.loads(data)
+        chat = Chat._from_dict(cast("dict[str, Any]", data))
+        if chat is None:
+            raise errors.OxigramError("the native core returned no chat")
+        return chat._bind(cast("Client", self))
 
     # -- lifecycle state --------------------------------------------------------
 

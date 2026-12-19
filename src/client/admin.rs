@@ -2,6 +2,7 @@
 
 use grammers_session::types::{PeerKind, PeerRef};
 use grammers_tl_types as tl;
+use serde_json::Value;
 
 use crate::client::bridge::{invocation_payload, peer_id_invalid, rpc_payload_name, CoreResult};
 use crate::client::context::Ctx;
@@ -33,6 +34,32 @@ pub(crate) fn all_allowed_banned_rights() -> tl::types::ChatBannedRights {
         edit_rank: false,
         send_reactions: false,
         until_date: 0,
+    }
+}
+
+/// Banned rights from a Pyrogram `ChatPermissions` object (`true` means
+/// allowed; a missing key counts as not allowed).
+pub(crate) fn banned_rights_from_permissions(permissions: &Value) -> tl::types::ChatBannedRights {
+    let denied = |key: &str| {
+        !permissions
+            .get(key)
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    };
+    let other = denied("can_send_other_messages");
+    tl::types::ChatBannedRights {
+        send_messages: denied("can_send_messages"),
+        send_media: denied("can_send_media_messages"),
+        send_stickers: other,
+        send_gifs: other,
+        send_games: other,
+        send_inline: other,
+        send_polls: denied("can_send_polls"),
+        embed_links: denied("can_add_web_page_previews"),
+        change_info: denied("can_change_info"),
+        invite_users: denied("can_invite_users"),
+        pin_messages: denied("can_pin_messages"),
+        ..all_allowed_banned_rights()
     }
 }
 
@@ -149,5 +176,31 @@ pub(crate) async fn edit_admin_raw(
             Ok(())
         }
         PeerKind::User => Err(peer_id_invalid()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn permissions_map_onto_banned_rights() {
+        let rights = banned_rights_from_permissions(&json!({
+            "can_send_messages": true,
+            "can_send_other_messages": false,
+            "can_pin_messages": true,
+        }));
+        assert!(!rights.send_messages);
+        assert!(!rights.pin_messages);
+        // "other messages" covers stickers, GIFs, games and inline bots
+        assert!(rights.send_stickers && rights.send_gifs && rights.send_games);
+        assert!(rights.send_inline);
+        // missing keys are not allowed
+        assert!(rights.send_media && rights.send_polls && rights.embed_links);
+        assert!(rights.change_info && rights.invite_users);
+        // never a ban, never expiring
+        assert!(!rights.view_messages);
+        assert_eq!(rights.until_date, 0);
     }
 }

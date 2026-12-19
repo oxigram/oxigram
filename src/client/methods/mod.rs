@@ -2,10 +2,14 @@
 //! block (pyo3's `multiple-pymethods` collects them). Method files share
 //! the imports below through `use super::*;`.
 
+mod add_chat_members;
 mod answer_callback_query;
 mod answer_inline_query;
 mod ban_chat_member;
 mod check_password;
+mod create_channel;
+mod create_group;
+mod delete_channel;
 mod delete_chat_photo;
 mod delete_messages;
 mod delete_user_history;
@@ -20,13 +24,18 @@ mod get_chat_history_count;
 mod get_chat_member;
 mod get_chat_members;
 mod get_chat_members_count;
+mod get_chat_online_count;
 mod get_dialogs;
 mod get_dialogs_count;
 mod get_me;
 mod get_messages;
+mod get_nearby_chats;
 mod get_password_hint;
+mod get_send_as_chats;
 mod get_users;
 mod is_authorized;
+mod join_chat;
+mod leave_chat;
 mod mark_chat_unread;
 mod new;
 mod next_update;
@@ -58,6 +67,7 @@ mod send_video_note;
 mod send_voice;
 mod set_administrator_title;
 mod set_chat_description;
+mod set_chat_permissions;
 mod set_chat_protected_content;
 mod set_chat_title;
 mod set_chat_username;
@@ -92,7 +102,8 @@ use serde_json::{json, Value};
 use tokio::sync::oneshot;
 
 use crate::client::admin::{
-    all_allowed_banned_rights, edit_admin_raw, edit_banned_raw, no_admin_rights,
+    all_allowed_banned_rights, banned_rights_from_permissions, edit_admin_raw, edit_banned_raw,
+    no_admin_rights,
 };
 use crate::client::auth::{complete_user_login, sent_code_type};
 use crate::client::bridge::{

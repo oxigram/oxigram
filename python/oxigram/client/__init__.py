@@ -18,14 +18,20 @@ from ..handlers import (
 )
 from .base import WORKERS, ClientBase, ainput, compose, idle, random_id
 from .decorators import _HybridDecorator, _RawHybridDecorator
+from .methods.add_chat_members import add_chat_members
 from .methods.answer_callback_query import answer_callback_query
 from .methods.answer_inline_query import answer_inline_query
 from .methods.archive_chats import archive_chats
 from .methods.authorize import _authorize
 from .methods.ban_chat_member import ban_chat_member
 from .methods.check_password import check_password
+from .methods.create_channel import create_channel
+from .methods.create_group import create_group
+from .methods.create_supergroup import create_supergroup
+from .methods.delete_channel import delete_channel
 from .methods.delete_chat_photo import delete_chat_photo
 from .methods.delete_messages import delete_messages
+from .methods.delete_supergroup import delete_supergroup
 from .methods.delete_user_history import delete_user_history
 from .methods.download_media import download_media
 from .methods.edit_message_caption import edit_message_caption
@@ -38,14 +44,19 @@ from .methods.get_chat_history_count import get_chat_history_count
 from .methods.get_chat_member import get_chat_member
 from .methods.get_chat_members import get_chat_members
 from .methods.get_chat_members_count import get_chat_members_count
+from .methods.get_chat_online_count import get_chat_online_count
 from .methods.get_dialogs import get_dialogs
 from .methods.get_dialogs_count import get_dialogs_count
 from .methods.get_file import get_file
 from .methods.get_me import get_me
 from .methods.get_messages import get_messages
+from .methods.get_nearby_chats import get_nearby_chats
 from .methods.get_password_hint import get_password_hint
+from .methods.get_send_as_chats import get_send_as_chats
 from .methods.get_users import get_users
 from .methods.invoke import invoke
+from .methods.join_chat import join_chat
+from .methods.leave_chat import leave_chat
 from .methods.load_plugins import load_plugins
 from .methods.log_out import log_out
 from .methods.mark_chat_unread import mark_chat_unread
@@ -76,6 +87,7 @@ from .methods.send_video_note import send_video_note
 from .methods.send_voice import send_voice
 from .methods.set_administrator_title import set_administrator_title
 from .methods.set_chat_description import set_chat_description
+from .methods.set_chat_permissions import set_chat_permissions
 from .methods.set_chat_protected_content import set_chat_protected_content
 from .methods.set_chat_title import set_chat_title
 from .methods.set_chat_username import set_chat_username
@@ -198,6 +210,18 @@ class Client(ClientBase):
     set_administrator_title = set_administrator_title
     archive_chats = archive_chats
     unarchive_chats = unarchive_chats
+    set_chat_permissions = set_chat_permissions
+    join_chat = join_chat
+    leave_chat = leave_chat
+    add_chat_members = add_chat_members
+    create_group = create_group
+    create_supergroup = create_supergroup
+    create_channel = create_channel
+    delete_channel = delete_channel
+    delete_supergroup = delete_supergroup
+    get_chat_online_count = get_chat_online_count
+    get_send_as_chats = get_send_as_chats
+    get_nearby_chats = get_nearby_chats
 
     # Usable on an instance and on the class (plugins); see `decorators`.
 

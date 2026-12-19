@@ -41,6 +41,7 @@ class Chat(FromDict):
         can_set_sticker_set: bool | None = None,
         linked_chat: Chat | dict[str, Any] | None = None,
         pinned_message: Message | None = None,
+        distance: int | None = None,
         **_extra: Any,
     ) -> None:
         self.id = id
@@ -61,6 +62,7 @@ class Chat(FromDict):
             Chat._from_dict(linked_chat) if isinstance(linked_chat, dict) else linked_chat
         )
         self.pinned_message: Message | None = pinned_message
+        self.distance = distance
         self._client: Client | None = None
 
     # -- client binding ------------------------------------------------------

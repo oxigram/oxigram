@@ -26,6 +26,11 @@ class PyClient:
         """
         Open the session file, start the connection pool and connect to Telegram.
         """
+    async def add_chat_members(self, /, chat_id: int, user_ids: Sequence[int], forward_limit: int = 100) -> None:
+        """
+        Add users to a group or channel. Basic groups take one user per
+        request and show new members up to `forward_limit` old messages.
+        """
     async def answer_callback_query(self, /, query_id: int, text: str |None = None, show_alert: bool = False, url: str |None = None, cache_time: int = 0) -> None:
         """
         Answer an inline callback button press.
@@ -44,6 +49,19 @@ class PyClient:
         """
         Answer the 2FA password challenge; returns the signed-in user (JSON).
         A wrong password raises `PASSWORD_HASH_INVALID`.
+        """
+    async def create_channel(self, /, title: str, description: str, megagroup: bool) -> str:
+        """
+        Create a broadcast channel, or with `megagroup` a supergroup.
+        Returns it as `chat` JSON.
+        """
+    async def create_group(self, /, title: str, user_ids: Sequence[int]) -> str:
+        """
+        Create a basic group with the given users. Returns it as `chat` JSON.
+        """
+    async def delete_channel(self, /, chat_id: int) -> None:
+        """
+        Delete a channel or supergroup the account owns.
         """
     async def delete_chat_photo(self, /, chat_id: int) -> None:
         """
@@ -126,6 +144,10 @@ class PyClient:
         """
         Number of members in a chat.
         """
+    async def get_chat_online_count(self, /, chat_id: int) -> int:
+        """
+        How many members of a chat are online.
+        """
     async def get_dialogs(self, /, offset_date: int = 0, offset_id: int = 0, offset_peer_id: int |None = None, limit: int = 100) -> str:
         """
         One page of the dialog list as a JSON array of `dialog`, newest
@@ -147,9 +169,19 @@ class PyClient:
         Fetch messages as a JSON array of `message`: those in `message_ids`,
         or else the messages that `reply_to_message_ids` reply to.
         """
+    async def get_nearby_chats(self, /, latitude: float, longitude: float) -> str:
+        """
+        The groups near a location, as a JSON list of `chat` objects with
+        their `distance` in meters.
+        """
     async def get_password_hint(self, /) -> str |None:
         """
         The hint of the pending 2FA password, if any.
+        """
+    async def get_send_as_chats(self, /, chat_id: int) -> str:
+        """
+        The identities the account can send as in a chat, as a JSON list of
+        `chat` objects.
         """
     async def get_users(self, /, user_ids: Sequence[int]) -> str:
         """
@@ -158,6 +190,16 @@ class PyClient:
     async def is_authorized(self, /) -> bool:
         """
         True if the session has a signed-in account.
+        """
+    async def join_chat(self, /, chat_id: int |None = None, invite_hash: str |None = None) -> str:
+        """
+        Join a public supergroup or channel by id, or any chat by the hash of
+        an invite link. Returns the chat as `chat` JSON.
+        """
+    async def leave_chat(self, /, chat_id: int, delete: bool = False) -> None:
+        """
+        Leave a group or channel; for a basic group `delete` also clears the
+        dialog's history. A user raises `ValueError`.
         """
     async def mark_chat_unread(self, /, chat_id: int) -> bool:
         """
@@ -311,6 +353,11 @@ class PyClient:
         """
         Set the description of a group or channel; a user raises
         `ValueError`.
+        """
+    async def set_chat_permissions(self, /, chat_id: int, permissions_json: str) -> str:
+        """
+        Set the default member permissions of a group (`permissions_json` is
+        a pyrogram `ChatPermissions` object). Returns the chat as `chat` JSON.
         """
     async def set_chat_protected_content(self, /, chat_id: int, enabled: bool) -> None:
         """

@@ -12,44 +12,15 @@ impl PyClient {
         permissions_json: String,
         until_date: Option<i32>,
     ) -> PyResult<()> {
+        let permissions: Value = serde_json::from_str(&permissions_json)
+            .map_err(|e| config_err(format!("invalid chat permissions: {e}")))?;
         self.run(move |ctx| async move {
             let chat_ref = ctx.peer_ref(chat_id).await?;
             let user_ref = ctx.peer_ref(user_id).await?;
-
-            let perms: Value = serde_json::from_str(&permissions_json)
-                .map_err(|e| err_payload("config", format!("invalid chat permissions: {e}")))?;
-            let allowed = |key: &str| perms.get(key).and_then(Value::as_bool).unwrap_or(false);
-
-            let mut rights = all_allowed_banned_rights();
-            if !allowed("can_send_messages") {
-                rights.send_messages = true;
-            }
-            if !allowed("can_send_media_messages") {
-                rights.send_media = true;
-            }
-            if !allowed("can_send_other_messages") {
-                rights.send_stickers = true;
-                rights.send_gifs = true;
-                rights.send_games = true;
-                rights.send_inline = true;
-            }
-            if !allowed("can_send_polls") {
-                rights.send_polls = true;
-            }
-            if !allowed("can_add_web_page_previews") {
-                rights.embed_links = true;
-            }
-            if !allowed("can_change_info") {
-                rights.change_info = true;
-            }
-            if !allowed("can_invite_users") {
-                rights.invite_users = true;
-            }
-            if !allowed("can_pin_messages") {
-                rights.pin_messages = true;
-            }
-            rights.until_date = until_date.unwrap_or(0);
-
+            let rights = tl::types::ChatBannedRights {
+                until_date: until_date.unwrap_or(0),
+                ..banned_rights_from_permissions(&permissions)
+            };
             edit_banned_raw(&ctx, chat_ref, user_ref, rights).await
         })
         .await

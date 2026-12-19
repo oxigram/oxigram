@@ -194,7 +194,7 @@ pub(crate) fn input_peer_json(peer_ref: PeerRef) -> Result<Value, Value> {
 }
 
 /// The `updates`/`updatesCombined` peer lists of a raw `Updates` reply.
-fn updates_peer_lists(
+pub(crate) fn updates_peer_lists(
     updates: &tl::enums::Updates,
 ) -> (Vec<tl::enums::User>, Vec<tl::enums::Chat>) {
     match updates {

@@ -98,3 +98,100 @@ def test_a_wrong_peer_kind_raises_value_error():
     with pytest.raises(ValueError, match="belongs to a user"):
         run(app.set_chat_title(7, "T"))
     assert not isinstance(errors.from_native('{"kind": "value", "message": "x"}'), errors.RPCError)
+
+
+def _chat_json(chat_id=-1001, chat_type="supergroup", title="G", **extra):
+    return json.dumps({"v": 1, "id": chat_id, "type": chat_type, "title": title, **extra})
+
+
+def test_set_chat_permissions_sends_the_permissions_and_returns_the_chat():
+    from oxigram.types import Chat, ChatPermissions
+
+    app, native = _client(set_chat_permissions=_chat_json())
+    chat = run(app.set_chat_permissions(-1001, ChatPermissions(can_send_messages=True)))
+    assert isinstance(chat, Chat)
+    assert chat.id == -1001
+    assert chat._client is app
+    call = native.last("set_chat_permissions")
+    assert call["chat_id"] == -1001
+    assert json.loads(call["permissions_json"])["can_send_messages"] is True
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://t.me/+AbC-12_x",
+        "t.me/joinchat/AbC-12_x",
+        "http://www.telegram.me/+AbC-12_x",
+        "https://telegram.dog/joinchat/AbC-12_x",
+    ],
+)
+def test_join_chat_by_invite_link_sends_the_hash(link):
+    app, native = _client(join_chat=_chat_json())
+    assert run(app.join_chat(link)).title == "G"
+    assert native.last("join_chat").args == {"chat_id": None, "invite_hash": "AbC-12_x"}
+
+
+def test_join_chat_by_id():
+    app, native = _client(join_chat=_chat_json())
+    run(app.join_chat(-1001))
+    assert native.last("join_chat").args == {"chat_id": -1001, "invite_hash": None}
+
+
+def test_leave_add_create_and_delete():
+    app, native = _client(
+        create_group=_chat_json(-5, "group"),
+        create_channel=_chat_json(-1009, "channel"),
+    )
+    assert run(app.leave_chat(-5)) is True
+    assert native.last("leave_chat").args == {"chat_id": -5, "delete": False}
+    assert run(app.add_chat_members(-5, 7)) is True
+    assert native.last("add_chat_members").args == {
+        "chat_id": -5,
+        "user_ids": [7],
+        "forward_limit": 100,
+    }
+    assert run(app.add_chat_members(-5, (7, 8), 0)) is True
+    assert native.last("add_chat_members")["user_ids"] == [7, 8]
+
+    group = run(app.create_group("G", 7))
+    assert group.type.value == "group"
+    assert native.last("create_group").args == {"title": "G", "user_ids": [7]}
+
+    run(app.create_supergroup("S", "about"))
+    assert native.last("create_channel").args == {
+        "title": "S",
+        "description": "about",
+        "megagroup": True,
+    }
+    channel = run(app.create_channel("C"))
+    assert channel.type.value == "channel"
+    assert native.last("create_channel").args == {
+        "title": "C",
+        "description": "",
+        "megagroup": False,
+    }
+
+    for method in ("delete_channel", "delete_supergroup"):
+        assert run(getattr(app, method)(-1009)) is True
+        assert native.last("delete_channel").args == {"chat_id": -1009}
+
+
+def test_chat_lists_and_counts():
+    chats = json.dumps(
+        [
+            {"v": 1, "id": 42, "type": "private", "first_name": "Me"},
+            {"v": 1, "id": -1003, "type": "channel", "title": "Mine", "distance": 120},
+        ]
+    )
+    app, native = _client(get_chat_online_count=3, get_send_as_chats=chats, get_nearby_chats=chats)
+    assert run(app.get_chat_online_count(-1001)) == 3
+
+    send_as = run(app.get_send_as_chats(-1001))
+    assert [chat.id for chat in send_as] == [42, -1003]
+    assert native.last("get_send_as_chats").args == {"chat_id": -1001}
+
+    nearby = run(app.get_nearby_chats(1.5, -2.5))
+    assert nearby[1].distance == 120
+    assert nearby[0].distance is None
+    assert native.last("get_nearby_chats").args == {"latitude": 1.5, "longitude": -2.5}
