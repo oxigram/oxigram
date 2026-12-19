@@ -127,6 +127,27 @@ impl Privacy {
     }
 }
 
+/// A reaction as the `reaction` JSON names it: `{"emoji"}`,
+/// `{"custom_emoji_id"}`, or `None` for none (which removes one).
+pub(crate) fn reaction_from_json(text: Option<&str>) -> PyResult<tl::enums::Reaction> {
+    let Some(text) = text else {
+        return Ok(tl::enums::Reaction::Empty);
+    };
+    let value: Value =
+        serde_json::from_str(text).map_err(|e| config_err(format!("invalid reaction: {e}")))?;
+    if let Some(emoji) = value["emoji"].as_str() {
+        return Ok(tl::enums::Reaction::Emoji(tl::types::ReactionEmoji {
+            emoticon: emoji.to_string(),
+        }));
+    }
+    if let Some(document_id) = value["custom_emoji_id"].as_i64() {
+        return Ok(tl::enums::Reaction::CustomEmoji(
+            tl::types::ReactionCustomEmoji { document_id },
+        ));
+    }
+    Err(config_err("a reaction is an emoji or a custom emoji id"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

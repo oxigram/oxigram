@@ -118,6 +118,11 @@ what the shims show instead):
   `download`/…; stories shared in chats as `Message.story`
   (`MessageMediaType.STORY`, `filters.story`); `@app.on_story` for posted,
   edited and deleted stories (user accounts).
+- **Story interactions**: `send_story_reaction` (`Story.react`),
+  `get_story_viewers` and `get_story_reactions` (`StoryInteraction`:
+  views, reactions, forwards and reposts), `get_stories_views`,
+  `increment_story_views`, and `report_stories` (step by step, with
+  `ReportResult`).
 
 `python/hydrogram` exposes the same implementation under Hydrogram's import
 paths, with its `helpers` (`ikb`, `kb`, …) and `raw.all.layer`, so Hydrogram

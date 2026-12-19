@@ -128,11 +128,15 @@ from .methods.get_pinned_stories import get_pinned_stories
 from .methods.get_send_as_chats import get_send_as_chats
 from .methods.get_stories import get_stories
 from .methods.get_stories_archive import get_stories_archive
+from .methods.get_stories_views import get_stories_views
+from .methods.get_story_reactions import get_story_reactions
+from .methods.get_story_viewers import get_story_viewers
 from .methods.get_users import get_users
 from .methods.guess_extension import guess_extension
 from .methods.guess_mime_type import guess_mime_type
 from .methods.hide_general_forum_topic import hide_general_forum_topic
 from .methods.import_contacts import import_contacts
+from .methods.increment_story_views import increment_story_views
 from .methods.initialize import initialize
 from .methods.invoke import invoke
 from .methods.join_chat import join_chat
@@ -148,6 +152,7 @@ from .methods.read_stories import read_stories
 from .methods.recover_password import recover_password
 from .methods.remove_cloud_password import remove_cloud_password
 from .methods.reopen_forum_topic import reopen_forum_topic
+from .methods.report_stories import report_stories
 from .methods.request_callback_answer import request_callback_answer
 from .methods.resend_code import resend_code
 from .methods.resolve_peer import resolve_peer
@@ -180,6 +185,7 @@ from .methods.send_reaction import send_reaction
 from .methods.send_recovery_code import send_recovery_code
 from .methods.send_sticker import send_sticker
 from .methods.send_story import send_story
+from .methods.send_story_reaction import send_story_reaction
 from .methods.send_venue import send_venue
 from .methods.send_video import send_video
 from .methods.send_video_note import send_video_note
@@ -462,6 +468,12 @@ class Client(ClientBase):
     get_stories_archive = get_stories_archive
     read_stories = read_stories
     export_story_link = export_story_link
+    send_story_reaction = send_story_reaction
+    get_story_viewers = get_story_viewers
+    get_story_reactions = get_story_reactions
+    get_stories_views = get_stories_views
+    increment_story_views = increment_story_views
+    report_stories = report_stories
 
     # -- contacts ----------------------------------------------------------------
 

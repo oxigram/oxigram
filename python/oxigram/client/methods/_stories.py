@@ -63,3 +63,12 @@ def stories_from(client: Client, payload: str) -> list[Story]:
     from ...types import Story
 
     return [Story._parse(client, data) for data in json.loads(payload)["stories"]]
+
+
+def reaction_json(reaction: str | int | None) -> str | None:
+    """A reaction (an emoji, or a custom emoji id) as the core's JSON."""
+    if reaction is None or reaction == "":
+        return None
+    if isinstance(reaction, int):
+        return json.dumps({"custom_emoji_id": reaction})
+    return json.dumps({"emoji": reaction})

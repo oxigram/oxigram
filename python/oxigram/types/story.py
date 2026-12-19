@@ -128,19 +128,7 @@ class Story(Update):
             is_edited=data.get("is_edited"),
             is_outgoing=data.get("is_outgoing"),
             has_protected_content=data.get("has_protected_content"),
-            views=StoryViews(
-                views_count=views["views_count"],
-                forwards_count=views.get("forwards_count"),
-                reactions_count=views.get("reactions_count"),
-                reactions=[Reaction(**item) for item in views.get("reactions") or []],
-                recent_viewers=[
-                    user
-                    for item in views.get("recent_viewers") or []
-                    if (user := User._parse(client, item)) is not None
-                ],
-            )
-            if views
-            else None,
+            views=_views(client, views),
             sent_reaction=Reaction(**reaction) if reaction else None,
             forward_from=User._parse(client, data.get("forward_from")),
             forward_from_chat=_chat(client, data.get("forward_from_chat")),
@@ -199,6 +187,11 @@ class Story(Update):
             caption=caption, parse_mode=parse_mode, caption_entities=caption_entities
         )
 
+    async def react(self, reaction: str | int | None = None) -> bool:
+        """React to this story; see :meth:`Client.send_story_reaction`."""
+        client, chat_id = self._bound()
+        return await client.send_story_reaction(chat_id, self.id, reaction)
+
     async def pin(self) -> bool:
         """Keep this story on the profile after it expires."""
         client, chat_id = self._bound()
@@ -226,3 +219,120 @@ class Story(Update):
         if media is None:
             raise ValueError("this story has no media to download")
         return await client.download_media(media, file_name, **kwargs)
+
+
+def _views(client: Client | None, views: dict[str, Any] | None) -> StoryViews | None:
+    if not views:
+        return None
+    return StoryViews(
+        views_count=views["views_count"],
+        forwards_count=views.get("forwards_count"),
+        reactions_count=views.get("reactions_count"),
+        reactions=[Reaction(**item) for item in views.get("reactions") or []],
+        recent_viewers=[
+            user
+            for item in views.get("recent_viewers") or []
+            if (user := User._parse(client, item)) is not None
+        ],
+    )
+
+
+class StoryInteraction(Object):
+    """One entry of a story's viewer or reactor list.
+
+    ``type`` says which: ``"view"`` (``user`` saw it at ``date``, maybe
+    with a ``reaction``), ``"reaction"`` (``user`` or ``chat`` reacted),
+    ``"forward"`` (``message`` forwarded the story to a public chat) or
+    ``"repost"`` (``story`` reposted it). ``is_blocked`` and
+    ``is_blocked_from_stories`` tell whether the account blocked the viewer
+    entirely or from its stories.
+    """
+
+    def __init__(
+        self,
+        *,
+        type: str,
+        user: User | None = None,
+        chat: Chat | None = None,
+        date: datetime | None = None,
+        reaction: Reaction | None = None,
+        message: Any | None = None,
+        story: Story | None = None,
+        is_blocked: bool | None = None,
+        is_blocked_from_stories: bool | None = None,
+    ) -> None:
+        self.type = type
+        self.user = user
+        self.chat = chat
+        self.date = date
+        self.reaction = reaction
+        self.message = message
+        self.story = story
+        self.is_blocked = is_blocked
+        self.is_blocked_from_stories = is_blocked_from_stories
+
+    @classmethod
+    def _parse(cls, client: Client | None, data: dict[str, Any]) -> StoryInteraction:
+        from .message import Message
+
+        reaction = data.get("reaction")
+        message = data.get("message")
+        story = data.get("story")
+        return cls(
+            type=data["type"],
+            user=User._parse(client, data.get("user")),
+            chat=_chat(client, data.get("chat")),
+            date=timestamp_to_datetime(data.get("date")),
+            reaction=Reaction(**reaction) if reaction else None,
+            message=Message._from_dict(client, message) if message else None,
+            story=Story._parse(client, story) if story else None,
+            is_blocked=data.get("is_blocked"),
+            is_blocked_from_stories=data.get("is_blocked_from_stories"),
+        )
+
+
+class ReportOption(Object):
+    """A reason to pick when reporting: show ``text``, send back ``option``."""
+
+    def __init__(self, *, text: str, option: bytes) -> None:
+        self.text = text
+        self.option = option
+
+
+class ReportResult(Object):
+    """Telegram's answer to a report.
+
+    ``type`` is ``"choose_option"`` (report again with one of ``options``),
+    ``"add_comment"`` (report again with ``option`` and a comment, which
+    ``is_optional`` may allow to be empty) or ``"reported"`` (done).
+    """
+
+    def __init__(
+        self,
+        *,
+        type: str,
+        title: str | None = None,
+        options: list[ReportOption] | None = None,
+        is_optional: bool | None = None,
+        option: bytes | None = None,
+    ) -> None:
+        self.type = type
+        self.title = title
+        self.options = options
+        self.is_optional = is_optional
+        self.option = option
+
+    @classmethod
+    def _parse(cls, data: dict[str, Any]) -> ReportResult:
+        option = data.get("option")
+        return cls(
+            type=data["type"],
+            title=data.get("title"),
+            options=[
+                ReportOption(text=item["text"], option=bytes(item["option"]))
+                for item in data.get("options") or []
+            ]
+            or None,
+            is_optional=data.get("is_optional"),
+            option=bytes(option) if option is not None else None,
+        )

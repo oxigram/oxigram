@@ -6,8 +6,8 @@ use serde_json::{json, Value};
 
 use super::reactions::reaction_json;
 use super::{
-    entities_value, media_object_fields, raw_peer_chat_json, raw_sender_json, user_or_stub,
-    versioned,
+    entities_value, media_object_fields, raw_message_json, raw_peer_chat_json, raw_sender_json,
+    user_or_stub, versioned,
 };
 
 /// A story as schema `story`. `peer` posted it; a deleted story keeps only
@@ -47,30 +47,7 @@ pub(crate) fn story_json(
     let views = s
         .views
         .as_ref()
-        .map_or(Value::Null, |tl::enums::StoryViews::Views(v)| {
-            let reactions: Vec<Value> = v
-                .reactions
-                .iter()
-                .flatten()
-                .filter_map(|tl::enums::ReactionCount::Count(count)| {
-                    let mut reaction = reaction_json(&count.reaction)?;
-                    reaction["count"] = json!(count.count);
-                    Some(reaction)
-                })
-                .collect();
-            json!({
-                "views_count": v.views_count,
-                "forwards_count": v.forwards_count,
-                "reactions_count": v.reactions_count,
-                "reactions": reactions,
-                "recent_viewers": v
-                    .recent_viewers
-                    .iter()
-                    .flatten()
-                    .map(|&id| user_or_stub(users, id))
-                    .collect::<Vec<_>>(),
-            })
-        });
+        .map_or(Value::Null, |views| story_views_json(views, users));
     let mut value = json!({
         "id": s.id,
         "chat": chat,
@@ -100,6 +77,180 @@ pub(crate) fn story_json(
     };
     map.extend(media_object_fields(Some(&s.media), users, chats));
     versioned(value)
+}
+
+/// A story's view counts as schema `story_views`: views, forwards,
+/// reactions (each with its count) and some recent viewers.
+pub(crate) fn story_views_json(views: &tl::enums::StoryViews, users: &[tl::enums::User]) -> Value {
+    let tl::enums::StoryViews::Views(v) = views;
+    let reactions: Vec<Value> = v
+        .reactions
+        .iter()
+        .flatten()
+        .filter_map(|tl::enums::ReactionCount::Count(count)| {
+            let mut reaction = reaction_json(&count.reaction)?;
+            reaction["count"] = json!(count.count);
+            Some(reaction)
+        })
+        .collect();
+    json!({
+        "views_count": v.views_count,
+        "forwards_count": v.forwards_count,
+        "reactions_count": v.reactions_count,
+        "reactions": reactions,
+        "recent_viewers": v
+            .recent_viewers
+            .iter()
+            .flatten()
+            .map(|&id| user_or_stub(users, id))
+            .collect::<Vec<_>>(),
+    })
+}
+
+/// A `stories.StoryViews` reply as a list of schema `story_views`.
+pub(crate) fn stories_views_json(reply: &tl::enums::stories::StoryViews) -> Value {
+    let tl::enums::stories::StoryViews::Views(reply) = reply;
+    Value::from(
+        reply
+            .views
+            .iter()
+            .map(|views| story_views_json(views, &reply.users))
+            .collect::<Vec<_>>(),
+    )
+}
+
+/// One entry of a story's viewer or reactor list, as schema
+/// `story_interaction`: a view or reaction (`user` or `chat`, `date`,
+/// `reaction`), a message forwarding the story (`message`), or a story
+/// reposting it (`story`).
+fn interaction_json(blocked: bool, blocked_from_stories: bool, fields: Value) -> Value {
+    let mut value = json!({
+        "is_blocked": blocked,
+        "is_blocked_from_stories": blocked_from_stories,
+    });
+    if let (Value::Object(map), Value::Object(extra)) = (&mut value, fields) {
+        map.extend(extra);
+    }
+    versioned(value)
+}
+
+fn view_json(
+    view: &tl::enums::StoryView,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
+    match view {
+        tl::enums::StoryView::View(v) => interaction_json(
+            v.blocked,
+            v.blocked_my_stories_from,
+            json!({
+                "type": "view",
+                "user": user_or_stub(users, v.user_id),
+                "date": v.date,
+                "reaction": v.reaction.as_ref().and_then(reaction_json),
+            }),
+        ),
+        tl::enums::StoryView::PublicForward(v) => interaction_json(
+            v.blocked,
+            v.blocked_my_stories_from,
+            json!({"type": "forward", "message": raw_message_json(&v.message, users, chats)}),
+        ),
+        tl::enums::StoryView::PublicRepost(v) => interaction_json(
+            v.blocked,
+            v.blocked_my_stories_from,
+            json!({"type": "repost", "story": story_json(&v.story, &v.peer_id, users, chats)}),
+        ),
+    }
+}
+
+fn reaction_entry_json(
+    entry: &tl::enums::StoryReaction,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
+    match entry {
+        tl::enums::StoryReaction::Reaction(r) => {
+            let (user, chat) = raw_sender_json(Some(&r.peer_id), users, chats);
+            interaction_json(
+                false,
+                false,
+                json!({
+                    "type": "reaction",
+                    "user": user,
+                    "chat": chat,
+                    "date": r.date,
+                    "reaction": reaction_json(&r.reaction),
+                }),
+            )
+        }
+        tl::enums::StoryReaction::PublicForward(r) => interaction_json(
+            false,
+            false,
+            json!({"type": "forward", "message": raw_message_json(&r.message, users, chats)}),
+        ),
+        tl::enums::StoryReaction::PublicRepost(r) => interaction_json(
+            false,
+            false,
+            json!({"type": "repost", "story": story_json(&r.story, &r.peer_id, users, chats)}),
+        ),
+    }
+}
+
+/// A `stories.StoryViewsList` page as `{"count", "views_count",
+/// "forwards_count", "reactions_count", "interactions", "next_offset"}`.
+pub(crate) fn story_views_page_json(page: &tl::enums::stories::StoryViewsList) -> Value {
+    let tl::enums::stories::StoryViewsList::List(page) = page;
+    json!({
+        "count": page.count,
+        "views_count": page.views_count,
+        "forwards_count": page.forwards_count,
+        "reactions_count": page.reactions_count,
+        "interactions": page
+            .views
+            .iter()
+            .map(|view| view_json(view, &page.users, &page.chats))
+            .collect::<Vec<_>>(),
+        "next_offset": page.next_offset,
+    })
+}
+
+/// A `stories.StoryReactionsList` page as `{"count", "interactions",
+/// "next_offset"}`.
+pub(crate) fn story_reactions_page_json(page: &tl::enums::stories::StoryReactionsList) -> Value {
+    let tl::enums::stories::StoryReactionsList::List(page) = page;
+    json!({
+        "count": page.count,
+        "interactions": page
+            .reactions
+            .iter()
+            .map(|entry| reaction_entry_json(entry, &page.users, &page.chats))
+            .collect::<Vec<_>>(),
+        "next_offset": page.next_offset,
+    })
+}
+
+/// A report's next step as schema `report_result`: options to choose
+/// from, a comment to add, or done.
+pub(crate) fn report_result_json(result: &tl::enums::ReportResult) -> Value {
+    match result {
+        tl::enums::ReportResult::ChooseOption(r) => json!({
+            "type": "choose_option",
+            "title": r.title,
+            "options": r
+                .options
+                .iter()
+                .map(|tl::enums::MessageReportOption::Option(o)| {
+                    json!({"text": o.text, "option": o.option})
+                })
+                .collect::<Vec<_>>(),
+        }),
+        tl::enums::ReportResult::AddComment(r) => json!({
+            "type": "add_comment",
+            "is_optional": r.optional,
+            "option": r.option,
+        }),
+        tl::enums::ReportResult::Reported => json!({"type": "reported"}),
+    }
 }
 
 /// A `stories.Stories` page of `peer`'s stories as `{"count", "stories"}`.
@@ -308,5 +459,68 @@ mod tests {
             seq: 0,
         });
         assert_eq!(updates_story_json(&updates).unwrap()["id"], 6);
+    }
+
+    #[test]
+    fn viewer_pages_cover_views_forwards_and_reposts() {
+        let users = [crate::convert::tests::raw_user(None)];
+        let page = tl::enums::stories::StoryViewsList::List(tl::types::stories::StoryViewsList {
+            count: 2,
+            views_count: 5,
+            forwards_count: 1,
+            reactions_count: 1,
+            views: vec![
+                tl::enums::StoryView::View(tl::types::StoryView {
+                    blocked: false,
+                    blocked_my_stories_from: true,
+                    user_id: 42,
+                    date: 7,
+                    reaction: Some(tl::enums::Reaction::Emoji(tl::types::ReactionEmoji {
+                        emoticon: "🔥".into(),
+                    })),
+                }),
+                tl::enums::StoryView::PublicRepost(tl::types::StoryViewPublicRepost {
+                    blocked: false,
+                    blocked_my_stories_from: false,
+                    peer_id: user_peer(),
+                    story: item(8),
+                }),
+            ],
+            chats: vec![],
+            users: users.to_vec(),
+            next_offset: Some("next".into()),
+        });
+        let value = story_views_page_json(&page);
+        assert_eq!(value["views_count"], 5);
+        assert_eq!(value["next_offset"], "next");
+        let view = &value["interactions"][0];
+        assert_eq!(view["type"], "view");
+        assert_eq!(view["user"]["id"], 42);
+        assert_eq!(view["reaction"], json!({"emoji": "🔥"}));
+        assert_eq!(view["is_blocked_from_stories"], true);
+        assert_eq!(value["interactions"][1]["type"], "repost");
+        assert_eq!(value["interactions"][1]["story"]["id"], 8);
+    }
+
+    #[test]
+    fn report_results_name_their_step() {
+        let choose = tl::enums::ReportResult::ChooseOption(tl::types::ReportResultChooseOption {
+            title: "Why?".into(),
+            options: vec![tl::enums::MessageReportOption::Option(
+                tl::types::MessageReportOption {
+                    text: "Spam".into(),
+                    option: vec![1, 2],
+                },
+            )],
+        });
+        assert_eq!(
+            report_result_json(&choose),
+            json!({"type": "choose_option", "title": "Why?",
+                   "options": [{"text": "Spam", "option": [1, 2]}]})
+        );
+        assert_eq!(
+            report_result_json(&tl::enums::ReportResult::Reported),
+            json!({"type": "reported"})
+        );
     }
 }

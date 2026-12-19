@@ -109,7 +109,7 @@ from .service import (
     VideoChatStarted,
     WebAppData,
 )
-from .story import Story, StoryViews
+from .story import ReportOption, ReportResult, Story, StoryInteraction, StoryViews
 from .update import Update
 from .user import User
 from .venue import Venue
@@ -211,11 +211,14 @@ __all__ = [
     "ReplyKeyboardMarkup",
     "ReplyKeyboardRemove",
     "ReplyParameters",
+    "ReportOption",
+    "ReportResult",
     "Restriction",
     "SentCode",
     "SentWebAppMessage",
     "Sticker",
     "Story",
+    "StoryInteraction",
     "StoryViews",
     "StrippedThumbnail",
     "TermsOfService",

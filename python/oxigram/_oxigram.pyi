@@ -419,6 +419,24 @@ class PyClient:
         `{"count", "stories"}` JSON. The next page starts before
         `offset_id`.
         """
+    async def get_stories_views(self, /, chat_id: SupportsIndex, story_ids: SupportsGetItem[int, SupportsIndex]) -> str:
+        """
+        The current view counts of some stories, as a JSON list of schema
+        `story_views` in the order asked.
+        """
+    async def get_story_reactions_page(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, reaction_json: str | None = None, forwards_first: bool = False, offset: str | None = None, limit: SupportsIndex = 100) -> str:
+        """
+        One page of who reacted to a story (one reaction only, with
+        `reaction_json`), as `{"count", "interactions", "next_offset"}`
+        JSON; the next page starts at `next_offset`.
+        """
+    async def get_story_views_page(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, query: str | None = None, only_contacts: bool = False, reactions_first: bool = False, forwards_first: bool = False, offset: str = ..., limit: SupportsIndex = 100) -> str:
+        """
+        One page of who saw one of the account's stories (and who forwarded
+        or reposted it), as `{"count", "views_count", "forwards_count",
+        "reactions_count", "interactions", "next_offset"}` JSON. `query`
+        filters by name; the next page starts at `next_offset`.
+        """
     async def get_user_photos(self, /, user_id: SupportsIndex, offset: SupportsIndex = 0, limit: SupportsIndex = 100) -> str:
         """
         One page of a user's profile photos as `{"count", "photos"}` JSON,
@@ -436,6 +454,11 @@ class PyClient:
     async def hide_chat_join_request(self, /, chat_id: SupportsIndex, user_id: SupportsIndex, approved: bool) -> None:
         """
         Approve or decline one user's request to join a chat.
+        """
+    async def increment_story_views(self, /, chat_id: SupportsIndex, story_ids: SupportsGetItem[int, SupportsIndex]) -> bool:
+        """
+        Count a view of stories the account watched (one call per story
+        shown, as Telegram's apps do).
         """
     async def is_authorized(self, /) -> bool:
         """
@@ -495,6 +518,13 @@ class PyClient:
         """
         Sign in with the 2FA recovery code e-mailed by
         `send_recovery_code`. Returns the user as `user` JSON.
+        """
+    async def report_stories(self, /, chat_id: SupportsIndex, story_ids: SupportsGetItem[int, SupportsIndex], option: SupportsGetItem[int, SupportsIndex] = ..., message: str = ...) -> str:
+        """
+        Report stories. Telegram answers with the options to choose from
+        (call again with the chosen `option`), a request for a comment
+        (`message`), or that the report is done; as schema `report_result`
+        JSON.
         """
     async def resend_code(self, /, phone_number: str, phone_code_hash: str) -> str:
         """
@@ -631,6 +661,11 @@ class PyClient:
         descriptor (with its caption), `privacy_json` who may see it, and
         `period` how many seconds it stays up. Returns the story as schema
         `story` JSON (`None` if the reply carried none).
+        """
+    async def send_story_reaction(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, reaction_json: str | None = None, add_to_recent: bool = True) -> None:
+        """
+        React to a story (`reaction_json` `{"emoji"}` or
+        `{"custom_emoji_id"}`), or take the reaction back (`None`).
         """
     async def send_venue(self, /, chat_id: SupportsIndex, latitude: SupportsFloat | SupportsIndex, longitude: SupportsFloat | SupportsIndex, title: str, address: str, foursquare_id: str = "", foursquare_type: str = "", disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, reply_to: str | None = None, reply_markup_json: str | None = None) -> str:
         """
