@@ -129,6 +129,11 @@ what the shims show instead):
   `can_send_story`, `get_chats_to_send_stories`, `get_stories_max_ids`,
   `pin_stories_to_top` (`Story.is_pinned_to_top`) and `search_stories` by
   hashtag or cashtag.
+- **Story content**: clickable `areas` on `send_story`/`edit_story` and
+  `Story.areas` (`StoryAreaLocation`, `StoryAreaVenue`,
+  `StoryAreaSuggestedReaction`, `StoryAreaChannelPost`, `StoryAreaLink`,
+  `StoryAreaWeather`, `StoryAreaUniqueGift`, each at a
+  `StoryAreaPosition`), `music` (`Story.music`), and `repost_story`.
 
 `python/hydrogram` exposes the same implementation under Hydrogram's import
 paths, with its `helpers` (`ikb`, `kb`, …) and `raw.all.layer`, so Hydrogram

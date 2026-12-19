@@ -118,6 +118,18 @@ from .story import (
     StoryInteraction,
     StoryViews,
 )
+from .story_area import (
+    LocationAddress,
+    StoryArea,
+    StoryAreaChannelPost,
+    StoryAreaLink,
+    StoryAreaLocation,
+    StoryAreaPosition,
+    StoryAreaSuggestedReaction,
+    StoryAreaUniqueGift,
+    StoryAreaVenue,
+    StoryAreaWeather,
+)
 from .update import Update
 from .user import User
 from .venue import Venue
@@ -202,6 +214,7 @@ __all__ = [
     "KeyboardButton",
     "List",
     "Location",
+    "LocationAddress",
     "LoginUrl",
     "MenuButton",
     "MenuButtonCommands",
@@ -228,6 +241,15 @@ __all__ = [
     "StealthMode",
     "Sticker",
     "Story",
+    "StoryArea",
+    "StoryAreaChannelPost",
+    "StoryAreaLink",
+    "StoryAreaLocation",
+    "StoryAreaPosition",
+    "StoryAreaSuggestedReaction",
+    "StoryAreaUniqueGift",
+    "StoryAreaVenue",
+    "StoryAreaWeather",
     "StoryInteraction",
     "StoryViews",
     "StrippedThumbnail",

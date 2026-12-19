@@ -11,11 +11,12 @@ from ..enums import MessageMediaType
 from ..utils import timestamp_to_datetime
 from .chat import Chat
 from .formatted import Str
-from .media import Video
+from .media import Audio, Video
 from .message_entity import MessageEntity
 from .object import Object
 from .photo import Photo
 from .service import Reaction
+from .story_area import StoryArea
 from .update import Update
 from .user import User
 
@@ -96,6 +97,9 @@ class Story(Update):
         self.forward_from_chat: Chat | None = fields.get("forward_from_chat")
         self.forward_sender_name: str | None = fields.get("forward_sender_name")
         self.forward_from_story_id: int | None = fields.get("forward_from_story_id")
+        self.areas: list[StoryArea] | None = fields.get("areas")
+        self.music: Audio | None = fields.get("music")
+        self.album_ids: list[int] | None = fields.get("album_ids")
         self.is_pinned_to_top: bool | None = fields.get("is_pinned_to_top")
         self.is_deleted: bool | None = fields.get("is_deleted")
         self.is_skipped: bool | None = fields.get("is_skipped")
@@ -135,6 +139,14 @@ class Story(Update):
             forward_from_chat=_chat(client, data.get("forward_from_chat")),
             forward_sender_name=data.get("forward_sender_name"),
             forward_from_story_id=data.get("forward_from_story_id"),
+            areas=[
+                area
+                for item in data.get("areas") or []
+                if (area := StoryArea._from_dict(item)) is not None
+            ]
+            or None,
+            music=Audio(**music) if (music := data.get("music")) else None,
+            album_ids=data.get("album_ids"),
             is_pinned_to_top=data.get("is_pinned_to_top"),
             is_deleted=data.get("is_deleted"),
             is_skipped=data.get("is_skipped"),
@@ -163,6 +175,8 @@ class Story(Update):
         privacy: StoryPrivacy | None = None,
         allowed_users: list[int | str] | None = None,
         disallowed_users: list[int | str] | None = None,
+        areas: list[StoryArea] | None = None,
+        music: Audio | str | None = None,
     ) -> Story:
         """Edit this story; see :meth:`Client.edit_story`."""
         client, chat_id = self._bound()
@@ -176,6 +190,8 @@ class Story(Update):
             privacy=privacy,
             allowed_users=allowed_users,
             disallowed_users=disallowed_users,
+            areas=areas,
+            music=music,
         )
 
     async def edit_caption(

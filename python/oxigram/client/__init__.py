@@ -161,6 +161,7 @@ from .methods.recover_password import recover_password
 from .methods.remove_cloud_password import remove_cloud_password
 from .methods.reopen_forum_topic import reopen_forum_topic
 from .methods.report_stories import report_stories
+from .methods.repost_story import repost_story
 from .methods.request_callback_answer import request_callback_answer
 from .methods.resend_code import resend_code
 from .methods.resolve_peer import resolve_peer
@@ -469,6 +470,7 @@ class Client(ClientBase):
     # -- stories --------------------------------------------------------------------
 
     send_story = send_story
+    repost_story = repost_story
     edit_story = edit_story
     delete_stories = delete_stories
     pin_stories = pin_stories

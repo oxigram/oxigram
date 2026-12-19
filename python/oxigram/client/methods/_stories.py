@@ -11,7 +11,7 @@ from ...enums import ParseMode, StoryPrivacy
 from ._inputs import _normalize_media_input, _normalize_thumb
 
 if TYPE_CHECKING:
-    from ...types import InputMedia, MessageEntity, Story
+    from ...types import Audio, InputMedia, MessageEntity, Story, StoryArea
     from .. import Client
 
 
@@ -72,3 +72,25 @@ def reaction_json(reaction: str | int | None) -> str | None:
     if isinstance(reaction, int):
         return json.dumps({"custom_emoji_id": reaction})
     return json.dumps({"emoji": reaction})
+
+
+async def areas_json(client: Client, areas: Iterable[StoryArea] | None) -> str | None:
+    """A story's clickable areas as the core's JSON (None leaves them)."""
+    if areas is None:
+        return None
+    from ...types import StoryAreaChannelPost
+
+    listed = []
+    for area in areas:
+        data = area._to_dict()
+        if isinstance(area, StoryAreaChannelPost):
+            data["chat_id"] = await client._resolve_chat_id(area.chat_id)
+        listed.append(data)
+    return json.dumps(listed)
+
+
+def music_file_id(music: Audio | str | None) -> str | None:
+    """The audio a story plays, as its file id."""
+    if music is None or isinstance(music, str):
+        return music
+    return music.file_id

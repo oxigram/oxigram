@@ -214,12 +214,13 @@ class PyClient:
         """
         Edit the text of an existing message; returns the edited message JSON.
         """
-    async def edit_story(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, media: Any | None = None, thumb: Any | None = None, meta_json: str | None = None, caption: str | None = None, entities_json: str | None = None, privacy_json: str | None = None) -> str | None:
+    async def edit_story(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, media: Any | None = None, thumb: Any | None = None, meta_json: str | None = None, caption: str | None = None, entities_json: str | None = None, privacy_json: str | None = None, areas_json: str | None = None, music_file_id: str | None = None) -> str | None:
         """
         Edit a story: its media (`(media, thumb, meta_json)` as in
         `send_story`), its caption (`caption` with `entities_json`; an
         empty one removes it) or who may see it (`privacy_json`). What is
-        left `None` stays. Returns the story as schema `story` JSON.
+        left `None` stays; `areas_json` replaces the clickable areas and
+        `music_file_id` the audio. Returns the story as schema `story` JSON.
         """
     def export_auth_key(self, /) -> tuple[int, bytes] | None:
         """
@@ -688,13 +689,17 @@ class PyClient:
         Send a static `.webp` or animated `.tgs` sticker. Returns the sent
         message JSON.
         """
-    async def send_story(self, /, chat_id: SupportsIndex, media: Any, thumb: Any | None, meta_json: str, privacy_json: str, period: SupportsIndex | None = None, pinned: bool = True, protect_content: bool = False) -> str | None:
+    async def send_story(self, /, chat_id: SupportsIndex, media: Any, thumb: Any | None, meta_json: str, privacy_json: str, period: SupportsIndex | None = None, pinned: bool = True, protect_content: bool = False, areas_json: str | None = None, music_file_id: str | None = None, album_ids: SupportsGetItem[int, SupportsIndex] | None = None, forward_from_chat_id: SupportsIndex | None = None, forward_from_story_id: SupportsIndex | None = None, forward_modified: bool = False) -> str | None:
         """
         Post a story as the account or a channel it may post in.
         `(media, thumb, meta_json)` is the `InputMediaPhoto`/`InputMediaVideo`
         descriptor (with its caption), `privacy_json` who may see it, and
         `period` how many seconds it stays up. Returns the story as schema
-        `story` JSON (`None` if the reply carried none).
+        `story` JSON (`None` if the reply carried none). `areas_json` lists
+        its clickable areas, `music_file_id` the audio it plays, `album_ids`
+        the albums it joins; `forward_from_chat_id` and
+        `forward_from_story_id` make it a repost (`forward_modified` when
+        its caption or areas changed).
         """
     async def send_story_reaction(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, reaction_json: str | None = None, add_to_recent: bool = True) -> None:
         """

@@ -353,6 +353,24 @@ fn animation_json(parts: &DocumentParts<'_>) -> Value {
     Value::Object(map)
 }
 
+/// A bare document as the schema object of the kind it classifies as
+/// (audio, video, animation, ...), or `None` for an empty one.
+pub(crate) fn document_json(document: &tl::enums::Document) -> Option<Value> {
+    let media = tl::types::MessageMediaDocument {
+        nopremium: false,
+        spoiler: false,
+        video: false,
+        round: false,
+        voice: false,
+        document: Some(document.clone()),
+        alt_documents: None,
+        video_cover: None,
+        video_timestamp: None,
+        ttl_seconds: None,
+    };
+    document_media_json(&media).map(|(_, value)| value)
+}
+
 /// A link preview as schema `web_page`: Pyrogram's `WebPage` scalars.
 fn web_page_json(page: &tl::types::WebPage) -> Value {
     let mut value = versioned(json!({

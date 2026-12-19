@@ -8,11 +8,11 @@ from typing import TYPE_CHECKING
 
 from ... import errors
 from ...types import Story
-from ._stories import privacy_json, story_media
+from ._stories import areas_json, music_file_id, privacy_json, story_media
 
 if TYPE_CHECKING:
     from ...enums import ParseMode, StoryPrivacy
-    from ...types import InputMedia, MessageEntity
+    from ...types import Audio, InputMedia, MessageEntity, StoryArea
     from .. import Client
 
 
@@ -29,6 +29,9 @@ async def send_story(
     disallowed_users: Iterable[int | str] | None = None,
     pinned: bool = True,
     protect_content: bool = False,
+    areas: Iterable[StoryArea] | None = None,
+    music: Audio | str | None = None,
+    album_ids: Iterable[int] | None = None,
 ) -> Story:
     """Post a story and return it.
 
@@ -47,6 +50,9 @@ async def send_story(
         disallowed_users: Users left out of a public or contacts story.
         pinned: Keep it on the profile after it expires.
         protect_content: Forbid forwarding and saving it.
+        areas: Clickable areas on it (``StoryArea*``).
+        music: An audio (or its ``file_id``) to play with it.
+        album_ids: The story albums to add it to.
     """
     value, thumb, meta = await story_media(self, media, caption, parse_mode, caption_entities)
     payload = await self._call(
@@ -59,6 +65,9 @@ async def send_story(
         period,
         pinned,
         protect_content,
+        await areas_json(self, areas),
+        music_file_id(music),
+        list(album_ids) if album_ids is not None else None,
     )
     if payload is None:
         raise errors.OxigramError("Telegram's reply carried no story")

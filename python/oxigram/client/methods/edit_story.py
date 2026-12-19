@@ -8,11 +8,11 @@ from typing import TYPE_CHECKING, Any
 
 from ... import errors
 from ...types import Story
-from ._stories import privacy_json, story_media
+from ._stories import areas_json, music_file_id, privacy_json, story_media
 
 if TYPE_CHECKING:
     from ...enums import ParseMode, StoryPrivacy
-    from ...types import InputMedia, MessageEntity
+    from ...types import Audio, InputMedia, MessageEntity, StoryArea
     from .. import Client
 
 
@@ -27,10 +27,13 @@ async def edit_story(
     privacy: StoryPrivacy | None = None,
     allowed_users: Iterable[int | str] | None = None,
     disallowed_users: Iterable[int | str] | None = None,
+    areas: Iterable[StoryArea] | None = None,
+    music: Audio | str | None = None,
 ) -> Story:
     """Edit a story and return it. What is left None stays: ``media``
     swaps the photo or video, ``caption`` the caption (an empty one removes
-    it), ``privacy`` (with its users) who may see it."""
+    it), ``privacy`` (with its users) who may see it, ``areas`` the
+    clickable areas (an empty list removes them), ``music`` the audio."""
     value: Any = None
     thumb: Any = None
     meta: str | None = None
@@ -52,6 +55,8 @@ async def edit_story(
         await privacy_json(self, privacy, allowed_users, disallowed_users)
         if privacy is not None
         else None,
+        await areas_json(self, areas),
+        music_file_id(music),
     )
     if payload is None:
         raise errors.OxigramError("Telegram's reply carried no story")

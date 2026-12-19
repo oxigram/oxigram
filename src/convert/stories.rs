@@ -72,11 +72,112 @@ pub(crate) fn story_json(
         "forward_sender_name": forward_sender_name,
         "forward_from_story_id": forward_from_story_id,
     });
+    value["areas"] = json!(s
+        .media_areas
+        .iter()
+        .flatten()
+        .filter_map(area_json)
+        .collect::<Vec<_>>());
+    value["music"] = s
+        .music
+        .as_ref()
+        .and_then(super::document_json)
+        .unwrap_or(Value::Null);
+    value["album_ids"] = json!(s.albums);
     let Value::Object(map) = &mut value else {
         unreachable!("built as an object")
     };
     map.extend(media_object_fields(Some(&s.media), users, chats));
     versioned(value)
+}
+
+/// Where an area sits on a story, in percent of the media's size.
+fn position_json(coordinates: &tl::enums::MediaAreaCoordinates) -> Value {
+    let tl::enums::MediaAreaCoordinates::Coordinates(c) = coordinates;
+    json!({
+        "x": c.x,
+        "y": c.y,
+        "width": c.w,
+        "height": c.h,
+        "rotation": c.rotation,
+        "corner_radius": c.radius,
+    })
+}
+
+fn geo_fields(geo: &tl::enums::GeoPoint) -> (Value, Value) {
+    match geo {
+        tl::enums::GeoPoint::Point(point) => (json!(point.lat), json!(point.long)),
+        tl::enums::GeoPoint::Empty => (Value::Null, Value::Null),
+    }
+}
+
+/// A clickable area on a story as schema `story_area`, tagged by `type`;
+/// the input-only forms (venues by inline result, channels by input peer)
+/// never come back from Telegram and give `None`.
+fn area_json(area: &tl::enums::MediaArea) -> Option<Value> {
+    use tl::enums::MediaArea as A;
+    Some(match area {
+        A::GeoPoint(a) => {
+            let (latitude, longitude) = geo_fields(&a.geo);
+            json!({
+                "type": "location",
+                "position": position_json(&a.coordinates),
+                "latitude": latitude,
+                "longitude": longitude,
+                "address": a.address.as_ref().map(|tl::enums::GeoPointAddress::Address(address)| json!({
+                    "country_code": address.country_iso2,
+                    "state": address.state,
+                    "city": address.city,
+                    "street": address.street,
+                })),
+            })
+        }
+        A::Venue(a) => {
+            let (latitude, longitude) = geo_fields(&a.geo);
+            json!({
+                "type": "venue",
+                "position": position_json(&a.coordinates),
+                "latitude": latitude,
+                "longitude": longitude,
+                "title": a.title,
+                "address": a.address,
+                "provider": a.provider,
+                "venue_id": a.venue_id,
+                "venue_type": a.venue_type,
+            })
+        }
+        A::SuggestedReaction(a) => json!({
+            "type": "suggested_reaction",
+            "position": position_json(&a.coordinates),
+            "reaction": reaction_json(&a.reaction),
+            "is_dark": a.dark,
+            "is_flipped": a.flipped,
+        }),
+        A::ChannelPost(a) => json!({
+            "type": "channel_post",
+            "position": position_json(&a.coordinates),
+            "chat_id": super::marked_channel_id(a.channel_id),
+            "message_id": a.msg_id,
+        }),
+        A::Url(a) => json!({
+            "type": "link",
+            "position": position_json(&a.coordinates),
+            "url": a.url,
+        }),
+        A::Weather(a) => json!({
+            "type": "weather",
+            "position": position_json(&a.coordinates),
+            "emoji": a.emoji,
+            "temperature": a.temperature_c,
+            "color": a.color,
+        }),
+        A::StarGift(a) => json!({
+            "type": "unique_gift",
+            "position": position_json(&a.coordinates),
+            "slug": a.slug,
+        }),
+        A::InputMediaAreaVenue(_) | A::InputMediaAreaChannelPost(_) => return None,
+    })
 }
 
 /// A story's view counts as schema `story_views`: views, forwards,
@@ -662,5 +763,52 @@ mod tests {
             },
         );
         assert_eq!(all_stories_json(&unchanged)["chats"], json!([]));
+    }
+
+    #[test]
+    fn stories_list_their_areas() {
+        let coordinates =
+            tl::enums::MediaAreaCoordinates::Coordinates(tl::types::MediaAreaCoordinates {
+                x: 50.0,
+                y: 40.0,
+                w: 20.0,
+                h: 10.0,
+                rotation: 15.0,
+                radius: None,
+            });
+        let tl::enums::StoryItem::Item(mut story) = item(3) else {
+            unreachable!("item builds a story")
+        };
+        story.media_areas = Some(vec![
+            tl::enums::MediaArea::Url(tl::types::MediaAreaUrl {
+                coordinates: coordinates.clone(),
+                url: "https://example.org".into(),
+            }),
+            tl::enums::MediaArea::ChannelPost(tl::types::MediaAreaChannelPost {
+                coordinates: coordinates.clone(),
+                channel_id: 7,
+                msg_id: 9,
+            }),
+            tl::enums::MediaArea::SuggestedReaction(tl::types::MediaAreaSuggestedReaction {
+                dark: true,
+                flipped: false,
+                coordinates,
+                reaction: tl::enums::Reaction::Emoji(tl::types::ReactionEmoji {
+                    emoticon: "❤".into(),
+                }),
+            }),
+        ]);
+        story.albums = Some(vec![2]);
+        let value = story_json(&tl::enums::StoryItem::Item(story), &user_peer(), &[], &[]);
+        let areas = &value["areas"];
+        assert_eq!(areas[0]["type"], "link");
+        assert_eq!(areas[0]["position"]["width"], 20.0);
+        assert_eq!(areas[0]["position"]["rotation"], 15.0);
+        assert_eq!(areas[1]["chat_id"], -1000000000007i64);
+        assert_eq!(areas[1]["message_id"], 9);
+        assert_eq!(areas[2]["reaction"], json!({"emoji": "❤"}));
+        assert_eq!(areas[2]["is_dark"], true);
+        assert_eq!(value["album_ids"], json!([2]));
+        assert_eq!(value["music"], Value::Null);
     }
 }
