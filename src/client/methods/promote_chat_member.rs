@@ -17,32 +17,7 @@ impl PyClient {
 
             let privileges: Value = serde_json::from_str(&privileges_json)
                 .map_err(|e| err_payload("config", format!("invalid chat privileges: {e}")))?;
-            let enabled = |key: &str| {
-                privileges
-                    .get(key)
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false)
-            };
-
-            let rights = tl::types::ChatAdminRights {
-                change_info: enabled("can_change_info"),
-                post_messages: enabled("can_post_messages"),
-                edit_messages: enabled("can_edit_messages"),
-                delete_messages: enabled("can_delete_messages"),
-                ban_users: enabled("can_restrict_members"),
-                invite_users: enabled("can_invite_users"),
-                pin_messages: enabled("can_pin_messages"),
-                add_admins: enabled("can_promote_members"),
-                anonymous: enabled("is_anonymous"),
-                manage_call: enabled("can_manage_video_chats"),
-                other: enabled("can_manage_chat"),
-                manage_topics: false,
-                post_stories: false,
-                edit_stories: false,
-                delete_stories: false,
-                manage_direct_messages: false,
-                manage_ranks: false,
-            };
+            let rights = admin_rights_from_privileges(&privileges);
 
             edit_admin_raw(&ctx, chat_ref, user_ref, rights).await
         })

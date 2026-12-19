@@ -41,6 +41,12 @@ class PyClient:
         `inline_results`), their texts and entities already parsed by the
         Python layer.
         """
+    async def answer_web_app_query(self, /, web_app_query_id: str, result_json: str) -> str |None:
+        """
+        Answer a web app query with an inline result descriptor (see
+        `inline_results`); returns the sent message's inline message id, if
+        any.
+        """
     async def ban_chat_member(self, /, chat_id: int, user_id: int, until_date: int |None = None) -> None:
         """
         Ban (and kick) a member. `until_date` is a unix timestamp, if any.
@@ -63,6 +69,10 @@ class PyClient:
     async def create_group(self, /, title: str, user_ids: Sequence[int]) -> str:
         """
         Create a basic group with the given users. Returns it as `chat` JSON.
+        """
+    async def delete_bot_commands(self, /, scope_json: str, language_code: str = ...) -> bool:
+        """
+        Remove the bot's command list for a scope and language.
         """
     async def delete_channel(self, /, chat_id: int) -> None:
         """
@@ -145,6 +155,16 @@ class PyClient:
         Forward messages from one chat to another. Returns the forwarded
         messages as a JSON array of `message`.
         """
+    async def get_bot_commands(self, /, scope_json: str, language_code: str = ...) -> str:
+        """
+        The bot's command list for a scope and language, as a JSON array of
+        `{"command", "description"}`.
+        """
+    async def get_bot_default_privileges(self, /, for_channels: bool = False) -> str |None:
+        """
+        The admin rights the bot suggests for groups (or channels), as
+        `privileges` JSON, or `None` when none are set.
+        """
     async def get_chat(self, /, chat_id: int) -> str:
         """
         Full chat information as `chat` JSON: the `peer_json` fields plus
@@ -202,6 +222,11 @@ class PyClient:
         """
         Number of members in a chat.
         """
+    async def get_chat_menu_button(self, /, chat_id: int |None = None) -> str:
+        """
+        The bot's menu button in one private chat, or (no `chat_id`) the
+        default, as `{"type", "text"?, "url"?}` JSON.
+        """
     async def get_chat_online_count(self, /, chat_id: int) -> int:
         """
         How many members of a chat are online.
@@ -231,6 +256,11 @@ class PyClient:
         """
         One page of the replies to a message (a channel post's comments) as
         `{"count", "messages"}` JSON, newest first, skipping `offset`.
+        """
+    async def get_game_high_scores(self, /, user_id: int, chat_id: int, message_id: int) -> str:
+        """
+        The high scores around a user's in the game of a message, as a JSON
+        array of `{"user", "score", "position"}`.
         """
     async def get_me(self, /) -> str:
         """
@@ -456,10 +486,26 @@ class PyClient:
         Set the custom title of a supergroup owner or administrator, keeping
         their rights; anyone else raises `ValueError`.
         """
+    async def set_bot_commands(self, /, commands_json: str, scope_json: str, language_code: str = ...) -> bool:
+        """
+        Set the bot's command list (`[{"command", "description"}]`) for a
+        scope and language.
+        """
+    async def set_bot_default_privileges(self, /, privileges_json: str, for_channels: bool = False) -> bool:
+        """
+        Set the admin rights the bot suggests when added to groups, or with
+        `for_channels` to channels (`privileges_json` is a pyrogram
+        `ChatPrivileges` object).
+        """
     async def set_chat_description(self, /, chat_id: int, description: str) -> None:
         """
         Set the description of a group or channel; a user raises
         `ValueError`.
+        """
+    async def set_chat_menu_button(self, /, chat_id: int |None, button_json: str) -> None:
+        """
+        Set the bot's menu button in one private chat, or (no `chat_id`) the
+        default for every chat.
         """
     async def set_chat_permissions(self, /, chat_id: int, permissions_json: str) -> str:
         """
@@ -488,6 +534,11 @@ class PyClient:
     async def set_chats_folder(self, /, chat_ids: Sequence[int], folder_id: int) -> None:
         """
         Move dialogs to a folder: 1 is the archive, 0 the main list.
+        """
+    async def set_game_score(self, /, user_id: int, score: int, chat_id: int, message_id: int, force: bool = False, edit_message: bool = True) -> str |None:
+        """
+        Set a user's score in the game of a message. Returns the edited game
+        message as `message` JSON, or `None` when the message was not edited.
         """
     async def set_send_as_chat(self, /, chat_id: int, send_as_chat_id: int) -> bool:
         """

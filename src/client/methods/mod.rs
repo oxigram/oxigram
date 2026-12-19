@@ -5,11 +5,13 @@
 mod add_chat_members;
 mod answer_callback_query;
 mod answer_inline_query;
+mod answer_web_app_query;
 mod ban_chat_member;
 mod check_password;
 mod create_channel;
 mod create_chat_invite_link;
 mod create_group;
+mod delete_bot_commands;
 mod delete_channel;
 mod delete_chat_admin_invite_links;
 mod delete_chat_invite_link;
@@ -25,6 +27,8 @@ mod edit_message_reply_markup;
 mod edit_message_text;
 mod export_chat_invite_link;
 mod forward_messages;
+mod get_bot_commands;
+mod get_bot_default_privileges;
 mod get_chat;
 mod get_chat_admin_invite_links;
 mod get_chat_admins_with_invite_links;
@@ -35,12 +39,14 @@ mod get_chat_invite_link;
 mod get_chat_member;
 mod get_chat_members;
 mod get_chat_members_count;
+mod get_chat_menu_button;
 mod get_chat_online_count;
 mod get_custom_emoji_stickers;
 mod get_dialogs;
 mod get_dialogs_count;
 mod get_discussion_message;
 mod get_discussion_replies;
+mod get_game_high_scores;
 mod get_me;
 mod get_messages;
 mod get_nearby_chats;
@@ -86,13 +92,17 @@ mod send_video_note;
 mod send_voice;
 mod send_vote;
 mod set_administrator_title;
+mod set_bot_commands;
+mod set_bot_default_privileges;
 mod set_chat_description;
+mod set_chat_menu_button;
 mod set_chat_permissions;
 mod set_chat_photo;
 mod set_chat_protected_content;
 mod set_chat_title;
 mod set_chat_username;
 mod set_chats_folder;
+mod set_game_score;
 mod set_send_as_chat;
 mod set_slow_mode;
 mod sign_in_bot;
@@ -125,10 +135,11 @@ use serde_json::{json, Value};
 use tokio::sync::oneshot;
 
 use crate::client::admin::{
-    all_allowed_banned_rights, banned_rights_from_permissions, edit_admin_raw, edit_banned_raw,
-    no_admin_rights,
+    admin_rights_from_privileges, all_allowed_banned_rights, banned_rights_from_permissions,
+    edit_admin_raw, edit_banned_raw, no_admin_rights,
 };
 use crate::client::auth::{complete_user_login, sent_code_type};
+use crate::client::bots::{command_scope, menu_button, menu_button_json};
 use crate::client::bridge::{
     config_err, err_payload, invocation_payload, peer_id_invalid, rpc_payload_name, to_py_err,
 };
@@ -148,11 +159,12 @@ use crate::client::peers::input_peer_json;
 use crate::client::updates::{peer_map_lists, StreamGuard};
 use crate::client::PyClient;
 use crate::convert::{
-    admin_with_invites_json, channel_member_json, chat_joiner_json, chat_member_json,
-    custom_emoji_sticker_json, dialog_json, edited_message_json, exported_invite_json,
-    first_new_message_json, invite_link_json, messages_envelope_parts, messages_page_json,
-    new_messages_json, peer_json, raw_message_json, sent_message_json, unpack_inline_message_id,
-    update_json, updates_poll_json, user_json, value_to_pyobject,
+    admin_rights_json, admin_with_invites_json, channel_member_json, chat_joiner_json,
+    chat_member_json, custom_emoji_sticker_json, dialog_json, edited_message_json,
+    exported_invite_json, first_new_message_json, invite_link_json, messages_envelope_parts,
+    messages_page_json, new_messages_json, pack_inline_message_id, peer_json, raw_message_json,
+    sent_message_json, unpack_inline_message_id, update_json, updates_edited_message_json,
+    updates_poll_json, user_json, value_to_pyobject,
 };
 use crate::file_id::{
     unpack_file_id_of_type, unpack_sendable_file_id, FILE_TYPE_ANIMATION, FILE_TYPE_PHOTO,

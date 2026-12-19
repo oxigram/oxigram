@@ -63,6 +63,31 @@ pub(crate) fn banned_rights_from_permissions(permissions: &Value) -> tl::types::
     }
 }
 
+/// Admin rights from a Pyrogram `ChatPrivileges` object (a missing key is a
+/// right not granted).
+pub(crate) fn admin_rights_from_privileges(privileges: &Value) -> tl::types::ChatAdminRights {
+    let enabled = |key: &str| {
+        privileges
+            .get(key)
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    };
+    tl::types::ChatAdminRights {
+        change_info: enabled("can_change_info"),
+        post_messages: enabled("can_post_messages"),
+        edit_messages: enabled("can_edit_messages"),
+        delete_messages: enabled("can_delete_messages"),
+        ban_users: enabled("can_restrict_members"),
+        invite_users: enabled("can_invite_users"),
+        pin_messages: enabled("can_pin_messages"),
+        add_admins: enabled("can_promote_members"),
+        anonymous: enabled("is_anonymous"),
+        manage_call: enabled("can_manage_video_chats"),
+        other: enabled("can_manage_chat"),
+        ..no_admin_rights()
+    }
+}
+
 /// Admin rights with every right off.
 pub(crate) fn no_admin_rights() -> tl::types::ChatAdminRights {
     tl::types::ChatAdminRights {

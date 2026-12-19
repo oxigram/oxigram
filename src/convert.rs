@@ -937,7 +937,7 @@ fn callback_query_json(query: &CallbackQuery) -> Value {
 
 /// The Bot API's string form of an inline message id: its fields packed
 /// little-endian, URL-safe base64 without padding.
-fn pack_inline_message_id(id: &tl::enums::InputBotInlineMessageId) -> String {
+pub(crate) fn pack_inline_message_id(id: &tl::enums::InputBotInlineMessageId) -> String {
     let mut packed = Vec::with_capacity(28);
     match id {
         tl::enums::InputBotInlineMessageId::Id(id) => {
@@ -1028,7 +1028,7 @@ fn raw_user_json(user: &tl::enums::User) -> Value {
 }
 
 /// Admin rights as schema `privileges` (pyrogram `ChatPrivileges`).
-fn admin_rights_json(rights: &tl::enums::ChatAdminRights) -> Value {
+pub(crate) fn admin_rights_json(rights: &tl::enums::ChatAdminRights) -> Value {
     let tl::enums::ChatAdminRights::Rights(rights) = rights;
     json!({
         "can_manage_chat": rights.other,
@@ -1687,6 +1687,18 @@ pub(crate) fn updates_poll_json(updates: &tl::enums::Updates) -> Option<Value> {
             }) => Some(poll_media_json(poll)),
             _ => None,
         },
+        _ => None,
+    })
+}
+
+/// The edited message an `Updates` reply echoes, as schema `message`.
+pub(crate) fn updates_edited_message_json(updates: &tl::enums::Updates) -> Option<Value> {
+    let (list, users, chats) = updates_parts(updates);
+    list?.iter().find_map(|update| match update {
+        tl::enums::Update::EditMessage(u) => Some(raw_message_json(&u.message, users, chats)),
+        tl::enums::Update::EditChannelMessage(u) => {
+            Some(raw_message_json(&u.message, users, chats))
+        }
         _ => None,
     })
 }

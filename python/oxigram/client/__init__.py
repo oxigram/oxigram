@@ -27,6 +27,7 @@ from .decorators import _DisconnectHybridDecorator, _HybridDecorator, _RawHybrid
 from .methods.add_chat_members import add_chat_members
 from .methods.answer_callback_query import answer_callback_query
 from .methods.answer_inline_query import answer_inline_query
+from .methods.answer_web_app_query import answer_web_app_query
 from .methods.approve_all_chat_join_requests import approve_all_chat_join_requests
 from .methods.approve_chat_join_request import approve_chat_join_request
 from .methods.archive_chats import archive_chats
@@ -41,6 +42,7 @@ from .methods.create_group import create_group
 from .methods.create_supergroup import create_supergroup
 from .methods.decline_all_chat_join_requests import decline_all_chat_join_requests
 from .methods.decline_chat_join_request import decline_chat_join_request
+from .methods.delete_bot_commands import delete_bot_commands
 from .methods.delete_channel import delete_channel
 from .methods.delete_chat_admin_invite_links import delete_chat_admin_invite_links
 from .methods.delete_chat_invite_link import delete_chat_invite_link
@@ -60,6 +62,8 @@ from .methods.edit_message_reply_markup import edit_message_reply_markup
 from .methods.edit_message_text import edit_message_text
 from .methods.export_chat_invite_link import export_chat_invite_link
 from .methods.forward_messages import forward_messages
+from .methods.get_bot_commands import get_bot_commands
+from .methods.get_bot_default_privileges import get_bot_default_privileges
 from .methods.get_chat import get_chat
 from .methods.get_chat_admin_invite_links import get_chat_admin_invite_links
 from .methods.get_chat_admin_invite_links_count import get_chat_admin_invite_links_count
@@ -73,6 +77,7 @@ from .methods.get_chat_join_requests import get_chat_join_requests
 from .methods.get_chat_member import get_chat_member
 from .methods.get_chat_members import get_chat_members
 from .methods.get_chat_members_count import get_chat_members_count
+from .methods.get_chat_menu_button import get_chat_menu_button
 from .methods.get_chat_online_count import get_chat_online_count
 from .methods.get_custom_emoji_stickers import get_custom_emoji_stickers
 from .methods.get_dialogs import get_dialogs
@@ -81,6 +86,8 @@ from .methods.get_discussion_message import get_discussion_message
 from .methods.get_discussion_replies import get_discussion_replies
 from .methods.get_discussion_replies_count import get_discussion_replies_count
 from .methods.get_file import get_file
+from .methods.get_game_high_scores import get_game_high_scores
+from .methods.get_inline_bot_results import get_inline_bot_results
 from .methods.get_me import get_me
 from .methods.get_media_group import get_media_group
 from .methods.get_messages import get_messages
@@ -97,6 +104,7 @@ from .methods.mark_chat_unread import mark_chat_unread
 from .methods.pin_chat_message import pin_chat_message
 from .methods.promote_chat_member import promote_chat_member
 from .methods.read_chat_history import read_chat_history
+from .methods.request_callback_answer import request_callback_answer
 from .methods.resolve_peer import resolve_peer
 from .methods.restrict_chat_member import restrict_chat_member
 from .methods.retract_vote import retract_vote
@@ -115,6 +123,7 @@ from .methods.send_contact import send_contact
 from .methods.send_dice import send_dice
 from .methods.send_document import send_document
 from .methods.send_game import send_game
+from .methods.send_inline_bot_result import send_inline_bot_result
 from .methods.send_location import send_location
 from .methods.send_media_group import send_media_group
 from .methods.send_message import send_message
@@ -127,12 +136,16 @@ from .methods.send_video import send_video
 from .methods.send_video_note import send_video_note
 from .methods.send_voice import send_voice
 from .methods.set_administrator_title import set_administrator_title
+from .methods.set_bot_commands import set_bot_commands
+from .methods.set_bot_default_privileges import set_bot_default_privileges
 from .methods.set_chat_description import set_chat_description
+from .methods.set_chat_menu_button import set_chat_menu_button
 from .methods.set_chat_permissions import set_chat_permissions
 from .methods.set_chat_photo import set_chat_photo
 from .methods.set_chat_protected_content import set_chat_protected_content
 from .methods.set_chat_title import set_chat_title
 from .methods.set_chat_username import set_chat_username
+from .methods.set_game_score import set_game_score
 from .methods.set_send_as_chat import set_send_as_chat
 from .methods.set_slow_mode import set_slow_mode
 from .methods.sign_in import sign_in
@@ -309,6 +322,22 @@ class Client(ClientBase):
     decline_chat_join_request = decline_chat_join_request
     approve_all_chat_join_requests = approve_all_chat_join_requests
     decline_all_chat_join_requests = decline_all_chat_join_requests
+
+    # -- bots --------------------------------------------------------------------
+
+    set_bot_commands = set_bot_commands
+    get_bot_commands = get_bot_commands
+    delete_bot_commands = delete_bot_commands
+    set_chat_menu_button = set_chat_menu_button
+    get_chat_menu_button = get_chat_menu_button
+    set_bot_default_privileges = set_bot_default_privileges
+    get_bot_default_privileges = get_bot_default_privileges
+    answer_web_app_query = answer_web_app_query
+    set_game_score = set_game_score
+    get_game_high_scores = get_game_high_scores
+    get_inline_bot_results = get_inline_bot_results
+    send_inline_bot_result = send_inline_bot_result
+    request_callback_answer = request_callback_answer
 
     # Usable on an instance and on the class (plugins); see `decorators`.
 

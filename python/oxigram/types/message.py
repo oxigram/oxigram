@@ -15,12 +15,13 @@ from .chat import Chat
 from .contact import Contact
 from .dice import Dice
 from .game import Game
+from .inline_keyboard import InlineKeyboardMarkup
 from .location import Location
 from .media import MEDIA_KIND_TYPES
 from .message_entity import MessageEntity
 from .photo import Photo
 from .poll import Poll
-from .reply_keyboard import ReplyMarkup, reply_markup_from_dict
+from .reply_keyboard import ReplyKeyboardMarkup, ReplyMarkup, reply_markup_from_dict
 from .update import Update
 from .user import User
 from .venue import Venue
@@ -1029,6 +1030,87 @@ class Message(Update):
                 disable_notification=disable_notification,
             )
         raise ValueError("Unknown media type")
+
+    async def click(
+        self,
+        x: int | str = 0,
+        y: int | None = None,
+        quote: bool | None = None,
+        timeout: int = 10,
+    ) -> Any:
+        """Press a button of this message's keyboard, as a user would.
+
+        ``x`` alone picks the ``x``-th button counting row by row, or the
+        button labeled ``x``; ``x`` and ``y`` pick column ``x`` of row
+        ``y``. A reply-keyboard button sends its text as a reply; an inline
+        one answers with the bot's callback answer for a callback button
+        (see :meth:`Client.request_callback_answer`), else the button's URL
+        or switch-inline query.
+
+        Raises:
+            ValueError: there is no keyboard, or no such button.
+        """
+        markup = self.reply_markup
+        if isinstance(markup, ReplyKeyboardMarkup):
+            rows: list[list[Any]] = markup.keyboard
+        elif isinstance(markup, InlineKeyboardMarkup):
+            rows = markup.inline_keyboard
+        else:
+            raise ValueError("The message doesn't contain any keyboard")
+
+        def label(button: Any) -> str:
+            return button if isinstance(button, str) else button.text
+
+        if isinstance(x, int) and y is None:
+            buttons = [button for row in rows for button in row]
+            if not -len(buttons) <= x < len(buttons):
+                raise ValueError(f"The button at index {x} doesn't exist")
+            button = buttons[x]
+        elif isinstance(x, int) and isinstance(y, int):
+            try:
+                button = rows[y][x]
+            except IndexError:
+                raise ValueError(f"The button at position ({x}, {y}) doesn't exist") from None
+        elif isinstance(x, str) and y is None:
+            button = next((button for row in rows for button in row if label(button) == x), None)
+            if button is None:
+                raise ValueError(f"The button with label '{x}' doesn't exists")
+        else:
+            raise ValueError("Invalid arguments")
+
+        if isinstance(markup, ReplyKeyboardMarkup):
+            return await self.reply(label(button), quote=quote)
+        if button.callback_data:
+            return await self.client.request_callback_answer(
+                chat_id=self._bound_chat_id(),
+                message_id=self._bound_message_id(),
+                callback_data=button.callback_data,
+                timeout=timeout,
+            )
+        for target in (
+            button.url,
+            button.switch_inline_query,
+            button.switch_inline_query_current_chat,
+        ):
+            if target:
+                return target
+        raise ValueError("This button is not supported yet")
+
+    async def reply_inline_bot_result(
+        self,
+        query_id: int,
+        result_id: str,
+        quote: bool | None = None,
+        disable_notification: bool | None = None,
+        reply_to_message_id: int | None = None,
+    ) -> Any:
+        """Reply with a result of :meth:`Client.get_inline_bot_results`."""
+        return await self.client.send_inline_bot_result(
+            disable_notification=disable_notification,
+            query_id=query_id,
+            result_id=result_id,
+            **self._reply_args(quote, reply_to_message_id),
+        )
 
     async def get_media_group(self) -> list[Message]:
         """The messages of the album this message belongs to."""
