@@ -12,6 +12,7 @@ license = "MIT OR Apache-2.0"
 license-files = ["LICENSE-APACHE", "LICENSE-MIT", "NOTICE.md"]
 authors = [{ name = "Amano LLC", email = "contact@amanoteam.com" }]
 requires-python = ">=3.9"
+keywords = ["telegram", "mtproto", "pyrogram", "bot", "client", "asyncio"]
 dependencies = []
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -19,9 +20,20 @@ classifiers = [
     "Intended Audience :: Developers",
     "Programming Language :: Rust",
     "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Communications :: Chat",
     "Typing :: Typed",
 ]
+
+[project.urls]
+Homepage = "https://github.com/oxigram/oxigram"
+Repository = "https://github.com/oxigram/oxigram"
+Issues = "https://github.com/oxigram/oxigram/issues"
 
 [dependency-groups]
 dev = ["maturin>=1.9.4,<2", "pytest", "ruff", "mypy", "pyright"]
