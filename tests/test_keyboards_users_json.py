@@ -169,4 +169,6 @@ def test_message_json_is_str_json():
     assert data["message_id"] == 7
     assert data["text"] == "hello world"
     assert data["chat"]["id"] == 111
-    assert json.loads(str(message))["message_id"] == 7
+    dumped = json.loads(str(message))
+    assert (dumped["_"], dumped["id"]) == ("Message", 7)
+    assert dumped["chat"]["_"] == "Chat"

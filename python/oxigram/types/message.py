@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextlib
 import json
 from datetime import datetime
+from enum import Enum
 from io import BytesIO
 from typing import TYPE_CHECKING, Any
 
@@ -28,6 +29,29 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from ..client import Client
+
+
+def _pyrogram_dump(value: Any) -> Any:
+    """``value`` the way Pyrogram prints its objects: a ``"_"`` key naming the
+    type, then every public attribute that is not None; datetimes and enums as
+    strings, bytes as their repr."""
+    if isinstance(value, Enum):
+        return f"enums.{value!r}"
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    if isinstance(value, datetime):
+        return str(value)
+    if isinstance(value, bytes):
+        return repr(value)
+    if isinstance(value, (list, tuple)):
+        return [_pyrogram_dump(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _pyrogram_dump(item) for key, item in value.items()}
+    out: dict[str, Any] = {"_": type(value).__name__}
+    for key, item in vars(value).items():
+        if not key.startswith("_") and item is not None:
+            out[key] = _pyrogram_dump(item)
+    return out
 
 
 def _obj_json(obj: Any) -> Any:
@@ -873,7 +897,8 @@ class Message(Update):
     # -- serialization ----------------------------------------------------------
 
     def json(self) -> dict[str, Any]:
-        """This message as a plain dict (Pyrogram's ``Message.json`` shape)."""
+        """This message as a Bot API-style dict (``message_id``, ``from``); an
+        oxigram helper. ``str(message)`` gives Pyrogram's own dump."""
         out: dict[str, Any] = {
             "message_id": self.id,
             "chat": _obj_json(self.chat),
@@ -922,7 +947,7 @@ class Message(Update):
         return out
 
     def __str__(self) -> str:
-        return json.dumps(self.json(), indent=2, ensure_ascii=False, default=str)
+        return json.dumps(_pyrogram_dump(self), indent=4, ensure_ascii=False)
 
     # -- misc -------------------------------------------------------------------
 
