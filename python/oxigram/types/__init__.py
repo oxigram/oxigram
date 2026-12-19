@@ -36,9 +36,11 @@ from .game import Game
 from .inline import ChosenInlineResult, InlineQuery
 from .inline_keyboard import (
     CallbackGame,
+    CopyTextButton,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     LoginUrl,
+    SwitchInlineQueryChosenChat,
     WebAppInfo,
 )
 from .inline_results import (
@@ -172,6 +174,7 @@ __all__ = [
     "ChatStories",
     "ChosenInlineResult",
     "Contact",
+    "CopyTextButton",
     "Dialog",
     "Dice",
     "Document",
@@ -263,6 +266,7 @@ __all__ = [
     "StoryReactionUpdated",
     "StoryViews",
     "StrippedThumbnail",
+    "SwitchInlineQueryChosenChat",
     "TermsOfService",
     "TextQuote",
     "Thumbnail",

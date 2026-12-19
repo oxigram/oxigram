@@ -123,6 +123,9 @@ what the shims show instead):
   `send_video`, `send_animation`, `send_cached_media`, the `InputMedia`
   descriptors (albums and `edit_message_media`) and the caption edits;
   `Message.show_caption_above_media` on received messages.
+- **Inline buttons**: `copy_text` (`CopyTextButton`) and
+  `switch_inline_query_chosen_chat` (`SwitchInlineQueryChosenChat`) on
+  `InlineKeyboardButton`, sent and received.
 - **Rights**: `ChatPermissions` grants media kinds one by one
   (`can_send_photos`, `can_send_videos`, `can_send_video_notes`,
   `can_send_audios`, `can_send_voice_notes`, `can_send_documents`; a kind

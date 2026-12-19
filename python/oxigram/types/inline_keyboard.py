@@ -59,9 +59,59 @@ class LoginUrl(Object):
         return login
 
 
+class CopyTextButton(Object):
+    """What a ``copy_text`` button copies to the clipboard."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+
+
+class SwitchInlineQueryChosenChat(Object):
+    """An inline-mode button that lets the user pick a chat (of the kinds
+    allowed) and starts the bot's inline query there with ``query``."""
+
+    def __init__(
+        self,
+        query: str = "",
+        allow_user_chats: bool | None = None,
+        allow_bot_chats: bool | None = None,
+        allow_group_chats: bool | None = None,
+        allow_channel_chats: bool | None = None,
+    ) -> None:
+        self.query = query
+        self.allow_user_chats = allow_user_chats
+        self.allow_bot_chats = allow_bot_chats
+        self.allow_group_chats = allow_group_chats
+        self.allow_channel_chats = allow_channel_chats
+
+    @classmethod
+    def _from_dict(cls, data: dict[str, Any]) -> SwitchInlineQueryChosenChat:
+        return cls(
+            query=data.get("query", ""),
+            allow_user_chats=data.get("allow_user_chats"),
+            allow_bot_chats=data.get("allow_bot_chats"),
+            allow_group_chats=data.get("allow_group_chats"),
+            allow_channel_chats=data.get("allow_channel_chats"),
+        )
+
+    def _to_native(self) -> dict[str, Any]:
+        return {
+            "query": self.query,
+            "allow_user_chats": bool(self.allow_user_chats),
+            "allow_bot_chats": bool(self.allow_bot_chats),
+            "allow_group_chats": bool(self.allow_group_chats),
+            "allow_channel_chats": bool(self.allow_channel_chats),
+        }
+
+
 class InlineKeyboardButton(Object):
     """One button of an inline keyboard; exactly one of the optional fields
-    says what pressing it does."""
+    says what pressing it does.
+
+    Past Pyrogram 2.0.106 (keyword-only): ``copy_text`` copies a text, and
+    ``switch_inline_query_chosen_chat`` starts an inline query in a chat the
+    user picks. On received buttons, such a button also carries its query
+    as ``switch_inline_query``, as Pyrogram read it."""
 
     def __init__(
         self,
@@ -74,6 +124,9 @@ class InlineKeyboardButton(Object):
         switch_inline_query: str | None = None,
         switch_inline_query_current_chat: str | None = None,
         callback_game: CallbackGame | None = None,
+        *,
+        copy_text: CopyTextButton | None = None,
+        switch_inline_query_chosen_chat: SwitchInlineQueryChosenChat | None = None,
     ) -> None:
         self.text = text
         self.callback_data = callback_data
@@ -84,6 +137,8 @@ class InlineKeyboardButton(Object):
         self.switch_inline_query = switch_inline_query
         self.switch_inline_query_current_chat = switch_inline_query_current_chat
         self.callback_game = callback_game
+        self.copy_text = copy_text
+        self.switch_inline_query_chosen_chat = switch_inline_query_chosen_chat
 
     @classmethod
     def _from_dict(cls, data: dict[str, Any]) -> InlineKeyboardButton:
@@ -101,6 +156,12 @@ class InlineKeyboardButton(Object):
             switch_inline_query_current_chat=data.get("switch_inline_query_current_chat"),
             callback_game=CallbackGame() if data.get("callback_game") else None,
             login_url=LoginUrl._from_dict(data["login_url"]) if "login_url" in data else None,
+            copy_text=CopyTextButton(data["copy_text"]) if "copy_text" in data else None,
+            switch_inline_query_chosen_chat=(
+                SwitchInlineQueryChosenChat._from_dict(data["switch_inline_query_chosen_chat"])
+                if "switch_inline_query_chosen_chat" in data
+                else None
+            ),
         )
 
     def _to_native(self) -> dict[str, Any]:
@@ -118,6 +179,9 @@ class InlineKeyboardButton(Object):
             button["login_url"] = self.login_url._to_native()
         elif self.user_id is not None:
             button["user_id"] = self.user_id
+        elif self.switch_inline_query_chosen_chat is not None:
+            chosen = self.switch_inline_query_chosen_chat._to_native()
+            button["switch_inline_query_chosen_chat"] = chosen
         elif self.switch_inline_query is not None:
             button["switch_inline_query"] = self.switch_inline_query
         elif self.switch_inline_query_current_chat is not None:
@@ -126,6 +190,8 @@ class InlineKeyboardButton(Object):
             button["callback_game"] = True
         elif self.web_app is not None:
             button["web_app_url"] = self.web_app.url
+        elif self.copy_text is not None:
+            button["copy_text"] = self.copy_text.text
         else:
             raise ValueError(f"inline button {self.text!r} does nothing: give it an action")
         return button
@@ -170,8 +236,10 @@ def _b64decode(text: str) -> bytes:
 
 __all__ = [
     "CallbackGame",
+    "CopyTextButton",
     "InlineKeyboardButton",
     "InlineKeyboardMarkup",
     "LoginUrl",
+    "SwitchInlineQueryChosenChat",
     "WebAppInfo",
 ]

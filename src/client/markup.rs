@@ -145,6 +145,22 @@ fn inline_button_type(button: &Value) -> PyResult<tl::enums::InlineButtonType> {
             },
         ));
     }
+    if let Some(chosen) = button.get("switch_inline_query_chosen_chat") {
+        return Ok(T::SwitchInline(tl::types::InlineButtonTypeSwitchInline {
+            same_peer: false,
+            query: chosen
+                .get("query")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string(),
+            peer_types: Some(chosen_chat_peer_types(chosen)),
+        }));
+    }
+    if let Some(text) = field("copy_text") {
+        return Ok(T::Copy(tl::types::InlineButtonTypeCopy {
+            copy_text: text.to_string(),
+        }));
+    }
     for (name, same_peer) in [
         ("switch_inline_query", false),
         ("switch_inline_query_current_chat", true),
@@ -166,6 +182,28 @@ fn inline_button_type(button: &Value) -> PyResult<tl::enums::InlineButtonType> {
         }));
     }
     Err(config_err(format!("unsupported inline button {button}")))
+}
+
+/// The chats a `switch_inline_query_chosen_chat` button lets the user pick
+/// (`allow_user_chats`, `allow_bot_chats`, `allow_group_chats`,
+/// `allow_channel_chats`).
+fn chosen_chat_peer_types(chosen: &Value) -> Vec<tl::enums::InlineQueryPeerType> {
+    use tl::enums::InlineQueryPeerType as P;
+    let allowed = |name: &str| chosen.get(name).and_then(Value::as_bool).unwrap_or(false);
+    let mut types = Vec::new();
+    if allowed("allow_user_chats") {
+        types.push(P::Pm);
+    }
+    if allowed("allow_bot_chats") {
+        types.push(P::BotPm);
+    }
+    if allowed("allow_group_chats") {
+        types.extend([P::Chat, P::Megagroup]);
+    }
+    if allowed("allow_channel_chats") {
+        types.push(P::Broadcast);
+    }
+    types
 }
 
 /// A login-URL button: `{"url", "forward_text", "request_write_access",
@@ -247,7 +285,10 @@ mod tests {
             {"text": "g", "web_app_url": "https://app"},
             {"text": "h", "login_url": {"url": "https://l", "forward_text": "fw",
                 "request_write_access": true, "bot_id": 9, "bot_access_hash": 3}},
-            {"text": "i", "login_url": {"url": "https://l"}}
+            {"text": "i", "login_url": {"url": "https://l"}},
+            {"text": "j", "copy_text": "code"},
+            {"text": "k", "switch_inline_query_chosen_chat": {"query": "q",
+                "allow_user_chats": true, "allow_group_chats": true}}
         ]]}"#;
         let Some(tl::enums::ReplyMarkup::ReplyInlineMarkup(markup)) =
             reply_markup_from_json(Some(json)).unwrap()
@@ -260,7 +301,13 @@ mod tests {
             .iter()
             .map(|tl::enums::KeyboardInlineButton::Button(b)| &b.r#type)
             .collect();
-        assert_eq!(types.len(), 9);
+        assert_eq!(types.len(), 11);
+        assert!(matches!(types[9], T::Copy(b) if b.copy_text == "code"));
+        assert!(matches!(
+            types[10],
+            T::SwitchInline(b) if !b.same_peer && b.query == "q"
+                && b.peer_types.as_ref().is_some_and(|types| types.len() == 3)
+        ));
         use tl::enums::InlineButtonType as T;
         assert!(matches!(types[1], T::Callback(b) if b.data == [0xff, 0x00]));
         assert!(matches!(types[4], T::SwitchInline(b) if b.same_peer));

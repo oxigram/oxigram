@@ -603,16 +603,39 @@ fn inline_button_json(button: &tl::enums::KeyboardInlineButton) -> Value {
         T::SwitchInline(b) if b.same_peer => {
             json!({"text": text, "switch_inline_query_current_chat": b.query})
         }
-        T::SwitchInline(b) => json!({"text": text, "switch_inline_query": b.query}),
+        // a button limited to some chats also keeps the plain query, as
+        // Pyrogram read it
+        T::SwitchInline(b) => match &b.peer_types {
+            Some(types) => json!({
+                "text": text,
+                "switch_inline_query": b.query,
+                "switch_inline_query_chosen_chat": chosen_chat_json(&b.query, types),
+            }),
+            None => json!({"text": text, "switch_inline_query": b.query}),
+        },
+        T::Copy(b) => json!({"text": text, "copy_text": b.copy_text}),
         T::Game => json!({"text": text, "callback_game": true}),
         T::WebView(b) => json!({"text": text, "web_app_url": b.url}),
         // Kinds Pyrogram has no field for: the text alone.
         T::InputInlineButtonTypeUrlAuth(_)
         | T::InputInlineButtonTypeUserProfile(_)
         | T::Buy
-        | T::Copy(_)
         | T::Disabled => json!({"text": text}),
     }
+}
+
+/// The chats a chosen-chat inline button lets the user pick, as the Bot
+/// API's `SwitchInlineQueryChosenChat`.
+fn chosen_chat_json(query: &str, types: &[tl::enums::InlineQueryPeerType]) -> Value {
+    use tl::enums::InlineQueryPeerType as P;
+    let has = |wanted: fn(&P) -> bool| types.iter().any(wanted);
+    json!({
+        "query": query,
+        "allow_user_chats": has(|t| matches!(t, P::Pm | P::SameBotPm)),
+        "allow_bot_chats": has(|t| matches!(t, P::BotPm)),
+        "allow_group_chats": has(|t| matches!(t, P::Chat | P::Megagroup)),
+        "allow_channel_chats": has(|t| matches!(t, P::Broadcast)),
+    })
 }
 
 /// One reply keyboard button with Pyrogram's field names.
