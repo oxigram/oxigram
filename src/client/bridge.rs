@@ -58,24 +58,6 @@ fn request_name(constructor_id: u32) -> String {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use grammers_tl_types::Identifiable;
-
-    #[test]
-    fn request_name_spells_the_pyrogram_class_path() {
-        assert_eq!(
-            request_name(grammers_tl_types::functions::messages::SendMessage::CONSTRUCTOR_ID),
-            "messages.SendMessage"
-        );
-        assert_eq!(
-            request_name(grammers_tl_types::functions::Ping::CONSTRUCTOR_ID),
-            "Ping"
-        );
-    }
-}
-
 pub(crate) fn invocation_payload(error: &InvocationError) -> Value {
     match error {
         InvocationError::Rpc(rpc) => rpc_payload(rpc),
@@ -121,4 +103,22 @@ pub(crate) fn rpc_payload_name(code: i32, name: &str, value: Option<Value>) -> V
 /// layer raises as `RPCError` (`config_err` for the raw-invoke path).
 pub(crate) fn config_err_raw(message: impl Into<String>) -> Value {
     err_payload("config", message)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use grammers_tl_types::Identifiable;
+
+    #[test]
+    fn request_name_spells_the_pyrogram_class_path() {
+        assert_eq!(
+            request_name(grammers_tl_types::functions::messages::SendMessage::CONSTRUCTOR_ID),
+            "messages.SendMessage"
+        );
+        assert_eq!(
+            request_name(grammers_tl_types::functions::Ping::CONSTRUCTOR_ID),
+            "Ping"
+        );
+    }
 }

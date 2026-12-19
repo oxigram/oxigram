@@ -9,6 +9,7 @@ mod runtime;
 
 use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
+use serde_json::{json, Value};
 
 // Base exception for everything raised by the core. The message is always a
 // JSON payload (`{"kind", "message", "code", "name", "value"}`) which the
@@ -43,7 +44,6 @@ impl OxigramError {
 mod _oxigram {
     use super::convert;
     use pyo3::prelude::*;
-    use serde_json::json;
     use std::sync::OnceLock;
 
     #[pymodule_export]
@@ -78,58 +78,76 @@ mod _oxigram {
     ///
     /// The parse happens once and is cached for the process lifetime.
     #[pyfunction]
-    fn tl_schema() -> PyResult<String> {
+    fn tl_schema() -> &'static str {
         static SCHEMA: OnceLock<String> = OnceLock::new();
-        Ok(SCHEMA
-            .get_or_init(|| {
-                use grammers_tl_parser::tl::{Category, ParameterType};
+        SCHEMA.get_or_init(super::build_tl_schema)
+    }
+}
 
-                let mut constructors = Vec::new();
-                // The API schema and the MTProto schema (ping, resend, …)
-                // together — the full layer Pyrogram's `raw` exposes.
-                for file in [
-                    include_str!("tl/api.tl"),
-                    include_str!("tl/mtproto.tl"),
-                ] {
-                    for definition in grammers_tl_parser::parse_tl_file(file) {
-                        let definition = match definition {
-                            Ok(definition) => definition,
-                            Err(_) => continue, // the parser skips lines it cannot read
-                        };
+/// The bundled API and MTProto schemas (the full layer Pyrogram's `raw`
+/// exposes) as the JSON `tl_schema` serves.
+fn build_tl_schema() -> String {
+    use grammers_tl_parser::tl::{Category, ParameterType};
 
-                    let mut params = Vec::with_capacity(definition.params.len());
-                    for param in &definition.params {
-                        let (ty, flag) = match &param.ty {
-                            // The `flags:#` word itself — its value is
-                            // computed on serialization from the optional
-                            // params that reference it.
-                            ParameterType::Flags => ("#".to_string(), None),
-                            ParameterType::Normal { ty, flag } => (
-                                ty.to_string(),
-                                flag.as_ref().map(|f| json!([f.name, f.index])),
-                            ),
-                        };
-                        params.push(json!({
-                            "name": param.name,
-                            "ty": ty,
-                            "flag": flag,
-                        }));
-                    }
-
-                        constructors.push(json!({
-                            "id": definition.id,
-                            "ns": definition.namespace,
-                            "name": definition.name,
-                            "full": definition.full_name(),
-                            "cat": if definition.category == Category::Functions { "functions" } else { "types" },
-                            "ty": definition.ty.to_string(),
-                            "params": params,
-                        }));
-                    }
-                }
-
-                json!({"layer": grammers_tl_types::LAYER, "constructors": constructors}).to_string()
+    let mut constructors = Vec::new();
+    for definition in tl_definitions() {
+        let params: Vec<Value> = definition
+            .params
+            .iter()
+            .map(|param| {
+                let (ty, flag) = match &param.ty {
+                    // The `flags:#` word itself: its value is computed on
+                    // serialization from the optional params that use it.
+                    ParameterType::Flags => ("#".to_string(), None),
+                    ParameterType::Normal { ty, flag } => (
+                        ty.to_string(),
+                        flag.as_ref().map(|f| json!([f.name, f.index])),
+                    ),
+                };
+                json!({"name": param.name, "ty": ty, "flag": flag})
             })
-            .clone())
+            .collect();
+        let category = match definition.category {
+            Category::Functions => "functions",
+            Category::Types => "types",
+        };
+        constructors.push(json!({
+            "id": definition.id,
+            "ns": definition.namespace,
+            "name": definition.name,
+            "full": definition.full_name(),
+            "cat": category,
+            "ty": definition.ty.to_string(),
+            "params": params,
+        }));
+    }
+    json!({"layer": grammers_tl_types::LAYER, "constructors": constructors}).to_string()
+}
+
+/// Every definition of the bundled schemas. The parser reports the built-in
+/// types (`int`, `vector`, …) as not implemented; those are the only lines
+/// skipped (see the test below).
+fn tl_definitions() -> impl Iterator<Item = grammers_tl_parser::tl::Definition> {
+    [include_str!("tl/api.tl"), include_str!("tl/mtproto.tl")]
+        .into_iter()
+        .flat_map(grammers_tl_parser::parse_tl_file)
+        .filter_map(Result::ok)
+}
+
+#[cfg(test)]
+mod tests {
+    use grammers_tl_parser::errors::ParseError;
+
+    /// Only the built-in type lines fail to parse, so skipping errors drops
+    /// no constructor.
+    #[test]
+    fn the_bundled_schema_parses_except_for_builtins() {
+        for file in [include_str!("tl/api.tl"), include_str!("tl/mtproto.tl")] {
+            for definition in grammers_tl_parser::parse_tl_file(file) {
+                if let Err(error) = definition {
+                    assert!(matches!(error, ParseError::NotImplemented), "{error:?}");
+                }
+            }
+        }
     }
 }
