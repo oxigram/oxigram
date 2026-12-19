@@ -1,10 +1,13 @@
 """Strings that remember their formatting: Pyrogram's ``Str``, the type of
-``Message.text`` and ``Message.caption``."""
+``Message.text`` and ``Message.caption``, and ``Link``, the type of
+``User.mention``."""
 
 from __future__ import annotations
 
+import html
 from typing import TYPE_CHECKING, Any
 
+from ..enums import ParseMode
 from ..parser import Parser, add_surrogates, remove_surrogates
 
 if TYPE_CHECKING:
@@ -42,4 +45,34 @@ class Str(str):
         return remove_surrogates(add_surrogates(self)[item])
 
 
-__all__ = ["Str"]
+class Link(str):
+    """A link written in a parse mode: ``<a href=URL>text</a>``, or
+    ``[text](URL)`` in ``ParseMode.MARKDOWN``. Calling it writes the same
+    link with other text or in another mode: ``user.mention("you")``."""
+
+    HTML = "<a href={url}>{text}</a>"
+    MARKDOWN = "[{text}]({url})"
+
+    url: str
+    text: str
+    style: ParseMode | None
+
+    def __new__(cls, url: str, text: str, style: ParseMode | None) -> Link:
+        link = super().__new__(cls, cls.format(url, text, style))
+        link.url, link.text, link.style = url, text, style
+        return link
+
+    @staticmethod
+    def format(url: str, text: str, style: ParseMode | None) -> str:  # type: ignore[override]
+        """The link as markup; the text is HTML-escaped in both modes."""
+        template = Link.MARKDOWN if style == ParseMode.MARKDOWN else Link.HTML
+        return template.format(url=url, text=html.escape(text))
+
+    def __call__(self, other: str | None = None, *, style: ParseMode | None = None) -> str:
+        return Link.format(self.url, other or self.text, style or self.style)
+
+    def __getnewargs__(self) -> tuple[str, str, ParseMode | None]:  # type: ignore[override]
+        return self.url, self.text, self.style
+
+
+__all__ = ["Link", "Str"]

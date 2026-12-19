@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 from ..enums import UserStatus
 from ..utils import timestamp_to_datetime
 from ._from_dict import FromDict
+from .formatted import Link
 from .profile import ChatPhoto, EmojiStatus
 from .profile import restrictions as _restrictions
 
@@ -132,10 +133,14 @@ class User(FromDict):
         return self.first_name
 
     @property
-    def mention(self) -> str:
-        """An HTML mention for this user."""
-        name = self.name or "Deleted Account"
-        return f'<a href="tg://user?id={self.id}">{name}</a>'
+    def mention(self) -> Link:
+        """A mention of this user by first name, in the client's parse mode;
+        call it for other text: ``user.mention("you")``."""
+        return Link(
+            f"tg://user?id={self.id}",
+            self.first_name or "Deleted Account",
+            self._client.parse_mode if self._client is not None else None,
+        )
 
     def json(self) -> dict[str, Any]:
         """This user as a plain dict."""

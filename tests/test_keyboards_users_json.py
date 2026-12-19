@@ -8,6 +8,7 @@ import json
 import pytest
 from conftest import envelope
 from oxigram import Client
+from oxigram.enums import ParseMode
 from oxigram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
@@ -133,9 +134,22 @@ def test_reply_markup_rejects_unknown_types():
 
 
 def test_user_mention_and_language_code():
-    user = User(id=42, first_name="Bob")
-    assert user.mention == '<a href="tg://user?id=42">Bob</a>'
+    user = User(id=42, first_name="Bob & Co", last_name="Smith")
+    # Pyrogram's Link: first name only, escaped, unquoted href
+    assert user.mention == "<a href=tg://user?id=42>Bob &amp; Co</a>"
+    assert user.mention("you") == "<a href=tg://user?id=42>you</a>"
+    assert user.mention(style=ParseMode.MARKDOWN) == "[Bob &amp; Co](tg://user?id=42)"
+    assert User(id=7).mention == "<a href=tg://user?id=7>Deleted Account</a>"
     assert User(id=1, language_code="pt-BR").language_code == "pt-BR"
+
+
+def test_user_mention_follows_the_client_parse_mode():
+    app = make_client()
+    app.parse_mode = ParseMode.MARKDOWN
+    user = User(id=42, first_name="Bob")
+    user._client = app
+    assert user.mention == "[Bob](tg://user?id=42)"
+    assert user.mention(style=ParseMode.HTML) == "<a href=tg://user?id=42>Bob</a>"
 
 
 def test_user_dc_id_defaults_to_none_and_is_json_roundtrippable():
