@@ -147,5 +147,5 @@ def test_connection_settings_reach_the_core(native, tmp_path):
 
     defaults = make_client(tmp_path)
     defaults.connect()
-    assert native.params["app_version"].startswith("Oxigram ")
+    assert native.params["app_version"].startswith("oxigram ")
     assert native.params["sleep_threshold"] == 10

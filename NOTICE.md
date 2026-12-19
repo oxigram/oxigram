@@ -11,7 +11,7 @@ under Hydrogram's import paths, and its Hydrogram-specific extras
 (`helpers.ikb`, `helpers.array_chunk`) were written from their documented
 behavior, not copied.
 
-Oxigram is licensed under MIT OR Apache-2.0, at your option.
+oxigram is licensed under MIT OR Apache-2.0, at your option.
 
 Third-party components shipped in the built wheel:
 

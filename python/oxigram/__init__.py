@@ -1,4 +1,4 @@
-"""Oxigram — Pyrogram-compatible Telegram MTProto client, powered by grammers (Rust)."""
+"""oxigram — Pyrogram-compatible Telegram MTProto client, powered by grammers (Rust)."""
 
 __version__ = "0.1.0"
 __pyrogram_compat__ = "2.0.106"

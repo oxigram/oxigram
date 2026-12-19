@@ -1,4 +1,4 @@
-# Oxigram
+# oxigram
 
 **A drop-in replacement for [Pyrogram](https://pyrogram.org), powered by
 [grammers](https://codeberg.org/Lonami/grammers) (native Rust MTProto).**

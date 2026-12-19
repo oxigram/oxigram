@@ -140,7 +140,7 @@ class ClientBase:
 
     # What `initConnection` reports by default (Telegram lists it among the
     # account's sessions), as Pyrogram computes it, naming oxigram.
-    APP_VERSION = f"Oxigram {_oxigram_version()}"
+    APP_VERSION = f"oxigram {_oxigram_version()}"
     DEVICE_MODEL = f"{platform.python_implementation()} {platform.python_version()}"
     SYSTEM_VERSION = f"{platform.system()} {platform.release()}"
     LANG_CODE = "en"
