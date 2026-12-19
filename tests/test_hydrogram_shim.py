@@ -9,7 +9,9 @@ def test_shim_reexports_same_objects():
     import hydrogram
     import oxigram
 
-    assert hydrogram.Client is oxigram.Client
+    # a subclass pinned to Pyrogram 2.0.106 behavior (oxigram.client.legacy)
+    assert issubclass(hydrogram.Client, oxigram.Client)
+    assert hydrogram.Client._legacy and not oxigram.Client._legacy
     assert hydrogram.idle is oxigram.idle
     assert hydrogram.StopPropagation is oxigram.StopPropagation
     assert hydrogram.__version__ == oxigram.__version__

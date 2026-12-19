@@ -7,7 +7,6 @@ the two would win the import). Written clean-room — no Pyrogram code is used.
 from __future__ import annotations
 
 from oxigram import (
-    Client,
     ContinuePropagation,
     StopPropagation,
     StopTransmission,
@@ -15,6 +14,7 @@ from oxigram import (
     compose,
     idle,
 )
+from oxigram.client.legacy import Client
 
 from . import emoji, enums, errors, filters, handlers, raw, sync, types, utils
 

@@ -20,6 +20,7 @@ Pyrogram drop-in Telegram client: a native Rust core (`src/`, PyO3 + grammers, b
 - `python/oxigram/emoji.py` is **generated** from Unicode's emoji-test.txt: run `python scripts/gen_emoji.py` (it downloads the pinned version). Its naming rules keep every `pyrogram.emoji` name.
 - Errors cross the bridge as JSON payloads; `python/oxigram/errors.py` maps them onto the Pyrogram error hierarchy. The named error classes in `python/oxigram/_rpc_errors.py` are **generated**: edit `scripts/rpc_errors.csv` and run `python scripts/gen_rpc_errors.py`. Updates arrive as ready dicts (`"v": 1` envelopes — see `tests/conftest.py:envelope()`).
 - `python/pyrogram/` and `python/hydrogram/` are re-export glue by design; pyright ignores their `types`/`errors` files. Implementation work goes in `python/oxigram/`.
+- **The shims are frozen at Pyrogram 2.0.106.** `pyrogram.Client` and `hydrogram.Client` are `oxigram.client.legacy.Client`, which only sets `_legacy = True`. Anything new that an old bot could observe (a new `MessageMediaType`/`MessageServiceType`/`MessageEntityType` value being emitted, a new update kind reaching an existing handler, a changed default) must check `client._legacy` and keep Pyrogram's behavior there, with a test through the shim. Purely additive surface (new methods, new keyword-only arguments, new attributes that are `None` under Pyrogram's conditions) needs no check. The raw API is exempt: it follows the bundled layer.
 
 ## Commit messages
 

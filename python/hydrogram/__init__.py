@@ -11,7 +11,6 @@ the extra helpers are re-implemented from their documented behavior.
 from __future__ import annotations
 
 from oxigram import (
-    Client,
     ContinuePropagation,
     StopPropagation,
     StopTransmission,
@@ -19,6 +18,7 @@ from oxigram import (
     compose,
     idle,
 )
+from oxigram.client.legacy import Client
 
 from . import emoji, enums, errors, filters, handlers, raw, sync, types, utils
 

@@ -146,6 +146,9 @@ class ClientBase:
     LANG_CODE = "en"
     # Flood waits up to this many seconds are slept through, then raised.
     SLEEP_THRESHOLD = 10
+    # Whether the client keeps Pyrogram 2.0.106's view of messages and
+    # updates; on for the shims' `Client` (see `client/legacy.py`).
+    _legacy: bool = False
 
     # t.me/+hash and t.me/joinchat/hash invite links; group 1 is the hash.
     INVITE_LINK_RE = re.compile(

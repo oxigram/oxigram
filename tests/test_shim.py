@@ -9,7 +9,9 @@ def test_shim_reexports_same_objects():
     import oxigram
     import pyrogram
 
-    assert pyrogram.Client is oxigram.Client
+    # a subclass pinned to Pyrogram 2.0.106 behavior (oxigram.client.legacy)
+    assert issubclass(pyrogram.Client, oxigram.Client)
+    assert pyrogram.Client._legacy and not oxigram.Client._legacy
     assert pyrogram.idle is oxigram.idle
     assert pyrogram.StopPropagation is oxigram.StopPropagation
     assert pyrogram.ContinuePropagation is oxigram.ContinuePropagation
@@ -190,3 +192,21 @@ def test_filter_composition_classes_are_exported(shim):
     assert isinstance(filters.text | filters.private, filters.OrFilter)
     assert isinstance(~filters.text, filters.InvertFilter)
     assert filters.CUSTOM_FILTER_NAME == "CustomFilter"
+
+
+def test_legacy_client_keeps_the_class_level_and_sync_surface(tmp_path):
+    """The shim's Client subclass still takes plugin-style decorators and
+    works without ``await``, like oxigram's."""
+    import pyrogram
+    from oxigram.client.base import Cache
+
+    async def handler(client, message):
+        pass
+
+    pyrogram.Client.on_message()(handler)
+    assert handler.handlers[0][0] is pyrogram.handlers.MessageHandler
+
+    app = pyrogram.Client("legacy", api_id=1, api_hash="x", workdir=str(tmp_path))
+    assert app._legacy
+    assert isinstance(app.message_cache, Cache)
+    assert getattr(pyrogram.Client.send_message, "__oxigram_sync__", False)
