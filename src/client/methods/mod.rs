@@ -18,6 +18,7 @@ mod download_media;
 mod edit_message_media;
 mod edit_message_reply_markup;
 mod edit_message_text;
+mod forward_messages;
 mod get_chat;
 mod get_chat_history;
 mod get_chat_history_count;
@@ -42,6 +43,7 @@ mod next_update;
 mod pin_chat_message;
 mod promote_chat_member;
 mod raw_invoke;
+mod read_chat_history;
 mod resolve_peer;
 mod resolve_username;
 mod restrict_chat_member;
@@ -126,8 +128,8 @@ use crate::client::updates::StreamGuard;
 use crate::client::PyClient;
 use crate::convert::{
     channel_member_json, chat_member_json, dialog_json, edited_message_json,
-    first_new_message_json, messages_envelope_parts, peer_json, raw_message_json,
-    sent_message_json, update_json, user_json, value_to_pyobject,
+    first_new_message_json, messages_envelope_parts, new_messages_json, peer_json,
+    raw_message_json, sent_message_json, update_json, user_json, value_to_pyobject,
 };
 use crate::file_id::{
     unpack_file_id_of_type, unpack_sendable_file_id, FILE_TYPE_ANIMATION, FILE_TYPE_PHOTO,

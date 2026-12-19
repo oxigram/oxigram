@@ -109,6 +109,11 @@ class PyClient:
         """
         Edit the text of an existing message; returns the edited message JSON.
         """
+    async def forward_messages(self, /, chat_id: int, from_chat_id: int, message_ids: Sequence[int], disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False) -> str:
+        """
+        Forward messages from one chat to another. Returns the forwarded
+        messages as a JSON array of `message`.
+        """
     async def get_chat(self, /, chat_id: int) -> str:
         """
         Full chat information as `chat` JSON: the `peer_json` fields plus
@@ -227,6 +232,10 @@ class PyClient:
         Invoke a serialized raw TL request (constructor id + params, as
         `pyrogram.raw` objects write it) on the home DC; returns the
         response's constructor id and body bytes.
+        """
+    async def read_chat_history(self, /, chat_id: int, max_id: int = 0) -> None:
+        """
+        Mark a chat's messages read up to `max_id` (0: all of them).
         """
     async def resolve_peer(self, /, chat_id: int) -> str:
         """

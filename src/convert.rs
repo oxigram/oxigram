@@ -1564,6 +1564,17 @@ pub(crate) fn first_new_message_json(updates: &tl::enums::Updates) -> Option<Val
     Some(raw_message_json(message, users, chats))
 }
 
+/// Every new message of an `Updates` reply, in order, as schema `message`
+/// (forwards, albums).
+pub(crate) fn new_messages_json(updates: &tl::enums::Updates) -> Vec<Value> {
+    let (list, users, chats) = updates_parts(updates);
+    list.unwrap_or_default()
+        .iter()
+        .filter_map(new_message)
+        .map(|message| raw_message_json(message, users, chats))
+        .collect()
+}
+
 /// The sent message echoed by a `messages.sendMessage`/`sendMedia` reply;
 /// with several echoed, the one `updateMessageId` binds to `random_id`.
 /// Should the reply not include it (not seen in practice), a message is

@@ -25,6 +25,8 @@ from .methods.archive_chats import archive_chats
 from .methods.authorize import _authorize
 from .methods.ban_chat_member import ban_chat_member
 from .methods.check_password import check_password
+from .methods.copy_media_group import copy_media_group
+from .methods.copy_message import copy_message
 from .methods.create_channel import create_channel
 from .methods.create_group import create_group
 from .methods.create_supergroup import create_supergroup
@@ -38,6 +40,7 @@ from .methods.edit_message_caption import edit_message_caption
 from .methods.edit_message_media import edit_message_media
 from .methods.edit_message_reply_markup import edit_message_reply_markup
 from .methods.edit_message_text import edit_message_text
+from .methods.forward_messages import forward_messages
 from .methods.get_chat import get_chat
 from .methods.get_chat_history import get_chat_history
 from .methods.get_chat_history_count import get_chat_history_count
@@ -49,6 +52,7 @@ from .methods.get_dialogs import get_dialogs
 from .methods.get_dialogs_count import get_dialogs_count
 from .methods.get_file import get_file
 from .methods.get_me import get_me
+from .methods.get_media_group import get_media_group
 from .methods.get_messages import get_messages
 from .methods.get_nearby_chats import get_nearby_chats
 from .methods.get_password_hint import get_password_hint
@@ -62,6 +66,7 @@ from .methods.log_out import log_out
 from .methods.mark_chat_unread import mark_chat_unread
 from .methods.pin_chat_message import pin_chat_message
 from .methods.promote_chat_member import promote_chat_member
+from .methods.read_chat_history import read_chat_history
 from .methods.resolve_peer import resolve_peer
 from .methods.restrict_chat_member import restrict_chat_member
 from .methods.run import _run_idle, run
@@ -159,6 +164,11 @@ class Client(ClientBase):
     edit_message_media = edit_message_media
     edit_message_reply_markup = edit_message_reply_markup
     delete_messages = delete_messages
+    forward_messages = forward_messages
+    copy_message = copy_message
+    copy_media_group = copy_media_group
+    get_media_group = get_media_group
+    read_chat_history = read_chat_history
 
     # -- callbacks and inline queries -------------------------------------------
 

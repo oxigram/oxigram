@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import logging
 from datetime import datetime
 from enum import Enum
 from io import BytesIO
@@ -9,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..enums import ChatType, MessageMediaType, MessageServiceType, ParseMode, PollType
 from ..errors import MessageIdsEmpty
-from ..utils import timestamp_to_datetime
+from ..utils import get_channel_id, timestamp_to_datetime
 from .chat import Chat
 from .contact import Contact
 from .dice import Dice
@@ -29,6 +30,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from ..client import Client
+
+log = logging.getLogger(__name__)
 
 
 def _pyrogram_dump(value: Any) -> Any:
@@ -885,6 +888,173 @@ class Message(Update):
             message_ids=self._bound_message_id(),
             revoke=revoke,
         )
+
+    async def forward(
+        self,
+        chat_id: int | str,
+        disable_notification: bool | None = None,
+        schedule_date: datetime | None = None,
+    ) -> Message:
+        """Forward this message to ``chat_id``."""
+        return await self.client.forward_messages(
+            chat_id=chat_id,
+            from_chat_id=self._bound_chat_id(),
+            message_ids=self._bound_message_id(),
+            disable_notification=disable_notification,
+            schedule_date=schedule_date,
+        )
+
+    async def copy(
+        self,
+        chat_id: int | str,
+        caption: str | None = None,
+        parse_mode: ParseMode | None = None,
+        caption_entities: list[MessageEntity] | None = None,
+        disable_notification: bool | None = None,
+        reply_to_message_id: int | None = None,
+        schedule_date: datetime | None = None,
+        protect_content: bool | None = None,
+        reply_markup: Any = object,
+    ) -> Message | None:
+        """Send a copy of this message to ``chat_id``: the same text or
+        media, without the forward header. ``caption`` replaces a media
+        caption (``None`` keeps it); ``reply_markup`` replaces the keyboard
+        (left out, the original one is kept).
+
+        Service, empty and (for user accounts) game messages are not copied:
+        a warning is logged and ``None`` returned, as in Pyrogram.
+
+        Raises:
+            ValueError: the message holds media that cannot be copied.
+        """
+        client = self.client
+        markup = self.reply_markup if reply_markup is object else reply_markup
+        common: dict[str, Any] = {
+            "disable_notification": disable_notification,
+            "schedule_date": schedule_date,
+        }
+        sent: dict[str, Any] = {
+            **common,
+            "reply_to_message_id": reply_to_message_id,
+            "protect_content": protect_content,
+            "reply_markup": markup,
+        }
+        if self.service:
+            log.warning(
+                "Service messages cannot be copied. chat_id: %s, message_id: %s",
+                self.chat.id if self.chat else None,
+                self.id,
+            )
+            return None
+        if self.game and not (client.me and client.me.is_bot):
+            log.warning(
+                "Users cannot send messages with Game media type. chat_id: %s, message_id: %s",
+                self.chat.id if self.chat else None,
+                self.id,
+            )
+            return None
+        if self.empty:
+            log.warning("Empty messages cannot be copied.")
+            return None
+        if self.text:
+            return await client.send_message(
+                chat_id,
+                text=self.text,
+                entities=self.entities,
+                parse_mode=ParseMode.DISABLED,
+                disable_web_page_preview=not self.web_page,
+                **sent,
+            )
+        if not self.media:
+            raise ValueError("Can't copy this message")
+
+        for kind in ("photo", "audio", "document", "video", "animation", "voice"):
+            item = getattr(self, kind)
+            if item is not None:
+                if caption is None:
+                    caption, parse_mode = self.caption or "", ParseMode.DISABLED
+                    caption_entities = self.caption_entities
+                return await client.send_cached_media(
+                    chat_id,
+                    item.file_id,
+                    caption=caption,
+                    parse_mode=parse_mode,
+                    caption_entities=caption_entities,
+                    **sent,
+                )
+        for kind in ("sticker", "video_note"):
+            item = getattr(self, kind)
+            if item is not None:
+                return await client.send_cached_media(chat_id, item.file_id, **sent)
+        if self.contact:
+            contact = self.contact
+            return await client.send_contact(
+                chat_id,
+                phone_number=contact.phone_number or "",
+                first_name=contact.first_name or "",
+                last_name=contact.last_name,
+                vcard=contact.vcard,
+                **common,
+            )
+        if self.venue and self.venue.location:
+            venue, where = self.venue, self.venue.location
+            return await client.send_venue(
+                chat_id,
+                latitude=where.latitude or 0.0,
+                longitude=where.longitude or 0.0,
+                title=venue.title or "",
+                address=venue.address or "",
+                foursquare_id=venue.foursquare_id,
+                foursquare_type=venue.foursquare_type,
+                **common,
+            )
+        if self.location:
+            return await client.send_location(
+                chat_id,
+                latitude=self.location.latitude or 0.0,
+                longitude=self.location.longitude or 0.0,
+                **common,
+            )
+        if self.poll:
+            return await client.send_poll(
+                chat_id,
+                question=self.poll.question or "",
+                options=[option.text or "" for option in self.poll.options or []],
+                **common,
+            )
+        if self.game:
+            return await client.send_game(
+                chat_id,
+                game_short_name=self.game.short_name or "",
+                disable_notification=disable_notification,
+            )
+        raise ValueError("Unknown media type")
+
+    async def get_media_group(self) -> list[Message]:
+        """The messages of the album this message belongs to."""
+        return await self.client.get_media_group(self._bound_chat_id(), self._bound_message_id())
+
+    async def react(self, emoji: str = "", big: bool = False) -> bool:
+        """React to this message (an empty ``emoji`` removes the reaction)."""
+        return await self.client.send_reaction(
+            chat_id=self._bound_chat_id(),
+            message_id=self._bound_message_id(),
+            emoji=emoji,
+            big=big,
+        )
+
+    @property
+    def link(self) -> str:
+        """The t.me link of this message: by username for public groups and
+        channels, else the ``t.me/c/`` form."""
+        chat = self.chat
+        if (
+            chat is not None
+            and chat.username
+            and chat.type in (ChatType.GROUP, ChatType.SUPERGROUP, ChatType.CHANNEL)
+        ):
+            return f"https://t.me/{chat.username}/{self.id}"
+        return f"https://t.me/c/{get_channel_id(self._bound_chat_id())}/{self.id}"
 
     # -- serialization ----------------------------------------------------------
 
