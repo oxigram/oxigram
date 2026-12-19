@@ -40,8 +40,8 @@ class Dialog:
 
     @classmethod
     async def _parse(cls, client: Client | None, data: dict[str, Any]) -> Dialog:
-        """Build a Dialog from a schema dict, parsing (and caching) the
-        top message like Pyrogram's `get_dialogs` parser does."""
+        """Build a Dialog from a schema dict, parsing (and caching) its top
+        message."""
         self = cls(
             chat=Chat._from_dict(data.get("chat")),
             unread_messages_count=data.get("unread_messages_count") or 0,

@@ -11,8 +11,7 @@ if TYPE_CHECKING:
 
 
 async def log_out(self: Client) -> bool:
-    """Log out of the account and remove the session file (Pyrogram's
-    ``log_out``, named for what it is at 2.0.106)."""
+    """Log out of the account and remove the session file."""
     await self._call(self._require_client().sign_out)
     if self.is_started:
         with contextlib.suppress(ConnectionError):

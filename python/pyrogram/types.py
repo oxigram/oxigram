@@ -1,7 +1,7 @@
 """Drop-in shim: oxigram's types under ``pyrogram.types``.
 
 A star re-export keeps every class the *same object* as
-``oxigram.types.X`` (is-comparison safe), and in sync as tiers land.
+``oxigram.types.X`` (is-comparison safe).
 """
 
 from __future__ import annotations

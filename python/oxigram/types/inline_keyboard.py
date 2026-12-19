@@ -19,7 +19,7 @@ class CallbackGame:
 
 
 class LoginUrl:
-    """A login-URL button's target. Oxigram cannot send these yet: they need
+    """A login-URL button's target. Oxigram cannot send these: they need
     the bot as an input user, which the button JSON does not carry."""
 
     def __init__(

@@ -296,8 +296,6 @@ class Parser:
         mode = mode or (self.client.parse_mode if self.client else None) or ParseMode.DEFAULT
 
         if mode in _MODE_MARKDOWN:
-            # DEFAULT parses the combined dialect (Markdown + HTML);
-            # MARKDOWN is strict — user HTML is neutralized first.
             return await self.markdown.parse(text, strict=mode == ParseMode.MARKDOWN)
         if mode == ParseMode.HTML:
             return await self.html.parse(text)

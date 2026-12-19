@@ -52,8 +52,8 @@ _T = TypeVar("_T")
 
 WORKERS: int = min(32, (os.cpu_count() or 1) + 4)
 
-# Pyrogram's constructor kwargs; ones with no native effect yet are accepted
-# and ignored with a warning so existing bots keep running.
+# Pyrogram's constructor kwargs; the ones oxigram does not implement are
+# accepted and ignored with a warning so existing bots keep running.
 _KNOWN_KWARGS = {
     "app_version",
     "device_model",
@@ -151,9 +151,8 @@ class ClientBase:
 
         self.loop: asyncio.AbstractEventLoop | None = None
         self.me: User | None = None
-        # Parsed messages by (chat id, message id) — the reply resolution
-        # (`Message._parse`) reads it before fetching over the wire, like
-        # Pyrogram's `client.message_cache`.
+        # Parsed messages by (chat id, message id); `Message._parse` reads it
+        # before fetching a replied-to message over the wire.
         self.message_cache: Cache = Cache(10000)
         # strong references to fire-and-forget tasks (block=False calls)
         self._background_tasks: set[asyncio.Task] = set()
@@ -197,11 +196,9 @@ class ClientBase:
     async def _parse_text_entities(
         self, text: str, parse_mode: ParseMode | None, entities: list[MessageEntity] | None
     ) -> tuple[str, str | None]:
-        """Pyrogram's `parse_text_entities` contract: an `entities` list
-        overrides the parse mode (text verbatim); otherwise the parse-mode
-        parser runs here. Returns the text and its entity list as JSON, or
-        ``None`` for plain text: the core sends the text verbatim either way.
-        """
+        """The text and its entities as JSON (``None`` for plain text). An
+        ``entities`` list overrides the parse mode and keeps the text verbatim,
+        as in Pyrogram's `parse_text_entities`."""
         if entities:
             serialized = [
                 entity._to_native_dict() if isinstance(entity, MessageEntity) else dict(entity)
@@ -309,7 +306,7 @@ async def ainput(prompt: str = "", *, hide: bool = False) -> str:
 
 
 async def idle() -> None:
-    """Block until SIGINT/SIGTERM/SIGABRT is received (like pyrogram.idle)."""
+    """Block until SIGINT/SIGTERM/SIGABRT is received."""
     loop = asyncio.get_running_loop()
     stop = asyncio.Event()
 

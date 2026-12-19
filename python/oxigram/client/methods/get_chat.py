@@ -16,11 +16,9 @@ if TYPE_CHECKING:
 async def get_chat(self: Client, chat_id: int | str) -> Chat:
     """Get up to date information about a chat.
 
-    The core fetches the full chat (Pyrogram's per-peer-kind raw calls)
-    and returns the chat JSON with the pinned message's id; the message
-    itself is then fetched over the wire, exactly Pyrogram's second
-    ``get_messages`` call. The returned Chat (and its linked chat, if
-    any) is bound to this client, so the bound methods work.
+    The core fetches the full chat and the pinned message's id; the pinned
+    message itself is then fetched with ``get_messages``. The returned Chat
+    (and its linked chat, if any) is bound to this client.
     """
     resolved = await self._resolve_chat_id(chat_id)
     payload = await self._call(self._require_client().get_chat, resolved)

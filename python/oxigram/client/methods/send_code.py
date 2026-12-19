@@ -14,8 +14,8 @@ if TYPE_CHECKING:
 
 
 async def send_code(self: Client, phone_number: str) -> SentCode:
-    """Request the login code for a user account (the classic phone
-    flow, like Pyrogram 2.0.106). Returns the :class:`SentCode`."""
+    """Request the login code for a user account. Returns the
+    :class:`SentCode`."""
     phone_number = re.sub(r"[ +]", "", str(phone_number))
     payload = await self._call(self._require_client().send_code, phone_number)
     data = json.loads(payload)

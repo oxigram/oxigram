@@ -12,18 +12,11 @@ if TYPE_CHECKING:
 
 
 async def resolve_peer(self: Client, peer_id: int | str) -> Any:
-    """Get the InputPeer of a known peer id (Pyrogram's ``resolve_peer``).
+    """The raw ``InputPeer*`` of a known peer, with its access hash, for
+    :meth:`invoke` calls.
 
-    Intended for raw :meth:`invoke` calls: the returned object is a
-    raw type (``raw.types.InputPeerUser`` / ``InputPeerChat`` /
-    ``InputPeerChannel``) carrying the peer's access hash, ready to be
-    passed into any raw function.
-
-    ``peer_id`` can be a marked chat id (``int``), a username
-    (``str``) or ``"me"``/``"self"``. Phone numbers are not supported:
-    Pyrogram resolves those from its own session storage, which oxigram
-    does not keep, so they raise :class:`PeerIdInvalid` — the same
-    error Pyrogram raises for an unknown number.
+    ``peer_id`` is a marked chat id, a username or ``"me"``/``"self"``.
+    Phone numbers raise :class:`PeerIdInvalid` (see ``_resolve_chat_id``).
 
     Raises:
         ConnectionError: the client is not started.

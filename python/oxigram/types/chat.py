@@ -17,11 +17,10 @@ if TYPE_CHECKING:
 class Chat(FromDict):
     """A chat (private conversation, basic group, supergroup or channel).
 
-    Instances coming from updates are bound to the receiving client, so
-    Pyrogram's bound methods (``get_member``, ``ban_member``, …) work.
-    The full-chat fields (``bio``, ``description``, ``members_count``,
-    ``invite_link``, …) are only set by :meth:`~pyrogram.Client.get_chat`,
-    exactly the Pyrogram contract.
+    Instances coming from updates are bound to the receiving client, so the
+    bound methods (``get_member``, ``ban_member``, …) work. The full-chat
+    fields (``bio``, ``description``, ``members_count``, ``invite_link``, …)
+    are only set by :meth:`~pyrogram.Client.get_chat`.
     """
 
     def __init__(
@@ -58,7 +57,6 @@ class Chat(FromDict):
         self.has_protected_content = has_protected_content
         self.sticker_set_name = sticker_set_name
         self.can_set_sticker_set = can_set_sticker_set
-        # the core's JSON carries the linked chat as its nested dict
         self.linked_chat: Chat | None = (
             Chat._from_dict(linked_chat) if isinstance(linked_chat, dict) else linked_chat
         )

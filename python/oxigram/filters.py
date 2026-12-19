@@ -43,7 +43,6 @@ class AndFilter(Filter):
         self.other = other
 
     async def __call__(self, client: Client, update: Any) -> bool:
-        # short circuit
         if not await _await(self.base, client, update):
             return False
         return await _await(self.other, client, update)
@@ -55,7 +54,6 @@ class OrFilter(Filter):
         self.other = other
 
     async def __call__(self, client: Client, update: Any) -> bool:
-        # short circuit
         if await _await(self.base, client, update):
             return True
         return await _await(self.other, client, update)
@@ -65,8 +63,7 @@ async def _await(filter: Filter, client: Client, update: Any) -> bool:
     """Call a filter, supporting both coroutine and plain functions."""
     if inspect.iscoroutinefunction(filter.__call__):
         return await filter(client, update)
-    # the plain-callable fallback only triggers for custom filters built from
-    # non-async functions (see filters.create)
+    # custom filters built from plain functions run on the handler executor
     call: Any = partial(filter, client, update)
     return await client._require_loop().run_in_executor(client.executor, call)
 
@@ -75,7 +72,7 @@ CUSTOM_FILTER_NAME = "CustomFilter"
 
 
 def create(func: Callable[..., Any], name: str | None = None, **kwargs: Any) -> Filter:
-    """Easily create a custom filter from a ``(filter, client, update) -> bool`` callable."""
+    """Create a custom filter from a ``(filter, client, update) -> bool`` callable."""
     return type(
         name or func.__name__ or CUSTOM_FILTER_NAME,
         (Filter,),
@@ -192,9 +189,7 @@ async def linked_channel_filter(_, __, m: Message) -> bool:
 
 linked_channel = create(linked_channel_filter)
 
-# media-kind filters: `photo` matches the first media tier (photo messages);
-# the others stay import-compatible stubs — the corresponding message fields
-# are None until their media tiers land, so they match nothing yet.
+# -- media filters ------------------------------------------------------------
 audio = _bool_filter("audio")
 document = _bool_filter("document")
 photo = _bool_filter("photo")
@@ -213,7 +208,9 @@ dice = _bool_filter("dice")
 media_group = _bool_filter("media_group_id")
 media_spoiler = _bool_filter("has_media_spoiler")
 
-# service-message filters (fields are parsed in a later media/service tier)
+# -- service-message filters ---------------------------------------------------
+# `supergroup_chat_created`, the `video_chat_*` ones and `scheduled` never
+# match: oxigram does not fill those Message fields.
 new_chat_members = _bool_filter("new_chat_members")
 left_chat_member = _bool_filter("left_chat_member")
 new_chat_title = _bool_filter("new_chat_title")
@@ -266,9 +263,8 @@ def command(
     """Filter commands, i.e. messages starting with "/" or any other custom prefix.
 
     On match, ``message.command`` is set to ``[command, *args]``, honoring quoted
-    arguments — identical to Pyrogram's implementation. The parsing itself runs
-    in the native core (``_oxigram.parse_command``, a pure function), pinned by
-    the shared golden corpus ``tests/parse_command.jsonl``.
+    arguments. The parsing runs in the native core (``_oxigram.parse_command``),
+    pinned to Pyrogram's behavior by the golden corpus ``tests/parse_command.jsonl``.
     """
 
     async def func(flt: Filter, client: Client, message: Message) -> bool:

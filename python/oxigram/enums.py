@@ -6,7 +6,7 @@ from enum import Enum, auto
 
 
 class AutoName(str, Enum):
-    """String enum whose value is the lowercased member name, like Pyrogram's."""
+    """String enum whose value is the lowercased member name."""
 
     @staticmethod
     def _generate_next_value_(name, start, count, last_values):
@@ -17,10 +17,10 @@ class AutoName(str, Enum):
 
 
 class ParseMode(AutoName):
-    """Parse modes for text messages.
+    """Parse modes for text and captions (see `oxigram.parser`).
 
-    ``DEFAULT`` and ``MARKDOWN`` both map to grammers' markdown builder;
-    ``HTML`` maps to grammers' HTML builder; ``DISABLED`` sends plain text.
+    ``DEFAULT`` accepts Markdown and HTML together, ``MARKDOWN`` Markdown only,
+    ``HTML`` HTML only; ``DISABLED`` sends the text as is.
     """
 
     DEFAULT = auto()
@@ -81,118 +81,52 @@ class MessageServiceType(AutoName):
 
 
 class MessageMediaType(AutoName):
-    """Message media type enumeration used in ``Message``."""
+    """Kinds of message media (``Message.media``)."""
 
     AUDIO = auto()
-    "Audio media"
-
     DOCUMENT = auto()
-    "Document media"
-
     PHOTO = auto()
-    "Photo media"
-
     STICKER = auto()
-    "Sticker media"
-
     VIDEO = auto()
-    "Video media"
-
     ANIMATION = auto()
-    "Animation media"
-
     VOICE = auto()
-    "Voice media"
-
     VIDEO_NOTE = auto()
-    "Video note media"
-
     CONTACT = auto()
-    "Contact media"
-
     LOCATION = auto()
-    "Location media"
-
     VENUE = auto()
-    "Venue media"
-
     POLL = auto()
-    "Poll media"
-
     WEB_PAGE = auto()
-    "Web page media"
-
     DICE = auto()
-    "Dice media"
-
     GAME = auto()
-    "Game media"
 
 
 class PollType(AutoName):
-    """Poll type enumeration used in :obj:`~oxigram.types.Poll`."""
+    """Kinds of poll (``Poll.type``)."""
 
     QUIZ = auto()
-    "Quiz poll"
-
     REGULAR = auto()
-    "Regular poll"
 
 
 class ChatAction(AutoName):
-    """Chat action enumeration used in :meth:`Client.send_chat_action`.
-
-    The values are the lowercase member names — the string the native core
-    maps onto the wire's ``SendMessageAction`` constructors.
-    """
+    """Actions for :meth:`Client.send_chat_action`; the native core maps each
+    value onto a wire ``SendMessageAction`` constructor."""
 
     TYPING = auto()
-    "Typing text message"
-
     UPLOAD_PHOTO = auto()
-    "Uploading photo"
-
     RECORD_VIDEO = auto()
-    "Recording video"
-
     UPLOAD_VIDEO = auto()
-    "Uploading video"
-
     RECORD_AUDIO = auto()
-    "Recording audio"
-
     UPLOAD_AUDIO = auto()
-    "Uploading audio"
-
     UPLOAD_DOCUMENT = auto()
-    "Uploading document"
-
     FIND_LOCATION = auto()
-    "Finding location"
-
     RECORD_VIDEO_NOTE = auto()
-    "Recording video note"
-
     UPLOAD_VIDEO_NOTE = auto()
-    "Uploading video note"
-
     PLAYING = auto()
-    "Playing game"
-
     CHOOSE_CONTACT = auto()
-    "Choosing contact"
-
     SPEAKING = auto()
-    "Speaking in group call"
-
     IMPORT_HISTORY = auto()
-    "Importing history"
-
     CHOOSE_STICKER = auto()
-    "Choosing sticker"
-
     CANCEL = auto()
-    "Cancel ongoing chat action"
 
 
 class SentCodeType(AutoName):

@@ -41,18 +41,16 @@ async def get_messages(
 ) -> Message | list[Message] | None:
     """Get one or more messages from a chat by message id.
 
-    Pyrogram's contract: a single id returns one Message (or ``None`` when
-    the chat has no such message), an iterable returns a list; passing
+    A single id returns one Message (or ``None`` when the chat has no such
+    message), an iterable returns a list; passing
     ``reply_to_message_ids`` fetches the messages *those ids reply to*
     (this is what resolves ``Message.reply_to_message``); ``replies``
     chains further — ``0`` skips the reply fetch, ``-1`` follows the whole
-    chain (default ``1``, Pyrogram's one level).
+    chain (default ``1``).
 
-    Deleted messages come back with ``empty=True``, like Pyrogram's
-    ``MessageEmpty``.
+    Deleted messages come back with ``empty=True``.
     """
-    # Pyrogram's argument triage: message_ids wins; an empty iterable
-    # leaves the reply form, and neither is a ValueError.
+    # message_ids wins; an empty one falls through to the reply form.
     ids: int | Iterable[int] | None
     reply_lookup: bool
     if message_ids:
@@ -79,11 +77,9 @@ async def get_messages(
     messages = [await Message._parse(self, m, replies=0) for m in json.loads(payload)]
 
     if replies:
-        # The reply fetch is batched, like Pyrogram's `parse_messages`: one
-        # request carries every message that is itself a reply (by its own
-        # id, the `InputMessageReplyTo` lookup), and the results pair back
-        # onto the messages by id. Each recursion level costs `replies - 1`,
-        # so the chain unwinds exactly as deep as asked.
+        # One batched request for every message that is itself a reply (by
+        # its own id, the `InputMessageReplyTo` lookup); the results pair
+        # back by id. Each level recurses with `replies - 1`.
         replying_ids = [
             m.id
             for m in messages

@@ -35,7 +35,7 @@ class User(FromDict):
 
     @property
     def name(self) -> str:
-        """The user's display name (first + last), like Pyrogram's ``User.name``."""
+        """The user's display name (first + last)."""
         if not self.first_name:
             return self.last_name or ""
         if self.last_name:
@@ -44,7 +44,7 @@ class User(FromDict):
 
     @property
     def mention(self) -> str:
-        """An HTML mention for this user, like Pyrogram's (``mention`` property)."""
+        """An HTML mention for this user."""
         name = self.name or "Deleted Account"
         return f'<a href="tg://user?id={self.id}">{name}</a>'
 

@@ -11,12 +11,8 @@ if TYPE_CHECKING:
 
 
 def _action_name(action: Any) -> str:
-    """The wire name of a chat action — Pyrogram's ``action.name.lower()``.
-
-    A `ChatAction` member (the intended input) or its string value both
-    work; anything that names no member is refused the way Pyrogram's
-    ``Raises:`` contract describes.
-    """
+    """The wire name of a chat action: a `ChatAction` member, its value or
+    its name; anything else raises ``ValueError``."""
     if isinstance(action, ChatAction):
         return action.name.lower()
     # The raw value ("typing") or a member name ("TYPING") — same word.
@@ -33,14 +29,9 @@ async def send_chat_action(
     chat_id: int | str,
     action: Any,
 ) -> bool:
-    """Tell the other party that something is happening on your side.
-
-    Returns ``True`` on success, like Pyrogram.
-
-    ``action`` picks a :obj:`~oxigram.enums.ChatAction` — ``TYPING`` for
-    the "typing…" indicator, ``UPLOAD_VIDEO`` while a video goes up,
-    ``CANCEL`` to stop the current one, and so on.
-    """
+    """Tell the other party that something is happening on your side
+    (a :obj:`~oxigram.enums.ChatAction`; ``CANCEL`` stops the current one).
+    Returns ``True`` on success."""
     name = _action_name(action)
     resolved = await self._resolve_chat_id(chat_id)
     return bool(await self._call(self._require_client().send_chat_action, resolved, name))

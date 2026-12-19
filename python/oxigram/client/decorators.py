@@ -44,8 +44,7 @@ def _register(obj: Client | None, handler: tuple) -> None:
 
 
 class _HybridDecorator:
-    """An ``on_*`` decorator usable on an instance and on the class (see the
-    module docstring)."""
+    """An ``on_*`` decorator taking ``(filters, group)``."""
 
     def __init__(self, handler_cls: type[Handler]) -> None:
         self._handler_cls = handler_cls
@@ -68,7 +67,7 @@ class _HybridDecorator:
 
 
 class _RawHybridDecorator:
-    """``on_raw_update``: Pyrogram's signature is ``(group=0)``."""
+    """``on_raw_update``: takes ``(group)`` only, raw updates have no filters."""
 
     def __get__(
         self,

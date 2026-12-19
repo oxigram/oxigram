@@ -17,7 +17,7 @@ from .photo import Thumbnail
 
 
 class _DocumentMedia:
-    """The shared document identity fields (Pyrogram's document base)."""
+    """The identity fields every document kind carries."""
 
     def __init__(
         self,

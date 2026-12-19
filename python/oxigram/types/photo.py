@@ -1,4 +1,4 @@
-"""Photo message media (the first media tier)."""
+"""Photo message media."""
 
 from __future__ import annotations
 
@@ -11,9 +11,8 @@ from ._from_dict import FromDict
 class Thumbnail(FromDict):
     """One size of a photo.
 
-    Instances are built from the native schema dicts; like Pyrogram, every
-    thumbnail carries its own re-usable ``file_id`` (the size rides inside
-    it, so the ``file_id`` of a thumbnail differs from its photo's).
+    Every thumbnail carries its own re-usable ``file_id`` (the size rides
+    inside it, so it differs from its photo's).
     """
 
     def __init__(

@@ -1,9 +1,8 @@
 """The Pyrogram-compatible high-level client.
 
 `Client` is assembled here: `base.ClientBase` contributes the shared state
-and plumbing, and every API method is attached from `methods/` — one file
-per method, in its own module, kept a thin leaf by the `self: Client`
-annotation (see the `methods` package docstring).
+and plumbing, and every API method is attached from `methods/`, one file
+per method (see the `methods` package docstring).
 """
 
 from __future__ import annotations
@@ -146,7 +145,7 @@ class Client(ClientBase):
     download_media = download_media
     get_file = get_file
 
-    # -- user accounts ---- ------------------------------------------------------
+    # -- user accounts --------------------------------------------------------
 
     send_code = send_code
     sign_in = sign_in
@@ -155,7 +154,7 @@ class Client(ClientBase):
     log_out = log_out
     _authorize = _authorize
 
-    # -- raw TL escape hatch ---- --------------------------------------------------
+    # -- raw TL escape hatch ---------------------------------------------------
 
     resolve_peer = resolve_peer
     invoke = invoke
@@ -176,11 +175,7 @@ class Client(ClientBase):
     unpin_chat_message = unpin_chat_message
     unpin_all_chat_messages = unpin_all_chat_messages
 
-    # The on_* decorators are "hybrid", like Pyrogram's: on an instance they
-    # register the handler right away; on the class (``@Client.on_message``
-    # inside a plugin module) they stash it on the function for
-    # :meth:`load_plugins` to pick up. Both paths share the exact same
-    # ``(filters, group)`` signature — see ``_HybridDecorator``.
+    # Usable on an instance and on the class (plugins); see `decorators`.
 
     on_message = _HybridDecorator(MessageHandler)
     on_edited_message = _HybridDecorator(EditedMessageHandler)

@@ -27,7 +27,7 @@ async def stop(self: Client, block: bool = True) -> Client:
 
 
 async def _do_stop(self: Client) -> None:
-    # Pyrogram's shutdown order: stop feeding updates, let the dispatcher
+    # Shutdown order: stop feeding updates, let the dispatcher
     # drain (in-flight handlers may still send), only then disconnect.
     if self._client is not None:
         with contextlib.suppress(Exception):

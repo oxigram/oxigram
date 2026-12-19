@@ -40,8 +40,6 @@ async def start(self: Client, bot_token: str | None = None) -> Client:
                 if me:
                     log.info("Signed in as %s", json.loads(me).get("username"))
             else:
-                # No bot token: the interactive user flow (phone number,
-                # login code, 2FA password — Pyrogram's `authorize()`).
                 await self._authorize()
 
         if not self.no_updates:
@@ -50,7 +48,7 @@ async def start(self: Client, bot_token: str | None = None) -> Client:
         self.me = User._from_dict(json.loads(await self._call(self._require_client().get_me)))
 
         # Plugins load before the dispatcher starts consuming updates, so
-        # no early update is lost (Pyrogram semantics).
+        # no early update is lost.
         if self.plugins:
             count = self.load_plugins(self.plugins)
             log.info("Loaded %d handlers from plugins", count)

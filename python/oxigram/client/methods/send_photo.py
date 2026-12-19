@@ -1,4 +1,4 @@
-"""`Client.send_photo` — send a photo (Pyrogram's four input kinds)."""
+"""`Client.send_photo` — send a photo."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ async def send_photo(
 ) -> Message:
     """Send a photo. Returns the sent Message.
 
-    ``photo`` accepts what Pyrogram does, resolved in its order: a local
+    ``photo`` is, in resolution order: a local
     file path (``str`` / ``Path``), an HTTP(S) URL, a photo ``file_id``
     (e.g. ``message.photo.file_id``), or the raw bytes / a binary file
     object (its ``.name``, if any, names the upload).

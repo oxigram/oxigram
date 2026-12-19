@@ -4,10 +4,9 @@ from typing import Any
 
 
 class Update:
-    """Base class for update objects (Pyrogram-compatible placeholder)."""
+    """Base class for update objects."""
 
-    # Filter bookkeeping shared by every update kind (set by filters like
-    # ``filters.regex`` / ``filters.command``).
+    # Set by ``filters.regex`` / ``filters.command`` on a match.
     matches: Any | None = None
     command: Any | None = None
 

@@ -1,4 +1,4 @@
-"""Dispatcher with Pyrogram's exact update-propagation semantics."""
+"""The update dispatcher: handler groups and propagation as in Pyrogram."""
 
 from __future__ import annotations
 
@@ -166,9 +166,8 @@ class Dispatcher:
     async def _parse(client: Client, raw: dict) -> tuple[Any, type | None]:
         """(parsed update, handler class) or (None, None) for unhandled types.
 
-        Messages go through `Message._parse` — Pyrogram's `replies=1`
-        update path — so reply headers resolve to `reply_to_message` (the
-        client's message cache first, the wire on a miss)."""
+        Messages go through `Message._parse` with ``replies=1``, so reply
+        headers resolve to `reply_to_message`."""
         update_type = raw.get("type")
         if update_type == "new_message":
             return await Message._parse(client, raw["message"]), MessageHandler

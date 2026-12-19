@@ -1,10 +1,9 @@
-"""Pyrogram's ``InputMedia`` family — the media descriptors
-``Client.edit_message_media`` swaps in (and, later, what media groups are
-made of).
+"""The ``InputMedia`` descriptors taken by ``Client.edit_message_media`` and
+``Client.send_media_group``.
 
-Every class keeps Pyrogram's exact constructor signature; the native core
-resolves each one's ``media`` through the same four input kinds the send
-methods accept (path, URL, ``file_id``, bytes).
+Constructor signatures match Pyrogram's; the native core resolves each
+``media`` through the same four input kinds the send methods accept (path,
+URL, ``file_id``, bytes).
 """
 
 from __future__ import annotations
@@ -64,7 +63,7 @@ class InputMediaPhoto(InputMedia):
 
 
 class InputMediaVideo(InputMedia):
-    """A video to swap in (streamable by default, like Pyrogram)."""
+    """A video to swap in (streamable by default)."""
 
     _kind: ClassVar[str] = "video"
 

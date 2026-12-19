@@ -41,15 +41,12 @@ def _obj_json(obj: Any) -> Any:
 
 
 class Message(Update):
-    """A message (Pyrogram-compatible subset).
-
-    Instances are built from the native schema dicts; bound methods hold a
-    reference to the owning client, exactly like Pyrogram does.
-    """
+    """A message (Pyrogram-compatible subset), built from the native schema
+    dict; bound methods go through the owning client."""
 
     def __init__(self, **kwargs: Any) -> None:
-        # Every Pyrogram-visible field defaults to None so bots can do
-        # `if message.photo:` style checks on data that isn't parsed yet.
+        # Every Pyrogram-visible field defaults to None so `if message.photo:`
+        # style checks work on fields oxigram does not fill.
         self._client: Client | None = None
         self.id: int | None = None
         self.text: str | None = None
@@ -177,14 +174,10 @@ class Message(Update):
                 media = MessageMediaType(media)
         self.media = media
         self.photo = Photo._from_dict(data.get("photo"))
-        # The document family: whichever kind the core classified fills its
-        # field (the others stay None, like Pyrogram's per-kind attributes).
+        # Whichever kind the core classified fills its field; the others stay None.
         for kind, media_cls in MEDIA_KIND_TYPES.items():
             setattr(self, kind, media_cls(**data[kind]) if data.get(kind) else None)
-        # Polls are their own media tier, not a document kind.
         self.poll = Poll._from_dict(data.get("poll"))
-        # The geo/contact tier: whichever kind the core classified fills its
-        # field (the others stay None, like Pyrogram's per-kind attributes).
         self.location = Location._from_dict(data.get("location"))
         self.venue = Venue._from_dict(data.get("venue"))
         self.contact = Contact._from_dict(data.get("contact"))
@@ -208,19 +201,13 @@ class Message(Update):
     async def _parse(cls, client: Client | None, data: dict[str, Any], replies: int = 1) -> Message:
         """Build a Message from a schema dict, resolving its reply header.
 
-        This is Pyrogram's `Message._parse` contract: the message a reply
-        points at is served from the client's message cache when it was
-        seen before, and fetched over the wire otherwise — passing the
-        *replying* message's own id, the ``InputMessageReplyTo`` lookup
-        Telegram answers with the replied-to message (the Bot API's
-        server-side ``reply_to_message``, done client-side like Pyrogram).
-        The reply is never expanded further ("it will not contain further
-        reply_to_message fields even if it itself is a reply"), and a reply
-        that vanished is left unset — Telegram answers
-        ``MESSAGE_IDS_EMPTY`` there. ``replies=0`` skips the fetch (the
-        batch form `get_messages` parses with) but still caches the
-        message; service and empty messages are neither expanded nor
-        cached, exactly like Pyrogram.
+        Mirrors Pyrogram's `Message._parse`: the replied-to message comes
+        from the client's message cache, else is fetched by passing the
+        *replying* message's own id (the ``InputMessageReplyTo`` lookup).
+        The reply is never expanded further, and a reply that vanished
+        (``MESSAGE_IDS_EMPTY``) is left unset. ``replies=0`` skips the fetch
+        (the batch form `get_messages` uses) but still caches the message;
+        service and empty messages are neither expanded nor cached.
         """
         self = cls._from_dict(client, data)
         if self.service is MessageServiceType.PINNED_MESSAGE and replies > 0:
@@ -238,9 +225,7 @@ class Message(Update):
             and self.id is not None
         ):
             self.reply_to_message = await self._fetch_replied(client)
-        # Every regular parsed message is cached (Pyrogram skips poll
-        # messages only — they are stateful and re-fetching keeps the
-        # votes fresh) so later replies resolve without a fetch.
+        # Poll messages are not cached: re-fetching keeps their votes fresh.
         if (
             client is not None
             and self.chat is not None

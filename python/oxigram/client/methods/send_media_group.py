@@ -13,8 +13,7 @@ from ._inputs import _normalize_media_input, _normalize_thumb
 if TYPE_CHECKING:
     from .. import Client
 
-# The InputMedia* kinds a media group accepts — Pyrogram's four (an
-# animation is not a valid member there, and its sender says so).
+# An animation is not a valid album member.
 _GROUP_KINDS = ("photo", "video", "audio", "document")
 
 
@@ -27,15 +26,13 @@ async def send_media_group(
     schedule_date: datetime | None = None,
     protect_content: bool | None = None,
 ) -> list[Message]:
-    """Send a group of photos or videos as an album.
-
-    Returns the list of sent Messages, like Pyrogram.
+    """Send photos, videos, audios or documents as an album; returns the
+    sent Messages.
 
     ``media`` is a list of :obj:`~oxigram.types.InputMediaPhoto`,
     :obj:`~oxigram.types.InputMediaVideo`, :obj:`~oxigram.types.InputMediaAudio`
-    and :obj:`~oxigram.types.InputMediaDocument` members (2-10 of them;
-    Telegram judges the count). Every member's ``caption`` parses with
-    its own ``parse_mode``, like Pyrogram's.
+    and :obj:`~oxigram.types.InputMediaDocument` (2-10 of them; Telegram
+    enforces the count). Each caption parses with its own ``parse_mode``.
     """
     items: list[tuple[Any, Any | None, str]] = []
     for descriptor in media:
