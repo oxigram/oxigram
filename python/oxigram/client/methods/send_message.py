@@ -39,7 +39,7 @@ async def send_message(
     ``MARKDOWN`` is strict Markdown, and ``entities`` overrides both.
     """
     message, parsed_entities = await self._parse_text_entities(text, parse_mode, entities)
-    link_preview, above_text, web_page_json = self._link_preview(
+    link_preview, above_text, web_page = self._link_preview(
         message, parsed_entities, disable_web_page_preview, link_preview_options
     )
     return await self._send(
@@ -59,5 +59,5 @@ async def send_message(
         link_preview,
         await self._reply_markup(reply_markup),
         parsed_entities,
-        web_page_json,
+        web_page,
     )

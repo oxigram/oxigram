@@ -2,18 +2,18 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Send a poll. `options_json` is the JSON list of answer texts;
+    /// Send a poll. `options` are the answer texts;
     /// `correct_option_id` is a 0-based option index; `solution` and
     /// `solution_entities` are the quiz explanation; `close_date` is a
     /// unix timestamp. Option counts and lengths are left to Telegram to
     /// validate. Returns the sent message.
-    #[pyo3(signature = (chat_id, question, options_json, is_anonymous = true, quiz = false, allows_multiple_answers = false, correct_option_id = None, solution = None, solution_entities: "list[dict[str, Any]] | None" = None, open_period = None, close_date = None, is_closed = false, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None))]
+    #[pyo3(signature = (chat_id, question, options, is_anonymous = true, quiz = false, allows_multiple_answers = false, correct_option_id = None, solution = None, solution_entities: "list[dict[str, Any]] | None" = None, open_period = None, close_date = None, is_closed = false, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_poll(
         &self,
         chat_id: i64,
         question: String,
-        options_json: String,
+        options: Vec<String>,
         is_anonymous: bool,
         quiz: bool,
         allows_multiple_answers: bool,
@@ -26,9 +26,8 @@ impl PyClient {
         send_options: Option<Arg<SendOptionsArg>>,
         reply_markup: Option<Arg<ReplyMarkupArg>>,
     ) -> PyResult<Schema> {
+        let poll_options = options;
         let options = SendOptions::new(send_options)?;
-        let poll_options: Vec<String> = serde_json::from_str(&options_json)
-            .map_err(|e| config_err(format!("invalid poll options: {e}")))?;
         let solution_entities = tl_entities(solution_entities)?;
         // The wire ties the entities to the solution's flag.
         let solution_entities = solution.as_ref().map(|_| solution_entities);

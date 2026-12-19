@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -64,7 +63,7 @@ async def send_poll(
         self._require_client().send_poll,
         chat_id,
         question,
-        json.dumps(list(options)),
+        list(options),
         is_anonymous,
         type == PollType.QUIZ,
         bool(allows_multiple_answers),

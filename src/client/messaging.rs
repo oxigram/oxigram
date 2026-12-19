@@ -12,7 +12,7 @@ use pyo3::prelude::*;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::client::bridge::{config_err, err_payload, Arg, CoreResult};
+use crate::client::bridge::{config_err, err_payload, flag, Arg, CoreResult};
 use crate::client::context::Ctx;
 use crate::convert::{chat_json_stub, peer_json};
 
@@ -156,29 +156,29 @@ impl ReplyTo {
     }
 }
 
-/// The link preview a text send or edit asks for (the `web_page` JSON:
-/// `url`, `prefer_large_media`, `prefer_small_media`), as the web page
-/// media that makes Telegram build it. `None` leaves the preview to
-/// Telegram.
-pub(crate) fn web_page_media(json: Option<&str>) -> PyResult<Option<tl::enums::InputMedia>> {
-    let Some(text) = json else {
-        return Ok(None);
-    };
-    let value: Value =
-        serde_json::from_str(text).map_err(|e| config_err(format!("invalid web_page: {e}")))?;
-    let url = value["url"]
-        .as_str()
-        .ok_or_else(|| config_err("a link preview needs a url"))?;
-    let flag = |key: &str| value[key].as_bool().unwrap_or(false);
-    Ok(Some(tl::enums::InputMedia::WebPage(
-        tl::types::InputMediaWebPage {
-            force_large_media: flag("prefer_large_media"),
-            force_small_media: flag("prefer_small_media"),
+/// The link preview a text send or edit asks for: the page and the size
+/// of its media.
+#[derive(Deserialize)]
+pub(crate) struct WebPageArg {
+    url: String,
+    #[serde(default, deserialize_with = "flag")]
+    prefer_large_media: bool,
+    #[serde(default, deserialize_with = "flag")]
+    prefer_small_media: bool,
+}
+
+/// The web page media that makes Telegram build the preview `web_page`
+/// asks for. `None` leaves the preview to Telegram.
+pub(crate) fn web_page_media(web_page: Option<Arg<WebPageArg>>) -> Option<tl::enums::InputMedia> {
+    web_page.map(|Arg(page)| {
+        tl::enums::InputMedia::WebPage(tl::types::InputMediaWebPage {
+            force_large_media: page.prefer_large_media,
+            force_small_media: page.prefer_small_media,
             // send the text even if no preview can be built
             optional: true,
-            url: url.to_string(),
-        },
-    )))
+            url: page.url,
+        })
+    })
 }
 
 /// The text a media send carries: the caption and the entity list the
@@ -573,17 +573,17 @@ mod tests {
 
     #[test]
     fn a_picked_link_preview_is_an_optional_web_page() {
-        assert!(web_page_media(None).unwrap().is_none());
-        let media = web_page_media(Some(
-            r#"{"url": "https://a.example", "prefer_large_media": true}"#,
-        ))
+        assert!(web_page_media(None).is_none());
+        let page = serde_json::from_value(
+            serde_json::json!({"url": "https://a.example", "prefer_large_media": true}),
+        )
         .unwrap();
-        let Some(tl::enums::InputMedia::WebPage(page)) = media else {
-            panic!("not a web page: {media:?}");
+        let Some(tl::enums::InputMedia::WebPage(page)) = web_page_media(Some(Arg(page))) else {
+            panic!("not a web page");
         };
         assert_eq!(page.url, "https://a.example");
         assert!(page.force_large_media && !page.force_small_media && page.optional);
-        assert!(web_page_media(Some("{}")).is_err());
+        assert!(serde_json::from_value::<WebPageArg>(serde_json::json!({})).is_err());
     }
 
     /// Date entities round-trip through the Bot API's format string.

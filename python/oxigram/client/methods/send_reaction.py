@@ -2,23 +2,22 @@
 
 from __future__ import annotations
 
-import json
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from .. import Client
 
 
-def reactions_json(emoji: int | str | list[int | str] | None) -> str | None:
-    """Reactions (emoji, custom emoji ids, or a list of them) as the core's
-    JSON; nothing retracts them."""
+def native_reactions(emoji: int | str | list[int | str] | None) -> list[dict[str, Any]] | None:
+    """Reactions (emoji, custom emoji ids, or a list of them) as the core
+    takes them; nothing retracts them."""
     listed = emoji if isinstance(emoji, list) else [emoji]
     reactions = [
         {"custom_emoji_id": reaction} if isinstance(reaction, int) else {"emoji": reaction}
         for reaction in listed
         if reaction is not None and reaction != ""
     ]
-    return json.dumps(reactions) if reactions else None
+    return reactions or None
 
 
 async def send_reaction(
@@ -46,7 +45,7 @@ async def send_reaction(
             self._require_client().send_reaction,
             resolved,
             message_id,
-            reactions_json(emoji),
+            native_reactions(emoji),
             big,
             add_to_recent,
         )

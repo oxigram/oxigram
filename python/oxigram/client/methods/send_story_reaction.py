@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ._stories import reaction_json
+from ._stories import native_reaction
 
 if TYPE_CHECKING:
     from .. import Client
@@ -25,7 +25,7 @@ async def send_story_reaction(
         self._require_client().send_story_reaction,
         resolved,
         story_id,
-        reaction_json(reaction),
+        native_reaction(reaction),
         add_to_recent,
     )
     return True

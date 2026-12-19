@@ -4,9 +4,9 @@ use super::*;
 impl PyClient {
     /// Edit the text (or caption) of an existing message; `invert_media`
     /// shows a caption above the media (or the link preview above the
-    /// text), and `web_page_json` picks the link preview (see
+    /// text), and `web_page` picks the link preview (see
     /// [`web_page_media`]). Returns the edited message.
-    #[pyo3(signature = (chat_id, message_id, text, link_preview = true, reply_markup: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None, invert_media = false, web_page_json = None))]
+    #[pyo3(signature = (chat_id, message_id, text, link_preview = true, reply_markup: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None, invert_media = false, web_page: "dict[str, Any] | None" = None))]
     #[allow(clippy::too_many_arguments)]
     async fn edit_message_text(
         &self,
@@ -17,11 +17,11 @@ impl PyClient {
         reply_markup: Option<Arg<ReplyMarkupArg>>,
         entities: Option<Arg<Vec<Entity>>>,
         invert_media: bool,
-        web_page_json: Option<String>,
+        web_page: Option<Arg<WebPageArg>>,
     ) -> PyResult<Schema> {
         let entities = tl_entities(entities)?;
         let reply_markup = tl_reply_markup(reply_markup)?;
-        let web_page = web_page_media(web_page_json.as_deref())?;
+        let web_page = web_page_media(web_page);
 
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;

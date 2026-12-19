@@ -201,13 +201,13 @@ class PyClient:
         Rename, re-icon, close, reopen, hide or unhide a forum topic; the
         fields left `None` stay as they are.
         """
-    async def edit_inline_message(self, /, inline_message_id: str, text: str | None = None, entities: "list[dict[str, Any]] | None" = None, link_preview: bool = True, media: Any | None = None, media_json: str | None = None, thumb: Any | None = None, reply_markup: "dict[str, Any] | None" = None, invert_media: bool = False, web_page_json: str | None = None) -> bool:
+    async def edit_inline_message(self, /, inline_message_id: str, text: str | None = None, entities: "list[dict[str, Any]] | None" = None, link_preview: bool = True, media: Any | None = None, media_json: str | None = None, thumb: Any | None = None, reply_markup: "dict[str, Any] | None" = None, invert_media: bool = False, web_page: "dict[str, Any] | None" = None) -> bool:
         """
         Edit a message sent through inline mode, on the DC its id names:
         its text (or caption) with `entities`, its media (as in
         `edit_message_media`), and its inline keyboard; `invert_media` shows
         a caption above the media (or the link preview above the text), and
-        `web_page_json` picks a text's link preview (see [`web_page_media`]).
+        `web_page` picks a text's link preview (see [`web_page_media`]).
         Returns whether Telegram applied the edit.
         """
     async def edit_message_media(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, media: Any, media_json: str, thumb: Any | None = None, caption: str | None = None, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> Any:
@@ -224,11 +224,11 @@ class PyClient:
         """
         Edit only the reply markup of a message; returns the edited message.
         """
-    async def edit_message_text(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, text: str, link_preview: bool = True, reply_markup: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None, invert_media: bool = False, web_page_json: str | None = None) -> Any:
+    async def edit_message_text(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, text: str, link_preview: bool = True, reply_markup: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None, invert_media: bool = False, web_page: "dict[str, Any] | None" = None) -> Any:
         """
         Edit the text (or caption) of an existing message; `invert_media`
         shows a caption above the media (or the link preview above the
-        text), and `web_page_json` picks the link preview (see
+        text), and `web_page` picks the link preview (see
         [`web_page_media`]). Returns the edited message.
         """
     async def edit_story(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, media: Any | None = None, thumb: Any | None = None, meta_json: str | None = None, caption: str | None = None, entities: "list[dict[str, Any]] | None" = None, privacy_json: str | None = None, areas_json: str | None = None, music_file_id: str | None = None) -> Any | None:
@@ -306,11 +306,11 @@ class PyClient:
         The admins of a chat who made invite links, with their link counts,
         as a list of `chat_admin_with_invite_links`.
         """
-    async def get_chat_event_log(self, /, chat_id: SupportsIndex, query: str = ..., offset_id: SupportsIndex = 0, limit: SupportsIndex = 100, filter_json: str | None = None, user_ids: SupportsGetItem[int, SupportsIndex] | None = None) -> Any:
+    async def get_chat_event_log(self, /, chat_id: SupportsIndex, query: str = ..., offset_id: SupportsIndex = 0, limit: SupportsIndex = 100, filter: "dict[str, bool] | None" = None, user_ids: SupportsGetItem[int, SupportsIndex] | None = None) -> Any:
         """
         One page of a supergroup's or channel's admin log as a list of
         `chat_event`, newest first, below event `offset_id` (0: from the
-        newest). `filter_json` is a `ChatEventFilter`'s event kinds, and
+        newest). `filter` is a `ChatEventFilter`'s event kinds, and
         `user_ids` the admins whose actions to list.
         """
     async def get_chat_history(self, /, chat_id: SupportsIndex, limit: SupportsIndex = 100, offset: SupportsIndex = 0, offset_id: SupportsIndex = 0, offset_date: SupportsIndex = 0) -> Any:
@@ -485,10 +485,10 @@ class PyClient:
         """
         A chat's story albums, as a list of schema `story_album`.
         """
-    async def get_story_reactions_page(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, reaction_json: str | None = None, forwards_first: bool = False, offset: str | None = None, limit: SupportsIndex = 100) -> Any:
+    async def get_story_reactions_page(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, reaction: "dict[str, Any] | None" = None, forwards_first: bool = False, offset: str | None = None, limit: SupportsIndex = 100) -> Any:
         """
         One page of who reacted to a story (one reaction only, with
-        `reaction_json`), as `{"count", "interactions", "next_offset"}`;
+        `reaction`), as `{"count", "interactions", "next_offset"}`;
         the next page starts at `next_offset`.
         """
     async def get_story_views_page(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, query: str | None = None, only_contacts: bool = False, reactions_first: bool = False, forwards_first: bool = False, offset: str = ..., limit: SupportsIndex = 100) -> Any:
@@ -691,10 +691,10 @@ class PyClient:
         `supports_streaming`, performer/title, `file_name`, `caption`,
         `entities`). Returns the sent messages as a JSON list, in order.
         """
-    async def send_message(self, /, chat_id: SupportsIndex, text: str, send_options: "dict[str, Any] | None" = None, link_preview: bool = True, reply_markup: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None, web_page_json: str | None = None) -> Any:
+    async def send_message(self, /, chat_id: SupportsIndex, text: str, send_options: "dict[str, Any] | None" = None, link_preview: bool = True, reply_markup: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None, web_page: "dict[str, Any] | None" = None) -> Any:
         """
         Send a text message with the entities the Python layer parsed;
-        `web_page_json` picks its link preview (see [`web_page_media`]).
+        `web_page` picks its link preview (see [`web_page_media`]).
         Returns the sent message.
         """
     async def send_photo(self, /, chat_id: SupportsIndex, photo: Any, file_name: str | None = None, caption: str = "", has_spoiler: bool = False, ttl_seconds: SupportsIndex | None = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None, progress: Any | None = None) -> Any:
@@ -702,17 +702,17 @@ class PyClient:
         Send a photo from a local path, raw bytes (uploaded as `file_name`),
         an HTTP(S) URL or a photo `file_id`. Returns the sent message.
         """
-    async def send_poll(self, /, chat_id: SupportsIndex, question: str, options_json: str, is_anonymous: bool = True, quiz: bool = False, allows_multiple_answers: bool = False, correct_option_id: SupportsIndex | None = None, solution: str | None = None, solution_entities: "list[dict[str, Any]] | None" = None, open_period: SupportsIndex | None = None, close_date: SupportsIndex | None = None, is_closed: bool = False, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> Any:
+    async def send_poll(self, /, chat_id: SupportsIndex, question: str, options: SupportsGetItem[int, str], is_anonymous: bool = True, quiz: bool = False, allows_multiple_answers: bool = False, correct_option_id: SupportsIndex | None = None, solution: str | None = None, solution_entities: "list[dict[str, Any]] | None" = None, open_period: SupportsIndex | None = None, close_date: SupportsIndex | None = None, is_closed: bool = False, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> Any:
         """
-        Send a poll. `options_json` is the JSON list of answer texts;
+        Send a poll. `options` are the answer texts;
         `correct_option_id` is a 0-based option index; `solution` and
         `solution_entities` are the quiz explanation; `close_date` is a
         unix timestamp. Option counts and lengths are left to Telegram to
         validate. Returns the sent message.
         """
-    async def send_reaction(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, reactions_json: str | None = None, big: bool = False, add_to_recent: bool = False) -> bool:
+    async def send_reaction(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, reactions: "list[dict[str, Any]] | None" = None, big: bool = False, add_to_recent: bool = False) -> bool:
         """
-        Set the account's reactions on a message: `reactions_json` lists
+        Set the account's reactions on a message: `reactions` lists
         them (`{"emoji"}` or `{"custom_emoji_id"}`), and none (or an empty
         list) retracts ours. Returns `True` on success.
         """
@@ -743,9 +743,9 @@ class PyClient:
         Share a story of `from_chat_id` in a chat, as a message. Returns the
         sent message.
         """
-    async def send_story_reaction(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, reaction_json: str | None = None, add_to_recent: bool = True) -> None:
+    async def send_story_reaction(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, reaction: "dict[str, Any] | None" = None, add_to_recent: bool = True) -> None:
         """
-        React to a story (`reaction_json` `{"emoji"}` or
+        React to a story (`reaction` `{"emoji"}` or
         `{"custom_emoji_id"}`), or take the reaction back (`None`).
         """
     async def send_venue(self, /, chat_id: SupportsIndex, latitude: SupportsFloat | SupportsIndex, longitude: SupportsFloat | SupportsIndex, title: str, address: str, foursquare_id: str = "", foursquare_type: str = "", send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> Any:

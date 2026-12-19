@@ -6,9 +6,9 @@ impl PyClient {
     /// its text (or caption) with `entities`, its media (as in
     /// `edit_message_media`), and its inline keyboard; `invert_media` shows
     /// a caption above the media (or the link preview above the text), and
-    /// `web_page_json` picks a text's link preview (see [`web_page_media`]).
+    /// `web_page` picks a text's link preview (see [`web_page_media`]).
     /// Returns whether Telegram applied the edit.
-    #[pyo3(signature = (inline_message_id, text = None, entities: "list[dict[str, Any]] | None" = None, link_preview = true, media = None, media_json = None, thumb = None, reply_markup: "dict[str, Any] | None" = None, invert_media = false, web_page_json = None))]
+    #[pyo3(signature = (inline_message_id, text = None, entities: "list[dict[str, Any]] | None" = None, link_preview = true, media = None, media_json = None, thumb = None, reply_markup: "dict[str, Any] | None" = None, invert_media = false, web_page: "dict[str, Any] | None" = None))]
     #[allow(clippy::too_many_arguments)]
     async fn edit_inline_message(
         &self,
@@ -21,14 +21,14 @@ impl PyClient {
         thumb: Option<Py<PyAny>>,
         reply_markup: Option<Arg<ReplyMarkupArg>>,
         mut invert_media: bool,
-        web_page_json: Option<String>,
+        web_page: Option<Arg<WebPageArg>>,
     ) -> PyResult<bool> {
         let id = unpack_inline_message_id(&inline_message_id).ok_or_else(|| {
             config_err(format!("invalid inline_message_id {inline_message_id:?}"))
         })?;
         let entities = tl_entities(entities)?;
         let reply_markup = tl_reply_markup(reply_markup)?;
-        let web_page = web_page_media(web_page_json.as_deref())?;
+        let web_page = web_page_media(web_page);
         let media = match (media, media_json) {
             (Some(media), Some(media_json)) => {
                 let meta: Value = serde_json::from_str(&media_json)

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import AsyncIterator, Iterable
 from typing import TYPE_CHECKING
 
@@ -28,7 +27,7 @@ async def get_chat_event_log(
     means all of them (the log keeps the last 48 hours)."""
     resolved = await self._resolve_chat_id(chat_id)
     admins = [await self._resolve_chat_id(user) for user in user_ids] if user_ids else None
-    filter_json = json.dumps(filters._to_dict()) if filters else None
+    event_filter = filters._to_dict() if filters else None
     current = 0
     total = abs(limit) or 1 << 31
     page_size = min(100, total)
@@ -39,7 +38,7 @@ async def get_chat_event_log(
             query,
             offset_id,
             page_size,
-            filter_json,
+            event_filter,
             admins,
         )
         if not events:

@@ -303,7 +303,7 @@ def test_send_poll_marshal():
         assert call.name == "send_poll"
         assert call["chat_id"] == 111
         assert call["question"] == "Is this a poll question?"
-        assert json.loads(call["options_json"]) == ["Yes", "No", "Maybe"]
+        assert call["options"] == ["Yes", "No", "Maybe"]
         assert call["is_anonymous"] is True
         assert call["quiz"] is True
         assert call["correct_option_id"] == 1
@@ -324,7 +324,7 @@ def test_send_poll_regular_defaults():
         # string value (Pyrogram's enums compare by value)
         await app.send_poll(111, "Q?", ("a", "b"), type="regular")
         call = native.calls[0]
-        assert json.loads(call["options_json"]) == ["a", "b"]
+        assert call["options"] == ["a", "b"]
         assert call["is_anonymous"] is True  # Pyrogram's anonymous default
         assert call["quiz"] is False
         assert call["allows_multiple_answers"] is False
@@ -723,7 +723,7 @@ def test_edit_message_caption_delegates_to_the_text_path():
             "reply_markup",
             "entities",
             "invert_media",
-            "web_page_json",
+            "web_page",
         }
         assert (call["chat_id"], call["message_id"]) == (111, 5)
         assert call["invert_media"] is False

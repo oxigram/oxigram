@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING
 
 from ...types import StoryInteraction
-from ._stories import reaction_json
+from ._stories import native_reaction
 
 if TYPE_CHECKING:
     from .. import Client
@@ -32,7 +32,7 @@ async def get_story_reactions(
             self._require_client().get_story_reactions_page,
             resolved,
             story_id,
-            reaction_json(reaction),
+            native_reaction(reaction),
             forwards_first,
             offset,
             min(100, total - current),

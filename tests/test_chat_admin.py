@@ -318,7 +318,7 @@ def test_chat_event_log_pages_below_the_last_event_and_parses_actions():
 
     calls = [c for c in native.calls if c.name == "get_chat_event_log"]
     assert [c["offset_id"] for c in calls] == [0, 20, 10]
-    sent = json.loads(calls[0]["filter_json"])
+    sent = calls[0]["filter"]
     assert sent["ban"] and sent["unkick"] and sent["pinned"]
     assert not sent["join"]
     assert calls[0]["user_ids"] == [7]

@@ -25,7 +25,7 @@ async def edit_inline_text(
     ``show_caption_above_media`` applies when the text is a caption (see
     :meth:`edit_inline_caption`)."""
     message, parsed_entities = await self._parse_text_entities(text, parse_mode, None)
-    link_preview, above_text, web_page_json = self._link_preview(
+    link_preview, above_text, web_page = self._link_preview(
         message, parsed_entities, disable_web_page_preview, link_preview_options
     )
     return await self._call(
@@ -36,5 +36,5 @@ async def edit_inline_text(
         link_preview,
         reply_markup=await self._reply_markup(reply_markup),
         invert_media=bool(show_caption_above_media) or above_text,
-        web_page_json=web_page_json,
+        web_page=web_page,
     )

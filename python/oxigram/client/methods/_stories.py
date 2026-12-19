@@ -65,13 +65,13 @@ def stories_from(client: Client, page: dict[str, Any]) -> list[Story]:
     return [Story._parse(client, data) for data in page["stories"]]
 
 
-def reaction_json(reaction: str | int | None) -> str | None:
-    """A reaction (an emoji, or a custom emoji id) as the core's JSON."""
+def native_reaction(reaction: str | int | None) -> dict[str, Any] | None:
+    """A reaction (an emoji, or a custom emoji id) as the core takes it."""
     if reaction is None or reaction == "":
         return None
     if isinstance(reaction, int):
-        return json.dumps({"custom_emoji_id": reaction})
-    return json.dumps({"emoji": reaction})
+        return {"custom_emoji_id": reaction}
+    return {"emoji": reaction}
 
 
 async def areas_json(client: Client, areas: Iterable[StoryArea] | None) -> str | None:

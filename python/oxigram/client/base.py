@@ -12,7 +12,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import getpass
-import json
 import logging
 import os
 import platform
@@ -390,9 +389,9 @@ class ClientBase:
         entities: list[dict[str, Any]] | None,
         disable_web_page_preview: bool | None,
         link_preview_options: LinkPreviewOptions | None,
-    ) -> tuple[bool, bool, str | None]:
+    ) -> tuple[bool, bool, dict[str, Any] | None]:
         """A text send's or edit's link preview: whether to build one,
-        whether it goes above the text, and the core's ``web_page`` JSON
+        whether it goes above the text, and the core's ``web_page``
         when the caller picked its URL or size. Sizes without a URL apply
         to the text's first link."""
         if link_preview_options is None:
@@ -409,15 +408,13 @@ class ClientBase:
             ]
             found = _URL.search(text)
             url = links[0] if links else found.group(0) if found else None
-        web_page = None
+        web_page: dict[str, Any] | None = None
         if url is not None:
-            web_page = json.dumps(
-                {
-                    "url": url,
-                    "prefer_small_media": bool(options.prefer_small_media),
-                    "prefer_large_media": bool(options.prefer_large_media),
-                }
-            )
+            web_page = {
+                "url": url,
+                "prefer_small_media": bool(options.prefer_small_media),
+                "prefer_large_media": bool(options.prefer_large_media),
+            }
         return True, bool(options.show_above_text), web_page
 
     async def _resolve_chat_id(self, chat_id: int | str) -> int:

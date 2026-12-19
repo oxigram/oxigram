@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-import json
 
 import oxigram
 import pytest
@@ -30,7 +29,7 @@ def _client():
 def sent(native, method="send_message"):
     call = native.last(method)
     options = call["send_options"] if call["send_options"] else None
-    web_page = json.loads(call["web_page_json"]) if call["web_page_json"] else None
+    web_page = call["web_page"] if call["web_page"] else None
     return call["link_preview"], options, web_page
 
 
@@ -104,12 +103,12 @@ def test_text_edits_take_the_options():
     run(app.edit_message_text(111, 5, "x", link_preview_options=options))
     call = native.last("edit_message_text")
     assert call["invert_media"] is True
-    assert json.loads(call["web_page_json"])["url"] == "https://b.example"
+    assert call["web_page"]["url"] == "https://b.example"
 
     run(app.edit_inline_text("AQAAAA", "x", link_preview_options=options))
     call = native.last("edit_inline_message")
     assert call["invert_media"] is True
-    assert json.loads(call["web_page_json"])["url"] == "https://b.example"
+    assert call["web_page"]["url"] == "https://b.example"
 
     message = Message._from_dict(app, envelope("x", message_id=5)["message"])
     run(message.edit_text("y", link_preview_options=LinkPreviewOptions(is_disabled=True)))

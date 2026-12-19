@@ -219,7 +219,7 @@ def test_send_reaction_marshal():
     assert native.calls[0].name == "send_reaction"
     call = native.calls[0]
     assert (call["chat_id"], call["message_id"], call["big"]) == (111, 42, True)
-    assert json.loads(call["reactions_json"]) == [{"emoji": "🔥"}]
+    assert call["reactions"] == [{"emoji": "🔥"}]
     assert call["add_to_recent"] is False
 
     # the default emoji retracts the reaction
@@ -228,7 +228,7 @@ def test_send_reaction_marshal():
     assert native.calls[1].args == {
         "chat_id": 111,
         "message_id": 42,
-        "reactions_json": None,
+        "reactions": None,
         "big": False,
         "add_to_recent": False,
     }
@@ -239,13 +239,13 @@ def test_send_reaction_takes_custom_emoji_and_lists():
     app, native = _client()
     _run(app.send_reaction(111, 42, ["👍", 5368324170671202286], add_to_recent=True))
     call = native.last("send_reaction")
-    assert json.loads(call["reactions_json"]) == [
+    assert call["reactions"] == [
         {"emoji": "👍"},
         {"custom_emoji_id": 5368324170671202286},
     ]
     assert call["add_to_recent"] is True
     _run(app.send_reaction(111, 42, []))
-    assert native.last("send_reaction")["reactions_json"] is None
+    assert native.last("send_reaction")["reactions"] is None
 
 
 def test_get_available_reactions():

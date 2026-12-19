@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-import json
 
 import oxigram
 import pytest
@@ -36,7 +35,7 @@ def test_send_story_reaction(reaction, sent):
     assert run(app.send_story_reaction(ME, 3, reaction)) is True
     call = native.last("send_story_reaction")
     assert (call["story_id"], call["add_to_recent"]) == (3, True)
-    assert (json.loads(call["reaction_json"]) if call["reaction_json"] else None) == sent
+    assert call["reaction"] == sent
 
 
 def test_bound_react():
@@ -94,7 +93,7 @@ def test_get_story_reactions_filters_one_reaction():
 
     assert [r.type for r in asyncio.run(collect())] == ["reaction"]
     call = native.last("get_story_reactions_page")
-    assert (json.loads(call["reaction_json"]), call["offset"], call["limit"]) == (
+    assert (call["reaction"], call["offset"], call["limit"]) == (
         {"emoji": "🔥"},
         None,
         5,

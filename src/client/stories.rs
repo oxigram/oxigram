@@ -4,9 +4,10 @@
 use grammers_client::Client;
 use grammers_tl_types as tl;
 use pyo3::prelude::*;
+use serde::Deserialize;
 use serde_json::Value;
 
-use crate::client::bridge::{config_err, err_payload, CoreResult};
+use crate::client::bridge::{config_err, err_payload, Arg, CoreResult};
 use crate::client::context::Ctx;
 use crate::client::media::{file_id_media, uploaded_media, MediaFields, MediaInput, MediaKind};
 use crate::client::messaging::entities_from_value;
@@ -259,44 +260,41 @@ pub(crate) fn music_from_file_id(file_id: &str) -> CoreResult<tl::enums::InputDo
     ))
 }
 
-/// A reaction object (`{"emoji"}` / `{"custom_emoji_id"}`) as the wire's.
+/// A reaction: an emoji, or a custom emoji's id.
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub(crate) enum ReactionArg {
+    Emoji { emoji: String },
+    CustomEmoji { custom_emoji_id: i64 },
+}
+
+impl ReactionArg {
+    pub(crate) fn into_tl(self) -> tl::enums::Reaction {
+        match self {
+            Self::Emoji { emoji } => {
+                tl::enums::Reaction::Emoji(tl::types::ReactionEmoji { emoticon: emoji })
+            }
+            Self::CustomEmoji { custom_emoji_id } => {
+                tl::enums::Reaction::CustomEmoji(tl::types::ReactionCustomEmoji {
+                    document_id: custom_emoji_id,
+                })
+            }
+        }
+    }
+}
+
+/// A reaction nested in a larger argument, as the wire's.
 fn reaction_from_value(value: &Value) -> Result<tl::enums::Reaction, String> {
-    if let Some(emoji) = value["emoji"].as_str() {
-        return Ok(tl::enums::Reaction::Emoji(tl::types::ReactionEmoji {
-            emoticon: emoji.to_string(),
-        }));
-    }
-    if let Some(document_id) = value["custom_emoji_id"].as_i64() {
-        return Ok(tl::enums::Reaction::CustomEmoji(
-            tl::types::ReactionCustomEmoji { document_id },
-        ));
-    }
-    Err("a reaction is an emoji or a custom emoji id".into())
+    ReactionArg::deserialize(value)
+        .map(ReactionArg::into_tl)
+        .map_err(|_| "a reaction is an emoji or a custom emoji id".into())
 }
 
-/// A reaction as the `reaction` JSON names it: `{"emoji"}`,
-/// `{"custom_emoji_id"}`, or `None` for none (which removes one).
-pub(crate) fn reaction_from_json(text: Option<&str>) -> PyResult<tl::enums::Reaction> {
-    let Some(text) = text else {
-        return Ok(tl::enums::Reaction::Empty);
-    };
-    let value: Value =
-        serde_json::from_str(text).map_err(|e| config_err(format!("invalid reaction: {e}")))?;
-    reaction_from_value(&value).map_err(config_err)
-}
-
-/// A reaction list as the `reactions` JSON names it (each as in
-/// [`reaction_from_json`]); none is an empty list.
-pub(crate) fn reactions_from_json(text: Option<&str>) -> PyResult<Vec<tl::enums::Reaction>> {
-    let Some(text) = text else {
-        return Ok(Vec::new());
-    };
-    let values: Vec<Value> =
-        serde_json::from_str(text).map_err(|e| config_err(format!("invalid reactions: {e}")))?;
-    values
-        .iter()
-        .map(|value| reaction_from_value(value).map_err(config_err))
-        .collect()
+/// A reaction list; none is an empty list.
+pub(crate) fn tl_reactions(reactions: Option<Arg<Vec<ReactionArg>>>) -> Vec<tl::enums::Reaction> {
+    reactions
+        .map(|Arg(reactions)| reactions.into_iter().map(ReactionArg::into_tl).collect())
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -305,12 +303,12 @@ mod tests {
 
     #[test]
     fn reaction_lists_parse() {
-        assert!(reactions_from_json(None).unwrap().is_empty());
-        let reactions =
-            reactions_from_json(Some(r#"[{"emoji": "👍"}, {"custom_emoji_id": 5}]"#)).unwrap();
+        assert!(tl_reactions(None).is_empty());
+        let list = serde_json::json!([{"emoji": "👍"}, {"custom_emoji_id": 5}]);
+        let reactions = tl_reactions(Some(Arg(serde_json::from_value(list).unwrap())));
         assert!(matches!(&reactions[0], tl::enums::Reaction::Emoji(r) if r.emoticon == "👍"));
         assert!(matches!(&reactions[1], tl::enums::Reaction::CustomEmoji(r) if r.document_id == 5));
-        assert!(reactions_from_json(Some("[{}]")).is_err());
+        assert!(serde_json::from_value::<Vec<ReactionArg>>(serde_json::json!([{}])).is_err());
     }
 
     #[test]
@@ -332,10 +330,7 @@ mod tests {
         assert_eq!(Areas::parse(Some("[]")).unwrap().unwrap().0.len(), 0);
         assert!(Areas::parse(Some("{}")).is_err());
         assert!(music_from_file_id("not a file id").is_err());
-        assert!(reaction_from_json(Some(r#"{"emoji": "👍"}"#)).is_ok());
-        assert!(matches!(
-            reaction_from_json(None).unwrap(),
-            tl::enums::Reaction::Empty
-        ));
+        assert!(reaction_from_value(&serde_json::json!({"emoji": "👍"})).is_ok());
+        assert!(reaction_from_value(&serde_json::json!({})).is_err());
     }
 }
