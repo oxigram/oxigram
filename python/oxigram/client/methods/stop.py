@@ -13,8 +13,9 @@ if TYPE_CHECKING:
 
 
 async def stop(self: Client, block: bool = True) -> Client:
-    """Stop the client: cancel update pumping, sync state, disconnect."""
-    if not self.is_started:
+    """Stop the client: :meth:`terminate` (stop handling updates, let the
+    handlers drain), then :meth:`disconnect`."""
+    if not self.is_connected:
         raise ConnectionError("Client is already stopped")
 
     if block:
@@ -28,17 +29,12 @@ async def stop(self: Client, block: bool = True) -> Client:
 
 
 async def _do_stop(self: Client) -> None:
-    # Shutdown order: stop feeding updates, let the dispatcher
-    # drain (in-flight handlers may still send), only then disconnect.
-    if self._client is not None:
-        with contextlib.suppress(Exception):
-            await self._call(self._client.stop, True)
-        await self.dispatcher.stop()
-        with contextlib.suppress(Exception):
-            await self._call(self._client.stop, False)
-    else:
-        await self.dispatcher.stop()
-    self._client = None
+    # Shutdown order: stop feeding updates, let the dispatcher drain
+    # (in-flight handlers may still send), only then disconnect.
+    if self.is_initialized:
+        await self.terminate()
+    if self.is_connected:
+        await self.disconnect()
     log.info("Client stopped")
     await _notify_disconnect(self)
 
@@ -62,6 +58,7 @@ async def _hard_stop(self: Client) -> None:
         with contextlib.suppress(Exception):
             await self._call(self._client.stop, False)
     self._client = None
+    self.is_initialized = False
     if self.dispatcher.worker_tasks or self.dispatcher.pump_task:
         with contextlib.suppress(Exception):
             await self.dispatcher.stop()

@@ -10,6 +10,7 @@ import os
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Callable
 
+from ...errors import StopTransmission
 from ..base import random_id
 
 if TYPE_CHECKING:
@@ -102,7 +103,7 @@ async def download_media(
     path = os.path.abspath(os.path.join(directory or "downloads", name))
     total = getattr(media, "file_size", None) or 0
 
-    async def run() -> str | io.BytesIO:
+    async def run() -> str | io.BytesIO | None:
         if progress is None:
             # one native call: streamed to the file, or returned as bytes
             if not in_memory:
@@ -116,12 +117,15 @@ async def download_media(
             buffer.name = name
             return buffer
         buffer = io.BytesIO()
-        async for chunk in self.get_file(file_id):
-            buffer.write(chunk)
-            if progress is not None:
+        try:
+            async for chunk in self.get_file(file_id):
+                buffer.write(chunk)
                 outcome = progress(buffer.tell(), total, *progress_args)
                 if inspect.isawaitable(outcome):
                     await outcome
+        except StopTransmission:
+            # `stop_transmission()` from the progress callback.
+            return None
         if in_memory:
             buffer.name = name
             buffer.seek(0)

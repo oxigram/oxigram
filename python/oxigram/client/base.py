@@ -165,6 +165,8 @@ class ClientBase:
         # strong references to fire-and-forget tasks (block=False calls)
         self._background_tasks: set[asyncio.Task] = set()
         self._client: _PyClient | None = None
+        # Set by `initialize`, cleared by `terminate`: updates are handled.
+        self.is_initialized = False
         # The DisconnectHandler callback, called with the client on stop.
         self.disconnect_handler: Callable[..., Any] | None = None
 
@@ -180,8 +182,12 @@ class ClientBase:
     # -- lifecycle state --------------------------------------------------------
 
     @property
-    def is_started(self) -> bool:
+    def is_connected(self) -> bool:
+        """Whether the client is connected (see :meth:`connect`)."""
         return self._client is not None
+
+    # oxigram's earlier name for `is_connected`.
+    is_started = is_connected
 
     def _require_client(self) -> _PyClient:
         if self._client is None:

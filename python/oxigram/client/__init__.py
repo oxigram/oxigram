@@ -36,6 +36,7 @@ from .methods.authorize import _authorize
 from .methods.ban_chat_member import ban_chat_member
 from .methods.block_user import block_user
 from .methods.check_password import check_password
+from .methods.connect import connect
 from .methods.copy_media_group import copy_media_group
 from .methods.copy_message import copy_message
 from .methods.create_channel import create_channel
@@ -54,6 +55,7 @@ from .methods.delete_messages import delete_messages
 from .methods.delete_profile_photos import delete_profile_photos
 from .methods.delete_supergroup import delete_supergroup
 from .methods.delete_user_history import delete_user_history
+from .methods.disconnect import disconnect
 from .methods.download_media import download_media
 from .methods.edit_chat_invite_link import edit_chat_invite_link
 from .methods.edit_inline_caption import edit_inline_caption
@@ -106,6 +108,7 @@ from .methods.get_password_hint import get_password_hint
 from .methods.get_send_as_chats import get_send_as_chats
 from .methods.get_users import get_users
 from .methods.import_contacts import import_contacts
+from .methods.initialize import initialize
 from .methods.invoke import invoke
 from .methods.join_chat import join_chat
 from .methods.leave_chat import leave_chat
@@ -117,6 +120,7 @@ from .methods.promote_chat_member import promote_chat_member
 from .methods.read_chat_history import read_chat_history
 from .methods.request_callback_answer import request_callback_answer
 from .methods.resolve_peer import resolve_peer
+from .methods.restart import restart
 from .methods.restrict_chat_member import restrict_chat_member
 from .methods.retract_vote import retract_vote
 from .methods.revoke_chat_invite_link import revoke_chat_invite_link
@@ -166,7 +170,9 @@ from .methods.sign_in import sign_in
 from .methods.start import start
 from .methods.stop import _do_stop, _hard_stop, stop
 from .methods.stop_poll import stop_poll
+from .methods.stop_transmission import stop_transmission
 from .methods.stream_media import stream_media
+from .methods.terminate import terminate
 from .methods.unarchive_chats import unarchive_chats
 from .methods.unban_chat_member import unban_chat_member
 from .methods.unblock_user import unblock_user
@@ -189,6 +195,12 @@ class Client(ClientBase):
     _hard_stop = _hard_stop
     run = run
     _run_idle = _run_idle
+    connect = connect
+    initialize = initialize
+    terminate = terminate
+    disconnect = disconnect
+    restart = restart
+    stop_transmission = stop_transmission
 
     async def __aenter__(self) -> Client:
         return await self.start()
