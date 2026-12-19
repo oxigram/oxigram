@@ -55,7 +55,7 @@ impl PyClient {
                     add_admins: enabled("can_promote_members"),
                     anonymous: enabled("is_anonymous"),
                     manage_call: enabled("can_manage_video_chats"),
-                    other: false,
+                    other: enabled("can_manage_chat"),
                     manage_topics: false,
                     post_stories: false,
                     edit_stories: false,

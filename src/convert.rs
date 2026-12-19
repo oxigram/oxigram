@@ -991,6 +991,7 @@ pub fn raw_user_json(user: &tl::enums::User) -> Value {
 pub fn admin_rights_json(rights: &tl::enums::ChatAdminRights) -> Value {
     let tl::enums::ChatAdminRights::Rights(rights) = rights;
     json!({
+        "can_manage_chat": rights.other,
         "can_change_info": rights.change_info,
         "can_post_messages": rights.post_messages,
         "can_edit_messages": rights.edit_messages,
@@ -1004,18 +1005,19 @@ pub fn admin_rights_json(rights: &tl::enums::ChatAdminRights) -> Value {
     })
 }
 
-/// Banned rights as schema `banned_rights` (pyrogram `ChatPermissions`
-/// inverted: `true` here means the member is *not* allowed to do it).
+/// Banned rights as schema `banned_rights`, in Pyrogram's `ChatPermissions`
+/// sense: the wire's flags say what is denied, `true` here means allowed.
 pub fn banned_rights_json(rights: &tl::enums::ChatBannedRights) -> Value {
     let tl::enums::ChatBannedRights::Rights(rights) = rights;
     json!({
         "until_date": rights.until_date,
         "can_send_messages": !rights.send_messages,
         "can_send_media_messages": !rights.send_media,
+        // Allowed when any of the four kinds is (Pyrogram's `any`).
         "can_send_other_messages": !(rights.send_stickers
-            || rights.send_gifs
-            || rights.send_games
-            || rights.send_inline),
+            && rights.send_gifs
+            && rights.send_games
+            && rights.send_inline),
         "can_send_polls": !rights.send_polls,
         "can_add_web_page_previews": !rights.embed_links,
         "can_change_info": !rights.change_info,
@@ -3469,5 +3471,79 @@ mod tests {
 
         let with_none = dialog_json(&tl_dialog(peer, 1), &[], &[raw_user(None)], &[]);
         assert_eq!(with_none.pointer("/top_message"), Some(&Value::Null));
+    }
+
+    fn banned_rights(denied: &[&str]) -> tl::enums::ChatBannedRights {
+        let d = |name: &str| denied.contains(&name);
+        tl::enums::ChatBannedRights::Rights(tl::types::ChatBannedRights {
+            view_messages: false,
+            send_messages: d("send_messages"),
+            send_media: false,
+            send_stickers: d("send_stickers"),
+            send_gifs: d("send_gifs"),
+            send_games: d("send_games"),
+            send_inline: d("send_inline"),
+            embed_links: false,
+            send_polls: false,
+            change_info: false,
+            invite_users: false,
+            pin_messages: false,
+            manage_topics: false,
+            send_photos: false,
+            send_videos: false,
+            send_roundvideos: false,
+            send_audios: false,
+            send_voices: false,
+            send_docs: false,
+            send_plain: false,
+            edit_rank: false,
+            send_reactions: false,
+            until_date: 0,
+        })
+    }
+
+    /// `can_send_other_messages` is allowed while any of the four "other"
+    /// kinds is, like Pyrogram's `ChatPermissions._parse`.
+    #[test]
+    fn banned_rights_json_follows_pyrogram_permissions() {
+        let other = |denied: &[&str]| {
+            banned_rights_json(&banned_rights(denied))["can_send_other_messages"].clone()
+        };
+        assert_eq!(other(&[]), json!(true));
+        assert_eq!(other(&["send_stickers"]), json!(true));
+        assert_eq!(
+            other(&["send_stickers", "send_gifs", "send_games", "send_inline"]),
+            json!(false)
+        );
+        let value = banned_rights_json(&banned_rights(&["send_messages"]));
+        assert_eq!(value["can_send_messages"], json!(false));
+        assert_eq!(value["can_send_polls"], json!(true));
+    }
+
+    #[test]
+    fn admin_rights_json_maps_other_to_can_manage_chat() {
+        let rights = tl::enums::ChatAdminRights::Rights(tl::types::ChatAdminRights {
+            change_info: false,
+            post_messages: false,
+            edit_messages: false,
+            delete_messages: true,
+            ban_users: false,
+            invite_users: false,
+            pin_messages: false,
+            add_admins: false,
+            anonymous: false,
+            manage_call: false,
+            other: true,
+            manage_topics: false,
+            post_stories: false,
+            edit_stories: false,
+            delete_stories: false,
+            manage_direct_messages: false,
+            manage_ranks: false,
+        });
+        let value = admin_rights_json(&rights);
+        assert_eq!(value["can_manage_chat"], json!(true));
+        assert_eq!(value["can_delete_messages"], json!(true));
+        assert_eq!(value["can_change_info"], json!(false));
     }
 }
