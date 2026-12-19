@@ -13,6 +13,7 @@ from ..utils import get_channel_id, timestamp_to_datetime
 from .chat import Chat
 from .contact import Contact
 from .dice import Dice
+from .formatted import Str
 from .game import Game
 from .inline_keyboard import InlineKeyboardMarkup
 from .location import Location
@@ -235,6 +236,11 @@ class Message(Update):
             self.caption_entities = entities
         else:
             self.entities = entities
+        # Str remembers the entities, for `text.html` / `text.markdown`
+        if self.text:
+            self.text = Str(self.text).init(entities or [])
+        if self.caption:
+            self.caption = Str(self.caption).init(entities or [])
         self.reply_markup = reply_markup_from_dict(data.get("reply_markup"))
         self.command = None
         self.matches = None

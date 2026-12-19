@@ -1,0 +1,1305 @@
+[
+ {
+  "name": "rt-md-bold",
+  "text": "bold plain",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 4
+   }
+  ],
+  "html": "<b>bold</b> plain",
+  "markdown": "**bold** plain"
+ },
+ {
+  "name": "rt-md-italic",
+  "text": "italic",
+  "entities": [
+   {
+    "type": "italic",
+    "offset": 0,
+    "length": 6
+   }
+  ],
+  "html": "<i>italic</i>",
+  "markdown": "__italic__"
+ },
+ {
+  "name": "rt-md-underline",
+  "text": "underline",
+  "entities": [
+   {
+    "type": "underline",
+    "offset": 0,
+    "length": 9
+   }
+  ],
+  "html": "<u>underline</u>",
+  "markdown": "--underline--"
+ },
+ {
+  "name": "rt-md-strike",
+  "text": "strike",
+  "entities": [
+   {
+    "type": "strikethrough",
+    "offset": 0,
+    "length": 6
+   }
+  ],
+  "html": "<s>strike</s>",
+  "markdown": "~~strike~~"
+ },
+ {
+  "name": "rt-md-spoiler",
+  "text": "spoiler",
+  "entities": [
+   {
+    "type": "spoiler",
+    "offset": 0,
+    "length": 7
+   }
+  ],
+  "html": "<spoiler>spoiler</spoiler>",
+  "markdown": "||spoiler||"
+ },
+ {
+  "name": "rt-md-code",
+  "text": "a code b",
+  "entities": [
+   {
+    "type": "code",
+    "offset": 2,
+    "length": 4
+   }
+  ],
+  "html": "a <code>code</code> b",
+  "markdown": "a `code` b"
+ },
+ {
+  "name": "rt-md-pre",
+  "text": "plain pre",
+  "entities": [
+   {
+    "type": "pre",
+    "offset": 0,
+    "length": 9,
+    "language": ""
+   }
+  ],
+  "html": "<pre>plain pre</pre>",
+  "markdown": "```\nplain pre\n```"
+ },
+ {
+  "name": "rt-md-pre-lang",
+  "text": "print(1)",
+  "entities": [
+   {
+    "type": "pre",
+    "offset": 0,
+    "length": 8,
+    "language": "python"
+   }
+  ],
+  "html": "<pre language=\"python\">print(1)</pre>",
+  "markdown": "```python\nprint(1)\n```"
+ },
+ {
+  "name": "rt-md-pre-lang-line",
+  "text": "print(1)",
+  "entities": [
+   {
+    "type": "pre",
+    "offset": 0,
+    "length": 8,
+    "language": "python x"
+   }
+  ],
+  "html": "<pre language=\"python x\">print(1)</pre>",
+  "markdown": "```python x\nprint(1)\n```"
+ },
+ {
+  "name": "rt-md-link",
+  "text": "text",
+  "entities": [
+   {
+    "type": "text_link",
+    "offset": 0,
+    "length": 4,
+    "url": "https://example.com"
+   }
+  ],
+  "html": "<a href=\"https://example.com\">text</a>",
+  "markdown": "[text](https://example.com)"
+ },
+ {
+  "name": "rt-md-nested",
+  "text": "bold italic",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 11
+   },
+   {
+    "type": "italic",
+    "offset": 5,
+    "length": 6
+   }
+  ],
+  "html": "<b>bold <i>italic</i></b>",
+  "markdown": "**bold __italic**__"
+ },
+ {
+  "name": "rt-md-nested-code",
+  "text": "bold code bold",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 14
+   },
+   {
+    "type": "code",
+    "offset": 5,
+    "length": 4
+   }
+  ],
+  "html": "<b>bold <code>code</code> bold</b>",
+  "markdown": "**bold `code` bold**"
+ },
+ {
+  "name": "rt-md-code-no-nest",
+  "text": "**not bold**",
+  "entities": [
+   {
+    "type": "code",
+    "offset": 0,
+    "length": 12
+   }
+  ],
+  "html": "<code>**not bold**</code>",
+  "markdown": "`**not bold**`"
+ },
+ {
+  "name": "rt-md-multi-pair",
+  "text": "a b",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 1
+   },
+   {
+    "type": "bold",
+    "offset": 2,
+    "length": 1
+   }
+  ],
+  "html": "<b>a</b> <b>b</b>",
+  "markdown": "**a** **b**"
+ },
+ {
+  "name": "rt-md-emoji-offset",
+  "text": "👍👍 bold",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 5,
+    "length": 4
+   }
+  ],
+  "html": "👍👍 <b>bold</b>",
+  "markdown": "👍👍 **bold**"
+ },
+ {
+  "name": "rt-md-strict-html",
+  "text": "<b>not html</b> bold",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 16,
+    "length": 4
+   }
+  ],
+  "html": "<b>not html</b> <b>bold</b>",
+  "markdown": "<b>not html</b> **bold**"
+ },
+ {
+  "name": "rt-md-combined-html",
+  "text": "html and md",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 4
+   },
+   {
+    "type": "bold",
+    "offset": 9,
+    "length": 2
+   }
+  ],
+  "html": "<b>html</b> and <b>md</b>",
+  "markdown": "**html** and **md**"
+ },
+ {
+  "name": "rt-html-b",
+  "text": "bold",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 4
+   }
+  ],
+  "html": "<b>bold</b>",
+  "markdown": "**bold**"
+ },
+ {
+  "name": "rt-html-strong",
+  "text": "bold",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 4
+   }
+  ],
+  "html": "<b>bold</b>",
+  "markdown": "**bold**"
+ },
+ {
+  "name": "rt-html-i",
+  "text": "italso",
+  "entities": [
+   {
+    "type": "italic",
+    "offset": 0,
+    "length": 2
+   },
+   {
+    "type": "italic",
+    "offset": 2,
+    "length": 4
+   }
+  ],
+  "html": "<i>it</i><i>also</i>",
+  "markdown": "__it____also__"
+ },
+ {
+  "name": "rt-html-u",
+  "text": "under",
+  "entities": [
+   {
+    "type": "underline",
+    "offset": 0,
+    "length": 5
+   }
+  ],
+  "html": "<u>under</u>",
+  "markdown": "--under--"
+ },
+ {
+  "name": "rt-html-s",
+  "text": "strikedelst",
+  "entities": [
+   {
+    "type": "strikethrough",
+    "offset": 0,
+    "length": 6
+   },
+   {
+    "type": "strikethrough",
+    "offset": 6,
+    "length": 3
+   },
+   {
+    "type": "strikethrough",
+    "offset": 9,
+    "length": 2
+   }
+  ],
+  "html": "<s>strike</s><s>del</s><s>st</s>",
+  "markdown": "~~strike~~~~del~~~~st~~"
+ },
+ {
+  "name": "rt-html-blockquote",
+  "text": "quote",
+  "entities": [
+   {
+    "type": "blockquote",
+    "offset": 0,
+    "length": 5
+   }
+  ],
+  "html": "<blockquote>quote</blockquote>",
+  "markdown": "```quote```"
+ },
+ {
+  "name": "rt-html-code",
+  "text": "x = 1",
+  "entities": [
+   {
+    "type": "code",
+    "offset": 0,
+    "length": 5
+   }
+  ],
+  "html": "<code>x = 1</code>",
+  "markdown": "`x = 1`"
+ },
+ {
+  "name": "rt-html-pre",
+  "text": "plain",
+  "entities": [
+   {
+    "type": "pre",
+    "offset": 0,
+    "length": 5,
+    "language": ""
+   }
+  ],
+  "html": "<pre>plain</pre>",
+  "markdown": "```\nplain\n```"
+ },
+ {
+  "name": "rt-html-pre-lang",
+  "text": "code",
+  "entities": [
+   {
+    "type": "pre",
+    "offset": 0,
+    "length": 4,
+    "language": "py"
+   }
+  ],
+  "html": "<pre language=\"py\">code</pre>",
+  "markdown": "```py\ncode\n```"
+ },
+ {
+  "name": "rt-html-a",
+  "text": "link",
+  "entities": [
+   {
+    "type": "text_link",
+    "offset": 0,
+    "length": 4,
+    "url": "https://e.com"
+   }
+  ],
+  "html": "<a href=\"https://e.com\">link</a>",
+  "markdown": "[link](https://e.com)"
+ },
+ {
+  "name": "rt-html-mention",
+  "text": "mention",
+  "entities": [
+   {
+    "type": "text_mention",
+    "offset": 0,
+    "length": 7,
+    "user_id": 42
+   }
+  ],
+  "html": "<a href=\"tg://user?id=42\">mention</a>",
+  "markdown": "[mention](tg://user?id=42)"
+ },
+ {
+  "name": "rt-html-unknown-tag",
+  "text": "spoiler content",
+  "entities": [
+   {
+    "type": "spoiler",
+    "offset": 0,
+    "length": 15
+   }
+  ],
+  "html": "<spoiler>spoiler content</spoiler>",
+  "markdown": "||spoiler content||"
+ },
+ {
+  "name": "rt-html-nested",
+  "text": "bold italic",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 11
+   },
+   {
+    "type": "italic",
+    "offset": 5,
+    "length": 6
+   }
+  ],
+  "html": "<b>bold <i>italic</i></b>",
+  "markdown": "**bold __italic**__"
+ },
+ {
+  "name": "rt-html-emoji",
+  "text": "👍👍 bold",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 5,
+    "length": 4
+   }
+  ],
+  "html": "👍👍 <b>bold</b>",
+  "markdown": "👍👍 **bold**"
+ },
+ {
+  "name": "rt-html-trim",
+  "text": "bold",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 4
+   }
+  ],
+  "html": "<b>bold</b>",
+  "markdown": "**bold**"
+ },
+ {
+  "name": "rt-outer-space",
+  "text": "bold",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 4
+   }
+  ],
+  "html": "<b>bold</b>",
+  "markdown": "**bold**"
+ },
+ {
+  "name": "each-bold",
+  "text": "hello world",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 5
+   }
+  ],
+  "html": "<b>hello</b> world",
+  "markdown": "**hello** world"
+ },
+ {
+  "name": "each-italic",
+  "text": "hello world",
+  "entities": [
+   {
+    "type": "italic",
+    "offset": 6,
+    "length": 5
+   }
+  ],
+  "html": "hello <i>world</i>",
+  "markdown": "hello __world__"
+ },
+ {
+  "name": "each-underline",
+  "text": "hello",
+  "entities": [
+   {
+    "type": "underline",
+    "offset": 0,
+    "length": 5
+   }
+  ],
+  "html": "<u>hello</u>",
+  "markdown": "--hello--"
+ },
+ {
+  "name": "each-strike",
+  "text": "hello",
+  "entities": [
+   {
+    "type": "strikethrough",
+    "offset": 0,
+    "length": 5
+   }
+  ],
+  "html": "<s>hello</s>",
+  "markdown": "~~hello~~"
+ },
+ {
+  "name": "each-spoiler",
+  "text": "hello",
+  "entities": [
+   {
+    "type": "spoiler",
+    "offset": 0,
+    "length": 5
+   }
+  ],
+  "html": "<spoiler>hello</spoiler>",
+  "markdown": "||hello||"
+ },
+ {
+  "name": "each-code",
+  "text": "x = 1",
+  "entities": [
+   {
+    "type": "code",
+    "offset": 0,
+    "length": 5
+   }
+  ],
+  "html": "<code>x = 1</code>",
+  "markdown": "`x = 1`"
+ },
+ {
+  "name": "each-pre",
+  "text": "print(1)",
+  "entities": [
+   {
+    "type": "pre",
+    "offset": 0,
+    "length": 8,
+    "language": "python"
+   }
+  ],
+  "html": "<pre language=\"python\">print(1)</pre>",
+  "markdown": "```python\nprint(1)\n```"
+ },
+ {
+  "name": "each-pre-nolang",
+  "text": "print(1)",
+  "entities": [
+   {
+    "type": "pre",
+    "offset": 0,
+    "length": 8,
+    "language": ""
+   }
+  ],
+  "html": "<pre>print(1)</pre>",
+  "markdown": "```\nprint(1)\n```"
+ },
+ {
+  "name": "each-blockquote",
+  "text": "quoted\nlines",
+  "entities": [
+   {
+    "type": "blockquote",
+    "offset": 0,
+    "length": 12
+   }
+  ],
+  "html": "<blockquote>quoted\nlines</blockquote>",
+  "markdown": "```quoted\nlines```"
+ },
+ {
+  "name": "each-text-link",
+  "text": "click here",
+  "entities": [
+   {
+    "type": "text_link",
+    "offset": 0,
+    "length": 5,
+    "url": "https://example.com/?a=1&b=2"
+   }
+  ],
+  "html": "<a href=\"https://example.com/?a=1&b=2\">click</a> here",
+  "markdown": "[click](https://example.com/?a=1&b=2) here"
+ },
+ {
+  "name": "each-text-mention",
+  "text": "Alice hi",
+  "entities": [
+   {
+    "type": "text_mention",
+    "offset": 0,
+    "length": 5,
+    "user_id": 123
+   }
+  ],
+  "html": "<a href=\"tg://user?id=123\">Alice</a> hi",
+  "markdown": "[Alice](tg://user?id=123) hi"
+ },
+ {
+  "name": "each-custom-emoji",
+  "text": "😀 ok",
+  "entities": [
+   {
+    "type": "custom_emoji",
+    "offset": 0,
+    "length": 2,
+    "custom_emoji_id": 5368324170671202286
+   }
+  ],
+  "html": "<emoji id=\"5368324170671202286\">😀</emoji> ok",
+  "markdown": "😀 ok"
+ },
+ {
+  "name": "non-format-mention",
+  "text": "@user hi",
+  "entities": [
+   {
+    "type": "mention",
+    "offset": 0,
+    "length": 5
+   }
+  ],
+  "html": "@user hi",
+  "markdown": "@user hi"
+ },
+ {
+  "name": "non-format-url",
+  "text": "see https://x.io",
+  "entities": [
+   {
+    "type": "url",
+    "offset": 4,
+    "length": 12
+   }
+  ],
+  "html": "see https://x.io",
+  "markdown": "see https://x.io"
+ },
+ {
+  "name": "non-format-hashtag",
+  "text": "#tag",
+  "entities": [
+   {
+    "type": "hashtag",
+    "offset": 0,
+    "length": 4
+   }
+  ],
+  "html": "#tag",
+  "markdown": "#tag"
+ },
+ {
+  "name": "non-format-botcmd",
+  "text": "/start",
+  "entities": [
+   {
+    "type": "bot_command",
+    "offset": 0,
+    "length": 6
+   }
+  ],
+  "html": "/start",
+  "markdown": "/start"
+ },
+ {
+  "name": "escape-html",
+  "text": "a < b & c > d \"q\" 'r'",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 2,
+    "length": 1
+   }
+  ],
+  "html": "a <b>&lt;</b> b & c > d \"q\" 'r'",
+  "markdown": "a **<** b & c > d \"q\" 'r'"
+ },
+ {
+  "name": "escape-only-between-tags",
+  "text": "<x>&\" mid <y>",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 5,
+    "length": 3
+   }
+  ],
+  "html": "<x>&\"<b> mi</b>d <y>",
+  "markdown": "<x>&\"** mi**d <y>"
+ },
+ {
+  "name": "escape-quotes-inside",
+  "text": "a\"b'c",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 5
+   }
+  ],
+  "html": "<b>a&quot;b&#x27;c</b>",
+  "markdown": "**a\"b'c**"
+ },
+ {
+  "name": "escape-between-entities",
+  "text": "a & b < c",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 1
+   },
+   {
+    "type": "italic",
+    "offset": 8,
+    "length": 1
+   }
+  ],
+  "html": "<b>a</b> &amp; b &lt; <i>c</i>",
+  "markdown": "**a** & b < __c__"
+ },
+ {
+  "name": "escape-ignores-plain-entities",
+  "text": "<&> x",
+  "entities": [
+   {
+    "type": "mention",
+    "offset": 0,
+    "length": 3
+   },
+   {
+    "type": "bold",
+    "offset": 4,
+    "length": 1
+   }
+  ],
+  "html": "<&> <b>x</b>",
+  "markdown": "<&> **x**"
+ },
+ {
+  "name": "escape-ignores-trailing-url",
+  "text": "x <&>",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 1
+   },
+   {
+    "type": "url",
+    "offset": 2,
+    "length": 3
+   }
+  ],
+  "html": "<b>x</b> <&>",
+  "markdown": "**x** <&>"
+ },
+ {
+  "name": "escape-none-zero-length",
+  "text": "a&b<c",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 4,
+    "length": 0
+   }
+  ],
+  "html": "a&b<<b></b>c",
+  "markdown": "a&b<****c"
+ },
+ {
+  "name": "escape-emoji-tail",
+  "text": "😀<&>😀",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 2
+   }
+  ],
+  "html": "<b>😀</b><&>😀",
+  "markdown": "**😀**<&>😀"
+ },
+ {
+  "name": "no-format-entities",
+  "text": "plain & <x>",
+  "entities": [],
+  "html": "plain & <x>",
+  "markdown": "plain & <x>"
+ },
+ {
+  "name": "longer-first-same-start",
+  "text": "abcd",
+  "entities": [
+   {
+    "type": "italic",
+    "offset": 0,
+    "length": 2
+   },
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 4
+   }
+  ],
+  "html": "<b><i>ab</i>cd</b>",
+  "markdown": "__**ab__cd**"
+ },
+ {
+  "name": "nested-end-same",
+  "text": "abcd",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 4
+   },
+   {
+    "type": "italic",
+    "offset": 2,
+    "length": 2
+   }
+  ],
+  "html": "<b>ab<i>cd</i></b>",
+  "markdown": "**ab__cd**__"
+ },
+ {
+  "name": "nested-end-same-rev",
+  "text": "abcd",
+  "entities": [
+   {
+    "type": "italic",
+    "offset": 2,
+    "length": 2
+   },
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 4
+   }
+  ],
+  "html": "<b>ab<i>cd</i></b>",
+  "markdown": "**ab__cd__**"
+ },
+ {
+  "name": "zero-length-inside",
+  "text": "ab",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 1,
+    "length": 0
+   },
+   {
+    "type": "italic",
+    "offset": 0,
+    "length": 2
+   }
+  ],
+  "html": "<i>a<b></b>b</i>",
+  "markdown": "__a****b__"
+ },
+ {
+  "name": "pre-lang-raw",
+  "text": "x",
+  "entities": [
+   {
+    "type": "pre",
+    "offset": 0,
+    "length": 1,
+    "language": "a\"<b"
+   }
+  ],
+  "html": "<pre language=\"a\"<b\">x</pre>",
+  "markdown": "```a\"<b\nx\n```"
+ },
+ {
+  "name": "link-url-raw",
+  "text": "x",
+  "entities": [
+   {
+    "type": "text_link",
+    "offset": 0,
+    "length": 1,
+    "url": "a<b"
+   }
+  ],
+  "html": "<a href=\"a<b\">x</a>",
+  "markdown": "[x](a<b)"
+ },
+ {
+  "name": "unknown-entity",
+  "text": "x",
+  "entities": [
+   {
+    "type": "unknown",
+    "offset": 0,
+    "length": 1
+   }
+  ],
+  "html": "x",
+  "markdown": "x"
+ },
+ {
+  "name": "escape-html-in-bold",
+  "text": "a<b>&c",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 6
+   }
+  ],
+  "html": "<b>a&lt;b&gt;&amp;c</b>",
+  "markdown": "**a<b>&c**"
+ },
+ {
+  "name": "escape-md-delims",
+  "text": "**not bold** __x__ `y` ~~z~~ ||s|| --u--",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 3,
+    "length": 3
+   }
+  ],
+  "html": "**n<b>ot </b>bold** __x__ `y` ~~z~~ ||s|| --u--",
+  "markdown": "**n**ot **bold** __x__ `y` ~~z~~ ||s|| --u--"
+ },
+ {
+  "name": "escape-md-in-bold",
+  "text": "2*3=6 __x",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 9
+   }
+  ],
+  "html": "<b>2*3=6 __x</b>",
+  "markdown": "**2*3=6 __x**"
+ },
+ {
+  "name": "escape-md-in-code",
+  "text": "a**b `c` <d>",
+  "entities": [
+   {
+    "type": "code",
+    "offset": 0,
+    "length": 12
+   }
+  ],
+  "html": "<code>a**b `c` &lt;d&gt;</code>",
+  "markdown": "`a**b `c` <d>`"
+ },
+ {
+  "name": "escape-in-pre",
+  "text": "if a < b:\n  x = **y**",
+  "entities": [
+   {
+    "type": "pre",
+    "offset": 0,
+    "length": 21,
+    "language": "py"
+   }
+  ],
+  "html": "<pre language=\"py\">if a &lt; b:\n  x = **y**</pre>",
+  "markdown": "```py\nif a < b:\n  x = **y**\n```"
+ },
+ {
+  "name": "nested",
+  "text": "bold italic",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 11
+   },
+   {
+    "type": "italic",
+    "offset": 5,
+    "length": 6
+   }
+  ],
+  "html": "<b>bold <i>italic</i></b>",
+  "markdown": "**bold __italic**__"
+ },
+ {
+  "name": "nested-same-span",
+  "text": "both",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 4
+   },
+   {
+    "type": "italic",
+    "offset": 0,
+    "length": 4
+   }
+  ],
+  "html": "<b><i>both</i></b>",
+  "markdown": "**__both**__"
+ },
+ {
+  "name": "nested-same-span-rev",
+  "text": "both",
+  "entities": [
+   {
+    "type": "italic",
+    "offset": 0,
+    "length": 4
+   },
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 4
+   }
+  ],
+  "html": "<i><b>both</b></i>",
+  "markdown": "__**both__**"
+ },
+ {
+  "name": "adjacent",
+  "text": "abcdef",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 3
+   },
+   {
+    "type": "italic",
+    "offset": 3,
+    "length": 3
+   }
+  ],
+  "html": "<b>abc</b><i>def</i>",
+  "markdown": "**abc**__def__"
+ },
+ {
+  "name": "unsorted",
+  "text": "abcdef",
+  "entities": [
+   {
+    "type": "italic",
+    "offset": 3,
+    "length": 3
+   },
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 3
+   }
+  ],
+  "html": "<b>abc</b><i>def</i>",
+  "markdown": "**abc__**def__"
+ },
+ {
+  "name": "emoji-offsets",
+  "text": "😀😀 bold 👍",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 5,
+    "length": 4
+   }
+  ],
+  "html": "😀😀 <b>bold</b> 👍",
+  "markdown": "😀😀 **bold** 👍"
+ },
+ {
+  "name": "emoji-inside",
+  "text": "a😀b",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 4
+   }
+  ],
+  "html": "<b>a😀b</b>",
+  "markdown": "**a😀b**"
+ },
+ {
+  "name": "entity-at-end",
+  "text": "abc",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 1,
+    "length": 2
+   }
+  ],
+  "html": "a<b>bc</b>",
+  "markdown": "a**bc**"
+ },
+ {
+  "name": "link-in-bold",
+  "text": "go now",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 6
+   },
+   {
+    "type": "text_link",
+    "offset": 3,
+    "length": 3,
+    "url": "https://t.me"
+   }
+  ],
+  "html": "<b>go <a href=\"https://t.me\">now</a></b>",
+  "markdown": "**go [now**](https://t.me)"
+ },
+ {
+  "name": "link-with-quote-url",
+  "text": "x",
+  "entities": [
+   {
+    "type": "text_link",
+    "offset": 0,
+    "length": 1,
+    "url": "https://e.com/\"q\""
+   }
+  ],
+  "html": "<a href=\"https://e.com/\"q\"\">x</a>",
+  "markdown": "[x](https://e.com/\"q\")"
+ },
+ {
+  "name": "mention-escape-name",
+  "text": "A<B",
+  "entities": [
+   {
+    "type": "text_mention",
+    "offset": 0,
+    "length": 3,
+    "user_id": 7
+   }
+  ],
+  "html": "<a href=\"tg://user?id=7\">A&lt;B</a>",
+  "markdown": "[A<B](tg://user?id=7)"
+ },
+ {
+  "name": "multiline-bold",
+  "text": "line1\nline2",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 11
+   }
+  ],
+  "html": "<b>line1\nline2</b>",
+  "markdown": "**line1\nline2**"
+ },
+ {
+  "name": "trailing-space",
+  "text": "bold ",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 5
+   }
+  ],
+  "html": "<b>bold </b>",
+  "markdown": "**bold **"
+ },
+ {
+  "name": "plain",
+  "text": "just text",
+  "entities": [],
+  "html": "just text",
+  "markdown": "just text"
+ },
+ {
+  "name": "code-in-italic",
+  "text": "use x now",
+  "entities": [
+   {
+    "type": "italic",
+    "offset": 0,
+    "length": 9
+   },
+   {
+    "type": "code",
+    "offset": 4,
+    "length": 1
+   }
+  ],
+  "html": "<i>use <code>x</code> now</i>",
+  "markdown": "__use `x` now__"
+ },
+ {
+  "name": "three-nest",
+  "text": "abc",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 3
+   },
+   {
+    "type": "italic",
+    "offset": 0,
+    "length": 3
+   },
+   {
+    "type": "underline",
+    "offset": 0,
+    "length": 3
+   }
+  ],
+  "html": "<b><i><u>abc</u></i></b>",
+  "markdown": "**__--abc**__--"
+ },
+ {
+  "name": "cyrillic",
+  "text": "привет мир",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 6
+   }
+  ],
+  "html": "<b>привет</b> мир",
+  "markdown": "**привет** мир"
+ },
+ {
+  "name": "zero-length",
+  "text": "abc",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 1,
+    "length": 0
+   }
+  ],
+  "html": "a<b></b>bc",
+  "markdown": "a****bc"
+ },
+ {
+  "name": "backslash",
+  "text": "a\\b",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 3
+   }
+  ],
+  "html": "<b>a\\b</b>",
+  "markdown": "**a\\b**"
+ },
+ {
+  "name": "pre-lang-in-bold",
+  "text": "code",
+  "entities": [
+   {
+    "type": "bold",
+    "offset": 0,
+    "length": 4
+   },
+   {
+    "type": "pre",
+    "offset": 0,
+    "length": 4,
+    "language": "go"
+   }
+  ],
+  "html": "<b><pre language=\"go\">code</pre></b>",
+  "markdown": "**```go\ncode**\n```"
+ }
+]

@@ -19,10 +19,11 @@ import re
 from html.parser import HTMLParser as StdlibHTMLParser
 from typing import TYPE_CHECKING, Any
 
-from .enums import ParseMode
+from .enums import MessageEntityType, ParseMode
 
 if TYPE_CHECKING:
     from .client import Client
+    from .types import MessageEntity
 
 log = logging.getLogger(__name__)
 
@@ -277,6 +278,120 @@ class Html:
 
 
 # ---------------------------------------------------------------------------
+# Entities → markup (Pyrogram's `unparse`, behind ``Message.text.html`` /
+# ``.markdown``), pinned by tests/unparse_corpus.json. Entities that do not
+# format (mentions, URLs, hashtags, …) leave the text as it is.
+
+_HTML_TAG_NAMES = {
+    MessageEntityType.BOLD: "b",
+    MessageEntityType.ITALIC: "i",
+    MessageEntityType.UNDERLINE: "u",
+    MessageEntityType.STRIKETHROUGH: "s",
+    MessageEntityType.SPOILER: "spoiler",
+    MessageEntityType.CODE: "code",
+    MessageEntityType.BLOCKQUOTE: "blockquote",
+}
+
+_MARKDOWN_DELIMS = {
+    MessageEntityType.BOLD: BOLD_DELIM,
+    MessageEntityType.ITALIC: ITALIC_DELIM,
+    MessageEntityType.UNDERLINE: UNDERLINE_DELIM,
+    MessageEntityType.STRIKETHROUGH: STRIKE_DELIM,
+    MessageEntityType.SPOILER: SPOILER_DELIM,
+    MessageEntityType.CODE: CODE_DELIM,
+    MessageEntityType.BLOCKQUOTE: PRE_DELIM,  # Pyrogram writes quotes as ```…```
+}
+
+
+def _mention_url(entity: MessageEntity) -> str:
+    return f"tg://user?id={entity.user.id if entity.user is not None else None}"
+
+
+def _html_tags(entity: MessageEntity) -> tuple[str, str] | None:
+    """The opening and closing tag of an entity; None if it does not format.
+    Attribute values go out verbatim, as in Pyrogram."""
+    kind = entity.type
+    name = _HTML_TAG_NAMES.get(kind) if kind is not None else None
+    if name is not None:
+        return f"<{name}>", f"</{name}>"
+    if kind == MessageEntityType.PRE:
+        language = f' language="{entity.language}"' if entity.language else ""
+        return f"<pre{language}>", "</pre>"
+    if kind == MessageEntityType.TEXT_LINK:
+        return f'<a href="{entity.url}">', "</a>"
+    if kind == MessageEntityType.TEXT_MENTION:
+        return f'<a href="{_mention_url(entity)}">', "</a>"
+    if kind == MessageEntityType.CUSTOM_EMOJI:
+        return f'<emoji id="{entity.custom_emoji_id}">', "</emoji>"
+    return None
+
+
+def _markdown_delims(entity: MessageEntity) -> tuple[str, str] | None:
+    """What opens and closes an entity in Markdown; None if it does not
+    format (custom emoji have no Markdown form)."""
+    kind = entity.type
+    delim = _MARKDOWN_DELIMS.get(kind) if kind is not None else None
+    if delim is not None:
+        return delim, delim
+    if kind == MessageEntityType.PRE:
+        return f"{PRE_DELIM}{entity.language or ''}\n", f"\n{PRE_DELIM}"
+    if kind == MessageEntityType.TEXT_LINK:
+        return "[", f"]({entity.url})"
+    if kind == MessageEntityType.TEXT_MENTION:
+        return "[", f"]({_mention_url(entity)})"
+    return None
+
+
+def _insert(text: str, inserts: list[tuple[int, str]], escape: bool) -> str:
+    """``text`` with each ``(utf16_position, markup)`` inserted, in the given
+    order. With ``escape``, the text between the first and the last insertion
+    is HTML-escaped; the text around them stays as it is (Pyrogram's output)."""
+    text = add_surrogates(text)
+    cursor = inserts[0][0] if inserts else len(text)
+    out = [text[:cursor]]
+    for position, markup in inserts:
+        chunk = text[cursor:position]
+        out += [html_module.escape(chunk) if escape else chunk, markup]
+        cursor = position
+    out.append(text[cursor:])
+    return remove_surrogates("".join(out))
+
+
+def unparse_html(text: str, entities: list[MessageEntity]) -> str:
+    """The HTML that :meth:`Html.parse` reads back as ``text`` with
+    ``entities``. Longer entities open first and every entity closes before
+    the ones that end with it open."""
+    tagged = [(entity, tags) for entity in entities if (tags := _html_tags(entity)) is not None]
+    tagged.sort(key=lambda item: -item[0].length)  # stable: list order breaks ties
+    tagged.sort(key=lambda item: item[0].offset)
+    events: list[tuple[int, int, int, int, str]] = []
+    for rank, (entity, (opening, closing)) in enumerate(tagged):
+        start, end = entity.offset, entity.offset + entity.length
+        events.append((start, 1, rank, 0, opening))
+        if end == start:
+            events.append((start, 1, rank, 1, closing))  # empty: shut right away
+        else:
+            events.append((end, 0, -rank, 0, closing))  # innermost closes first
+    events.sort(key=lambda event: event[:4])
+    return _insert(text, [(event[0], event[4]) for event in events], escape=True)
+
+
+def unparse_markdown(text: str, entities: list[MessageEntity]) -> str:
+    """Pyrogram's Markdown for ``text`` with ``entities``: every delimiter at
+    its position, those at the same position in entity order (so nested
+    spans that end together close in opening order: ``**a __b**__``).
+    Nothing is escaped."""
+    inserts: list[tuple[int, str]] = []
+    for entity in entities:
+        delims = _markdown_delims(entity)
+        if delims is not None:
+            inserts.append((entity.offset, delims[0]))
+            inserts.append((entity.offset + entity.length, delims[1]))
+    inserts.sort(key=lambda insert: insert[0])  # stable
+    return _insert(text, inserts, escape=False)
+
+
+# ---------------------------------------------------------------------------
 # The dispatcher (Pyrogram's `Parser`)
 
 _MODE_MARKDOWN = {ParseMode.DEFAULT, ParseMode.MARKDOWN}
@@ -303,5 +418,18 @@ class Parser:
             return {"message": text, "entities": None}
         raise ValueError(f'Invalid parse mode "{mode}"')
 
+    @staticmethod
+    def unparse(text: str, entities: list[MessageEntity] | None, is_html: bool) -> str:
+        """``text`` with ``entities`` written back as HTML or Markdown."""
+        return (unparse_html if is_html else unparse_markdown)(text, list(entities or []))
 
-__all__ = ["Html", "Markdown", "Parser", "add_surrogates", "remove_surrogates"]
+
+__all__ = [
+    "Html",
+    "Markdown",
+    "Parser",
+    "add_surrogates",
+    "remove_surrogates",
+    "unparse_html",
+    "unparse_markdown",
+]

@@ -58,8 +58,9 @@ top of it, including the parse-mode parser and the dispatcher, is Python.
   chat member changes, join requests, disconnects, and raw updates (raw TL
   with their users and chats); handler groups and
   `StopPropagation`/`ContinuePropagation` follow Pyrogram's dispatcher.
-- **Parse modes**: Pyrogram's combined Markdown+HTML dialect, checked
-  byte for byte against a corpus generated with real Pyrogram.
+- **Parse modes**: Pyrogram's combined Markdown+HTML dialect, and
+  `message.text.html` / `.markdown` to write a message's entities back,
+  both checked byte for byte against corpora generated with real Pyrogram.
 - **Filters**: the `&`/`|`/`~` algebra, `command`, `regex`, `user`, `chat`,
   the media, forward and service-message filters, `create()`.
 - **Errors**: Pyrogram's hierarchy, with the named error for every
@@ -161,6 +162,7 @@ working user account (interactive login works too). Pyrogram does not store
 | command names with regex metacharacters match literally | Pyrogram splices them into a regex (and raises on invalid ones) |
 | MIME types are guessed by the `mime_guess` crate | same results for common extensions; rare ones can differ |
 | session files are `{name}.oxigram.session` (grammers' sqlite format) | convert Pyrogram sessions with `python -m oxigram.convert` |
+| `.html` of crossing entities (`<b>ab<i>c</b>d</i>`) is written tag by tag | Pyrogram's output for them is mangled; Telegram does not send crossing entities |
 | `text_mention` entities for users the session never saw go out with access hash 0 | Telegram rejects them; Pyrogram drops the entity silently |
 
 ## Development

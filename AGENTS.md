@@ -51,5 +51,5 @@ pyright                                  # config in pyrightconfig.json
 ## Testing quirks
 
 - `pytest` silently skips live tests without creds; they are not failing. `tests/test_live_telegram.py` needs `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, `TELEGRAM_BOT_TOKEN`; the send/media/download/raw round-trips additionally need `TELEGRAM_TEST_CHAT_ID` (a chat the bot may write to). Live tests hit Telegram's real servers.
-- Golden corpora pin Pyrogram 2.0.106 behavior: `tests/parse_command.jsonl` is run by **both** `cargo test` (Rust parsing, `src/command.rs`) and `tests/test_native_parse.py` — keep both sides passing it. `tests/parse_mode_corpus.json` pins the parse-mode dialect byte-for-byte; it was generated with real Pyrogram, don't regenerate casually.
+- Golden corpora pin Pyrogram 2.0.106 behavior: `tests/parse_command.jsonl` is run by **both** `cargo test` (Rust parsing, `src/command.rs`) and `tests/test_native_parse.py` — keep both sides passing it. `tests/parse_mode_corpus.json` pins the parse-mode dialect byte-for-byte, and `tests/unparse_corpus.json` the `Message.text.html`/`.markdown` output; both were generated with real Pyrogram, don't regenerate casually.
 - `examples/` are runnable bots against live Telegram (same env vars), not test fixtures.
