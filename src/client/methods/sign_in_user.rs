@@ -31,7 +31,11 @@ impl PyClient {
                     let terms = signup.terms_of_service.map(|terms| {
                         let tl::enums::help::TermsOfService::Service(terms) = terms;
                         let tl::enums::DataJson::Json(id) = terms.id;
-                        json!({"id": id.data, "text": terms.text})
+                        json!({
+                            "id": id.data,
+                            "text": terms.text,
+                            "entities": entities_value(Some(&terms.entities)),
+                        })
                     });
                     json!({"status": "sign_up_required", "terms": terms})
                 }

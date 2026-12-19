@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from ..enums import ChatType
 from .update import Update
 
 if TYPE_CHECKING:
@@ -19,17 +20,22 @@ class InlineQuery(Update):
         from_user: Any | None = None,
         query: str | None = None,
         offset: str | None = None,
+        chat_type: str | ChatType | None = None,
+        location: Location | None = None,
         **_extra: Any,
     ) -> None:
         self.id = id
         self.from_user = from_user
         self.query = query
         self.offset = offset
+        self.chat_type: ChatType | None = ChatType(chat_type) if chat_type else None
+        self.location = location
         self._client: Client | None = None
         self.__dict__.update(_extra)
 
     @classmethod
     def _from_dict(cls, client: Client | None, data: dict[str, Any]) -> InlineQuery:
+        from .location import Location
         from .user import User
 
         self = cls(
@@ -37,6 +43,8 @@ class InlineQuery(Update):
             from_user=User._parse(client, data.get("from_user")),
             query=data.get("query"),
             offset=data.get("offset"),
+            chat_type=data.get("chat_type"),
+            location=Location._from_dict(data.get("location")),
         )
         self._client = client
         return self

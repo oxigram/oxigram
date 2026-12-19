@@ -326,7 +326,7 @@ fn animation_json(parts: &DocumentParts<'_>) -> Value {
 
 /// A link preview as schema `web_page`: Pyrogram's `WebPage` scalars.
 fn web_page_json(page: &tl::types::WebPage) -> Value {
-    versioned(json!({
+    let mut value = versioned(json!({
         "id": page.id.to_string(),
         "url": page.url,
         "display_url": page.display_url,
@@ -340,7 +340,36 @@ fn web_page_json(page: &tl::types::WebPage) -> Value {
         "embed_height": page.embed_height,
         "duration": page.duration,
         "author": page.author,
-    }))
+    }));
+    if let Some(tl::enums::Photo::Photo(photo)) = &page.photo {
+        value["photo"] = json!(photo_json_from_photo(photo, None));
+    }
+    // The page's document as Pyrogram files it: audio (voice included),
+    // animation, video (round included) or a plain document.
+    if let Some(document) = &page.document {
+        let media = tl::types::MessageMediaDocument {
+            nopremium: false,
+            spoiler: false,
+            video: false,
+            round: false,
+            voice: false,
+            document: Some(document.clone()),
+            alt_documents: None,
+            video_cover: None,
+            video_timestamp: None,
+            ttl_seconds: None,
+        };
+        if let Some((kind, media)) = document_media_json(&media) {
+            let key = match kind {
+                MEDIA_KIND_AUDIO | MEDIA_KIND_VOICE => "audio",
+                MEDIA_KIND_ANIMATION => "animation",
+                MEDIA_KIND_VIDEO | MEDIA_KIND_VIDEO_NOTE => "video",
+                _ => "document",
+            };
+            value[key] = media;
+        }
+    }
+    value
 }
 
 /// Route a message body to `text` or `caption`: media messages other than
@@ -957,12 +986,30 @@ pub(crate) fn unpack_inline_message_id(packed: &str) -> Option<tl::enums::InputB
 /// An `InlineQuery` update as schema `inline_query`.
 fn inline_query_json(query: &InlineQuery) -> Value {
     let from_user = query.sender().map(user_json);
+    let (chat_type, location) = match &query.raw {
+        tl::enums::Update::BotInlineQuery(raw) => (
+            raw.peer_type
+                .as_ref()
+                .and_then(|peer_type| match peer_type {
+                    tl::enums::InlineQueryPeerType::SameBotPm => Some("bot"),
+                    tl::enums::InlineQueryPeerType::Pm => Some("private"),
+                    tl::enums::InlineQueryPeerType::Chat => Some("group"),
+                    tl::enums::InlineQueryPeerType::Megagroup => Some("supergroup"),
+                    tl::enums::InlineQueryPeerType::Broadcast => Some("channel"),
+                    tl::enums::InlineQueryPeerType::BotPm => None,
+                }),
+            raw.geo.as_ref().map_or(Value::Null, location_media_json),
+        ),
+        _ => (None, Value::Null),
+    };
 
     versioned(json!({
         "id": query.query_id().to_string(),
         "from_user": from_user,
         "query": query.text(),
         "offset": query.offset(),
+        "chat_type": chat_type,
+        "location": location,
     }))
 }
 

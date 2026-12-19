@@ -5,6 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 from ._from_dict import FromDict
+from .media import Animation, Audio, Document, Video
+from .photo import Photo
 
 
 class WebPage(FromDict):
@@ -36,6 +38,11 @@ class WebPage(FromDict):
         embed_height: int | None = None,
         duration: int | None = None,
         author: str | None = None,
+        photo: dict[str, Any] | None = None,
+        animation: dict[str, Any] | None = None,
+        audio: dict[str, Any] | None = None,
+        document: dict[str, Any] | None = None,
+        video: dict[str, Any] | None = None,
         **_extra: Any,
     ) -> None:
         self.id = id
@@ -51,6 +58,11 @@ class WebPage(FromDict):
         self.embed_height = embed_height
         self.duration = duration
         self.author = author
+        self.photo = Photo._from_dict(photo)
+        self.animation = Animation(**animation) if animation else None
+        self.audio = Audio(**audio) if audio else None
+        self.document = Document(**document) if document else None
+        self.video = Video(**video) if video else None
 
     def __repr__(self) -> str:
         return f"WebPage(url={self.url!r}, title={self.title!r})"

@@ -183,7 +183,7 @@ use crate::client::PyClient;
 use crate::convert::{
     admin_rights_json, admin_with_invites_json, channel_member_json, chat_event_json,
     chat_joiner_json, chat_member_json, chat_reactions_json, custom_emoji_sticker_json,
-    dialog_json, edited_message_json, emoji_status_json, exported_invite_json,
+    dialog_json, edited_message_json, emoji_status_json, entities_value, exported_invite_json,
     first_new_message_json, invite_link_json, messages_envelope_parts, messages_page_json,
     new_messages_json, pack_inline_message_id, peer_json, photo_json_from_photo, raw_message_json,
     raw_user_json, sent_message_json, unpack_inline_message_id, update_json,

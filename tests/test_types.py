@@ -782,3 +782,46 @@ def test_every_type_is_an_object_that_prints_like_pyrogram():
     assert message._client is sentinel
     assert message.from_user._client is sentinel
     assert message.chat._client is sentinel
+
+
+def test_inline_query_web_page_and_terms_fields():
+    from oxigram import enums
+    from oxigram.types import InlineQuery, TermsOfService, WebPage
+
+    query = InlineQuery._from_dict(
+        None,
+        {
+            "id": "1",
+            "from_user": {"id": 5},
+            "query": "q",
+            "offset": "",
+            "chat_type": "supergroup",
+            "location": {"latitude": 1.0, "longitude": 2.0},
+        },
+    )
+    assert query.chat_type == enums.ChatType.SUPERGROUP
+    assert query.location.longitude == 2.0
+    assert InlineQuery._from_dict(None, {"id": "2"}).chat_type is None
+
+    page = WebPage._from_dict(
+        {
+            "id": "9",
+            "url": "https://x",
+            "photo": {"file_id": "P", "file_unique_id": "U", "width": 1, "height": 1, "date": 1},
+            "video": {
+                "file_id": "V",
+                "file_unique_id": "W",
+                "width": 2,
+                "height": 2,
+                "duration": 3,
+            },
+        }
+    )
+    assert page.photo.file_id == "P"
+    assert page.video.duration == 3
+    assert page.audio is None
+
+    terms = TermsOfService._from_dict(
+        {"id": "t", "text": "read", "entities": [{"type": "bold", "offset": 0, "length": 4}]}
+    )
+    assert terms.entities[0].type == enums.MessageEntityType.BOLD

@@ -6,6 +6,7 @@ from typing import Any
 
 from ..enums import NextCodeType, SentCodeType
 from ._from_dict import FromDict
+from .message_entity import MessageEntity
 
 
 class SentCode(FromDict):
@@ -32,9 +33,21 @@ class SentCode(FromDict):
 class TermsOfService(FromDict):
     """The terms a new account must accept (Pyrogram's sign-up return value)."""
 
-    def __init__(self, *, id: str | None = None, text: str | None = None, **_extra: Any) -> None:
+    def __init__(
+        self,
+        *,
+        id: str | None = None,
+        text: str | None = None,
+        entities: list[dict[str, Any]] | list[MessageEntity] | None = None,
+        **_extra: Any,
+    ) -> None:
         self.id = id
         self.text = text
+        self.entities: list[MessageEntity] | None = (
+            [e if isinstance(e, MessageEntity) else MessageEntity(**e) for e in entities]
+            if entities
+            else None
+        )
 
     def __repr__(self) -> str:
         return f"TermsOfService(id={self.id!r})"
