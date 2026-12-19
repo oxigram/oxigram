@@ -1,88 +1,24 @@
 """Pyrogram-compatible error hierarchy.
 
 Errors from the native core arrive as ``OxigramError`` with a JSON payload and
-are mapped here by :meth:`from_native` (called from the client). RPC errors
-are classified by their numeric code into the same families Pyrogram uses
-(``BadRequest``, ``Unauthorized``, ``Forbidden``, …) and, when the error name
-is known, into the exact subclass (``PeerIdInvalid``, …).
+are mapped here by :func:`from_native` (called from the client). RPC errors
+become the named class for their Telegram id when there is one
+(``PeerIdInvalid``, ``MessageNotModified``, … generated into
+``_rpc_errors.py``), or else their code family (``BadRequest``, ``Forbidden``, …).
 
-Divergence from Pyrogram: unknown error *names* map to their code-family base
-class (e.g. any unrecognized 400 is a ``BadRequest``), so bots can rely on
-``except BadRequest``; Pyrogram raises ``UnknownError`` for names missing from
-its generated table.
+Divergence from Pyrogram: unknown error ids map to their code-family class
+(an unrecognized 400 is a ``BadRequest``), so ``except BadRequest`` keeps
+working; Pyrogram raises ``UnknownError`` for ids missing from its table.
 """
 
 from __future__ import annotations
 
 import json
-import re
-from typing import Any
 
-# Every public name of the module — the import shims re-export it with a
-# star import, so anything missing here would vanish from pyrogram.errors /
-# hydrogram.errors (the test suite pins this: every class defined in this
-# module must be importable through both shims).
-__all__ = [
-    # unauthorized
-    "AuthBytesInvalid",
-    "AuthKeyUnregistered",
-    # code families
-    "BadRequest",
-    # bad request
-    "BotDomainInvalid",
-    "ButtonDataInvalid",
-    # forbidden
-    "ChannelPrivate",
-    "ChatAdminRequired",
-    "ChatWriteForbidden",
-    # control flow
-    "ContinuePropagation",
-    "EntityTooLarge",
-    "FilePart0Missing",
-    "FilePartMissing",
-    "FloodWait",
-    "Forbidden",
-    "InternalServerError",
-    "MediaEmpty",
-    "MessageIdInvalid",
-    "MessageIdsEmpty",
-    # see-other
-    "NetworkMigrate",
-    "NotAcceptable",
-    "NotFound",
-    # bridge
-    "OxigramError",
-    "PasswordHashInvalid",
-    "PeerIdInvalid",
-    "PhoneCodeEmpty",
-    "PhoneCodeExpired",
-    "PhoneCodeInvalid",
-    "PhoneMigrate",
-    "PhoneNumberBanned",
-    "PhoneNumberInvalid",
-    "PhoneNumberUnoccupied",
-    "QueryIdInvalid",
-    "RPCError",
-    "RightForbidden",
-    "SeeOther",
-    "SessionPasswordNeeded",
-    "SlowmodeWait",
-    "StickersetInvalid",
-    "StopPropagation",
-    "StopTransmission",
-    "Unauthorized",
-    "UnknownError",
-    "UserAlreadyParticipant",
-    "UserBannedInChannel",
-    "UserIdInvalid",
-    "UserIsBot",
-    "UserMigrate",
-    "UserNotParticipant",
-    "UserRestricted",
-    "UsernameInvalid",
-    "UsernameNotOccupied",
-    "from_native",
-]
+from ._rpc_errors import *  # noqa: F403
+from ._rpc_errors import NAMED_ERRORS
+from .rpc_error import *  # noqa: F403
+from .rpc_error import CODE_FAMILIES, UnknownError
 
 
 class StopPropagation(StopAsyncIteration):
@@ -97,299 +33,8 @@ class StopTransmission(Exception):
     """Raised to stop a file transmission."""
 
 
-class RPCError(Exception):
-    """Base class for Telegram RPC errors."""
-
-    ID: str | None = None
-    CODE: int | None = None
-    NAME: str | None = None
-    MESSAGE: str = "{value}"
-
-    def __init__(
-        self,
-        value: Any = None,
-        rpc_name: str | None = None,
-        is_unknown: bool = False,
-        is_signed: bool = False,
-    ) -> None:
-        super().__init__(
-            "Telegram says: [{}{} {}] - {} {}".format(
-                "-" if is_signed else "",
-                self.CODE if self.CODE is not None else "?",
-                self.ID or self.NAME or "RPC_ERROR",
-                self.MESSAGE.format(value=value),
-                f'(caused by "{rpc_name}")' if rpc_name else "",
-            )
-        )
-        try:
-            self.value: int | str | None = int(value)
-        except (ValueError, TypeError):
-            self.value = value
-
-
-class SeeOther(RPCError):
-    CODE = 303
-    MESSAGE = "The request should be repeated, but redirected to a different DC"
-
-
-class BadRequest(RPCError):
-    CODE = 400
-    MESSAGE = "The query was malformed or missing"
-
-
-class Unauthorized(RPCError):
-    CODE = 401
-    MESSAGE = "The authorization key is invalid or not authorized"
-
-
-class Forbidden(RPCError):
-    CODE = 403
-    MESSAGE = "You are not allowed to perform this action"
-
-
-class NotFound(RPCError):
-    CODE = 404
-    MESSAGE = "The requested object was not found"
-
-
-class NotAcceptable(RPCError):
-    CODE = 406
-    MESSAGE = "The query is not acceptable"
-
-
-class FloodWait(RPCError):
-    ID = "FLOOD_WAIT_X"
-    CODE = 420
-    MESSAGE = "A wait of {value} seconds is required"
-
-
-class SlowmodeWait(FloodWait):
-    ID = "SLOWMODE_WAIT_X"
-    MESSAGE = "A wait of {value} seconds is required to send messages in this chat"
-
-
-class InternalServerError(RPCError):
-    CODE = 500
-    MESSAGE = "An internal Telegram server error occurred"
-
-
-class UnknownError(RPCError):
-    CODE = 520
-    MESSAGE = "{value}"
-
-
-# ---------------------------------------------------------------------------
-# Named errors (the subset real bots catch; every other name still maps to
-# its code family via from_native).
-
-
-class NetworkMigrate(SeeOther):
-    NAME = "NETWORK_MIGRATE"
-
-
-class PhoneMigrate(SeeOther):
-    NAME = "PHONE_MIGRATE"
-
-
-class UserMigrate(SeeOther):
-    NAME = "USER_MIGRATE"
-
-
-class PeerIdInvalid(BadRequest):
-    NAME = "PEER_ID_INVALID"
-
-
-class UserIdInvalid(BadRequest):
-    NAME = "USER_ID_INVALID"
-
-
-class UsernameInvalid(BadRequest):
-    NAME = "USERNAME_INVALID"
-
-
-class UsernameNotOccupied(BadRequest):
-    NAME = "USERNAME_NOT_OCCUPIED"
-
-
-class UserNotParticipant(BadRequest):
-    NAME = "USER_NOT_PARTICIPANT"
-
-
-class StickersetInvalid(BadRequest):
-    NAME = "STICKERSET_INVALID"
-
-
-class MessageIdInvalid(BadRequest):
-    NAME = "MESSAGE_ID_INVALID"
-
-
-class MessageIdsEmpty(BadRequest):
-    NAME = "MESSAGE_IDS_EMPTY"
-
-
-class MediaEmpty(BadRequest):
-    NAME = "MEDIA_EMPTY"
-
-
-class ChatAdminRequired(BadRequest):
-    NAME = "CHAT_ADMIN_REQUIRED"
-
-
-class ChatWriteForbidden(Forbidden):
-    NAME = "CHAT_WRITE_FORBIDDEN"
-
-
-class ChannelPrivate(Forbidden):
-    NAME = "CHANNEL_PRIVATE"
-
-
-class UserIsBot(BadRequest):
-    NAME = "USER_IS_BOT"
-
-
-class BotDomainInvalid(BadRequest):
-    NAME = "BOT_DOMAIN_INVALID"
-
-
-class ButtonDataInvalid(BadRequest):
-    NAME = "BUTTON_DATA_INVALID"
-
-
-class QueryIdInvalid(BadRequest):
-    NAME = "QUERY_ID_INVALID"
-
-
-class RightForbidden(Forbidden):
-    NAME = "RIGHT_FORBIDDEN"
-
-
-class UserRestricted(BadRequest):
-    NAME = "USER_RESTRICTED"
-
-
-class UserBannedInChannel(BadRequest):
-    NAME = "USER_BANNED_IN_CHANNEL"
-
-
-class UserAlreadyParticipant(BadRequest):
-    NAME = "USER_ALREADY_PARTICIPANT"
-
-
-class FilePartMissing(BadRequest):
-    NAME = "FILE_PART_MISSING"
-
-
-class FilePart0Missing(BadRequest):
-    NAME = "FILE_PART0_MISSING"
-
-
-class EntityTooLarge(BadRequest):
-    NAME = "ENTITY_TOO_LARGE"
-
-
-class AuthBytesInvalid(Unauthorized):
-    NAME = "AUTH_BYTES_INVALID"
-
-
-class AuthKeyUnregistered(Unauthorized):
-    NAME = "AUTH_KEY_UNREGISTERED"
-
-
-class SessionPasswordNeeded(Unauthorized):
-    NAME = "SESSION_PASSWORD_NEEDED"
-    "The two-step verification is enabled and a password is required"
-
-
-class PhoneCodeInvalid(BadRequest):
-    NAME = "PHONE_CODE_INVALID"
-
-
-class PhoneCodeExpired(BadRequest):
-    NAME = "PHONE_CODE_EXPIRED"
-
-
-class PhoneCodeEmpty(BadRequest):
-    NAME = "PHONE_CODE_EMPTY"
-
-
-class PhoneNumberInvalid(BadRequest):
-    NAME = "PHONE_NUMBER_INVALID"
-
-
-class PhoneNumberUnoccupied(BadRequest):
-    NAME = "PHONE_NUMBER_UNOCCUPIED"
-
-
-class PhoneNumberBanned(BadRequest):
-    NAME = "PHONE_NUMBER_BANNED"
-
-
-class PasswordHashInvalid(BadRequest):
-    NAME = "PASSWORD_HASH_INVALID"
-
-
 class OxigramError(Exception):
     """A fault raised by the native core that is not an RPC error."""
-
-
-# name (with any numeric suffix stripped) -> class
-_NAMED_ERRORS: dict[str, type[RPCError]] = {
-    # see-other
-    "NETWORK_MIGRATE": NetworkMigrate,
-    "PHONE_MIGRATE": PhoneMigrate,
-    "USER_MIGRATE": UserMigrate,
-    # bad request
-    "PEER_ID_INVALID": PeerIdInvalid,
-    "USER_ID_INVALID": UserIdInvalid,
-    "USERNAME_INVALID": UsernameInvalid,
-    "USERNAME_NOT_OCCUPIED": UsernameNotOccupied,
-    "USER_NOT_PARTICIPANT": UserNotParticipant,
-    "STICKERSET_INVALID": StickersetInvalid,
-    "MESSAGE_ID_INVALID": MessageIdInvalid,
-    "MESSAGE_IDS_EMPTY": MessageIdsEmpty,
-    "MEDIA_EMPTY": MediaEmpty,
-    "CHAT_ADMIN_REQUIRED": ChatAdminRequired,
-    "USER_IS_BOT": UserIsBot,
-    "BOT_DOMAIN_INVALID": BotDomainInvalid,
-    "BUTTON_DATA_INVALID": ButtonDataInvalid,
-    "QUERY_ID_INVALID": QueryIdInvalid,
-    "USER_RESTRICTED": UserRestricted,
-    "USER_BANNED_IN_CHANNEL": UserBannedInChannel,
-    "USER_ALREADY_PARTICIPANT": UserAlreadyParticipant,
-    "FILE_PART_MISSING": FilePartMissing,
-    "FILE_PART0_MISSING": FilePart0Missing,
-    "ENTITY_TOO_LARGE": EntityTooLarge,
-    # forbidden
-    "CHAT_WRITE_FORBIDDEN": ChatWriteForbidden,
-    "CHANNEL_PRIVATE": ChannelPrivate,
-    "RIGHT_FORBIDDEN": RightForbidden,
-    # unauthorized
-    "AUTH_BYTES_INVALID": AuthBytesInvalid,
-    "AUTH_KEY_UNREGISTERED": AuthKeyUnregistered,
-    "SESSION_PASSWORD_NEEDED": SessionPasswordNeeded,
-    # auth flow
-    "PHONE_CODE_INVALID": PhoneCodeInvalid,
-    "PHONE_CODE_EXPIRED": PhoneCodeExpired,
-    "PHONE_CODE_EMPTY": PhoneCodeEmpty,
-    "PHONE_NUMBER_INVALID": PhoneNumberInvalid,
-    "PHONE_NUMBER_UNOCCUPIED": PhoneNumberUnoccupied,
-    "PHONE_NUMBER_BANNED": PhoneNumberBanned,
-    "PASSWORD_HASH_INVALID": PasswordHashInvalid,
-}
-
-_CODE_FAMILIES: dict[int, type[RPCError]] = {
-    303: SeeOther,
-    400: BadRequest,
-    401: Unauthorized,
-    403: Forbidden,
-    404: NotFound,
-    406: NotAcceptable,
-    420: FloodWait,
-    429: FloodWait,
-    500: InternalServerError,
-}
-
-_STRIP_SUFFIX = re.compile(r"_\d+$")
 
 
 def from_native(payload: str) -> BaseException:
@@ -403,23 +48,18 @@ def from_native(payload: str) -> BaseException:
     message = data.get("message") or "unknown core error"
 
     if kind == "rpc":
-        name = data.get("name") or ""
+        # grammers strips the number out of ids like FLOOD_WAIT_31 into `value`
+        name = (data.get("name") or "").upper()
         value = data.get("value")
-        code = data.get("code")
+        rpc_name = data.get("rpc")
+        named = NAMED_ERRORS.get(name)
+        if named is not None:
+            return named(value, rpc_name=rpc_name)
 
-        base = name.upper()
-        if base.startswith("FLOOD_WAIT"):
-            return FloodWait(value, rpc_name=name)
-        if base.startswith("SLOWMODE_WAIT"):
-            return SlowmodeWait(value, rpc_name=name)
-
-        stripped = _STRIP_SUFFIX.sub("", base)
-        if stripped in _NAMED_ERRORS:
-            return _NAMED_ERRORS[stripped](value, rpc_name=name)
-
-        family = _CODE_FAMILIES.get(int(code or 0), UnknownError)
-        error = family(value, rpc_name=name, is_unknown=True)
-        error.NAME = base or None
+        family = CODE_FAMILIES.get(abs(int(data.get("code") or 0)), UnknownError)
+        error = family(value, rpc_name=rpc_name, is_unknown=True)
+        error.ID = name or None
+        error.args = (error._text(),)
         return error
 
     if kind in ("dropped", "io", "transport"):
@@ -431,3 +71,557 @@ def from_native(payload: str) -> BaseException:
         return ValueError(message)
 
     return OxigramError(message)
+
+
+# Written by scripts/gen_rpc_errors.py (a literal list, which type checkers
+# follow through the star imports above): the names defined here, the code
+# families and every generated error.
+# BEGIN GENERATED __all__
+__all__ = [
+    "AboutTooLong",
+    "AccessTokenExpired",
+    "AccessTokenInvalid",
+    "ActiveUserRequired",
+    "AdminIdInvalid",
+    "AdminRankEmojiNotAllowed",
+    "AdminRankInvalid",
+    "AdminsTooMuch",
+    "AlbumPhotosTooMany",
+    "ApiIdInvalid",
+    "ApiIdPublishedFlood",
+    "ArticleTitleEmpty",
+    "AudioContentUrlEmpty",
+    "AudioTitleEmpty",
+    "AuthBytesInvalid",
+    "AuthKeyDuplicated",
+    "AuthKeyInvalid",
+    "AuthKeyPermEmpty",
+    "AuthKeyUnregistered",
+    "AuthRestart",
+    "AuthTokenAlreadyAccepted",
+    "AuthTokenException",
+    "AuthTokenExpired",
+    "AuthTokenInvalid",
+    "AuthTokenInvalid2",
+    "AuthTokenInvalidx",
+    "AutoarchiveNotAvailable",
+    "BadRequest",
+    "BankCardNumberInvalid",
+    "BannedRightsInvalid",
+    "BasePortLocInvalid",
+    "BotChannelsNa",
+    "BotCommandDescriptionInvalid",
+    "BotCommandInvalid",
+    "BotCommandsTooMuch",
+    "BotDomainInvalid",
+    "BotGamesDisabled",
+    "BotGroupsBlocked",
+    "BotInlineDisabled",
+    "BotInvalid",
+    "BotMethodInvalid",
+    "BotMissing",
+    "BotOnesideNotAvail",
+    "BotPaymentsDisabled",
+    "BotPollsDisabled",
+    "BotResponseTimeout",
+    "BotScoreNotModified",
+    "BotsTooMuch",
+    "BroadcastCallsDisabled",
+    "BroadcastForbidden",
+    "BroadcastIdInvalid",
+    "BroadcastPublicVotersForbidden",
+    "BroadcastRequired",
+    "ButtonDataInvalid",
+    "ButtonTextInvalid",
+    "ButtonTypeInvalid",
+    "ButtonUrlInvalid",
+    "ButtonUserPrivacyRestricted",
+    "CallAlreadyAccepted",
+    "CallAlreadyDeclined",
+    "CallOccupyFailed",
+    "CallPeerInvalid",
+    "CallProtocolFlagsInvalid",
+    "CdnMethodInvalid",
+    "CdnUploadTimeout",
+    "ChannelBanned",
+    "ChannelForumMissing",
+    "ChannelIdInvalid",
+    "ChannelInvalid",
+    "ChannelParicipantMissing",
+    "ChannelPrivate",
+    "ChannelPublicGroupNa",
+    "ChannelTooBig",
+    "ChannelTooLarge",
+    "ChannelsAdminLocatedTooMuch",
+    "ChannelsAdminPublicTooMuch",
+    "ChannelsTooMuch",
+    "ChatAboutNotModified",
+    "ChatAboutTooLong",
+    "ChatAdminInviteRequired",
+    "ChatAdminRequired",
+    "ChatDiscussionUnallowed",
+    "ChatForbidden",
+    "ChatForwardsRestricted",
+    "ChatGetFailed",
+    "ChatGuestSendForbidden",
+    "ChatIdEmpty",
+    "ChatIdGenerateFailed",
+    "ChatIdInvalid",
+    "ChatInvalid",
+    "ChatInvitePermanent",
+    "ChatLinkExists",
+    "ChatNotModified",
+    "ChatRestricted",
+    "ChatRevokeDateUnsupported",
+    "ChatSendGameForbidden",
+    "ChatSendGifsForbidden",
+    "ChatSendInlineForbidden",
+    "ChatSendMediaForbidden",
+    "ChatSendPhotosForbidden",
+    "ChatSendPlainForbidden",
+    "ChatSendPollForbidden",
+    "ChatSendStickersForbidden",
+    "ChatSendVideosForbidden",
+    "ChatSendVoicesForbidden",
+    "ChatTitleEmpty",
+    "ChatTooBig",
+    "ChatWriteForbidden",
+    "ChpCallFail",
+    "CodeEmpty",
+    "CodeHashInvalid",
+    "CodeInvalid",
+    "ConnectionApiIdInvalid",
+    "ConnectionAppVersionEmpty",
+    "ConnectionDeviceModelEmpty",
+    "ConnectionLangPackInvalid",
+    "ConnectionLayerInvalid",
+    "ConnectionNotInited",
+    "ConnectionSystemEmpty",
+    "ConnectionSystemLangCodeEmpty",
+    "ContactAddMissing",
+    "ContactIdInvalid",
+    "ContactNameEmpty",
+    "ContactReqMissing",
+    "ContinuePropagation",
+    "CreateCallFailed",
+    "CurrencyTotalAmountInvalid",
+    "DataInvalid",
+    "DataJsonInvalid",
+    "DataTooLong",
+    "DateEmpty",
+    "DcIdInvalid",
+    "DhGAInvalid",
+    "DocumentInvalid",
+    "EditBotInviteForbidden",
+    "EmailHashExpired",
+    "EmailInvalid",
+    "EmailUnconfirmed",
+    "EmailVerifyExpired",
+    "EmojiInvalid",
+    "EmojiNotModified",
+    "EmoticonEmpty",
+    "EmoticonInvalid",
+    "EmoticonStickerpackMissing",
+    "EncryptedMessageInvalid",
+    "EncryptionAlreadyAccepted",
+    "EncryptionAlreadyDeclined",
+    "EncryptionDeclined",
+    "EncryptionIdInvalid",
+    "EncryptionOccupyFailed",
+    "EntitiesTooLong",
+    "EntityBoundsInvalid",
+    "EntityMentionUserInvalid",
+    "ErrorTextEmpty",
+    "ExpireDateInvalid",
+    "ExpireForbidden",
+    "ExportCardInvalid",
+    "ExternalUrlInvalid",
+    "FieldNameEmpty",
+    "FieldNameInvalid",
+    "FileContentTypeInvalid",
+    "FileEmtpy",
+    "FileIdInvalid",
+    "FileMigrate",
+    "FilePart0Missing",
+    "FilePartEmpty",
+    "FilePartInvalid",
+    "FilePartLengthInvalid",
+    "FilePartMissing",
+    "FilePartSizeChanged",
+    "FilePartSizeInvalid",
+    "FilePartTooBig",
+    "FilePartsInvalid",
+    "FileReferenceEmpty",
+    "FileReferenceExpired",
+    "FileReferenceInvalid",
+    "FileTitleEmpty",
+    "FilerefUpgradeNeeded",
+    "FilterIdInvalid",
+    "FilterIncludeEmpty",
+    "FilterNotSupported",
+    "FilterTitleEmpty",
+    "FirstnameInvalid",
+    "Flood",
+    "FloodPremiumWait",
+    "FloodTestPhoneWait",
+    "FloodWait",
+    "FolderIdEmpty",
+    "FolderIdInvalid",
+    "Forbidden",
+    "FreshChangeAdminsForbidden",
+    "FreshChangePhoneForbidden",
+    "FreshResetAuthorisationForbidden",
+    "FromMessageBotDisabled",
+    "FromPeerInvalid",
+    "FrozenMethodInvalid",
+    "FrozenParticipantMissing",
+    "GameBotInvalid",
+    "GeoPointInvalid",
+    "GifContentTypeInvalid",
+    "GifIdInvalid",
+    "GraphExpiredReload",
+    "GraphInvalidReload",
+    "GraphOutdatedReload",
+    "GroupCallInvalid",
+    "GroupcallAddParticipantsFailed",
+    "GroupcallAlreadyDiscarded",
+    "GroupcallAlreadyStarted",
+    "GroupcallForbidden",
+    "GroupcallInvalid",
+    "GroupcallJoinMissing",
+    "GroupcallNotModified",
+    "GroupcallSsrcDuplicateMuch",
+    "GroupedMediaInvalid",
+    "HashInvalid",
+    "HideRequesterMissing",
+    "HistoryGetFailed",
+    "ImageProcessFailed",
+    "ImportFileInvalid",
+    "ImportFormatUnrecognized",
+    "ImportIdInvalid",
+    "InlineBotRequired",
+    "InlineResultExpired",
+    "InputConstructorInvalid",
+    "InputFetchError",
+    "InputFetchFail",
+    "InputFilterInvalid",
+    "InputLayerInvalid",
+    "InputMethodInvalid",
+    "InputRequestTooLong",
+    "InputTextEmpty",
+    "InputUserDeactivated",
+    "InterdcCallError",
+    "InterdcCallRichError",
+    "InternalServerError",
+    "InviteForbiddenWithJoinas",
+    "InviteHashEmpty",
+    "InviteHashExpired",
+    "InviteHashInvalid",
+    "InviteRequestSent",
+    "InviteRevokedMissing",
+    "InvoicePayloadInvalid",
+    "JoinAsPeerInvalid",
+    "LangCodeInvalid",
+    "LangCodeNotSupported",
+    "LangPackInvalid",
+    "LastnameInvalid",
+    "LimitInvalid",
+    "LinkNotModified",
+    "LocationInvalid",
+    "MaxDateInvalid",
+    "MaxIdInvalid",
+    "MaxQtsInvalid",
+    "Md5ChecksumInvalid",
+    "MediaCaptionTooLong",
+    "MediaEmpty",
+    "MediaGroupedInvalid",
+    "MediaInvalid",
+    "MediaNewInvalid",
+    "MediaPrevInvalid",
+    "MediaTtlInvalid",
+    "MegagroupIdInvalid",
+    "MegagroupPrehistoryHidden",
+    "MegagroupRequired",
+    "MemberNoLocation",
+    "MemberOccupyPrimaryLocFailed",
+    "MessageAuthorRequired",
+    "MessageDeleteForbidden",
+    "MessageEditTimeExpired",
+    "MessageEmpty",
+    "MessageIdInvalid",
+    "MessageIdsEmpty",
+    "MessageNotModified",
+    "MessagePollClosed",
+    "MessageTooLong",
+    "MethodInvalid",
+    "MinDateInvalid",
+    "MsgIdInvalid",
+    "MsgTooOld",
+    "MsgWaitFailed",
+    "MsgidDecreaseRetry",
+    "MtSendQueueTooLong",
+    "MultiMediaTooLong",
+    "NeedChatInvalid",
+    "NeedMemberInvalid",
+    "NetworkMigrate",
+    "NewSaltInvalid",
+    "NewSettingsEmpty",
+    "NewSettingsInvalid",
+    "NextOffsetInvalid",
+    "NotAcceptable",
+    "NotAllowed",
+    "NotFound",
+    "OffsetInvalid",
+    "OffsetPeerIdInvalid",
+    "OptionInvalid",
+    "OptionsTooMuch",
+    "OxigramError",
+    "PackShortNameInvalid",
+    "PackShortNameOccupied",
+    "PackTitleInvalid",
+    "ParticipantCallFailed",
+    "ParticipantIdInvalid",
+    "ParticipantJoinMissing",
+    "ParticipantVersionOutdated",
+    "ParticipantsTooFew",
+    "PasswordEmpty",
+    "PasswordHashInvalid",
+    "PasswordMissing",
+    "PasswordRecoveryExpired",
+    "PasswordRecoveryNa",
+    "PasswordRequired",
+    "PasswordTooFresh",
+    "PaymentProviderInvalid",
+    "PeerFlood",
+    "PeerHistoryEmpty",
+    "PeerIdInvalid",
+    "PeerIdNotSupported",
+    "PersistentTimestampEmpty",
+    "PersistentTimestampInvalid",
+    "PersistentTimestampOutdated",
+    "PhoneCodeEmpty",
+    "PhoneCodeExpired",
+    "PhoneCodeHashEmpty",
+    "PhoneCodeInvalid",
+    "PhoneHashExpired",
+    "PhoneMigrate",
+    "PhoneNotOccupied",
+    "PhoneNumberAppSignupForbidden",
+    "PhoneNumberBanned",
+    "PhoneNumberFlood",
+    "PhoneNumberInvalid",
+    "PhoneNumberOccupied",
+    "PhoneNumberUnoccupied",
+    "PhonePasswordFlood",
+    "PhonePasswordProtected",
+    "PhotoContentTypeInvalid",
+    "PhotoContentUrlEmpty",
+    "PhotoCropFileMissing",
+    "PhotoCropSizeSmall",
+    "PhotoExtInvalid",
+    "PhotoFileMissing",
+    "PhotoIdInvalid",
+    "PhotoInvalid",
+    "PhotoInvalidDimensions",
+    "PhotoSaveFileInvalid",
+    "PhotoThumbUrlEmpty",
+    "PinRestricted",
+    "PinnedDialogsTooMuch",
+    "PollAnswerInvalid",
+    "PollAnswersInvalid",
+    "PollOptionDuplicate",
+    "PollOptionInvalid",
+    "PollQuestionInvalid",
+    "PollUnsupported",
+    "PollVoteRequired",
+    "PostponedTimeout",
+    "PremiumAccountRequired",
+    "PremiumCurrentlyUnavailable",
+    "PreviousChatImportActiveWaitXmin",
+    "PrivacyKeyInvalid",
+    "PrivacyTooLong",
+    "PrivacyValueInvalid",
+    "PtsChangeEmpty",
+    "PublicChannelMissing",
+    "PublicKeyRequired",
+    "QueryIdEmpty",
+    "QueryIdInvalid",
+    "QueryTooShort",
+    "QuizAnswerMissing",
+    "QuizCorrectAnswerInvalid",
+    "QuizCorrectAnswersEmpty",
+    "QuizCorrectAnswersTooMuch",
+    "QuizMultipleInvalid",
+    "RPCError",
+    "RandomIdDuplicate",
+    "RandomIdEmpty",
+    "RandomIdInvalid",
+    "RandomLengthInvalid",
+    "RangesInvalid",
+    "ReactionEmpty",
+    "ReactionInvalid",
+    "ReactionsTooMany",
+    "ReflectorNotAvailable",
+    "RegIdGenerateFailed",
+    "ReplyMarkupBuyEmpty",
+    "ReplyMarkupGameEmpty",
+    "ReplyMarkupInvalid",
+    "ReplyMarkupTooLong",
+    "ResetRequestMissing",
+    "ResultIdDuplicate",
+    "ResultIdEmpty",
+    "ResultIdInvalid",
+    "ResultTypeInvalid",
+    "ResultsTooMuch",
+    "RevoteNotAllowed",
+    "RightForbidden",
+    "RightsNotModified",
+    "RpcCallFail",
+    "RpcMcgetFail",
+    "RsaDecryptFailed",
+    "ScheduleBotNotAllowed",
+    "ScheduleDateInvalid",
+    "ScheduleDateTooLate",
+    "ScheduleStatusPrivate",
+    "ScheduleTooMuch",
+    "ScoreInvalid",
+    "SearchQueryEmpty",
+    "SearchWithLinkNotSupported",
+    "SecondsInvalid",
+    "SeeOther",
+    "SendAsPeerInvalid",
+    "SendCodeUnavailable",
+    "SendMessageMediaInvalid",
+    "SendMessageTypeInvalid",
+    "SensitiveChangeForbidden",
+    "ServiceUnavailable",
+    "SessionExpired",
+    "SessionPasswordNeeded",
+    "SessionRevoked",
+    "SessionTooFresh",
+    "SettingsInvalid",
+    "Sha256HashInvalid",
+    "ShortNameInvalid",
+    "ShortNameOccupied",
+    "ShortnameOccupyFailed",
+    "SignInFailed",
+    "SlowmodeMultiMsgsDisabled",
+    "SlowmodeWait",
+    "SmsCodeCreateFailed",
+    "SrpIdInvalid",
+    "SrpPasswordChanged",
+    "StartParamEmpty",
+    "StartParamInvalid",
+    "StartParamTooLong",
+    "StatsMigrate",
+    "StickerDocumentInvalid",
+    "StickerEmojiInvalid",
+    "StickerFileInvalid",
+    "StickerGifDimensions",
+    "StickerIdInvalid",
+    "StickerInvalid",
+    "StickerMimeInvalid",
+    "StickerPngDimensions",
+    "StickerPngNopng",
+    "StickerTgsNodoc",
+    "StickerTgsNotgs",
+    "StickerThumbPngNopng",
+    "StickerThumbTgsNotgs",
+    "StickerVideoBig",
+    "StickerVideoNodoc",
+    "StickerVideoNowebm",
+    "StickerpackStickersTooMuch",
+    "StickersEmpty",
+    "StickersTooMuch",
+    "StickersetInvalid",
+    "StickersetOwnerAnonymous",
+    "StopPropagation",
+    "StopTransmission",
+    "StorageCheckFailed",
+    "StoreInvalidScalarType",
+    "SwitchPmTextEmpty",
+    "TakeoutInitDelay",
+    "TakeoutInvalid",
+    "TakeoutRequired",
+    "TempAuthKeyAlreadyBound",
+    "TempAuthKeyEmpty",
+    "ThemeFileInvalid",
+    "ThemeFormatInvalid",
+    "ThemeInvalid",
+    "ThemeMimeInvalid",
+    "ThemeTitleInvalid",
+    "Timeout",
+    "TitleInvalid",
+    "TmpPasswordDisabled",
+    "TmpPasswordInvalid",
+    "ToLangInvalid",
+    "TokenInvalid",
+    "TopicDeleted",
+    "TtlDaysInvalid",
+    "TtlMediaInvalid",
+    "TtlPeriodInvalid",
+    "TwoFaConfirmWait",
+    "TypeConstructorInvalid",
+    "TypesEmpty",
+    "Unauthorized",
+    "UnknownError",
+    "UnknownMethod",
+    "UntilDateInvalid",
+    "UpdateAppToLogin",
+    "UrlInvalid",
+    "UsageLimitInvalid",
+    "UserAdminInvalid",
+    "UserAlreadyInvited",
+    "UserAlreadyParticipant",
+    "UserBannedInChannel",
+    "UserBlocked",
+    "UserBot",
+    "UserBotInvalid",
+    "UserBotRequired",
+    "UserChannelsTooMuch",
+    "UserCreator",
+    "UserDeactivated",
+    "UserDeactivatedBan",
+    "UserDeleted",
+    "UserIdInvalid",
+    "UserInvalid",
+    "UserIsBlocked",
+    "UserIsBot",
+    "UserKicked",
+    "UserMigrate",
+    "UserNotMutualContact",
+    "UserNotParticipant",
+    "UserPrivacyRestricted",
+    "UserRestricted",
+    "UserVolumeInvalid",
+    "UsernameInvalid",
+    "UsernameNotModified",
+    "UsernameNotOccupied",
+    "UsernameOccupied",
+    "UsernamePurchaseAvailable",
+    "UserpicPrivacyRequired",
+    "UserpicUploadRequired",
+    "UsersTooFew",
+    "UsersTooMuch",
+    "VideoContentTypeInvalid",
+    "VideoFileInvalid",
+    "VideoTitleEmpty",
+    "VoiceMessagesForbidden",
+    "WallpaperFileInvalid",
+    "WallpaperInvalid",
+    "WallpaperMimeInvalid",
+    "WcConvertUrlInvalid",
+    "WebdocumentInvalid",
+    "WebdocumentMimeInvalid",
+    "WebdocumentSizeTooBig",
+    "WebdocumentUrlInvalid",
+    "WebpageCurlFailed",
+    "WebpageMediaEmpty",
+    "WebpushAuthInvalid",
+    "WebpushKeyInvalid",
+    "WebpushTokenInvalid",
+    "WorkerBusyTooLongRetry",
+    "YouBlockedUser",
+    "from_native",
+]
+# END GENERATED __all__

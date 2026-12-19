@@ -41,7 +41,43 @@ pub(crate) fn rpc_payload(rpc: &grammers_client::sender::RpcError) -> Value {
         "code": rpc.code,
         "name": rpc.name.to_string(),
         "value": rpc.value,
+        "rpc": rpc.caused_by.map(request_name),
     })
+}
+
+/// The request a constructor id names, spelled like Pyrogram's raw class
+/// path: `messages.sendMessage` becomes `messages.SendMessage`.
+fn request_name(constructor_id: u32) -> String {
+    let name = grammers_tl_types::name_for_id(constructor_id);
+    let (namespace, function) = name.rsplit_once('.').unwrap_or(("", name));
+    let mut chars = function.chars();
+    let function: String = chars
+        .next()
+        .map(|first| first.to_uppercase().chain(chars).collect())
+        .unwrap_or_default();
+    if namespace.is_empty() {
+        function
+    } else {
+        format!("{namespace}.{function}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use grammers_tl_types::Identifiable;
+
+    #[test]
+    fn request_name_spells_the_pyrogram_class_path() {
+        assert_eq!(
+            request_name(grammers_tl_types::functions::messages::SendMessage::CONSTRUCTOR_ID),
+            "messages.SendMessage"
+        );
+        assert_eq!(
+            request_name(grammers_tl_types::functions::Ping::CONSTRUCTOR_ID),
+            "Ping"
+        );
+    }
 }
 
 pub(crate) fn invocation_payload(error: &InvocationError) -> Value {

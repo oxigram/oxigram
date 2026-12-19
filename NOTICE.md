@@ -24,6 +24,11 @@ Third-party components shipped in the built wheel:
 
 Vendored data files:
 
+- `scripts/rpc_errors.csv` — Telegram's RPC error ids, codes and descriptions,
+  from Telethon's `telethon_generator/data/errors.csv` (MIT, © 2016-present
+  LonamiWebs). `scripts/gen_rpc_errors.py` turns it into
+  `python/oxigram/_rpc_errors.py`.
+
 - `src/tl/api.tl`, `src/tl/mtproto.tl` — the Telegram TL schema files as shipped
   (unmodified) inside the `grammers-tl-types` crate (MIT OR Apache-2.0, © Lonami;
   the schema text itself is Telegram's public API definition). They are parsed at
