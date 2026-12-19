@@ -271,3 +271,71 @@ def test_remove_missing_group_raises():
     app = make_client()
     with pytest.raises(ValueError):
         app.remove_handler(MessageHandler(lambda c, m: None), 7)
+
+
+# -- update pump -----------------------------------------------------------------
+
+
+def _pump_client(monkeypatch, feed):
+    """A client whose native stream replays `feed`: envelopes, exceptions to
+    raise, then the `None` that ends the stream."""
+    import oxigram.dispatcher
+
+    monkeypatch.setattr(oxigram.dispatcher, "_PUMP_RETRY_MIN", 0)
+    app = make_client()
+    items = iter(feed)
+
+    async def fetch_update():
+        item = next(items)
+        if isinstance(item, BaseException):
+            raise item
+        return item
+
+    app._fetch_update = fetch_update
+    seen = []
+
+    async def handler(client, message):
+        seen.append(message.text)
+
+    app.add_handler(MessageHandler(handler))
+    return app, seen
+
+
+def test_pump_survives_a_failing_fetch(monkeypatch):
+    app, seen = _pump_client(
+        monkeypatch, [envelope("one"), ConnectionError("drop"), envelope("two"), None]
+    )
+
+    async def main():
+        await app.dispatcher.start()
+        await app.dispatcher.stop()
+
+    asyncio.run(main())
+    assert seen == ["one", "two"]
+
+
+def test_pump_stops_when_the_session_is_unauthorized(monkeypatch):
+    from oxigram.errors import Unauthorized
+
+    app, seen = _pump_client(monkeypatch, [envelope("one"), Unauthorized(), envelope("never")])
+
+    async def main():
+        await app.dispatcher.start()
+        await app.dispatcher.stop()
+
+    asyncio.run(main())
+    assert seen == ["one"]
+
+
+def test_dispatcher_restarts_on_a_new_event_loop(monkeypatch):
+    """`Client.run()` uses `asyncio.run`, so the queue must belong to the loop
+    the dispatcher starts on, not the one alive at construction."""
+    app, seen = _pump_client(monkeypatch, [envelope("a"), None, envelope("b"), None])
+
+    async def cycle():
+        await app.dispatcher.start()
+        await app.dispatcher.stop()
+
+    asyncio.run(cycle())
+    asyncio.run(cycle())
+    assert seen == ["a", "b"]

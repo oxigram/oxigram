@@ -7,7 +7,7 @@ import inspect
 import logging
 from typing import TYPE_CHECKING, Any
 
-from .errors import ContinuePropagation, StopPropagation
+from .errors import ContinuePropagation, StopPropagation, Unauthorized
 from .handlers import (
     CallbackQueryHandler,
     EditedMessageHandler,
@@ -23,11 +23,18 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
+# Backoff bounds (seconds) while the native update stream keeps failing.
+_PUMP_RETRY_MIN = 1.0
+_PUMP_RETRY_MAX = 30.0
+
 
 class Dispatcher:
     def __init__(self, client: Client) -> None:
         self.client = client
-        self.updates_queue: asyncio.Queue = asyncio.Queue()
+        # Created in `start()`: on Python 3.9 a queue binds to the event loop
+        # current at construction, which `Client.run()`'s `asyncio.run`
+        # replaces.
+        self.updates_queue: asyncio.Queue[dict | None] | None = None
         self.groups: dict[int, list[Handler]] = {}  # group id -> [Handler], sorted by id
         self.worker_tasks: list[asyncio.Task] = []
         self.pump_task: asyncio.Task | None = None
@@ -50,11 +57,13 @@ class Dispatcher:
     async def start(self) -> None:
         if self.client.no_updates:
             return
+        queue: asyncio.Queue[dict | None] = asyncio.Queue()
+        self.updates_queue = queue
         self.worker_tasks = [
-            asyncio.create_task(self._worker(), name=f"OxigramHandler{i}")
+            asyncio.create_task(self._worker(queue), name=f"OxigramHandler{i}")
             for i in range(self.client.workers)
         ]
-        self.pump_task = asyncio.create_task(self._pump())
+        self.pump_task = asyncio.create_task(self._pump(queue))
 
     async def stop(self) -> None:
         """Stop workers. The client must have requested native stop first, so
@@ -63,7 +72,7 @@ class Dispatcher:
             await asyncio.gather(self.pump_task, return_exceptions=True)
             self.pump_task = None
 
-        if self.worker_tasks:
+        if self.worker_tasks and self.updates_queue is not None:
             for _ in self.worker_tasks:
                 self.updates_queue.put_nowait(None)
             await asyncio.gather(*self.worker_tasks, return_exceptions=True)
@@ -71,25 +80,38 @@ class Dispatcher:
 
     # -- update pump ------------------------------------------------------------
 
-    async def _pump(self) -> None:
+    async def _pump(self, queue: asyncio.Queue[dict | None]) -> None:
         """Pull update envelopes from the native core into the queue.
 
         Exits when the native stream is stopped (`next_update` returns
-        `None`), after the queue has been fully processed.
+        `None`), after the queue has been fully processed. A failing stream
+        is logged and retried with backoff; an unauthorized session (the
+        key was revoked) cannot recover, so pumping stops.
         """
+        delay = _PUMP_RETRY_MIN
         while True:
-            raw = await self.client._fetch_update()
+            try:
+                raw = await self.client._fetch_update()
+            except Unauthorized:
+                log.critical("Session is no longer authorized; updates stopped", exc_info=True)
+                break
+            except Exception:
+                log.exception("Fetching updates failed; retrying in %.0fs", delay)
+                await asyncio.sleep(delay)
+                delay = min(delay * 2, _PUMP_RETRY_MAX)
+                continue
+            delay = _PUMP_RETRY_MIN
             if raw is None:
                 break
-            await self.updates_queue.put(raw)
+            await queue.put(raw)
 
-        await self.updates_queue.join()
+        await queue.join()
 
     # -- workers ---------------------------------------------------------------
 
-    async def _worker(self) -> None:
+    async def _worker(self, queue: asyncio.Queue[dict | None]) -> None:
         while True:
-            packet = await self.updates_queue.get()
+            packet = await queue.get()
             try:
                 if packet is None:
                     return
@@ -99,7 +121,7 @@ class Dispatcher:
             except Exception as e:
                 log.exception(e)
             finally:
-                self.updates_queue.task_done()
+                queue.task_done()
 
     async def _process(self, raw: dict) -> None:
         client = self.client
