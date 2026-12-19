@@ -10,16 +10,29 @@ impl PyClient {
     #[pyo3(signature = (updates_only = false))]
     async fn stop(&self, updates_only: bool) -> PyResult<()> {
         self.stopped.store(true, Ordering::SeqCst);
-        if let Some(tx) = self.cancel_slot.lock().unwrap().take() {
-            let _ = tx.send(());
-        }
+        let in_flight = match self.cancel_slot.lock().unwrap().take() {
+            Some(tx) => tx.send(()).is_ok(),
+            None => false,
+        };
 
-        // Sync the update state before quitting the pool — the persisted
-        // state is what a restart's catch-up replays from.
-        let stream = self.stream.lock().unwrap().take();
+        // Sync the update state before quitting the pool: the persisted
+        // state is what a restart's catch-up replays from. A cancelled
+        // `next_update` hands the stream back when its task winds down, so
+        // wait for it (bounded) instead of finding the slot empty.
+        let slot = Arc::clone(&self.stream);
         let handle = runtime().handle().clone();
         handle
             .spawn(async move {
+                let mut stream = slot.lock().unwrap().take();
+                if in_flight {
+                    for _ in 0..200 {
+                        if stream.is_some() {
+                            break;
+                        }
+                        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+                        stream = slot.lock().unwrap().take();
+                    }
+                }
                 if let Some(stream) = stream {
                     let _ = stream.sync_update_state().await;
                 }

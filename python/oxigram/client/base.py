@@ -321,9 +321,8 @@ def random_id() -> int:
 
 async def ainput(prompt: str = "", *, hide: bool = False) -> str:
     """``input`` that does not block the event loop (getpass when hidden)."""
-    with ThreadPoolExecutor(1) as executor:
-        call = partial(getpass.getpass if hide else input, prompt)
-        return await asyncio.get_event_loop().run_in_executor(executor, call)
+    call = partial(getpass.getpass if hide else input, prompt)
+    return await asyncio.get_running_loop().run_in_executor(None, call)
 
 
 async def idle() -> None:

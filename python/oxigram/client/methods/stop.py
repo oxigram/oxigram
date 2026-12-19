@@ -19,7 +19,9 @@ async def stop(self: Client, block: bool = True) -> Client:
     if block:
         await self._do_stop()
     else:
-        self._require_loop().create_task(self._do_stop())
+        task = self._require_loop().create_task(self._do_stop())
+        self._background_tasks.add(task)
+        task.add_done_callback(self._background_tasks.discard)
 
     return self
 
