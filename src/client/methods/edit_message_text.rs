@@ -6,7 +6,7 @@ impl PyClient {
     /// shows a caption above the media (or the link preview above the
     /// text), and `web_page_json` picks the link preview (see
     /// [`web_page_media`]). Returns the edited message.
-    #[pyo3(signature = (chat_id, message_id, text, link_preview = true, reply_markup_json = None, entities: "list[dict[str, Any]] | None" = None, invert_media = false, web_page_json = None))]
+    #[pyo3(signature = (chat_id, message_id, text, link_preview = true, reply_markup: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None, invert_media = false, web_page_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn edit_message_text(
         &self,
@@ -14,13 +14,13 @@ impl PyClient {
         message_id: i32,
         text: String,
         link_preview: bool,
-        reply_markup_json: Option<String>,
+        reply_markup: Option<Arg<ReplyMarkupArg>>,
         entities: Option<Arg<Vec<Entity>>>,
         invert_media: bool,
         web_page_json: Option<String>,
     ) -> PyResult<Schema> {
         let entities = tl_entities(entities)?;
-        let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
+        let reply_markup = tl_reply_markup(reply_markup)?;
         let web_page = web_page_media(web_page_json.as_deref())?;
 
         self.run(move |ctx| async move {

@@ -15,7 +15,6 @@ each with its own inline keyboard.
 
 from __future__ import annotations
 
-import json
 import uuid
 from typing import TYPE_CHECKING, Any
 
@@ -36,9 +35,10 @@ def _image_size(width: int | None, height: int | None) -> dict[str, Any]:
     return {"kind": "image_size", "w": width or 0, "h": height or 0}
 
 
-async def _markup(client: Client, reply_markup: InlineKeyboardMarkup | None) -> Any:
-    markup = await client._reply_markup_json(reply_markup)
-    return json.loads(markup) if markup else None
+async def _markup(
+    client: Client, reply_markup: InlineKeyboardMarkup | None
+) -> dict[str, Any] | None:
+    return await client._reply_markup(reply_markup)
 
 
 class InputMessageContent(Object):

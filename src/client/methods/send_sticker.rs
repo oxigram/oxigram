@@ -4,14 +4,14 @@ use super::*;
 impl PyClient {
     /// Send a static `.webp` or animated `.tgs` sticker. Returns the sent
     /// message.
-    #[pyo3(signature = (chat_id, sticker, file_name = None, send_options: "dict[str, Any] | None" = None, reply_markup_json = None, progress = None))]
+    #[pyo3(signature = (chat_id, sticker, file_name = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, progress = None))]
     async fn send_sticker(
         &self,
         chat_id: i64,
         sticker: Py<PyAny>,
         file_name: Option<String>,
         send_options: Option<Arg<SendOptionsArg>>,
-        reply_markup_json: Option<String>,
+        reply_markup: Option<Arg<ReplyMarkupArg>>,
         progress: Option<Py<PyAny>>,
     ) -> PyResult<Schema> {
         let options = SendOptions::new(send_options)?;
@@ -27,7 +27,7 @@ impl PyClient {
                 ..MediaSend::new(sticker)
             },
             options,
-            reply_markup_json,
+            reply_markup,
         )
         .await
     }

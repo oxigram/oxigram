@@ -720,7 +720,7 @@ def test_edit_message_caption_delegates_to_the_text_path():
             "message_id",
             "text",
             "link_preview",
-            "reply_markup_json",
+            "reply_markup",
             "entities",
             "invert_media",
             "web_page_json",
@@ -729,7 +729,7 @@ def test_edit_message_caption_delegates_to_the_text_path():
         assert call["invert_media"] is False
         assert call["text"] == "cap two"  # the Pyrogram dialect ran, like every text
         assert call["link_preview"] is True
-        assert json.loads(call["reply_markup_json"]) == _KEYBOARD_JSON
+        assert call["reply_markup"] == _KEYBOARD_JSON
         assert call["entities"] == [{"type": "bold", "offset": 4, "length": 3}]
 
     asyncio.run(main())
@@ -774,7 +774,7 @@ def test_edit_message_media_marshal():
         assert call["thumb"] == b"thumb"
         assert call["caption"] == "v cap"  # the Pyrogram dialect ran
         assert call["entities"] == [{"type": "bold", "offset": 2, "length": 3}]
-        assert json.loads(call["reply_markup_json"]) == _KEYBOARD_JSON
+        assert call["reply_markup"] == _KEYBOARD_JSON
 
     asyncio.run(main())
 
@@ -799,7 +799,7 @@ def test_edit_message_media_keeps_the_caption_when_none():
         assert call["thumb"] is None  # photos carry no thumb attribute
         assert call["caption"] is None
         assert call["entities"] is None
-        assert call["reply_markup_json"] is None
+        assert call["reply_markup"] is None
 
     asyncio.run(main())
 
@@ -836,7 +836,7 @@ def test_edit_message_reply_markup_marshal():
         assert native.calls[0].args == {
             "chat_id": 111,
             "message_id": 5,
-            "reply_markup_json": json.dumps(_KEYBOARD_JSON),
+            "reply_markup": _KEYBOARD_JSON,
         }
 
         # the echo's keyboard parses back into the markup type
@@ -850,7 +850,7 @@ def test_edit_message_reply_markup_marshal():
         # no markup argument clears the keyboard
         await app.edit_message_reply_markup(111, 5)
         assert native.calls[1].name == "edit_message_reply_markup"
-        assert native.calls[1].args == {"chat_id": 111, "message_id": 5, "reply_markup_json": None}
+        assert native.calls[1].args == {"chat_id": 111, "message_id": 5, "reply_markup": None}
 
     asyncio.run(main())
 
@@ -883,7 +883,7 @@ def test_message_bound_edit_methods():
         assert native.calls[2].args == {
             "chat_id": -100123,
             "message_id": 9,
-            "reply_markup_json": None,
+            "reply_markup": None,
         }
 
     asyncio.run(main())
@@ -919,7 +919,7 @@ def test_callback_query_bound_edits():
         assert native.calls[2].args == {
             "chat_id": -100123,
             "message_id": 5,
-            "reply_markup_json": None,
+            "reply_markup": None,
         }
 
         # an inline-mode callback carries no message to edit

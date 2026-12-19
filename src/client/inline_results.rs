@@ -7,7 +7,7 @@ use pyo3::prelude::*;
 use serde_json::Value;
 
 use crate::client::bridge::{config_err, err_payload, CoreResult};
-use crate::client::markup::reply_markup_from_json;
+use crate::client::markup::reply_markup_from_value;
 use crate::client::messaging::entities_from_value;
 use crate::file_id::unpack_sendable_file_id;
 
@@ -22,14 +22,8 @@ pub(crate) struct ResultSpec {
 impl ResultSpec {
     pub(crate) fn parse(item: Value) -> PyResult<Self> {
         let message = &item["send_message"];
-        let entities = match message.get("entities") {
-            Some(list) if !list.is_null() => entities_from_value(list)?,
-            _ => Vec::new(),
-        };
-        let reply_markup = match message.get("reply_markup") {
-            Some(markup) if !markup.is_null() => reply_markup_from_json(Some(&markup.to_string()))?,
-            _ => None,
-        };
+        let entities = entities_from_value(&message["entities"])?;
+        let reply_markup = reply_markup_from_value(&message["reply_markup"])?;
         if !item["kind"].is_string() {
             return Err(config_err("an inline result descriptor needs a kind"));
         }

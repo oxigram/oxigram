@@ -4,7 +4,7 @@ use super::*;
 impl PyClient {
     /// Send a photo from a local path, raw bytes (uploaded as `file_name`),
     /// an HTTP(S) URL or a photo `file_id`. Returns the sent message.
-    #[pyo3(signature = (chat_id, photo, file_name = None, caption = "", has_spoiler = false, ttl_seconds = None, send_options: "dict[str, Any] | None" = None, reply_markup_json = None, entities: "list[dict[str, Any]] | None" = None, progress = None))]
+    #[pyo3(signature = (chat_id, photo, file_name = None, caption = "", has_spoiler = false, ttl_seconds = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None, progress = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_photo(
         &self,
@@ -15,7 +15,7 @@ impl PyClient {
         has_spoiler: bool,
         ttl_seconds: Option<i32>,
         send_options: Option<Arg<SendOptionsArg>>,
-        reply_markup_json: Option<String>,
+        reply_markup: Option<Arg<ReplyMarkupArg>>,
         entities: Option<Arg<Vec<Entity>>>,
         progress: Option<Py<PyAny>>,
     ) -> PyResult<Schema> {
@@ -36,7 +36,7 @@ impl PyClient {
                 ..MediaSend::new(photo)
             },
             options,
-            reply_markup_json,
+            reply_markup,
         )
         .await
     }

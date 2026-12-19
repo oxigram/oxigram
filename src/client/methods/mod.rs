@@ -207,7 +207,7 @@ use crate::client::bridge::{
 };
 use crate::client::downloads::{download_location, DownloadOutcome};
 use crate::client::inline_results::{inline_result, ResultSpec};
-use crate::client::markup::reply_markup_from_json;
+use crate::client::markup::{tl_reply_markup, ReplyMarkupArg};
 use crate::client::media::{
     external_media, file_id_media, input_document_media, input_photo_media, reupload_reference,
     send_media_and_echo, upload_local, uploaded_media, MediaFields, MediaInput, MediaKind,

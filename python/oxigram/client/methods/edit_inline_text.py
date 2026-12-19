@@ -34,7 +34,7 @@ async def edit_inline_text(
         message,
         parsed_entities,
         link_preview,
-        reply_markup_json=await self._reply_markup_json(reply_markup),
+        reply_markup=await self._reply_markup(reply_markup),
         invert_media=bool(show_caption_above_media) or above_text,
         web_page_json=web_page_json,
     )

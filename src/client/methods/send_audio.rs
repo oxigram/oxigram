@@ -3,7 +3,7 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Send an audio file. Returns the sent message (schema `message`).
-    #[pyo3(signature = (chat_id, audio, caption = "", entities: "list[dict[str, Any]] | None" = None, duration = 0, performer = None, title = None, thumb = None, file_name = None, send_options: "dict[str, Any] | None" = None, reply_markup_json = None, progress = None))]
+    #[pyo3(signature = (chat_id, audio, caption = "", entities: "list[dict[str, Any]] | None" = None, duration = 0, performer = None, title = None, thumb = None, file_name = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, progress = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_audio(
         &self,
@@ -17,7 +17,7 @@ impl PyClient {
         thumb: Option<Py<PyAny>>,
         file_name: Option<String>,
         send_options: Option<Arg<SendOptionsArg>>,
-        reply_markup_json: Option<String>,
+        reply_markup: Option<Arg<ReplyMarkupArg>>,
         progress: Option<Py<PyAny>>,
     ) -> PyResult<Schema> {
         let options = SendOptions::new(send_options)?;
@@ -39,7 +39,7 @@ impl PyClient {
                 ..MediaSend::new(audio)
             },
             options,
-            reply_markup_json,
+            reply_markup,
         )
         .await
     }

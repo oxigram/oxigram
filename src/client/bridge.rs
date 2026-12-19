@@ -12,6 +12,7 @@ use pyo3::inspect::PyStaticExpr;
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyString, PyTuple};
 use serde::de::DeserializeOwned;
+use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::convert::value_to_pyobject;
@@ -121,6 +122,12 @@ impl<'a, 'py, T: DeserializeOwned> FromPyObject<'a, 'py> for Arg<T> {
             .map(Arg)
             .map_err(|e| config_err(format!("invalid {}: {e}", short_type_name::<T>())))
     }
+}
+
+/// A boolean argument field where `null` means false, as a missing one
+/// does (with `#[serde(default)]`).
+pub(crate) fn flag<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
+    Ok(Option::<bool>::deserialize(deserializer)?.unwrap_or(false))
 }
 
 /// `T`'s name without its module path, for error messages.

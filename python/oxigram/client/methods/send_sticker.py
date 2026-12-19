@@ -53,7 +53,7 @@ async def send_sticker(
             schedule_date=schedule_date,
             protect_content=protect_content,
         ),
-        await self._reply_markup_json(reply_markup),
+        await self._reply_markup(reply_markup),
         progress=progress,
         progress_args=progress_args,
     )

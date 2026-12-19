@@ -7,7 +7,7 @@ impl PyClient {
     /// `solution_entities` are the quiz explanation; `close_date` is a
     /// unix timestamp. Option counts and lengths are left to Telegram to
     /// validate. Returns the sent message.
-    #[pyo3(signature = (chat_id, question, options_json, is_anonymous = true, quiz = false, allows_multiple_answers = false, correct_option_id = None, solution = None, solution_entities: "list[dict[str, Any]] | None" = None, open_period = None, close_date = None, is_closed = false, send_options: "dict[str, Any] | None" = None, reply_markup_json = None))]
+    #[pyo3(signature = (chat_id, question, options_json, is_anonymous = true, quiz = false, allows_multiple_answers = false, correct_option_id = None, solution = None, solution_entities: "list[dict[str, Any]] | None" = None, open_period = None, close_date = None, is_closed = false, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_poll(
         &self,
@@ -24,7 +24,7 @@ impl PyClient {
         close_date: Option<i32>,
         is_closed: bool,
         send_options: Option<Arg<SendOptionsArg>>,
-        reply_markup_json: Option<String>,
+        reply_markup: Option<Arg<ReplyMarkupArg>>,
     ) -> PyResult<Schema> {
         let options = SendOptions::new(send_options)?;
         let poll_options: Vec<String> = serde_json::from_str(&options_json)
@@ -33,7 +33,7 @@ impl PyClient {
         // The wire ties the entities to the solution's flag.
         let solution_entities = solution.as_ref().map(|_| solution_entities);
 
-        let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
+        let reply_markup = tl_reply_markup(reply_markup)?;
         let question = question.to_string();
         let solution = solution.clone();
 

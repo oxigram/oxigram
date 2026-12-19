@@ -9,7 +9,7 @@ impl PyClient {
     /// duration, `has_spoiler`, `show_caption_above_media`, performer/title,
     /// `file_name`). A `caption`
     /// of `None` keeps the original caption; `""` clears it.
-    #[pyo3(signature = (chat_id, message_id, media, media_json, thumb = None, caption = None, entities: "list[dict[str, Any]] | None" = None, reply_markup_json = None))]
+    #[pyo3(signature = (chat_id, message_id, media, media_json, thumb = None, caption = None, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None))]
     #[allow(clippy::too_many_arguments)]
     async fn edit_message_media(
         &self,
@@ -20,7 +20,7 @@ impl PyClient {
         thumb: Option<Py<PyAny>>,
         caption: Option<String>,
         entities: Option<Arg<Vec<Entity>>>,
-        reply_markup_json: Option<String>,
+        reply_markup: Option<Arg<ReplyMarkupArg>>,
     ) -> PyResult<Schema> {
         let meta: Value = serde_json::from_str(&media_json)
             .map_err(|e| config_err(format!("invalid media descriptor: {e}")))?;
@@ -33,7 +33,7 @@ impl PyClient {
         let input = MediaInput::classify(&media, kind.kind_string())?;
         let thumb = MediaInput::classify_opt(thumb, "thumb")?;
         let entities = tl_entities(entities)?;
-        let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
+        let reply_markup = tl_reply_markup(reply_markup)?;
 
         self.run(move |ctx| async move {
             let peer: tl::enums::InputPeer = ctx.peer_ref(chat_id).await?.into();

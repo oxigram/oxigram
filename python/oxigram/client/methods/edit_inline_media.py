@@ -37,5 +37,5 @@ async def edit_inline_media(
         media=value,
         media_json=json.dumps(meta),
         thumb=_normalize_thumb(getattr(media, "thumb", None)),
-        reply_markup_json=await self._reply_markup_json(reply_markup),
+        reply_markup=await self._reply_markup(reply_markup),
     )

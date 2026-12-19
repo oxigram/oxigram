@@ -1,6 +1,6 @@
-//! Reply markups from the JSON the Python layer serializes them to: inline
-//! keyboards, reply keyboards, keyboard removal and force-reply. Anything the
-//! core cannot represent is an error, never a silently dropped keyboard.
+//! Reply markups as the Python layer passes them: inline keyboards, reply
+//! keyboards, keyboard removal and force-reply. Anything the core cannot
+//! represent is an error, never a silently dropped keyboard.
 //!
 //! ```text
 //! {"type": "inline", "rows": [[button, …], …]}
@@ -12,233 +12,300 @@
 
 use grammers_tl_types as tl;
 use pyo3::prelude::*;
+use serde::Deserialize;
 use serde_json::Value;
 
-use crate::client::admin::admin_rights_from_privileges;
-use crate::client::bridge::config_err;
+use crate::client::admin::{admin_rights_from_privileges, Privileges};
+use crate::client::bridge::{config_err, flag, Arg};
 use crate::file_id::b64_urlsafe_decode;
 
+/// A reply markup, by its `type`.
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub(crate) enum ReplyMarkupArg {
+    Inline {
+        rows: Vec<Vec<InlineButtonArg>>,
+    },
+    Reply {
+        rows: Vec<Vec<ReplyButtonArg>>,
+        #[serde(default, deserialize_with = "flag")]
+        resize: bool,
+        #[serde(default, deserialize_with = "flag")]
+        single_use: bool,
+        #[serde(default, deserialize_with = "flag")]
+        selective: bool,
+        #[serde(default, deserialize_with = "flag")]
+        persistent: bool,
+        #[serde(default)]
+        placeholder: Option<String>,
+    },
+    Remove {
+        #[serde(default, deserialize_with = "flag")]
+        selective: bool,
+    },
+    ForceReply {
+        #[serde(default, deserialize_with = "flag")]
+        selective: bool,
+        #[serde(default)]
+        placeholder: Option<String>,
+    },
+}
+
 /// The markup a send or edit carries; `None` when the call has none.
-pub(crate) fn reply_markup_from_json(
-    markup: Option<&str>,
+pub(crate) fn tl_reply_markup(
+    markup: Option<Arg<ReplyMarkupArg>>,
 ) -> PyResult<Option<tl::enums::ReplyMarkup>> {
-    let Some(markup) = markup else {
+    markup.map(|Arg(markup)| markup.into_tl()).transpose()
+}
+
+/// A markup nested in a larger argument (null for none).
+pub(crate) fn reply_markup_from_value(value: &Value) -> PyResult<Option<tl::enums::ReplyMarkup>> {
+    if value.is_null() {
         return Ok(None);
-    };
-    let value: Value = serde_json::from_str(markup)
+    }
+    let markup = ReplyMarkupArg::deserialize(value)
         .map_err(|e| config_err(format!("invalid reply markup: {e}")))?;
-    let flag = |name: &str| value.get(name).and_then(Value::as_bool).unwrap_or(false);
-    let placeholder = || {
-        value
-            .get("placeholder")
-            .and_then(Value::as_str)
-            .map(str::to_string)
-    };
+    tl_reply_markup(Some(Arg(markup)))
+}
 
-    let markup = match value.get("type").and_then(Value::as_str) {
-        Some("inline") => tl::enums::ReplyMarkup::ReplyInlineMarkup(tl::types::ReplyInlineMarkup {
-            force_reply: false,
-            rows: rows(&value, inline_button, |buttons| {
-                tl::enums::KeyboardInlineButtonRow::Row(tl::types::KeyboardInlineButtonRow {
-                    buttons,
-                })
-            })?,
-        }),
-        Some("reply") => {
-            tl::enums::ReplyMarkup::ReplyKeyboardMarkup(tl::types::ReplyKeyboardMarkup {
-                resize: flag("resize"),
-                single_use: flag("single_use"),
-                selective: flag("selective"),
-                persistent: flag("persistent"),
+impl ReplyMarkupArg {
+    fn into_tl(self) -> PyResult<tl::enums::ReplyMarkup> {
+        use tl::enums::ReplyMarkup as M;
+        Ok(match self {
+            Self::Inline { rows } => M::ReplyInlineMarkup(tl::types::ReplyInlineMarkup {
                 force_reply: false,
-                rows: rows(&value, reply_button, |buttons| {
-                    tl::enums::KeyboardButtonRow::Row(tl::types::KeyboardButtonRow { buttons })
-                })?,
-                placeholder: placeholder(),
-            })
-        }
-        Some("remove") => tl::enums::ReplyMarkup::ReplyKeyboardHide(tl::types::ReplyKeyboardHide {
-            selective: flag("selective"),
-        }),
-        Some("force_reply") => {
-            tl::enums::ReplyMarkup::ReplyKeyboardForceReply(tl::types::ReplyKeyboardForceReply {
+                rows: rows
+                    .into_iter()
+                    .map(|row| {
+                        let buttons = row
+                            .into_iter()
+                            .map(InlineButtonArg::into_tl)
+                            .collect::<PyResult<_>>()?;
+                        Ok(tl::enums::KeyboardInlineButtonRow::Row(
+                            tl::types::KeyboardInlineButtonRow { buttons },
+                        ))
+                    })
+                    .collect::<PyResult<_>>()?,
+            }),
+            Self::Reply {
+                rows,
+                resize,
+                single_use,
+                selective,
+                persistent,
+                placeholder,
+            } => M::ReplyKeyboardMarkup(tl::types::ReplyKeyboardMarkup {
+                resize,
+                single_use,
+                selective,
+                persistent,
+                force_reply: false,
+                rows: rows
+                    .into_iter()
+                    .map(|row| {
+                        let buttons = row
+                            .into_iter()
+                            .map(ReplyButtonArg::into_tl)
+                            .collect::<PyResult<_>>()?;
+                        Ok(tl::enums::KeyboardButtonRow::Row(
+                            tl::types::KeyboardButtonRow { buttons },
+                        ))
+                    })
+                    .collect::<PyResult<_>>()?,
+                placeholder,
+            }),
+            Self::Remove { selective } => {
+                M::ReplyKeyboardHide(tl::types::ReplyKeyboardHide { selective })
+            }
+            Self::ForceReply {
+                selective,
+                placeholder,
+            } => M::ReplyKeyboardForceReply(tl::types::ReplyKeyboardForceReply {
                 single_use: false,
-                selective: flag("selective"),
-                placeholder: placeholder(),
-            })
-        }
-        other => return Err(config_err(format!("unknown reply markup type {other:?}"))),
-    };
-    Ok(Some(markup))
-}
-
-/// The keyboard's `rows`, each button decoded by `button` and each row
-/// wrapped by `wrap` (inline and reply keyboards use different row types).
-fn rows<B, R>(
-    markup: &Value,
-    button: fn(&Value, String) -> PyResult<B>,
-    wrap: fn(Vec<B>) -> R,
-) -> PyResult<Vec<R>> {
-    let rows = markup
-        .get("rows")
-        .and_then(Value::as_array)
-        .ok_or_else(|| config_err("a keyboard needs its rows"))?;
-    rows.iter()
-        .map(|row| {
-            let buttons = row
-                .as_array()
-                .ok_or_else(|| config_err("every keyboard row must be a list of buttons"))?
-                .iter()
-                .map(|value| {
-                    let text = value
-                        .get("text")
-                        .and_then(Value::as_str)
-                        .ok_or_else(|| config_err("every button needs its text"))?;
-                    button(value, text.to_string())
-                })
-                .collect::<PyResult<Vec<_>>>()?;
-            Ok(wrap(buttons))
+                selective,
+                placeholder,
+            }),
         })
-        .collect()
+    }
 }
 
-fn inline_button(button: &Value, text: String) -> PyResult<tl::enums::KeyboardInlineButton> {
-    Ok(tl::enums::KeyboardInlineButton::Button(
-        tl::types::KeyboardInlineButton {
-            style: None,
-            text,
-            r#type: inline_button_type(button)?,
-        },
-    ))
+/// An inline keyboard button: its text and the one field that says what it
+/// does (the first of them present wins, in the order `into_tl` checks).
+#[derive(Deserialize)]
+pub(crate) struct InlineButtonArg {
+    text: String,
+    #[serde(default)]
+    callback_data: Option<String>,
+    /// Binary callback data, URL-safe base64 without padding.
+    #[serde(default)]
+    callback_data_b64: Option<String>,
+    #[serde(default)]
+    url: Option<String>,
+    #[serde(default)]
+    login_url: Option<LoginUrlArg>,
+    #[serde(default)]
+    user_id: Option<i64>,
+    #[serde(default)]
+    access_hash: Option<i64>,
+    #[serde(default)]
+    switch_inline_query_chosen_chat: Option<ChosenChatArg>,
+    #[serde(default)]
+    copy_text: Option<String>,
+    #[serde(default)]
+    switch_inline_query: Option<String>,
+    #[serde(default)]
+    switch_inline_query_current_chat: Option<String>,
+    #[serde(default, deserialize_with = "flag")]
+    callback_game: bool,
+    #[serde(default)]
+    web_app_url: Option<String>,
 }
 
-fn inline_button_type(button: &Value) -> PyResult<tl::enums::InlineButtonType> {
-    use tl::enums::InlineButtonType as T;
-    let field = |name: &str| button.get(name).and_then(Value::as_str);
-    if let Some(data) = field("callback_data") {
-        return Ok(callback_type(data.as_bytes().to_vec()));
+/// A login-URL button. Without `bot_id` the bot to log in with is the
+/// account itself.
+#[derive(Deserialize)]
+struct LoginUrlArg {
+    url: String,
+    #[serde(default)]
+    forward_text: Option<String>,
+    #[serde(default, deserialize_with = "flag")]
+    request_write_access: bool,
+    #[serde(default)]
+    bot_id: Option<i64>,
+    #[serde(default)]
+    bot_access_hash: Option<i64>,
+}
+
+/// The chats a `switch_inline_query_chosen_chat` button lets the user pick.
+#[derive(Deserialize)]
+struct ChosenChatArg {
+    #[serde(default)]
+    query: Option<String>,
+    #[serde(default, deserialize_with = "flag")]
+    allow_user_chats: bool,
+    #[serde(default, deserialize_with = "flag")]
+    allow_bot_chats: bool,
+    #[serde(default, deserialize_with = "flag")]
+    allow_group_chats: bool,
+    #[serde(default, deserialize_with = "flag")]
+    allow_channel_chats: bool,
+}
+
+impl ChosenChatArg {
+    fn peer_types(&self) -> Vec<tl::enums::InlineQueryPeerType> {
+        use tl::enums::InlineQueryPeerType as P;
+        let mut types = Vec::new();
+        if self.allow_user_chats {
+            types.push(P::Pm);
+        }
+        if self.allow_bot_chats {
+            types.push(P::BotPm);
+        }
+        if self.allow_group_chats {
+            types.extend([P::Chat, P::Megagroup]);
+        }
+        if self.allow_channel_chats {
+            types.push(P::Broadcast);
+        }
+        types
     }
-    // Binary callback data, URL-safe base64 without padding.
-    if let Some(encoded) = field("callback_data_b64") {
-        let data = b64_urlsafe_decode(encoded)
-            .ok_or_else(|| config_err("invalid base64 callback data"))?;
-        return Ok(callback_type(data));
-    }
-    if let Some(url) = field("url") {
-        return Ok(T::Url(tl::types::InlineButtonTypeUrl {
-            url: url.to_string(),
-        }));
-    }
-    if let Some(login) = button.get("login_url") {
-        return login_url_type(login);
-    }
-    if let Some(user_id) = button.get("user_id").and_then(Value::as_i64) {
-        let access_hash = button
-            .get("access_hash")
-            .and_then(Value::as_i64)
-            .unwrap_or(0);
-        return Ok(T::InputInlineButtonTypeUserProfile(
-            tl::types::InputInlineButtonTypeUserProfile {
-                user_id: tl::enums::InputUser::User(tl::types::InputUser {
-                    user_id,
-                    access_hash,
-                }),
+}
+
+impl InlineButtonArg {
+    fn into_tl(self) -> PyResult<tl::enums::KeyboardInlineButton> {
+        let r#type = self.button_type()?;
+        Ok(tl::enums::KeyboardInlineButton::Button(
+            tl::types::KeyboardInlineButton {
+                style: None,
+                text: self.text,
+                r#type,
             },
-        ));
+        ))
     }
-    if let Some(chosen) = button.get("switch_inline_query_chosen_chat") {
-        return Ok(T::SwitchInline(tl::types::InlineButtonTypeSwitchInline {
-            same_peer: false,
-            query: chosen
-                .get("query")
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_string(),
-            peer_types: Some(chosen_chat_peer_types(chosen)),
-        }));
-    }
-    if let Some(text) = field("copy_text") {
-        return Ok(T::Copy(tl::types::InlineButtonTypeCopy {
-            copy_text: text.to_string(),
-        }));
-    }
-    for (name, same_peer) in [
-        ("switch_inline_query", false),
-        ("switch_inline_query_current_chat", true),
-    ] {
-        if let Some(query) = field(name) {
+
+    fn button_type(&self) -> PyResult<tl::enums::InlineButtonType> {
+        use tl::enums::InlineButtonType as T;
+        if let Some(data) = &self.callback_data {
+            return Ok(callback_type(data.as_bytes().to_vec()));
+        }
+        if let Some(encoded) = &self.callback_data_b64 {
+            let data = b64_urlsafe_decode(encoded)
+                .ok_or_else(|| config_err("invalid base64 callback data"))?;
+            return Ok(callback_type(data));
+        }
+        if let Some(url) = &self.url {
+            return Ok(T::Url(tl::types::InlineButtonTypeUrl { url: url.clone() }));
+        }
+        if let Some(login) = &self.login_url {
+            return Ok(login.button_type());
+        }
+        if let Some(user_id) = self.user_id {
+            return Ok(T::InputInlineButtonTypeUserProfile(
+                tl::types::InputInlineButtonTypeUserProfile {
+                    user_id: tl::enums::InputUser::User(tl::types::InputUser {
+                        user_id,
+                        access_hash: self.access_hash.unwrap_or(0),
+                    }),
+                },
+            ));
+        }
+        if let Some(chosen) = &self.switch_inline_query_chosen_chat {
             return Ok(T::SwitchInline(tl::types::InlineButtonTypeSwitchInline {
-                same_peer,
-                query: query.to_string(),
-                peer_types: None,
+                same_peer: false,
+                query: chosen.query.clone().unwrap_or_default(),
+                peer_types: Some(chosen.peer_types()),
             }));
         }
+        if let Some(text) = &self.copy_text {
+            return Ok(T::Copy(tl::types::InlineButtonTypeCopy {
+                copy_text: text.clone(),
+            }));
+        }
+        for (query, same_peer) in [
+            (&self.switch_inline_query, false),
+            (&self.switch_inline_query_current_chat, true),
+        ] {
+            if let Some(query) = query {
+                return Ok(T::SwitchInline(tl::types::InlineButtonTypeSwitchInline {
+                    same_peer,
+                    query: query.clone(),
+                    peer_types: None,
+                }));
+            }
+        }
+        if self.callback_game {
+            return Ok(T::Game);
+        }
+        if let Some(url) = &self.web_app_url {
+            return Ok(T::WebView(tl::types::InlineButtonTypeWebView {
+                url: url.clone(),
+            }));
+        }
+        Err(config_err(format!(
+            "unsupported inline button {:?}: it does nothing",
+            self.text
+        )))
     }
-    if button.get("callback_game").and_then(Value::as_bool) == Some(true) {
-        return Ok(T::Game);
-    }
-    if let Some(url) = field("web_app_url") {
-        return Ok(T::WebView(tl::types::InlineButtonTypeWebView {
-            url: url.to_string(),
-        }));
-    }
-    Err(config_err(format!("unsupported inline button {button}")))
 }
 
-/// The chats a `switch_inline_query_chosen_chat` button lets the user pick
-/// (`allow_user_chats`, `allow_bot_chats`, `allow_group_chats`,
-/// `allow_channel_chats`).
-fn chosen_chat_peer_types(chosen: &Value) -> Vec<tl::enums::InlineQueryPeerType> {
-    use tl::enums::InlineQueryPeerType as P;
-    let allowed = |name: &str| chosen.get(name).and_then(Value::as_bool).unwrap_or(false);
-    let mut types = Vec::new();
-    if allowed("allow_user_chats") {
-        types.push(P::Pm);
+impl LoginUrlArg {
+    fn button_type(&self) -> tl::enums::InlineButtonType {
+        let bot = match self.bot_id {
+            Some(user_id) => tl::enums::InputUser::User(tl::types::InputUser {
+                user_id,
+                access_hash: self.bot_access_hash.unwrap_or(0),
+            }),
+            None => tl::enums::InputUser::UserSelf,
+        };
+        tl::enums::InlineButtonType::InputInlineButtonTypeUrlAuth(
+            tl::types::InputInlineButtonTypeUrlAuth {
+                request_write_access: self.request_write_access,
+                fwd_text: self.forward_text.clone(),
+                url: self.url.clone(),
+                bot: Some(bot),
+            },
+        )
     }
-    if allowed("allow_bot_chats") {
-        types.push(P::BotPm);
-    }
-    if allowed("allow_group_chats") {
-        types.extend([P::Chat, P::Megagroup]);
-    }
-    if allowed("allow_channel_chats") {
-        types.push(P::Broadcast);
-    }
-    types
-}
-
-/// A login-URL button: `{"url", "forward_text", "request_write_access",
-/// "bot_id", "bot_access_hash"}`. Without `bot_id` the bot to log in with
-/// is the account itself.
-fn login_url_type(login: &Value) -> PyResult<tl::enums::InlineButtonType> {
-    let url = login
-        .get("url")
-        .and_then(Value::as_str)
-        .ok_or_else(|| config_err("a login_url button needs its url"))?;
-    let bot = match login.get("bot_id").and_then(Value::as_i64) {
-        Some(user_id) => tl::enums::InputUser::User(tl::types::InputUser {
-            user_id,
-            access_hash: login
-                .get("bot_access_hash")
-                .and_then(Value::as_i64)
-                .unwrap_or(0),
-        }),
-        None => tl::enums::InputUser::UserSelf,
-    };
-    Ok(tl::enums::InlineButtonType::InputInlineButtonTypeUrlAuth(
-        tl::types::InputInlineButtonTypeUrlAuth {
-            request_write_access: login
-                .get("request_write_access")
-                .and_then(Value::as_bool)
-                .unwrap_or(false),
-            fwd_text: login
-                .get("forward_text")
-                .and_then(Value::as_str)
-                .map(str::to_string),
-            url: url.to_string(),
-            bot: Some(bot),
-        },
-    ))
 }
 
 fn callback_type(data: Vec<u8>) -> tl::enums::InlineButtonType {
@@ -248,100 +315,136 @@ fn callback_type(data: Vec<u8>) -> tl::enums::InlineButtonType {
     })
 }
 
-fn reply_button(button: &Value, text: String) -> PyResult<tl::enums::KeyboardButton> {
-    let flag = |name: &str| button.get(name).and_then(Value::as_bool).unwrap_or(false);
-    let r#type = if flag("request_contact") {
-        tl::enums::ButtonType::RequestPhone
-    } else if flag("request_location") {
-        tl::enums::ButtonType::RequestGeoLocation
-    } else if let Some(url) = button.get("web_app_url").and_then(Value::as_str) {
-        tl::enums::ButtonType::SimpleWebView(tl::types::ButtonTypeSimpleWebView {
-            url: url.to_string(),
-        })
-    } else if let Some(request) = button.get("request_users") {
-        request_peer_type(request, users_peer_type(request))?
-    } else if let Some(request) = button.get("request_chat") {
-        request_peer_type(request, chat_peer_type(request))?
-    } else {
-        tl::enums::ButtonType::Default
-    };
-    Ok(tl::enums::KeyboardButton::Button(
-        tl::types::KeyboardButton {
-            style: None,
-            text,
-            r#type,
-        },
-    ))
+/// A reply keyboard button: its text and what it requests, if anything.
+#[derive(Deserialize)]
+pub(crate) struct ReplyButtonArg {
+    text: String,
+    #[serde(default, deserialize_with = "flag")]
+    request_contact: bool,
+    #[serde(default, deserialize_with = "flag")]
+    request_location: bool,
+    #[serde(default)]
+    web_app_url: Option<String>,
+    #[serde(default)]
+    request_users: Option<PeerRequestArg>,
+    #[serde(default)]
+    request_chat: Option<PeerRequestArg>,
 }
 
-/// A peer-request button (`request_users` / `request_chat`, the Bot API's
-/// fields) asking for `peer_type`.
-fn request_peer_type(
-    request: &Value,
-    peer_type: tl::enums::RequestPeerType,
-) -> PyResult<tl::enums::ButtonType> {
-    let flag = |name: &str| request.get(name).and_then(Value::as_bool).unwrap_or(false);
-    let button_id = request
-        .get("request_id")
-        .and_then(Value::as_i64)
-        .ok_or_else(|| config_err("a peer-request button needs its request_id"))?;
-    Ok(tl::enums::ButtonType::InputButtonTypeRequestPeer(
-        tl::types::InputButtonTypeRequestPeer {
-            name_requested: flag("request_name") || flag("request_title"),
-            username_requested: flag("request_username"),
-            photo_requested: flag("request_photo"),
-            button_id: button_id as i32,
+impl ReplyButtonArg {
+    fn into_tl(self) -> PyResult<tl::enums::KeyboardButton> {
+        let r#type = if self.request_contact {
+            tl::enums::ButtonType::RequestPhone
+        } else if self.request_location {
+            tl::enums::ButtonType::RequestGeoLocation
+        } else if let Some(url) = self.web_app_url {
+            tl::enums::ButtonType::SimpleWebView(tl::types::ButtonTypeSimpleWebView { url })
+        } else if let Some(request) = &self.request_users {
+            request.button_type(request.users_peer_type())
+        } else if let Some(request) = &self.request_chat {
+            request.button_type(request.chat_peer_type())
+        } else {
+            tl::enums::ButtonType::Default
+        };
+        Ok(tl::enums::KeyboardButton::Button(
+            tl::types::KeyboardButton {
+                style: None,
+                text: self.text,
+                r#type,
+            },
+        ))
+    }
+}
+
+/// A peer-request button's request (`request_users` / `request_chat`, the
+/// Bot API's fields).
+#[derive(Deserialize)]
+struct PeerRequestArg {
+    request_id: i32,
+    #[serde(default, deserialize_with = "flag")]
+    request_name: bool,
+    #[serde(default, deserialize_with = "flag")]
+    request_title: bool,
+    #[serde(default, deserialize_with = "flag")]
+    request_username: bool,
+    #[serde(default, deserialize_with = "flag")]
+    request_photo: bool,
+    #[serde(default)]
+    max_quantity: Option<i32>,
+    #[serde(default)]
+    user_is_bot: Option<bool>,
+    #[serde(default)]
+    user_is_premium: Option<bool>,
+    #[serde(default, deserialize_with = "flag")]
+    chat_is_channel: bool,
+    #[serde(default, deserialize_with = "flag")]
+    chat_is_created: bool,
+    #[serde(default, deserialize_with = "flag")]
+    bot_is_member: bool,
+    #[serde(default)]
+    chat_has_username: Option<bool>,
+    #[serde(default)]
+    chat_is_forum: Option<bool>,
+    #[serde(default)]
+    user_administrator_rights: Option<Privileges>,
+    #[serde(default)]
+    bot_administrator_rights: Option<Privileges>,
+}
+
+impl PeerRequestArg {
+    /// The button asking for `peer_type`.
+    fn button_type(&self, peer_type: tl::enums::RequestPeerType) -> tl::enums::ButtonType {
+        tl::enums::ButtonType::InputButtonTypeRequestPeer(tl::types::InputButtonTypeRequestPeer {
+            name_requested: self.request_name || self.request_title,
+            username_requested: self.request_username,
+            photo_requested: self.request_photo,
+            button_id: self.request_id,
             peer_type,
-            max_quantity: request
-                .get("max_quantity")
-                .and_then(Value::as_i64)
-                .unwrap_or(1) as i32,
-        },
-    ))
-}
+            max_quantity: self.max_quantity.unwrap_or(1),
+        })
+    }
 
-fn users_peer_type(request: &Value) -> tl::enums::RequestPeerType {
-    let optional = |name: &str| request.get(name).and_then(Value::as_bool);
-    tl::enums::RequestPeerType::User(tl::types::RequestPeerTypeUser {
-        bot: optional("user_is_bot"),
-        premium: optional("user_is_premium"),
-    })
-}
+    fn users_peer_type(&self) -> tl::enums::RequestPeerType {
+        tl::enums::RequestPeerType::User(tl::types::RequestPeerTypeUser {
+            bot: self.user_is_bot,
+            premium: self.user_is_premium,
+        })
+    }
 
-fn chat_peer_type(request: &Value) -> tl::enums::RequestPeerType {
-    let optional = |name: &str| request.get(name).and_then(Value::as_bool);
-    let flag = |name: &str| optional(name).unwrap_or(false);
-    let rights = |name: &str| {
-        request
-            .get(name)
-            .filter(|value| value.is_object())
-            .and_then(|privileges| serde_json::from_value(privileges.clone()).ok())
-            .map(|privileges| {
-                tl::enums::ChatAdminRights::Rights(admin_rights_from_privileges(&privileges))
+    fn chat_peer_type(&self) -> tl::enums::RequestPeerType {
+        let rights = |privileges: &Option<Privileges>| {
+            privileges.as_ref().map(|privileges| {
+                tl::enums::ChatAdminRights::Rights(admin_rights_from_privileges(privileges))
             })
-    };
-    if flag("chat_is_channel") {
-        tl::enums::RequestPeerType::Broadcast(tl::types::RequestPeerTypeBroadcast {
-            creator: flag("chat_is_created"),
-            has_username: optional("chat_has_username"),
-            user_admin_rights: rights("user_administrator_rights"),
-            bot_admin_rights: rights("bot_administrator_rights"),
-        })
-    } else {
-        tl::enums::RequestPeerType::Chat(tl::types::RequestPeerTypeChat {
-            creator: flag("chat_is_created"),
-            bot_participant: flag("bot_is_member"),
-            has_username: optional("chat_has_username"),
-            forum: optional("chat_is_forum"),
-            user_admin_rights: rights("user_administrator_rights"),
-            bot_admin_rights: rights("bot_administrator_rights"),
-        })
+        };
+        if self.chat_is_channel {
+            tl::enums::RequestPeerType::Broadcast(tl::types::RequestPeerTypeBroadcast {
+                creator: self.chat_is_created,
+                has_username: self.chat_has_username,
+                user_admin_rights: rights(&self.user_administrator_rights),
+                bot_admin_rights: rights(&self.bot_administrator_rights),
+            })
+        } else {
+            tl::enums::RequestPeerType::Chat(tl::types::RequestPeerTypeChat {
+                creator: self.chat_is_created,
+                bot_participant: self.bot_is_member,
+                has_username: self.chat_has_username,
+                forum: self.chat_is_forum,
+                user_admin_rights: rights(&self.user_administrator_rights),
+                bot_admin_rights: rights(&self.bot_administrator_rights),
+            })
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn decode(json: &str) -> Result<Option<tl::enums::ReplyMarkup>, String> {
+        let value: Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        reply_markup_from_value(&value).map_err(|e| e.to_string())
+    }
 
     #[test]
     fn every_inline_button_kind_decodes() {
@@ -360,9 +463,7 @@ mod tests {
             {"text": "k", "switch_inline_query_chosen_chat": {"query": "q",
                 "allow_user_chats": true, "allow_group_chats": true}}
         ]]}"#;
-        let Some(tl::enums::ReplyMarkup::ReplyInlineMarkup(markup)) =
-            reply_markup_from_json(Some(json)).unwrap()
-        else {
+        let Some(tl::enums::ReplyMarkup::ReplyInlineMarkup(markup)) = decode(json).unwrap() else {
             panic!("not an inline markup");
         };
         let tl::enums::KeyboardInlineButtonRow::Row(row) = &markup.rows[0];
@@ -405,8 +506,7 @@ mod tests {
             {"text": "chan", "request_chat": {"request_id": 5, "chat_is_channel": true,
                 "user_administrator_rights": {"can_post_messages": true}}}
         ]]}"#;
-        let Some(tl::enums::ReplyMarkup::ReplyKeyboardMarkup(markup)) =
-            reply_markup_from_json(Some(json)).unwrap()
+        let Some(tl::enums::ReplyMarkup::ReplyKeyboardMarkup(markup)) = decode(json).unwrap()
         else {
             panic!("not a reply keyboard");
         };
@@ -439,16 +539,15 @@ mod tests {
     #[test]
     fn unsupported_buttons_are_errors() {
         let json = r#"{"type": "inline", "rows": [[{"text": "idle"}]]}"#;
-        assert!(reply_markup_from_json(Some(json)).is_err());
-        assert!(reply_markup_from_json(Some(r#"{"type": "carousel"}"#)).is_err());
+        assert!(decode(json).is_err());
+        assert!(decode(r#"{"type": "carousel"}"#).is_err());
     }
 
     #[test]
     fn reply_keyboards_decode() {
         let json = r#"{"type": "reply", "rows": [[{"text": "hi"},
             {"text": "loc", "request_location": true}]], "resize": true}"#;
-        let Some(tl::enums::ReplyMarkup::ReplyKeyboardMarkup(markup)) =
-            reply_markup_from_json(Some(json)).unwrap()
+        let Some(tl::enums::ReplyMarkup::ReplyKeyboardMarkup(markup)) = decode(json).unwrap()
         else {
             panic!("not a reply keyboard");
         };

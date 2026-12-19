@@ -84,7 +84,7 @@ def test_user_buttons_carry_the_resolved_access_hash():
 
     app.resolve_peer = resolve_peer
     markup = InlineKeyboardMarkup([[InlineKeyboardButton("me", user_id=42)]])
-    native = json.loads(asyncio.run(app._reply_markup_json(markup)))
+    native = asyncio.run(app._reply_markup(markup))
     assert native["rows"] == [[{"text": "me", "user_id": 42, "access_hash": 77}]]
 
 
@@ -115,7 +115,7 @@ def test_login_url_buttons_name_their_bot():
             ]
         ]
     )
-    native = json.loads(asyncio.run(app._reply_markup_json(markup)))
+    native = asyncio.run(app._reply_markup(markup))
     assert native["rows"] == [
         [
             # no bot: the core logs in with the account itself
@@ -182,7 +182,7 @@ def test_reply_keyboards_serialize_and_parse_back():
 def test_reply_markup_rejects_unknown_types():
     app = make_client()
     with pytest.raises(TypeError, match="unsupported reply_markup"):
-        asyncio.run(app._reply_markup_json(object()))  # type: ignore[arg-type]
+        asyncio.run(app._reply_markup(object()))  # type: ignore[arg-type]
 
 
 # -- users ------------------------------------------------------------------------

@@ -201,7 +201,7 @@ class PyClient:
         Rename, re-icon, close, reopen, hide or unhide a forum topic; the
         fields left `None` stay as they are.
         """
-    async def edit_inline_message(self, /, inline_message_id: str, text: str | None = None, entities: "list[dict[str, Any]] | None" = None, link_preview: bool = True, media: Any | None = None, media_json: str | None = None, thumb: Any | None = None, reply_markup_json: str | None = None, invert_media: bool = False, web_page_json: str | None = None) -> bool:
+    async def edit_inline_message(self, /, inline_message_id: str, text: str | None = None, entities: "list[dict[str, Any]] | None" = None, link_preview: bool = True, media: Any | None = None, media_json: str | None = None, thumb: Any | None = None, reply_markup: "dict[str, Any] | None" = None, invert_media: bool = False, web_page_json: str | None = None) -> bool:
         """
         Edit a message sent through inline mode, on the DC its id names:
         its text (or caption) with `entities`, its media (as in
@@ -210,7 +210,7 @@ class PyClient:
         `web_page_json` picks a text's link preview (see [`web_page_media`]).
         Returns whether Telegram applied the edit.
         """
-    async def edit_message_media(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, media: Any, media_json: str, thumb: Any | None = None, caption: str | None = None, entities: "list[dict[str, Any]] | None" = None, reply_markup_json: str | None = None) -> Any:
+    async def edit_message_media(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, media: Any, media_json: str, thumb: Any | None = None, caption: str | None = None, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> Any:
         """
         Replace a message's media; returns the edited message.
 
@@ -220,11 +220,11 @@ class PyClient:
         `file_name`). A `caption`
         of `None` keeps the original caption; `""` clears it.
         """
-    async def edit_message_reply_markup(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, reply_markup_json: str | None = None) -> Any:
+    async def edit_message_reply_markup(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, reply_markup: "dict[str, Any] | None" = None) -> Any:
         """
         Edit only the reply markup of a message; returns the edited message.
         """
-    async def edit_message_text(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, text: str, link_preview: bool = True, reply_markup_json: str | None = None, entities: "list[dict[str, Any]] | None" = None, invert_media: bool = False, web_page_json: str | None = None) -> Any:
+    async def edit_message_text(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, text: str, link_preview: bool = True, reply_markup: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None, invert_media: bool = False, web_page_json: str | None = None) -> Any:
         """
         Edit the text (or caption) of an existing message; `invert_media`
         shows a caption above the media (or the link preview above the
@@ -636,15 +636,15 @@ class PyClient:
         only, with `chat_id`), as `{"count", "stories", "next_offset"}`;
         the next page starts at `next_offset`.
         """
-    async def send_animation(self, /, chat_id: SupportsIndex, animation: Any, caption: str = "", unsave: bool = False, entities: "list[dict[str, Any]] | None" = None, has_spoiler: bool = False, duration: SupportsFloat | SupportsIndex = 0.0, width: SupportsIndex = 0, height: SupportsIndex = 0, thumb: Any | None = None, file_name: str | None = None, send_options: "dict[str, Any] | None" = None, reply_markup_json: str | None = None, progress: Any | None = None) -> Any:
+    async def send_animation(self, /, chat_id: SupportsIndex, animation: Any, caption: str = "", unsave: bool = False, entities: "list[dict[str, Any]] | None" = None, has_spoiler: bool = False, duration: SupportsFloat | SupportsIndex = 0.0, width: SupportsIndex = 0, height: SupportsIndex = 0, thumb: Any | None = None, file_name: str | None = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, progress: Any | None = None) -> Any:
         """
         Send an animation (GIF). Returns the sent message (schema `message`).
         """
-    async def send_audio(self, /, chat_id: SupportsIndex, audio: Any, caption: str = "", entities: "list[dict[str, Any]] | None" = None, duration: SupportsIndex = 0, performer: str | None = None, title: str | None = None, thumb: Any | None = None, file_name: str | None = None, send_options: "dict[str, Any] | None" = None, reply_markup_json: str | None = None, progress: Any | None = None) -> Any:
+    async def send_audio(self, /, chat_id: SupportsIndex, audio: Any, caption: str = "", entities: "list[dict[str, Any]] | None" = None, duration: SupportsIndex = 0, performer: str | None = None, title: str | None = None, thumb: Any | None = None, file_name: str | None = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, progress: Any | None = None) -> Any:
         """
         Send an audio file. Returns the sent message (schema `message`).
         """
-    async def send_cached_media(self, /, chat_id: SupportsIndex, file_id: str, caption: str = "", entities: "list[dict[str, Any]] | None" = None, send_options: "dict[str, Any] | None" = None, reply_markup_json: str | None = None) -> Any:
+    async def send_cached_media(self, /, chat_id: SupportsIndex, file_id: str, caption: str = "", entities: "list[dict[str, Any]] | None" = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> Any:
         """
         Send media already on Telegram's servers by `file_id`, whatever its
         type; thumbnail and chat-photo ids are refused as download-only.
@@ -660,26 +660,26 @@ class PyClient:
         Request the login code for a user account (`auth.sendCode`).
         Returns `{"phone_code_hash", "type", "next_type", "timeout"}`.
         """
-    async def send_contact(self, /, chat_id: SupportsIndex, phone_number: str, first_name: str, last_name: str | None = None, vcard: str | None = None, send_options: "dict[str, Any] | None" = None, reply_markup_json: str | None = None) -> Any:
+    async def send_contact(self, /, chat_id: SupportsIndex, phone_number: str, first_name: str, last_name: str | None = None, vcard: str | None = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> Any:
         """
         Send a phone contact. Returns the sent message.
         """
-    async def send_dice(self, /, chat_id: SupportsIndex, emoji: str = "🎲", send_options: "dict[str, Any] | None" = None, reply_markup_json: str | None = None) -> Any:
+    async def send_dice(self, /, chat_id: SupportsIndex, emoji: str = "🎲", send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> Any:
         """
         Send an animated dice with the given emoji; Telegram rolls the value.
         Returns the sent message, value included.
         """
-    async def send_document(self, /, chat_id: SupportsIndex, document: Any, thumb: Any | None = None, file_name: str | None = None, caption: str = "", entities: "list[dict[str, Any]] | None" = None, force_document: bool = False, send_options: "dict[str, Any] | None" = None, reply_markup_json: str | None = None, progress: Any | None = None) -> Any:
+    async def send_document(self, /, chat_id: SupportsIndex, document: Any, thumb: Any | None = None, file_name: str | None = None, caption: str = "", entities: "list[dict[str, Any]] | None" = None, force_document: bool = False, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, progress: Any | None = None) -> Any:
         """
         Send a file as a document. `force_document` keeps Telegram from
         rendering it as another media kind. Returns the sent message.
         """
-    async def send_game(self, /, chat_id: SupportsIndex, game_short_name: str, send_options: "dict[str, Any] | None" = None, reply_markup_json: str | None = None) -> Any:
+    async def send_game(self, /, chat_id: SupportsIndex, game_short_name: str, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> Any:
         """
         Send one of this bot's games by short name (bots only). Returns the
         sent message.
         """
-    async def send_location(self, /, chat_id: SupportsIndex, latitude: SupportsFloat | SupportsIndex, longitude: SupportsFloat | SupportsIndex, send_options: "dict[str, Any] | None" = None, reply_markup_json: str | None = None) -> Any:
+    async def send_location(self, /, chat_id: SupportsIndex, latitude: SupportsFloat | SupportsIndex, longitude: SupportsFloat | SupportsIndex, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> Any:
         """
         Send a point on the map. Returns the sent message.
         """
@@ -691,18 +691,18 @@ class PyClient:
         `supports_streaming`, performer/title, `file_name`, `caption`,
         `entities`). Returns the sent messages as a JSON list, in order.
         """
-    async def send_message(self, /, chat_id: SupportsIndex, text: str, send_options: "dict[str, Any] | None" = None, link_preview: bool = True, reply_markup_json: str | None = None, entities: "list[dict[str, Any]] | None" = None, web_page_json: str | None = None) -> Any:
+    async def send_message(self, /, chat_id: SupportsIndex, text: str, send_options: "dict[str, Any] | None" = None, link_preview: bool = True, reply_markup: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None, web_page_json: str | None = None) -> Any:
         """
         Send a text message with the entities the Python layer parsed;
         `web_page_json` picks its link preview (see [`web_page_media`]).
         Returns the sent message.
         """
-    async def send_photo(self, /, chat_id: SupportsIndex, photo: Any, file_name: str | None = None, caption: str = "", has_spoiler: bool = False, ttl_seconds: SupportsIndex | None = None, send_options: "dict[str, Any] | None" = None, reply_markup_json: str | None = None, entities: "list[dict[str, Any]] | None" = None, progress: Any | None = None) -> Any:
+    async def send_photo(self, /, chat_id: SupportsIndex, photo: Any, file_name: str | None = None, caption: str = "", has_spoiler: bool = False, ttl_seconds: SupportsIndex | None = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None, progress: Any | None = None) -> Any:
         """
         Send a photo from a local path, raw bytes (uploaded as `file_name`),
         an HTTP(S) URL or a photo `file_id`. Returns the sent message.
         """
-    async def send_poll(self, /, chat_id: SupportsIndex, question: str, options_json: str, is_anonymous: bool = True, quiz: bool = False, allows_multiple_answers: bool = False, correct_option_id: SupportsIndex | None = None, solution: str | None = None, solution_entities: "list[dict[str, Any]] | None" = None, open_period: SupportsIndex | None = None, close_date: SupportsIndex | None = None, is_closed: bool = False, send_options: "dict[str, Any] | None" = None, reply_markup_json: str | None = None) -> Any:
+    async def send_poll(self, /, chat_id: SupportsIndex, question: str, options_json: str, is_anonymous: bool = True, quiz: bool = False, allows_multiple_answers: bool = False, correct_option_id: SupportsIndex | None = None, solution: str | None = None, solution_entities: "list[dict[str, Any]] | None" = None, open_period: SupportsIndex | None = None, close_date: SupportsIndex | None = None, is_closed: bool = False, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> Any:
         """
         Send a poll. `options_json` is the JSON list of answer texts;
         `correct_option_id` is a 0-based option index; `solution` and
@@ -721,7 +721,7 @@ class PyClient:
         E-mail a 2FA recovery code; returns the e-mail address pattern it
         went to.
         """
-    async def send_sticker(self, /, chat_id: SupportsIndex, sticker: Any, file_name: str | None = None, send_options: "dict[str, Any] | None" = None, reply_markup_json: str | None = None, progress: Any | None = None) -> Any:
+    async def send_sticker(self, /, chat_id: SupportsIndex, sticker: Any, file_name: str | None = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, progress: Any | None = None) -> Any:
         """
         Send a static `.webp` or animated `.tgs` sticker. Returns the sent
         message.
@@ -738,7 +738,7 @@ class PyClient:
         `forward_from_story_id` make it a repost (`forward_modified` when
         its caption or areas changed).
         """
-    async def send_story_message(self, /, chat_id: SupportsIndex, from_chat_id: SupportsIndex, story_id: SupportsIndex, send_options: "dict[str, Any] | None" = None, reply_markup_json: str | None = None) -> Any:
+    async def send_story_message(self, /, chat_id: SupportsIndex, from_chat_id: SupportsIndex, story_id: SupportsIndex, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> Any:
         """
         Share a story of `from_chat_id` in a chat, as a message. Returns the
         sent message.
@@ -748,20 +748,20 @@ class PyClient:
         React to a story (`reaction_json` `{"emoji"}` or
         `{"custom_emoji_id"}`), or take the reaction back (`None`).
         """
-    async def send_venue(self, /, chat_id: SupportsIndex, latitude: SupportsFloat | SupportsIndex, longitude: SupportsFloat | SupportsIndex, title: str, address: str, foursquare_id: str = "", foursquare_type: str = "", send_options: "dict[str, Any] | None" = None, reply_markup_json: str | None = None) -> Any:
+    async def send_venue(self, /, chat_id: SupportsIndex, latitude: SupportsFloat | SupportsIndex, longitude: SupportsFloat | SupportsIndex, title: str, address: str, foursquare_id: str = "", foursquare_type: str = "", send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> Any:
         """
         Send a venue. Returns the sent message.
         """
-    async def send_video(self, /, chat_id: SupportsIndex, video: Any, caption: str = "", entities: "list[dict[str, Any]] | None" = None, has_spoiler: bool = False, ttl_seconds: SupportsIndex | None = None, duration: SupportsFloat | SupportsIndex = 0.0, width: SupportsIndex = 0, height: SupportsIndex = 0, thumb: Any | None = None, file_name: str | None = None, supports_streaming: bool = True, send_options: "dict[str, Any] | None" = None, reply_markup_json: str | None = None, progress: Any | None = None) -> Any:
+    async def send_video(self, /, chat_id: SupportsIndex, video: Any, caption: str = "", entities: "list[dict[str, Any]] | None" = None, has_spoiler: bool = False, ttl_seconds: SupportsIndex | None = None, duration: SupportsFloat | SupportsIndex = 0.0, width: SupportsIndex = 0, height: SupportsIndex = 0, thumb: Any | None = None, file_name: str | None = None, supports_streaming: bool = True, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, progress: Any | None = None) -> Any:
         """
         Send a video. Returns the sent message (schema `message`).
         """
-    async def send_video_note(self, /, chat_id: SupportsIndex, video_note: Any, duration: SupportsIndex = 0, length: SupportsIndex = 1, thumb: Any | None = None, file_name: str | None = None, send_options: "dict[str, Any] | None" = None, reply_markup_json: str | None = None, progress: Any | None = None) -> Any:
+    async def send_video_note(self, /, chat_id: SupportsIndex, video_note: Any, duration: SupportsIndex = 0, length: SupportsIndex = 1, thumb: Any | None = None, file_name: str | None = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, progress: Any | None = None) -> Any:
         """
         Send a round video note, `length` pixels square. URLs are rejected.
         Returns the sent message.
         """
-    async def send_voice(self, /, chat_id: SupportsIndex, voice: Any, caption: str = "", entities: "list[dict[str, Any]] | None" = None, duration: SupportsIndex = 0, send_options: "dict[str, Any] | None" = None, reply_markup_json: str | None = None, progress: Any | None = None) -> Any:
+    async def send_voice(self, /, chat_id: SupportsIndex, voice: Any, caption: str = "", entities: "list[dict[str, Any]] | None" = None, duration: SupportsIndex = 0, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, progress: Any | None = None) -> Any:
         """
         Send a voice note. Returns the sent message (schema `message`).
         """
@@ -884,7 +884,7 @@ class PyClient:
         `updates_only` leaves the sender pool alive so in-flight handler calls
         (e.g. replies) can still complete while the dispatcher drains.
         """
-    async def stop_poll(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, poll_id: SupportsIndex, reply_markup_json: str | None = None) -> Any | None:
+    async def stop_poll(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, poll_id: SupportsIndex, reply_markup: "dict[str, Any] | None" = None) -> Any | None:
         """
         Close a poll (`poll_id` is its id), optionally swapping the
         message's inline keyboard. Returns the final poll as `poll`, or

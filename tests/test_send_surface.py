@@ -65,7 +65,7 @@ def test_send_location_marshal():
         "latitude": -23.55,
         "longitude": -46.65,
         "send_options": {"disable_notification": True},
-        "reply_markup_json": None,
+        "reply_markup": None,
     }
     assert len(native.calls) == 1
 
@@ -95,7 +95,7 @@ def test_send_venue_marshal():
         "foursquare_id": "4bf5",
         "foursquare_type": "food/icecream",
         "send_options": None,
-        "reply_markup_json": None,
+        "reply_markup": None,
     }
 
     # the foursquare optionals default to the empty wire strings
@@ -116,7 +116,7 @@ def test_send_contact_marshal():
         "last_name": "McName",
         "vcard": None,
         "send_options": None,
-        "reply_markup_json": None,
+        "reply_markup": None,
     }
 
 
@@ -130,7 +130,7 @@ def test_send_dice_defaults_to_the_dice_emoji():
         "chat_id": 111,
         "emoji": "🎲",
         "send_options": None,
-        "reply_markup_json": None,
+        "reply_markup": None,
     }
 
     _run(app.send_dice(111, "🎯"))
@@ -148,7 +148,7 @@ def test_send_sticker_marshal():
         "sticker": "sticker.webp",
         "file_name": None,
         "send_options": {"disable_notification": True},
-        "reply_markup_json": None,
+        "reply_markup": None,
         "progress": None,
     }
 
@@ -196,7 +196,7 @@ def test_send_game_marshal():
         "chat_id": 111,
         "game_short_name": "gamename",
         "send_options": None,
-        "reply_markup_json": None,
+        "reply_markup": None,
     }
 
 
@@ -430,7 +430,7 @@ def test_message_bound_reply_geo_and_contact():
         "latitude": -23.55,
         "longitude": -46.65,
         "send_options": {"reply_to": {"message_id": 9, "message_thread_id": None}},
-        "reply_markup_json": None,
+        "reply_markup": None,
     }
 
     _run(message.reply_contact("+1-123-456-7890", "Name", quote=True))
@@ -450,7 +450,7 @@ def test_message_bound_reply_geo_and_contact():
         "sticker": "sticker.webp",
         "file_name": None,
         "send_options": {"reply_to": {"message_id": 9, "message_thread_id": None}},
-        "reply_markup_json": None,
+        "reply_markup": None,
         "progress": None,
     }
 
@@ -464,7 +464,7 @@ def test_message_bound_reply_geo_and_contact():
         "chat_id": -100123,
         "game_short_name": "gamename",
         "send_options": {"reply_to": {"message_id": 9, "message_thread_id": None}},
-        "reply_markup_json": None,
+        "reply_markup": None,
     }
 
 

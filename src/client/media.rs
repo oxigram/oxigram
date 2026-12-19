@@ -18,7 +18,7 @@ use crate::client::bridge::{
     config_err, err_payload, invocation_payload, to_py_err, Arg, CoreResult, Schema,
 };
 use crate::client::context::Ctx;
-use crate::client::markup::reply_markup_from_json;
+use crate::client::markup::{tl_reply_markup, ReplyMarkupArg};
 use crate::client::messaging::{
     generate_random_id, patch_short_sent_chat, resolve_mention_entities, tl_entities, Caption,
     Entity, SendOptions,
@@ -718,7 +718,7 @@ impl PyClient {
         kind: MediaKind,
         doc: MediaSend,
         options: SendOptions,
-        reply_markup_json: Option<String>,
+        reply_markup: Option<Arg<ReplyMarkupArg>>,
     ) -> PyResult<Schema> {
         let MediaSend {
             media,
@@ -740,7 +740,7 @@ impl PyClient {
         }
         let thumb = MediaInput::classify_opt(thumb, "thumb")?;
         let entities = tl_entities(entities)?;
-        let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
+        let reply_markup = tl_reply_markup(reply_markup)?;
 
         self.run(move |ctx| async move {
             let (spoiler, ttl_seconds) = (fields.spoiler, fields.ttl_seconds);

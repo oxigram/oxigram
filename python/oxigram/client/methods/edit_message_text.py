@@ -40,7 +40,7 @@ async def edit_message_text(
         message_id,
         message,
         link_preview,
-        await self._reply_markup_json(reply_markup),
+        await self._reply_markup(reply_markup),
         parsed_entities,
         bool(show_caption_above_media) or above_text,
         web_page_json,

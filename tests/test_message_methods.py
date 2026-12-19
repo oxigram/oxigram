@@ -216,7 +216,7 @@ def test_stop_poll_closes_by_poll_id():
         "chat_id": -1001,
         "message_id": 5,
         "poll_id": 777,
-        "reply_markup_json": None,
+        "reply_markup": None,
     }
 
 
@@ -355,7 +355,7 @@ def test_edit_inline_text_caption_and_markup():
     run(app.edit_inline_reply_markup(INLINE_ID, markup))
     call = native.last("edit_inline_message")
     assert call["text"] is None
-    assert call["reply_markup_json"] is not None
+    assert call["reply_markup"] is not None
 
 
 def test_edit_inline_media_sends_the_descriptor():

@@ -5,7 +5,7 @@ impl PyClient {
     /// Send media already on Telegram's servers by `file_id`, whatever its
     /// type; thumbnail and chat-photo ids are refused as download-only.
     /// Returns the sent message.
-    #[pyo3(signature = (chat_id, file_id, caption = "", entities: "list[dict[str, Any]] | None" = None, send_options: "dict[str, Any] | None" = None, reply_markup_json = None))]
+    #[pyo3(signature = (chat_id, file_id, caption = "", entities: "list[dict[str, Any]] | None" = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None))]
     async fn send_cached_media(
         &self,
         chat_id: i64,
@@ -13,7 +13,7 @@ impl PyClient {
         caption: &str,
         entities: Option<Arg<Vec<Entity>>>,
         send_options: Option<Arg<SendOptionsArg>>,
-        reply_markup_json: Option<String>,
+        reply_markup: Option<Arg<ReplyMarkupArg>>,
     ) -> PyResult<Schema> {
         let options = SendOptions::new(send_options)?;
         let caption = caption.to_string();
@@ -23,7 +23,7 @@ impl PyClient {
             .map(MediaKind::kind_string)
             .ok_or_else(|| config_err(format!("Unknown file id: {file_id}")))?;
 
-        let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
+        let reply_markup = tl_reply_markup(reply_markup)?;
 
         self.run(move |ctx| async move {
             let media = if decoded.is_photo {

@@ -23,5 +23,5 @@ async def edit_message_reply_markup(
         self._require_client().edit_message_reply_markup,
         chat_id,
         message_id,
-        await self._reply_markup_json(reply_markup),
+        await self._reply_markup(reply_markup),
     )

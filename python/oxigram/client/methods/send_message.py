@@ -57,7 +57,7 @@ async def send_message(
             protect_content=protect_content,
         ),
         link_preview,
-        await self._reply_markup_json(reply_markup),
+        await self._reply_markup(reply_markup),
         parsed_entities,
         web_page_json,
     )

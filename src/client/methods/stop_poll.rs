@@ -5,15 +5,15 @@ impl PyClient {
     /// Close a poll (`poll_id` is its id), optionally swapping the
     /// message's inline keyboard. Returns the final poll as `poll`, or
     /// `None` when the reply carries no poll.
-    #[pyo3(signature = (chat_id, message_id, poll_id, reply_markup_json = None))]
+    #[pyo3(signature = (chat_id, message_id, poll_id, reply_markup: "dict[str, Any] | None" = None))]
     async fn stop_poll(
         &self,
         chat_id: i64,
         message_id: i32,
         poll_id: i64,
-        reply_markup_json: Option<String>,
+        reply_markup: Option<Arg<ReplyMarkupArg>>,
     ) -> PyResult<Option<Schema>> {
-        let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
+        let reply_markup = tl_reply_markup(reply_markup)?;
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
             // Only the id and the closed flag matter to Telegram here.

@@ -29,7 +29,7 @@ async def stop_poll(
         await self._resolve_chat_id(chat_id),
         message_id,
         int(poll.id),
-        await self._reply_markup_json(reply_markup),
+        await self._reply_markup(reply_markup),
     )
     stopped = Poll._from_dict(payload) if payload else None
     if stopped is None:

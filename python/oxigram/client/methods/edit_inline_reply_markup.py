@@ -18,5 +18,5 @@ async def edit_inline_reply_markup(
     return await self._call(
         self._require_client().edit_inline_message,
         inline_message_id,
-        reply_markup_json=await self._reply_markup_json(reply_markup),
+        reply_markup=await self._reply_markup(reply_markup),
     )
