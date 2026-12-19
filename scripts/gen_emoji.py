@@ -12,7 +12,7 @@ bots that use ``pyrogram.emoji`` keep working:
 * components with no CLDR name (digits, tags, the joiner, …) take their
   Unicode character name; ``#``, ``*`` and the digits carry the emoji
   variation selector, and ``#`` is also ``HASH_SIGN``;
-* renamed emoji keep their old name too (``FLAG_TURKEY``).
+* renamed emoji keep their old name too (``FLAG_TURKEY``, ``FLAG_ST_HELENA``).
 
 A name that would still start with a digit gets a leading underscore.
 
@@ -31,8 +31,8 @@ import unicodedata
 import urllib.request
 from pathlib import Path
 
-EMOJI_VERSION = "16.0"
-URL = f"https://unicode.org/Public/emoji/{EMOJI_VERSION}/emoji-test.txt"
+EMOJI_VERSION = "18.0"
+URL = f"https://unicode.org/Public/{EMOJI_VERSION}.0/emoji/emoji-test.txt"
 OUT = Path(__file__).resolve().parent.parent / "python" / "oxigram" / "emoji.py"
 
 LINE = re.compile(
@@ -55,8 +55,18 @@ COMPONENTS = [
     *range(0xE0020, 0xE0080),
 ]
 ORDINALS = {"1st": "first", "2nd": "second", "3rd": "third"}
-# Older names, kept: Pyrogram's ``#`` and the pre-15.1 name of Türkiye's flag.
-ALIASES = {"NUMBER_SIGN": ["HASH_SIGN"], "FLAG_TURKIYE": ["FLAG_TURKEY"]}
+# Older names, kept: Pyrogram's ``#``, the pre-15.1 name of Türkiye's flag and
+# the pre-17.0 names of three territories' flags.
+ALIASES = {
+    "NUMBER_SIGN": ["HASH_SIGN"],
+    "FLAG_TURKIYE": ["FLAG_TURKEY"],
+    "FLAG_FRENCH_SOUTHERN_AND_ANTARCTIC_LANDS": ["FLAG_FRENCH_SOUTHERN_TERRITORIES"],
+    "FLAG_HEARD_ISLAND_AND_MCDONALD_ISLANDS": [
+        "FLAG_HEARD_AND_MCDONALD_ISLANDS",
+        "FLAG_HEARD_ANDAMP_MCDONALD_ISLANDS",
+    ],
+    "FLAG_ST_HELENA_ASCENSION_AND_TRISTAN_DA_CUNHA": ["FLAG_ST_HELENA"],
+}
 # Keycap bases, which stand alone as emoji only with the emoji selector.
 KEYCAP_BASES = {0x23, 0x2A, *range(0x30, 0x3A)}
 
