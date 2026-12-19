@@ -2,7 +2,7 @@
 
 Each fully-qualified emoji, and each emoji component, becomes a constant
 named after its CLDR short name: accents dropped, upper case, every other
-run of characters an underscore (``flag: Côte d’Ivoire`` ->
+run of characters an underscore (``flag: Côte d'Ivoire`` ->
 ``FLAG_COTE_D_IVOIRE``). The names follow Pyrogram's spelling of them, so
 bots that use ``pyrogram.emoji`` keep working:
 
@@ -35,9 +35,7 @@ EMOJI_VERSION = "18.0"
 URL = f"https://unicode.org/Public/{EMOJI_VERSION}.0/emoji/emoji-test.txt"
 OUT = Path(__file__).resolve().parent.parent / "python" / "oxigram" / "emoji.py"
 
-LINE = re.compile(
-    r"^([0-9A-F ]+?)\s*;\s*(fully-qualified|component)\s*#\s*\S+\s+E[\d.]+\s+(.+)$"
-)
+LINE = re.compile(r"^([0-9A-F ]+?)\s*;\s*(fully-qualified|component)\s*#\s*\S+\s+E[\d.]+\s+(.+)$")
 
 # The characters Unicode marks Emoji_Component (UTS #51): #, *, the digits,
 # the joiner, the keycap and emoji variation selector, regional indicators,
@@ -137,7 +135,7 @@ def main() -> None:
     if len(sys.argv) > 1:
         source = Path(sys.argv[1]).read_text(encoding="utf-8")
     else:
-        with urllib.request.urlopen(URL) as response:  # noqa: S310 - fixed https URL
+        with urllib.request.urlopen(URL) as response:
             source = response.read().decode("utf-8")
     OUT.write_text(generate(source), encoding="utf-8")
     print(f"wrote {OUT}")

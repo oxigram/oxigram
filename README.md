@@ -10,9 +10,11 @@ from oxigram import Client, filters
 
 app = Client("echo_bot", api_id=..., api_hash=..., bot_token="...")
 
+
 @app.on_message(filters.command("start"))
 async def start(client, message):
     await message.reply_text("Hi!")
+
 
 app.run()
 ```
