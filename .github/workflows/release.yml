@@ -14,10 +14,10 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  # Every CPython the project supports (requires-python, the classifiers);
-  # named explicitly on Linux, where the manylinux images also carry PyPy and
-  # free-threaded builds.
+  # Every CPython the project supports (requires-python, the classifiers):
+  # the manylinux images' interpreters on Linux, uv's builds on macOS and Windows.
   INTERPRETERS: python3.9 python3.10 python3.11 python3.12 python3.13 python3.14
+  VERSIONS: "3.9 3.10 3.11 3.12 3.13 3.14"
 
 jobs:
   verify:
@@ -98,25 +98,22 @@ jobs:
           - { runner: macos-latest, target: aarch64 }
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
-        with:
-          python-version: |
-            3.9
-            3.10
-            3.11
-            3.12
-            3.13
-            3.14
+      # uv's own CPython builds: setup-python lacks 3.9 on some runners
+      - uses: astral-sh/setup-uv@v7
+      - name: Install the supported CPythons
+        shell: bash
+        run: |
+          uv python install $VERSIONS
+          paths=$(for v in $VERSIONS; do uv python find --managed-python "$v"; done)
+          echo "INTERPRETER_PATHS=$(echo $paths)" >> "$GITHUB_ENV"
       - uses: PyO3/maturin-action@v1
         with:
           target: ${{ matrix.target }}
-          # setup-python installed exactly the supported CPythons
-          args: --release --locked --out dist --find-interpreter
+          args: --release --locked --out dist -i ${{ env.INTERPRETER_PATHS }}
       - uses: actions/upload-artifact@v6
         with:
           name: wheels-macos-${{ matrix.target }}
           path: dist
-      - uses: astral-sh/setup-uv@v7
       - name: Test the oldest and newest wheels
         shell: bash
         run: scripts/test_wheels.sh dist 3.9 3.14
@@ -126,24 +123,22 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
-        with:
-          python-version: |
-            3.9
-            3.10
-            3.11
-            3.12
-            3.13
-            3.14
+      # uv's own CPython builds: setup-python lacks 3.9 on some runners
+      - uses: astral-sh/setup-uv@v7
+      - name: Install the supported CPythons
+        shell: bash
+        run: |
+          uv python install $VERSIONS
+          paths=$(for v in $VERSIONS; do uv python find --managed-python "$v"; done)
+          echo "INTERPRETER_PATHS=$(echo $paths)" >> "$GITHUB_ENV"
       - uses: PyO3/maturin-action@v1
         with:
           target: x64
-          args: --release --locked --out dist --find-interpreter
+          args: --release --locked --out dist -i ${{ env.INTERPRETER_PATHS }}
       - uses: actions/upload-artifact@v6
         with:
           name: wheels-windows-x64
           path: dist
-      - uses: astral-sh/setup-uv@v7
       - name: Test the oldest and newest wheels
         shell: bash
         run: scripts/test_wheels.sh dist 3.9 3.14

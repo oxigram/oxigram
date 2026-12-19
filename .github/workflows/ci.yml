@@ -54,15 +54,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.9"
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: astral-sh/setup-uv@v7
+      # uv's own builds: setup-python has no 3.9 for current Ubuntu runners
       - name: Set up the venv
         run: |
-          uv venv .venv
+          uv venv --managed-python -p 3.9 .venv
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
           echo "VIRTUAL_ENV=$PWD/.venv" >> "$GITHUB_ENV"
       - run: uv pip install maturin pytest
