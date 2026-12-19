@@ -259,12 +259,100 @@ pub(crate) fn stories_page_json(
     peer: &tl::enums::Peer,
 ) -> Value {
     let tl::enums::stories::Stories::Stories(page) = page;
+    let pinned_to_top = page.pinned_to_top.as_deref().unwrap_or_default();
     let stories: Vec<Value> = page
         .stories
         .iter()
-        .map(|item| story_json(item, peer, &page.users, &page.chats))
+        .map(|item| {
+            let mut story = story_json(item, peer, &page.users, &page.chats);
+            let id = story["id"].as_i64().unwrap_or_default() as i32;
+            story["is_pinned_to_top"] = json!(pinned_to_top.contains(&id));
+            story
+        })
         .collect();
     json!({"count": page.count, "stories": stories})
+}
+
+/// The account's stealth mode as schema `stealth_mode`: until when it is
+/// on, and until when it cannot be turned on again.
+pub(crate) fn stealth_mode_json(mode: &tl::enums::StoriesStealthMode) -> Value {
+    let tl::enums::StoriesStealthMode::Mode(mode) = mode;
+    json!({
+        "active_until_date": mode.active_until_date,
+        "cooldown_until_date": mode.cooldown_until_date,
+    })
+}
+
+/// A peer's stories as schema `chat_stories` (`chat`, `max_read_id`,
+/// `stories`).
+fn chat_stories_json(
+    peer_stories: &tl::enums::PeerStories,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
+    let tl::enums::PeerStories::Stories(peer_stories) = peer_stories;
+    json!({
+        "chat": raw_peer_chat_json(&peer_stories.peer, users, chats),
+        "max_read_id": peer_stories.max_read_id,
+        "stories": peer_stories
+            .stories
+            .iter()
+            .map(|item| story_json(item, &peer_stories.peer, users, chats))
+            .collect::<Vec<_>>(),
+    })
+}
+
+/// A `stories.AllStories` page as `{"state", "has_more", "count",
+/// "chats", "stealth_mode"}` (`chats` of schema `chat_stories`; none when
+/// nothing changed since `state`).
+pub(crate) fn all_stories_json(reply: &tl::enums::stories::AllStories) -> Value {
+    match reply {
+        tl::enums::stories::AllStories::Stories(page) => json!({
+            "state": page.state,
+            "has_more": page.has_more,
+            "count": page.count,
+            "chats": page
+                .peer_stories
+                .iter()
+                .map(|peer_stories| chat_stories_json(peer_stories, &page.users, &page.chats))
+                .collect::<Vec<_>>(),
+            "stealth_mode": stealth_mode_json(&page.stealth_mode),
+        }),
+        tl::enums::stories::AllStories::NotModified(page) => json!({
+            "state": page.state,
+            "has_more": false,
+            "count": 0,
+            "chats": [],
+            "stealth_mode": stealth_mode_json(&page.stealth_mode),
+        }),
+    }
+}
+
+/// A `stories.FoundStories` page as `{"count", "stories", "next_offset"}`.
+pub(crate) fn found_stories_json(page: &tl::enums::stories::FoundStories) -> Value {
+    let tl::enums::stories::FoundStories::Stories(page) = page;
+    json!({
+        "count": page.count,
+        "stories": page
+            .stories
+            .iter()
+            .map(|tl::enums::FoundStory::Story(found)| {
+                story_json(&found.story, &found.peer, &page.users, &page.chats)
+            })
+            .collect::<Vec<_>>(),
+        "next_offset": page.next_offset,
+    })
+}
+
+/// The stealth mode an `Updates` reply carries, as schema `stealth_mode`.
+pub(crate) fn updates_stealth_mode_json(updates: &tl::enums::Updates) -> Option<Value> {
+    let (list, _, _) = super::updates_parts(updates);
+    list?.iter().find_map(|update| match update {
+        tl::enums::Update::StoriesStealthMode(update) => {
+            Some(stealth_mode_json(&update.stealth_mode))
+        }
+        _ => None,
+    })
 }
 
 /// The stories a peer has up, as `{"max_read_id", "stories"}`.
@@ -522,5 +610,57 @@ mod tests {
             report_result_json(&tl::enums::ReportResult::Reported),
             json!({"type": "reported"})
         );
+    }
+
+    #[test]
+    fn story_pages_mark_stories_pinned_to_top() {
+        let page = tl::enums::stories::Stories::Stories(tl::types::stories::Stories {
+            count: 2,
+            stories: vec![item(3), item(4)],
+            pinned_to_top: Some(vec![4]),
+            chats: vec![],
+            users: vec![],
+        });
+        let value = stories_page_json(&page, &user_peer());
+        assert_eq!(value["stories"][0]["is_pinned_to_top"], false);
+        assert_eq!(value["stories"][1]["is_pinned_to_top"], true);
+    }
+
+    #[test]
+    fn all_stories_pages_group_stories_by_chat() {
+        let mode = tl::enums::StoriesStealthMode::Mode(tl::types::StoriesStealthMode {
+            active_until_date: Some(9),
+            cooldown_until_date: None,
+        });
+        let page = tl::enums::stories::AllStories::Stories(tl::types::stories::AllStories {
+            has_more: true,
+            count: 1,
+            state: "s1".into(),
+            peer_stories: vec![tl::enums::PeerStories::Stories(tl::types::PeerStories {
+                peer: user_peer(),
+                max_read_id: Some(2),
+                stories: vec![item(3)],
+            })],
+            chats: vec![],
+            users: vec![],
+            stealth_mode: mode.clone(),
+        });
+        let value = all_stories_json(&page);
+        assert_eq!(
+            (value["state"].clone(), value["has_more"].clone()),
+            (json!("s1"), json!(true))
+        );
+        assert_eq!(value["chats"][0]["chat"]["id"], 42);
+        assert_eq!(value["chats"][0]["max_read_id"], 2);
+        assert_eq!(value["chats"][0]["stories"][0]["id"], 3);
+        assert_eq!(value["stealth_mode"]["active_until_date"], 9);
+
+        let unchanged = tl::enums::stories::AllStories::NotModified(
+            tl::types::stories::AllStoriesNotModified {
+                state: "s2".into(),
+                stealth_mode: mode,
+            },
+        );
+        assert_eq!(all_stories_json(&unchanged)["chats"], json!([]));
     }
 }

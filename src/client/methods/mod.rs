@@ -3,6 +3,7 @@
 //! the imports below through `use super::*;`.
 
 mod accept_terms_of_service;
+mod activate_stealth_mode;
 mod add_chat_members;
 mod add_contact;
 mod answer_callback_query;
@@ -10,6 +11,7 @@ mod answer_inline_query;
 mod answer_web_app_query;
 mod ban_chat_member;
 mod block_user;
+mod can_send_story;
 mod check_chat_invite;
 mod check_password;
 mod create_channel;
@@ -40,6 +42,7 @@ mod export_auth_key;
 mod export_chat_invite_link;
 mod export_story_link;
 mod forward_messages;
+mod get_all_stories_page;
 mod get_bot_commands;
 mod get_bot_default_privileges;
 mod get_chat;
@@ -56,6 +59,7 @@ mod get_chat_members_count;
 mod get_chat_menu_button;
 mod get_chat_online_count;
 mod get_chat_photos_count;
+mod get_chats_to_send_stories;
 mod get_common_chats;
 mod get_contacts;
 mod get_custom_emoji_stickers;
@@ -75,6 +79,7 @@ mod get_peer_stories;
 mod get_send_as_chats;
 mod get_sticker_set_name;
 mod get_stories_by_id;
+mod get_stories_max_ids;
 mod get_stories_page;
 mod get_stories_views;
 mod get_story_reactions_page;
@@ -104,6 +109,7 @@ mod restrict_chat_member;
 mod save_file;
 mod search_global;
 mod search_messages;
+mod search_stories_page;
 mod send_animation;
 mod send_audio;
 mod send_cached_media;
@@ -152,7 +158,10 @@ mod sign_up;
 mod start_updates;
 mod stop;
 mod stop_poll;
+mod toggle_all_stories_hidden;
+mod toggle_peer_stories_hidden;
 mod toggle_stories_pinned;
+mod toggle_stories_pinned_to_top;
 mod unban_chat_member;
 mod unpin_all_chat_messages;
 mod unpin_chat_message;
@@ -204,15 +213,16 @@ use crate::client::stories::{reaction_from_json, Privacy, StoryMedia};
 use crate::client::updates::{peer_map_lists, StreamGuard};
 use crate::client::PyClient;
 use crate::convert::{
-    admin_rights_json, admin_with_invites_json, channel_member_json, chat_event_json,
-    chat_joiner_json, chat_member_json, chat_reactions_json, custom_emoji_sticker_json,
-    dialog_json, edited_message_json, emoji_status_json, entities_value, exported_invite_json,
-    first_new_message_json, forum_topics_page_json, invite_link_json, messages_envelope_parts,
-    messages_page_json, new_messages_json, pack_inline_message_id, peer_from_marked, peer_json,
-    peer_stories_json, photo_json_from_photo, raw_message_json, raw_user_json, report_result_json,
-    sent_message_json, stories_page_json, stories_views_json, story_reactions_page_json,
-    story_views_page_json, unpack_inline_message_id, update_json, updates_edited_message_json,
-    updates_poll_json, updates_story_json, user_json, value_to_pyobject,
+    admin_rights_json, admin_with_invites_json, all_stories_json, channel_member_json,
+    chat_event_json, chat_joiner_json, chat_member_json, chat_reactions_json,
+    custom_emoji_sticker_json, dialog_json, edited_message_json, emoji_status_json, entities_value,
+    exported_invite_json, first_new_message_json, forum_topics_page_json, found_stories_json,
+    invite_link_json, messages_envelope_parts, messages_page_json, new_messages_json,
+    pack_inline_message_id, peer_from_marked, peer_json, peer_stories_json, photo_json_from_photo,
+    raw_message_json, raw_user_json, report_result_json, sent_message_json, stories_page_json,
+    stories_views_json, story_reactions_page_json, story_views_page_json, unpack_inline_message_id,
+    update_json, updates_edited_message_json, updates_poll_json, updates_stealth_mode_json,
+    updates_story_json, user_json, value_to_pyobject,
 };
 use crate::file_id::{
     unpack_file_id_of_type, unpack_sendable_file_id, FILE_TYPE_ANIMATION, FILE_TYPE_PHOTO,

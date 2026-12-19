@@ -96,6 +96,7 @@ class Story(Update):
         self.forward_from_chat: Chat | None = fields.get("forward_from_chat")
         self.forward_sender_name: str | None = fields.get("forward_sender_name")
         self.forward_from_story_id: int | None = fields.get("forward_from_story_id")
+        self.is_pinned_to_top: bool | None = fields.get("is_pinned_to_top")
         self.is_deleted: bool | None = fields.get("is_deleted")
         self.is_skipped: bool | None = fields.get("is_skipped")
 
@@ -134,6 +135,7 @@ class Story(Update):
             forward_from_chat=_chat(client, data.get("forward_from_chat")),
             forward_sender_name=data.get("forward_sender_name"),
             forward_from_story_id=data.get("forward_from_story_id"),
+            is_pinned_to_top=data.get("is_pinned_to_top"),
             is_deleted=data.get("is_deleted"),
             is_skipped=data.get("is_skipped"),
         )
@@ -335,4 +337,43 @@ class ReportResult(Object):
             or None,
             is_optional=data.get("is_optional"),
             option=bytes(option) if option is not None else None,
+        )
+
+
+class ChatStories(Object):
+    """The stories one chat has up (``Client.get_all_stories``), and up to
+    which one the account has seen them (``max_read_id``)."""
+
+    def __init__(self, *, chat: Chat | None, max_read_id: int | None, stories: list[Story]) -> None:
+        self.chat = chat
+        self.max_read_id = max_read_id
+        self.stories = stories
+
+    @classmethod
+    def _parse(cls, client: Client | None, data: dict[str, Any]) -> ChatStories:
+        return cls(
+            chat=_chat(client, data.get("chat")),
+            max_read_id=data.get("max_read_id"),
+            stories=[Story._parse(client, story) for story in data.get("stories") or []],
+        )
+
+
+class StealthMode(Object):
+    """Stealth mode (Premium): on until ``active_until_date``; it cannot be
+    turned on again before ``cooldown_until_date``."""
+
+    def __init__(
+        self,
+        *,
+        active_until_date: datetime | None = None,
+        cooldown_until_date: datetime | None = None,
+    ) -> None:
+        self.active_until_date = active_until_date
+        self.cooldown_until_date = cooldown_until_date
+
+    @classmethod
+    def _parse(cls, data: dict[str, Any]) -> StealthMode:
+        return cls(
+            active_until_date=timestamp_to_datetime(data.get("active_until_date")),
+            cooldown_until_date=timestamp_to_datetime(data.get("cooldown_until_date")),
         )

@@ -29,6 +29,7 @@ from ..sync import resolve
 from .base import WORKERS, ClientBase, ainput, compose, idle, random_id
 from .decorators import _DisconnectHybridDecorator, _HybridDecorator, _RawHybridDecorator
 from .methods.accept_terms_of_service import accept_terms_of_service
+from .methods.activate_stealth_mode import activate_stealth_mode
 from .methods.add_chat_members import add_chat_members
 from .methods.add_contact import add_contact
 from .methods.answer_callback_query import answer_callback_query
@@ -40,6 +41,7 @@ from .methods.archive_chats import archive_chats
 from .methods.authorize import _authorize
 from .methods.ban_chat_member import ban_chat_member
 from .methods.block_user import block_user
+from .methods.can_send_story import can_send_story
 from .methods.change_cloud_password import change_cloud_password
 from .methods.check_password import check_password
 from .methods.close_forum_topic import close_forum_topic
@@ -83,6 +85,7 @@ from .methods.export_chat_invite_link import export_chat_invite_link
 from .methods.export_session_string import export_session_string
 from .methods.export_story_link import export_story_link
 from .methods.forward_messages import forward_messages
+from .methods.get_all_stories import get_all_stories
 from .methods.get_bot_commands import get_bot_commands
 from .methods.get_bot_default_privileges import get_bot_default_privileges
 from .methods.get_chat import get_chat
@@ -104,6 +107,7 @@ from .methods.get_chat_online_count import get_chat_online_count
 from .methods.get_chat_photos import get_chat_photos
 from .methods.get_chat_photos_count import get_chat_photos_count
 from .methods.get_chat_stories import get_chat_stories
+from .methods.get_chats_to_send_stories import get_chats_to_send_stories
 from .methods.get_common_chats import get_common_chats
 from .methods.get_contacts import get_contacts
 from .methods.get_contacts_count import get_contacts_count
@@ -128,12 +132,15 @@ from .methods.get_pinned_stories import get_pinned_stories
 from .methods.get_send_as_chats import get_send_as_chats
 from .methods.get_stories import get_stories
 from .methods.get_stories_archive import get_stories_archive
+from .methods.get_stories_max_ids import get_stories_max_ids
 from .methods.get_stories_views import get_stories_views
 from .methods.get_story_reactions import get_story_reactions
 from .methods.get_story_viewers import get_story_viewers
 from .methods.get_users import get_users
 from .methods.guess_extension import guess_extension
 from .methods.guess_mime_type import guess_mime_type
+from .methods.hide_all_stories import hide_all_stories
+from .methods.hide_chat_stories import hide_chat_stories
 from .methods.hide_general_forum_topic import hide_general_forum_topic
 from .methods.import_contacts import import_contacts
 from .methods.increment_story_views import increment_story_views
@@ -146,6 +153,7 @@ from .methods.log_out import log_out
 from .methods.mark_chat_unread import mark_chat_unread
 from .methods.pin_chat_message import pin_chat_message
 from .methods.pin_stories import pin_stories
+from .methods.pin_stories_to_top import pin_stories_to_top
 from .methods.promote_chat_member import promote_chat_member
 from .methods.read_chat_history import read_chat_history
 from .methods.read_stories import read_stories
@@ -166,6 +174,7 @@ from .methods.search_global import search_global
 from .methods.search_global_count import search_global_count
 from .methods.search_messages import search_messages
 from .methods.search_messages_count import search_messages_count
+from .methods.search_stories import search_stories
 from .methods.send_animation import send_animation
 from .methods.send_audio import send_audio
 from .methods.send_cached_media import send_cached_media
@@ -206,6 +215,8 @@ from .methods.set_profile_photo import set_profile_photo
 from .methods.set_send_as_chat import set_send_as_chat
 from .methods.set_slow_mode import set_slow_mode
 from .methods.set_username import set_username
+from .methods.show_all_stories import show_all_stories
+from .methods.show_chat_stories import show_chat_stories
 from .methods.sign_in import sign_in
 from .methods.sign_in_bot import sign_in_bot
 from .methods.sign_up import sign_up
@@ -474,6 +485,17 @@ class Client(ClientBase):
     get_stories_views = get_stories_views
     increment_story_views = increment_story_views
     report_stories = report_stories
+    get_all_stories = get_all_stories
+    hide_chat_stories = hide_chat_stories
+    show_chat_stories = show_chat_stories
+    hide_all_stories = hide_all_stories
+    show_all_stories = show_all_stories
+    activate_stealth_mode = activate_stealth_mode
+    can_send_story = can_send_story
+    get_chats_to_send_stories = get_chats_to_send_stories
+    get_stories_max_ids = get_stories_max_ids
+    pin_stories_to_top = pin_stories_to_top
+    search_stories = search_stories
 
     # -- contacts ----------------------------------------------------------------
 

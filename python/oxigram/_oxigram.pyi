@@ -36,6 +36,12 @@ class PyClient:
         """
         Accept the terms of service a sign-up presented, by their id.
         """
+    async def activate_stealth_mode(self, /, past: bool = True, future: bool = True) -> str | None:
+        """
+        Turn on stealth mode (Premium): erase the account's views of the
+        last 5 minutes (`past`) and hide those of the next 25 (`future`).
+        Returns the mode as schema `stealth_mode` JSON.
+        """
     async def add_chat_members(self, /, chat_id: SupportsIndex, user_ids: SupportsGetItem[int, SupportsIndex], forward_limit: SupportsIndex = 100) -> None:
         """
         Add users to a group or channel. Basic groups take one user per
@@ -71,6 +77,11 @@ class PyClient:
     async def block_user(self, /, user_id: SupportsIndex, blocked: bool = True) -> bool:
         """
         Block a user (or, with `blocked` false, unblock them).
+        """
+    async def can_send_story(self, /, chat_id: SupportsIndex) -> int:
+        """
+        How many more stories the account may post in a chat now; a chat
+        it cannot post in raises the reason.
         """
     async def check_chat_invite(self, /, invite_hash: str) -> str:
         """
@@ -230,6 +241,13 @@ class PyClient:
         messages as a JSON array of `message`; `message_thread_id` posts
         them in a forum topic.
         """
+    async def get_all_stories_page(self, /, hidden: bool = False, next: bool = False, state: str | None = None) -> str:
+        """
+        One page of the stories of every chat the account follows (with
+        `hidden`, of the chats whose stories it hid), as `{"state",
+        "has_more", "count", "chats", "stealth_mode"}` JSON. The next page
+        passes `next` with the previous `state`.
+        """
     async def get_bot_commands(self, /, scope_json: str, language_code: str = ...) -> str:
         """
         The bot's command list for a scope and language, as a JSON array of
@@ -317,6 +335,11 @@ class PyClient:
         """
         How many profile photos a user has, or how many photo changes a
         group or channel had.
+        """
+    async def get_chats_to_send_stories(self, /) -> str:
+        """
+        The channels the account may post stories in, as a JSON array of
+        `chat`.
         """
     async def get_common_chats(self, /, user_id: SupportsIndex) -> str:
         """
@@ -411,6 +434,11 @@ class PyClient:
         """
         Stories of a chat by id, as `{"count", "stories"}` JSON (`stories`
         of schema `story`; a deleted one keeps only its id).
+        """
+    async def get_stories_max_ids(self, /, chat_ids: SupportsGetItem[int, SupportsIndex]) -> list[int | None]:
+        """
+        The id of the latest story of each chat (`None` for none), in the
+        order asked.
         """
     async def get_stories_page(self, /, chat_id: SupportsIndex, archive: bool = False, offset_id: SupportsIndex = 0, limit: SupportsIndex = 100) -> str:
         """
@@ -565,6 +593,12 @@ class PyClient:
         One page of a chat's search results as `{"count", "messages"}`
         JSON, newest first; `filter` is a `MessagesFilter` value and
         `from_user` limits the results to one sender.
+        """
+    async def search_stories_page(self, /, hashtag: str | None = None, chat_id: SupportsIndex | None = None, offset: str = ..., limit: SupportsIndex = 100) -> str:
+        """
+        One page of public stories with a hashtag or cashtag (in one chat
+        only, with `chat_id`), as `{"count", "stories", "next_offset"}` JSON;
+        the next page starts at `next_offset`.
         """
     async def send_animation(self, /, chat_id: SupportsIndex, animation: Any, caption: str = "", unsave: bool = False, entities_json: str | None = None, has_spoiler: bool = False, duration: SupportsFloat | SupportsIndex = 0.0, width: SupportsIndex = 0, height: SupportsIndex = 0, thumb: Any | None = None, file_name: str | None = None, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, reply_to: str | None = None, reply_markup_json: str | None = None, progress: Any | None = None) -> str:
         """
@@ -809,10 +843,23 @@ class PyClient:
         message's inline keyboard. Returns the final poll as `poll` JSON, or
         `None` when the reply carries no poll.
         """
+    async def toggle_all_stories_hidden(self, /, hidden: bool) -> bool:
+        """
+        Hide the whole story list from the chat list, or show it again.
+        """
+    async def toggle_peer_stories_hidden(self, /, chat_id: SupportsIndex, hidden: bool) -> bool:
+        """
+        Hide a chat's stories from the story list (into the hidden ones),
+        or show them again.
+        """
     async def toggle_stories_pinned(self, /, chat_id: SupportsIndex, story_ids: SupportsGetItem[int, SupportsIndex], pinned: bool) -> list[int]:
         """
         Keep stories on the profile after they expire (`pinned`), or stop
         keeping them; returns the ids that changed.
+        """
+    async def toggle_stories_pinned_to_top(self, /, chat_id: SupportsIndex, story_ids: SupportsGetItem[int, SupportsIndex]) -> bool:
+        """
+        Show these profile stories first (an empty list unpins them all).
         """
     async def unban_chat_member(self, /, chat_id: SupportsIndex, user_id: SupportsIndex) -> None:
         """

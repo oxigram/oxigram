@@ -123,6 +123,12 @@ what the shims show instead):
   views, reactions, forwards and reposts), `get_stories_views`,
   `increment_story_views`, and `report_stories` (step by step, with
   `ReportResult`).
+- **Story list**: `get_all_stories` (`ChatStories` per chat, hidden ones
+  too), `hide_chat_stories` / `show_chat_stories`, `hide_all_stories` /
+  `show_all_stories`, `activate_stealth_mode` (`StealthMode`),
+  `can_send_story`, `get_chats_to_send_stories`, `get_stories_max_ids`,
+  `pin_stories_to_top` (`Story.is_pinned_to_top`) and `search_stories` by
+  hashtag or cashtag.
 
 `python/hydrogram` exposes the same implementation under Hydrogram's import
 paths, with its `helpers` (`ikb`, `kb`, …) and `raw.all.layer`, so Hydrogram

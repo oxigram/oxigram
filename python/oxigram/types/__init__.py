@@ -109,7 +109,15 @@ from .service import (
     VideoChatStarted,
     WebAppData,
 )
-from .story import ReportOption, ReportResult, Story, StoryInteraction, StoryViews
+from .story import (
+    ChatStories,
+    ReportOption,
+    ReportResult,
+    StealthMode,
+    Story,
+    StoryInteraction,
+    StoryViews,
+)
 from .update import Update
 from .user import User
 from .venue import Venue
@@ -143,6 +151,7 @@ __all__ = [
     "ChatPreview",
     "ChatPrivileges",
     "ChatReactions",
+    "ChatStories",
     "ChosenInlineResult",
     "Contact",
     "Dialog",
@@ -216,6 +225,7 @@ __all__ = [
     "Restriction",
     "SentCode",
     "SentWebAppMessage",
+    "StealthMode",
     "Sticker",
     "Story",
     "StoryInteraction",
