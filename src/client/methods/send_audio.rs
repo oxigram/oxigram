@@ -26,28 +26,24 @@ impl PyClient {
     ) -> PyResult<String> {
         self.send_document_family(
             chat_id,
-            audio,
-            thumb,
-            file_name,
-            caption,
-            entities_json,
-            false,
-            None,
-            f64::from(duration),
-            0,
-            0,
-            false, // audio (not voice)
-            performer,
-            title,
-            false,
-            FILE_TYPE_AUDIO,
             MediaKind::Audio,
+            FILE_TYPE_AUDIO,
+            DocumentSend {
+                thumb,
+                file_name,
+                caption: caption.to_string(),
+                entities_json,
+                duration: f64::from(duration),
+                performer,
+                title,
+                ..DocumentSend::new(audio)
+            },
             SendOptions {
                 silent: disable_notification,
                 schedule_date,
                 noforwards: protect_content,
+                reply_to_message_id,
             },
-            reply_to_message_id,
             reply_markup_json,
         )
         .await

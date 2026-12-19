@@ -41,7 +41,7 @@ impl PyClient {
             client,
             session,
             handle,
-            peers: Mutex::new(HashMap::new()),
+            peers: Arc::new(Mutex::new(HashMap::new())),
             peers_full: Arc::new(Mutex::new(HashMap::new())),
             updates_rx: Mutex::new(Some(updates_rx)),
             stream: Arc::new(Mutex::new(None)),

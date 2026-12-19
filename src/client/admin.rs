@@ -3,18 +3,11 @@
 //! grammers' builders, but with every `Updates` reply's peers ingested
 //! instead of dropped.
 
-use std::collections::HashMap;
-use std::sync::Mutex;
-
-use grammers_client::client::Client;
-use grammers_client::peer::Peer;
-use grammers_session::storages::SqliteSession;
 use grammers_session::types::{PeerKind, PeerRef};
 use grammers_tl_types as tl;
-use serde_json::Value;
 
-use crate::client::bridge::{invocation_payload, peer_id_invalid, rpc_payload_name, PeerRefs};
-use crate::client::peers::ingest_updates;
+use crate::client::bridge::{invocation_payload, peer_id_invalid, rpc_payload_name, CoreResult};
+use crate::client::context::Ctx;
 
 /// Banned rights with everything allowed — the base grammers' builder starts
 /// from (taking a permission away means setting its flag to `true`).
@@ -52,16 +45,15 @@ pub(crate) fn all_allowed_banned_rights() -> tl::types::ChatBannedRights {
 /// builder makes — but with the `Updates` reply's peers ingested instead
 /// of dropped on the floor.
 pub(crate) async fn edit_banned_raw(
-    client: &Client,
-    session: &SqliteSession,
-    peers_full: &Mutex<HashMap<i64, Peer>>,
+    ctx: &Ctx,
     chat_ref: PeerRef,
     user_ref: PeerRef,
     rights: tl::types::ChatBannedRights,
-) -> Result<PeerRefs, Value> {
+) -> CoreResult<()> {
     match chat_ref.id.kind() {
         PeerKind::Channel => {
-            let updates = client
+            let updates = ctx
+                .client
                 .invoke(&tl::functions::channels::EditBanned {
                     channel: chat_ref.into(),
                     participant: user_ref.into(),
@@ -69,11 +61,13 @@ pub(crate) async fn edit_banned_raw(
                 })
                 .await
                 .map_err(|e| invocation_payload(&e))?;
-            Ok(ingest_updates(client, session, peers_full, &updates).await)
+            ctx.ingest_updates(&updates).await;
+            Ok(())
         }
         PeerKind::Chat => {
             if rights.view_messages {
-                let updates = client
+                let updates = ctx
+                    .client
                     .invoke(&tl::functions::messages::DeleteChatUser {
                         chat_id: chat_ref.into(),
                         user_id: user_ref.into(),
@@ -81,7 +75,8 @@ pub(crate) async fn edit_banned_raw(
                     })
                     .await
                     .map_err(|e| invocation_payload(&e))?;
-                Ok(ingest_updates(client, session, peers_full, &updates).await)
+                ctx.ingest_updates(&updates).await;
+                Ok(())
             } else {
                 // Basic groups only support banning, exactly like grammers'
                 // builder reports.
@@ -97,16 +92,15 @@ pub(crate) async fn edit_banned_raw(
 /// the `Updates` reply's peers ingested. `rank` is grammers' empty-badge
 /// default.
 pub(crate) async fn edit_admin_raw(
-    client: &Client,
-    session: &SqliteSession,
-    peers_full: &Mutex<HashMap<i64, Peer>>,
+    ctx: &Ctx,
     chat_ref: PeerRef,
     user_ref: PeerRef,
     rights: tl::types::ChatAdminRights,
-) -> Result<PeerRefs, Value> {
+) -> CoreResult<()> {
     match chat_ref.id.kind() {
         PeerKind::Channel => {
-            let updates = client
+            let updates = ctx
+                .client
                 .invoke(&tl::functions::channels::EditAdmin {
                     channel: chat_ref.into(),
                     user_id: user_ref.into(),
@@ -115,7 +109,8 @@ pub(crate) async fn edit_admin_raw(
                 })
                 .await
                 .map_err(|e| invocation_payload(&e))?;
-            Ok(ingest_updates(client, session, peers_full, &updates).await)
+            ctx.ingest_updates(&updates).await;
+            Ok(())
         }
         PeerKind::Chat => {
             // Same promotion test as grammers' builder: any right granted
@@ -130,7 +125,8 @@ pub(crate) async fn edit_admin_raw(
                 || rights.pin_messages
                 || rights.add_admins
                 || rights.manage_call;
-            let _ = client
+            let _ = ctx
+                .client
                 .invoke(&tl::functions::messages::EditChatAdmin {
                     chat_id: chat_ref.into(),
                     user_id: user_ref.into(),
@@ -140,7 +136,7 @@ pub(crate) async fn edit_admin_raw(
                 .map_err(|e| invocation_payload(&e))?;
             // `messages.editChatAdmin` returns a bare `Bool` — no peer lists
             // ride along.
-            Ok(Vec::new())
+            Ok(())
         }
         PeerKind::User => Err(peer_id_invalid()),
     }

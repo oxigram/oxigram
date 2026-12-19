@@ -57,36 +57,18 @@ impl PyClient {
         let wire_action = chat_action(&action_name)
             .ok_or_else(|| config_err(format!("invalid chat action {action_name:?}")))?;
 
-        let client = self.client.clone();
-        let session = Arc::clone(&self.session);
-        let cached = self.cached(chat_id);
-        let peers_full = Arc::clone(&self.peers_full);
+        self.run(move |ctx| async move {
+            let peer_ref = ctx.peer_ref(chat_id).await?;
 
-        let handle = runtime().handle().clone();
-        let result: CoreResult<bool> = handle
-            .spawn(async move {
-                let peer_ref = match cached {
-                    Some(peer_ref) => peer_ref,
-                    None => {
-                        let peer =
-                            resolve_peer_obj(&client, &session, &peers_full, chat_id).await?;
-                        peer_to_ref(&peer, chat_id).await?
-                    }
-                };
-
-                let result = client
-                    .invoke(&tl::functions::messages::SetTyping {
-                        peer: peer_ref.into(),
-                        top_msg_id: None,
-                        action: wire_action,
-                    })
-                    .await
-                    .map_err(|e| invocation_payload(&e))?;
-                Ok(result)
-            })
-            .await
-            .map_err(native_task_panic)?;
-
-        result.map_err(to_py_err)
+            ctx.client
+                .invoke(&tl::functions::messages::SetTyping {
+                    peer: peer_ref.into(),
+                    top_msg_id: None,
+                    action: wire_action,
+                })
+                .await
+                .map_err(|e| invocation_payload(&e))
+        })
+        .await
     }
 }

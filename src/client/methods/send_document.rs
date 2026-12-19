@@ -27,28 +27,22 @@ impl PyClient {
     ) -> PyResult<String> {
         self.send_document_family(
             chat_id,
-            document,
-            thumb,
-            file_name,
-            caption,
-            entities_json,
-            false, // spoiler
-            None,  // ttl
-            0.0,   // duration
-            0,     // width
-            0,     // height
-            false, // audio (voice)
-            None,  // performer
-            None,  // title
-            force_document,
-            FILE_TYPE_DOCUMENT,
             MediaKind::Document,
+            FILE_TYPE_DOCUMENT,
+            DocumentSend {
+                thumb,
+                file_name,
+                caption: caption.to_string(),
+                entities_json,
+                force_file: force_document,
+                ..DocumentSend::new(document)
+            },
             SendOptions {
                 silent: disable_notification,
                 schedule_date,
                 noforwards: protect_content,
+                reply_to_message_id,
             },
-            reply_to_message_id,
             reply_markup_json,
         )
         .await

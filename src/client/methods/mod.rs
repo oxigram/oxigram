@@ -71,13 +71,13 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use grammers_client::client::{Client, PasswordToken, UpdateStream, UpdatesConfiguration};
+use grammers_client::client::{Client, PasswordToken, UpdatesConfiguration};
 use grammers_client::peer::{Peer, User};
 use grammers_client::sender::SenderPool;
 use grammers_client::update::Update;
 use grammers_client::InvocationError;
 use grammers_session::storages::SqliteSession;
-use grammers_session::types::{PeerId, PeerKind, PeerRef};
+use grammers_session::types::{PeerId, PeerKind};
 use grammers_session::Session as _;
 use grammers_tl_types as tl;
 use pyo3::prelude::*;
@@ -88,22 +88,20 @@ use tokio::sync::oneshot;
 use crate::client::admin::{all_allowed_banned_rights, edit_admin_raw, edit_banned_raw};
 use crate::client::auth::{complete_user_login, sent_code_type};
 use crate::client::bridge::{
-    config_err, config_err_raw, err_payload, invocation_payload, native_task_panic,
-    peer_id_invalid, rpc_payload_name, to_py_err, CoreResult, PeerRefs,
+    config_err, config_err_raw, err_payload, invocation_payload, peer_id_invalid, rpc_payload_name,
+    to_py_err,
 };
 use crate::client::downloads::{download_location, DownloadOutcome};
 use crate::client::markup::reply_markup_from_json;
 use crate::client::media::{
-    send_media_and_echo, uploaded_document, uploaded_photo, uploaded_thumb, MediaInput, MediaKind,
+    send_media_and_echo, uploaded_document, uploaded_photo, uploaded_thumb, DocumentSend,
+    MediaInput, MediaKind,
 };
 use crate::client::messaging::{
     entities_from_json, generate_random_id, input_reply_to, patch_short_sent_chat,
-    resolve_mention_entities, SendOptions,
+    resolve_mention_entities, Caption, SendOptions,
 };
-use crate::client::peers::{
-    cache_full_peer, collect_refs, ingest_peers, ingest_updates, input_peer_json, peer_to_ref,
-    resolve_peer_obj, resolve_peer_raw, resolve_ref, wire_peers,
-};
+use crate::client::peers::input_peer_json;
 use crate::client::updates::StreamGuard;
 use crate::client::PyClient;
 use crate::convert::{

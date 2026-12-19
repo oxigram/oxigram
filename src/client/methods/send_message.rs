@@ -25,86 +25,61 @@ impl PyClient {
         entities_json: Option<String>,
     ) -> PyResult<String> {
         let entities = entities_from_json(entities_json.as_deref())?;
-        let client = self.client.clone();
-        let session = Arc::clone(&self.session);
-        let cached = self.cached(chat_id);
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
-        let peers_full = Arc::clone(&self.peers_full);
 
-        let handle = runtime().handle().clone();
-        let result: CoreResult<(Value, PeerRefs)> = handle
-            .spawn(async move {
-                let peer_ref = match cached {
-                    Some(peer_ref) => peer_ref,
-                    None => {
-                        // Never-seen peer: resolving the full object once
-                        // yields the ref to send with *and* caches the chat
-                        // metadata the short-sent patch below may need (the
-                        // ingest inside the resolve did it) — no second
-                        // fetch.
-                        let peer =
-                            resolve_peer_obj(&client, &session, &peers_full, chat_id).await?;
-                        peer_to_ref(&peer, chat_id).await?
-                    }
-                };
+        self.run(move |ctx| async move {
+            // A never-seen peer is resolved as a full object once: that
+            // yields the ref to send with *and* caches the chat metadata the
+            // short-sent patch below may need — no second fetch.
+            let peer_ref = ctx.peer_ref(chat_id).await?;
 
-                let entities = resolve_mention_entities(&session, entities).await;
+            let entities = resolve_mention_entities(&ctx.session, entities).await;
 
-                let random_id = generate_random_id();
-                let updates = client
-                    .invoke(&tl::functions::messages::SendMessage {
-                        no_webpage: !link_preview,
-                        silent: disable_notification,
-                        background: false,
-                        clear_draft: false,
-                        peer: peer_ref.into(),
-                        reply_to: reply_to_message_id.map(input_reply_to),
-                        message: text.clone(),
-                        random_id,
-                        reply_markup,
-                        entities,
-                        schedule_date,
-                        schedule_repeat_period: None,
-                        send_as: None,
-                        noforwards: protect_content,
-                        update_stickersets_order: false,
-                        invert_media: false,
-                        quick_reply_shortcut: None,
-                        effect: None,
-                        allow_paid_floodskip: false,
-                        allow_paid_stars: None,
-                        suggested_post: None,
-                        rich_message: None,
-                    })
-                    .await
-                    .map_err(|e| invocation_payload(&e))?;
-
-                // Everything the reply carried: peers ingested, message
-                // built from the echo (short-sent private sends carry no
-                // peer list — the patch below fills the chat).
-                let refs = ingest_updates(&client, &session, &peers_full, &updates).await;
-                let mut message_value = sent_message_json(
-                    &updates,
-                    chat_id,
-                    &text,
-                    reply_to_message_id,
+            let random_id = generate_random_id();
+            let updates = ctx
+                .client
+                .invoke(&tl::functions::messages::SendMessage {
+                    no_webpage: !link_preview,
+                    silent: disable_notification,
+                    background: false,
+                    clear_draft: false,
+                    peer: peer_ref.into(),
+                    reply_to: reply_to_message_id.map(input_reply_to),
+                    message: text.clone(),
                     random_id,
-                    None,
-                );
+                    reply_markup,
+                    entities,
+                    schedule_date,
+                    schedule_repeat_period: None,
+                    send_as: None,
+                    noforwards: protect_content,
+                    update_stickersets_order: false,
+                    invert_media: false,
+                    quick_reply_shortcut: None,
+                    effect: None,
+                    allow_paid_floodskip: false,
+                    allow_paid_stars: None,
+                    suggested_post: None,
+                    rich_message: None,
+                })
+                .await
+                .map_err(|e| invocation_payload(&e))?;
 
-                // Private-chat sends come back as `updateShortSentMessage`,
-                // which carries no peer list — fill the chat from the
-                // full-peer caches.
-                patch_short_sent_chat(&client, &session, &peers_full, chat_id, &mut message_value)
-                    .await;
-
-                Ok((message_value, refs))
-            })
-            .await
-            .map_err(native_task_panic)?;
-
-        let (message, refs) = result.map_err(to_py_err)?;
-        self.cache_extend(refs);
-        Ok(message.to_string())
+            // Everything the reply carried: peers ingested, message built
+            // from the echo (short-sent private sends carry no peer list —
+            // the patch below fills the chat from the full-peer caches).
+            ctx.ingest_updates(&updates).await;
+            let mut message_value = sent_message_json(
+                &updates,
+                chat_id,
+                &text,
+                reply_to_message_id,
+                random_id,
+                None,
+            );
+            patch_short_sent_chat(&ctx, chat_id, &mut message_value).await;
+            Ok(message_value.to_string())
+        })
+        .await
     }
 }

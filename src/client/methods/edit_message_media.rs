@@ -311,197 +311,181 @@ impl PyClient {
 
         let entities = entities_from_json(entities_json.as_deref())?;
 
-        let client = self.client.clone();
-        let session = Arc::clone(&self.session);
-        let peers_full = Arc::clone(&self.peers_full);
-        let cached = self.cached(chat_id);
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
 
-        let handle = runtime().handle().clone();
-        let result: CoreResult<(Value, PeerRefs)> = handle
-            .spawn(async move {
-                let peer_ref = match cached {
-                    Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
-                };
-                let peer: tl::enums::InputPeer = peer_ref.into();
+        self.run(move |ctx| async move {
+            let peer_ref = ctx.peer_ref(chat_id).await?;
+            let peer: tl::enums::InputPeer = peer_ref.into();
 
-                let thumb_file = match thumb_input {
-                    Some(input) => uploaded_thumb(&client, input).await?,
-                    None => None,
-                };
+            let thumb_file = match thumb_input {
+                Some(input) => uploaded_thumb(&ctx.client, input).await?,
+                None => None,
+            };
 
-                let media = match input {
-                    MediaInput::File(path) => {
-                        let path = std::path::PathBuf::from(path);
-                        let data = std::fs::read(&path).map_err(|e| {
-                            err_payload(
-                                "io",
-                                format!("failed to read media {}: {e}", path.display()),
-                            )
-                        })?;
-                        // Pyrogram's edit uploads under the local file's
-                        // name, its `file_name` argument overriding it.
-                        let name = file_name.clone().unwrap_or_else(|| {
-                            path.file_name()
-                                .map(|n| n.to_string_lossy().into_owned())
-                                .unwrap_or_default()
-                        });
-                        upload_edit_media(
-                            &client,
-                            &peer,
-                            kind,
-                            spoiler,
-                            name,
-                            data,
-                            width,
-                            height,
-                            duration,
-                            supports_streaming,
-                            performer,
-                            title,
-                            thumb_file,
+            let media = match input {
+                MediaInput::File(path) => {
+                    let path = std::path::PathBuf::from(path);
+                    let data = std::fs::read(&path).map_err(|e| {
+                        err_payload(
+                            "io",
+                            format!("failed to read media {}: {e}", path.display()),
                         )
-                        .await?
-                    }
-                    MediaInput::Bytes(data) => {
-                        let name = file_name.clone().unwrap_or_else(|| kind.default_name());
-                        upload_edit_media(
-                            &client,
-                            &peer,
-                            kind,
+                    })?;
+                    // Pyrogram's edit uploads under the local file's
+                    // name, its `file_name` argument overriding it.
+                    let name = file_name.clone().unwrap_or_else(|| {
+                        path.file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_default()
+                    });
+                    upload_edit_media(
+                        &ctx.client,
+                        &peer,
+                        kind,
+                        spoiler,
+                        name,
+                        data,
+                        width,
+                        height,
+                        duration,
+                        supports_streaming,
+                        performer,
+                        title,
+                        thumb_file,
+                    )
+                    .await?
+                }
+                MediaInput::Bytes(data) => {
+                    let name = file_name.clone().unwrap_or_else(|| kind.default_name());
+                    upload_edit_media(
+                        &ctx.client,
+                        &peer,
+                        kind,
+                        spoiler,
+                        name,
+                        data,
+                        width,
+                        height,
+                        duration,
+                        supports_streaming,
+                        performer,
+                        title,
+                        thumb_file,
+                    )
+                    .await?
+                }
+                // Telegram fetches the file itself; the echo carries
+                // whatever it produced.
+                MediaInput::Url(url) => match kind {
+                    EditKind::Photo => {
+                        tl::enums::InputMedia::PhotoExternal(tl::types::InputMediaPhotoExternal {
                             spoiler,
-                            name,
-                            data,
-                            width,
-                            height,
-                            duration,
-                            supports_streaming,
-                            performer,
-                            title,
-                            thumb_file,
-                        )
-                        .await?
+                            url,
+                            ttl_seconds: None,
+                        })
                     }
-                    // Telegram fetches the file itself; the echo carries
-                    // whatever it produced.
-                    MediaInput::Url(url) => match kind {
-                        EditKind::Photo => tl::enums::InputMedia::PhotoExternal(
-                            tl::types::InputMediaPhotoExternal {
+                    // The audio and document branches of Pyrogram's
+                    // edit pass no spoiler on external URLs.
+                    EditKind::Audio | EditKind::Document => {
+                        tl::enums::InputMedia::DocumentExternal(
+                            tl::types::InputMediaDocumentExternal {
+                                spoiler: false,
+                                url,
+                                ttl_seconds: None,
+                                video_cover: None,
+                                video_timestamp: None,
+                            },
+                        )
+                    }
+                    EditKind::Video | EditKind::Animation => {
+                        tl::enums::InputMedia::DocumentExternal(
+                            tl::types::InputMediaDocumentExternal {
                                 spoiler,
                                 url,
                                 ttl_seconds: None,
-                            },
-                        ),
-                        // The audio and document branches of Pyrogram's
-                        // edit pass no spoiler on external URLs.
-                        EditKind::Audio | EditKind::Document => {
-                            tl::enums::InputMedia::DocumentExternal(
-                                tl::types::InputMediaDocumentExternal {
-                                    spoiler: false,
-                                    url,
-                                    ttl_seconds: None,
-                                    video_cover: None,
-                                    video_timestamp: None,
-                                },
-                            )
-                        }
-                        EditKind::Video | EditKind::Animation => {
-                            tl::enums::InputMedia::DocumentExternal(
-                                tl::types::InputMediaDocumentExternal {
-                                    spoiler,
-                                    url,
-                                    ttl_seconds: None,
-                                    video_cover: None,
-                                    video_timestamp: None,
-                                },
-                            )
-                        }
-                    },
-                    // The stateless swap: the packed file_id carries the
-                    // document's identity — checked against the type this
-                    // kind accepts, exactly Pyrogram's error. Its file-id
-                    // branches set no spoiler.
-                    MediaInput::FileId(file_id) => match kind {
-                        EditKind::Photo => {
-                            let (id, access_hash, file_reference) =
-                                unpack_file_id_of_type(&file_id, FILE_TYPE_PHOTO)?;
-                            tl::enums::InputMedia::Photo(tl::types::InputMediaPhoto {
-                                spoiler: false,
-                                live_photo: false,
-                                id: tl::enums::InputPhoto::Photo(tl::types::InputPhoto {
-                                    id,
-                                    access_hash,
-                                    file_reference,
-                                }),
-                                ttl_seconds: None,
-                                video: None,
-                            })
-                        }
-                        _ => {
-                            let (id, access_hash, file_reference) =
-                                unpack_file_id_of_type(&file_id, kind.expected_file_type())?;
-                            tl::enums::InputMedia::Document(tl::types::InputMediaDocument {
-                                spoiler: false,
-                                id: tl::enums::InputDocument::Document(tl::types::InputDocument {
-                                    id,
-                                    access_hash,
-                                    file_reference,
-                                }),
                                 video_cover: None,
                                 video_timestamp: None,
-                                ttl_seconds: None,
-                                query: None,
-                            })
-                        }
-                    },
-                };
+                            },
+                        )
+                    }
+                },
+                // The stateless swap: the packed file_id carries the
+                // document's identity — checked against the type this
+                // kind accepts, exactly Pyrogram's error. Its file-id
+                // branches set no spoiler.
+                MediaInput::FileId(file_id) => match kind {
+                    EditKind::Photo => {
+                        let (id, access_hash, file_reference) =
+                            unpack_file_id_of_type(&file_id, FILE_TYPE_PHOTO)?;
+                        tl::enums::InputMedia::Photo(tl::types::InputMediaPhoto {
+                            spoiler: false,
+                            live_photo: false,
+                            id: tl::enums::InputPhoto::Photo(tl::types::InputPhoto {
+                                id,
+                                access_hash,
+                                file_reference,
+                            }),
+                            ttl_seconds: None,
+                            video: None,
+                        })
+                    }
+                    _ => {
+                        let (id, access_hash, file_reference) =
+                            unpack_file_id_of_type(&file_id, kind.expected_file_type())?;
+                        tl::enums::InputMedia::Document(tl::types::InputMediaDocument {
+                            spoiler: false,
+                            id: tl::enums::InputDocument::Document(tl::types::InputDocument {
+                                id,
+                                access_hash,
+                                file_reference,
+                            }),
+                            video_cover: None,
+                            video_timestamp: None,
+                            ttl_seconds: None,
+                            query: None,
+                        })
+                    }
+                },
+            };
 
-                // `None` keeps the original caption: the wire's way of
-                // leaving the message field unset.
-                let (message, entities) = match caption {
-                    Some(caption) => (
-                        Some(caption),
-                        resolve_mention_entities(&session, entities).await,
-                    ),
-                    None => (None, None),
-                };
+            // `None` keeps the original caption: the wire's way of
+            // leaving the message field unset.
+            let (message, entities) = match caption {
+                Some(caption) => (
+                    Some(caption),
+                    resolve_mention_entities(&ctx.session, entities).await,
+                ),
+                None => (None, None),
+            };
 
-                // The echo's fallback text: the new caption, if there is one.
-                let echo_text = message.clone().unwrap_or_default();
+            // The echo's fallback text: the new caption, if there is one.
+            let echo_text = message.clone().unwrap_or_default();
 
-                let updates = client
-                    .invoke(&tl::functions::messages::EditMessage {
-                        no_webpage: false,
-                        invert_media: false,
-                        peer,
-                        id: message_id,
-                        message,
-                        media: Some(media),
-                        reply_markup,
-                        entities,
-                        schedule_date: None,
-                        schedule_repeat_period: None,
-                        quick_reply_shortcut_id: None,
-                        rich_message: None,
-                    })
-                    .await
-                    .map_err(|e| invocation_payload(&e))?;
+            let updates = ctx
+                .client
+                .invoke(&tl::functions::messages::EditMessage {
+                    no_webpage: false,
+                    invert_media: false,
+                    peer,
+                    id: message_id,
+                    message,
+                    media: Some(media),
+                    reply_markup,
+                    entities,
+                    schedule_date: None,
+                    schedule_repeat_period: None,
+                    quick_reply_shortcut_id: None,
+                    rich_message: None,
+                })
+                .await
+                .map_err(|e| invocation_payload(&e))?;
 
-                // The reply's peer lists ride along with the edited message;
-                // ingest them so nothing the wire returned is lost.
-                let refs = ingest_updates(&client, &session, &peers_full, &updates).await;
+            // The reply's peer lists ride along with the edited message;
+            // ingest them so nothing the wire returned is lost.
+            ctx.ingest_updates(&updates).await;
 
-                Ok((
-                    edited_message_json(&updates, chat_id, message_id, &echo_text),
-                    refs,
-                ))
-            })
-            .await
-            .map_err(native_task_panic)?;
-
-        let (message, refs) = result.map_err(to_py_err)?;
-        self.cache_extend(refs);
-        Ok(message.to_string())
+            Ok(edited_message_json(&updates, chat_id, message_id, &echo_text).to_string())
+        })
+        .await
     }
 }

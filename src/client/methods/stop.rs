@@ -20,25 +20,23 @@ impl PyClient {
         // `next_update` hands the stream back when its task winds down, so
         // wait for it (bounded) instead of finding the slot empty.
         let slot = Arc::clone(&self.stream);
-        let handle = runtime().handle().clone();
-        handle
-            .spawn(async move {
-                let mut stream = slot.lock().unwrap().take();
-                if in_flight {
-                    for _ in 0..200 {
-                        if stream.is_some() {
-                            break;
-                        }
-                        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-                        stream = slot.lock().unwrap().take();
+        self.run(move |_| async move {
+            let mut stream = slot.lock().unwrap().take();
+            if in_flight {
+                for _ in 0..200 {
+                    if stream.is_some() {
+                        break;
                     }
+                    tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+                    stream = slot.lock().unwrap().take();
                 }
-                if let Some(stream) = stream {
-                    let _ = stream.sync_update_state().await;
-                }
-            })
-            .await
-            .map_err(native_task_panic)?;
+            }
+            if let Some(stream) = stream {
+                let _ = stream.sync_update_state().await;
+            }
+            Ok(())
+        })
+        .await?;
 
         // Ask the pool runner to finish; the session (sqlite) is already persisted.
         if !updates_only {

@@ -29,28 +29,26 @@ impl PyClient {
     ) -> PyResult<String> {
         self.send_document_family(
             chat_id,
-            video,
-            thumb,
-            file_name,
-            caption,
-            entities_json,
-            has_spoiler,
-            ttl_seconds,
-            duration,
-            width,
-            height,
-            false, // audio
-            None,
-            None,
-            false, // force_file
-            FILE_TYPE_VIDEO,
             MediaKind::Video { supports_streaming },
+            FILE_TYPE_VIDEO,
+            DocumentSend {
+                thumb,
+                file_name,
+                caption: caption.to_string(),
+                entities_json,
+                spoiler: has_spoiler,
+                ttl_seconds,
+                duration,
+                width,
+                height,
+                ..DocumentSend::new(video)
+            },
             SendOptions {
                 silent: disable_notification,
                 schedule_date,
                 noforwards: protect_content,
+                reply_to_message_id,
             },
-            reply_to_message_id,
             reply_markup_json,
         )
         .await

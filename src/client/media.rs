@@ -3,32 +3,23 @@
 //! attribute sets, and the shared `messages.sendMedia` core every media
 //! sender funnels through.
 
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
-
 use grammers_client::client::Client;
-use grammers_client::peer::Peer;
 use grammers_client::InvocationError;
-use grammers_session::storages::SqliteSession;
-use grammers_session::types::PeerRef;
 use grammers_tl_types as tl;
 use pyo3::prelude::*;
 use pyo3::types::PyAny;
 use serde_json::Value;
 
-use crate::client::bridge::{
-    config_err, err_payload, invocation_payload, native_task_panic, to_py_err, CoreResult, PeerRefs,
-};
+use crate::client::bridge::{config_err, err_payload, invocation_payload, CoreResult};
+use crate::client::context::Ctx;
 use crate::client::markup::reply_markup_from_json;
 use crate::client::messaging::{
     entities_from_json, generate_random_id, input_reply_to, patch_short_sent_chat,
-    resolve_mention_entities, SendOptions,
+    resolve_mention_entities, Caption, SendOptions,
 };
-use crate::client::peers::{ingest_updates, peer_to_ref, resolve_peer_obj};
 use crate::client::PyClient;
 use crate::convert::sent_message_json;
 use crate::file_id::unpack_file_id_of_type;
-use crate::runtime::runtime;
 
 /// The `inputMediaUploadedPhoto` for a to-be-uploaded photo — grammers'
 /// `upload_stream` does the multipart mechanics (chunking, md5, parallel
@@ -194,37 +185,25 @@ impl MediaInput {
 /// the shared core of every media send (`send_photo` and the document
 /// family alike): peers ingested, message built from the echo, the
 /// private-send short echo patched with the cached chat.
-#[allow(clippy::too_many_arguments)]
 pub(crate) async fn send_media_and_echo(
-    client: &Client,
-    session: &SqliteSession,
-    peers_full: &Mutex<HashMap<i64, Peer>>,
-    cached: Option<PeerRef>,
+    ctx: &Ctx,
     chat_id: i64,
     media: tl::enums::InputMedia,
-    caption: &str,
-    entities: Vec<tl::enums::MessageEntity>,
-    options: SendOptions,
-    reply_to_message_id: Option<i32>,
-    reply_markup: Option<tl::enums::ReplyMarkup>,
     media_kind: &'static str,
-) -> Result<(Value, PeerRefs), Value> {
-    let peer_ref = match cached {
-        Some(peer_ref) => peer_ref,
-        None => {
-            // Never-seen peer: resolving the full object once yields the ref
-            // to send with *and* caches the chat metadata the short-sent
-            // patch below may need (the ingest inside the resolve did it) —
-            // no second fetch.
-            let peer = resolve_peer_obj(client, session, peers_full, chat_id).await?;
-            peer_to_ref(&peer, chat_id).await?
-        }
-    };
+    caption: Caption,
+    options: SendOptions,
+    reply_markup: Option<tl::enums::ReplyMarkup>,
+) -> CoreResult<Value> {
+    // A never-seen peer is resolved as a full object once: that yields the
+    // ref to send with *and* caches the chat metadata the short-sent patch
+    // below may need — no second fetch.
+    let peer_ref = ctx.peer_ref(chat_id).await?;
 
-    let entities = resolve_mention_entities(session, entities).await;
+    let entities = resolve_mention_entities(&ctx.session, caption.entities).await;
 
     let random_id = generate_random_id();
-    let updates = client
+    let updates = ctx
+        .client
         .invoke(&tl::functions::messages::SendMedia {
             silent: options.silent,
             background: false,
@@ -234,9 +213,9 @@ pub(crate) async fn send_media_and_echo(
             invert_media: false,
             allow_paid_floodskip: false,
             peer: peer_ref.into(),
-            reply_to: reply_to_message_id.map(input_reply_to),
+            reply_to: options.reply_to_message_id.map(input_reply_to),
             media,
-            message: caption.to_string(),
+            message: caption.text.clone(),
             random_id,
             reply_markup,
             entities,
@@ -254,18 +233,18 @@ pub(crate) async fn send_media_and_echo(
     // Everything the reply carried: peers ingested, message built from the
     // echo (short-sent private sends carry no peer list — the patch fills
     // the chat).
-    let refs = ingest_updates(client, session, peers_full, &updates).await;
+    ctx.ingest_updates(&updates).await;
     let mut message_value = sent_message_json(
         &updates,
         chat_id,
-        caption,
-        reply_to_message_id,
+        &caption.text,
+        options.reply_to_message_id,
         random_id,
         Some(media_kind),
     );
-    patch_short_sent_chat(client, session, peers_full, chat_id, &mut message_value).await;
+    patch_short_sent_chat(ctx, chat_id, &mut message_value).await;
 
-    Ok((message_value, refs))
+    Ok(message_value)
 }
 
 /// The document family a send method targets — it picks the wire
@@ -394,37 +373,78 @@ impl MediaKind {
     }
 }
 
+/// What a document-family sender hands `send_document_family`: the media
+/// and thumb (Pyrogram's input kinds, classified there), the caption, and
+/// the attribute inputs — each sender fills only the ones its Python
+/// signature has.
+pub(crate) struct DocumentSend {
+    pub media: Py<PyAny>,
+    pub thumb: Option<Py<PyAny>>,
+    pub file_name: Option<String>,
+    pub caption: String,
+    pub entities_json: Option<String>,
+    pub spoiler: bool,
+    pub ttl_seconds: Option<i32>,
+    pub duration: f64,
+    pub width: i32,
+    pub height: i32,
+    pub performer: Option<String>,
+    pub title: Option<String>,
+    pub force_file: bool,
+}
+
+impl DocumentSend {
+    /// The media alone, every other input at its empty default.
+    pub(crate) fn new(media: Py<PyAny>) -> Self {
+        Self {
+            media,
+            thumb: None,
+            file_name: None,
+            caption: String::new(),
+            entities_json: None,
+            spoiler: false,
+            ttl_seconds: None,
+            duration: 0.0,
+            width: 0,
+            height: 0,
+            performer: None,
+            title: None,
+            force_file: false,
+        }
+    }
+}
+
 impl PyClient {
-    /// The shared core of the five document-family senders (the media
-    /// tier): classify the input, upload path/bytes through
-    /// `upload_stream`, or hand Telegram the URL / packed file_id; attach
-    /// the kind's attributes (Pyrogram's exact per-method sets); send
-    /// through the common `send_media_and_echo`.
-    #[allow(clippy::too_many_arguments)]
+    /// The shared core of the document-family senders (the media tier):
+    /// classify the input, upload path/bytes through `upload_stream`, or
+    /// hand Telegram the URL / packed file_id (checked against
+    /// `expected_file_type`); attach the kind's attributes (Pyrogram's
+    /// exact per-method sets); send through the common
+    /// `send_media_and_echo`.
     pub(crate) async fn send_document_family(
         &self,
         chat_id: i64,
-        media: Py<PyAny>,
-        thumb: Option<Py<PyAny>>,
-        file_name: Option<String>,
-        caption: &str,
-        entities_json: Option<String>,
-        spoiler: bool,
-        ttl_seconds: Option<i32>,
-        duration: f64,
-        width: i32,
-        height: i32,
-        voice: bool,
-        performer: Option<String>,
-        title: Option<String>,
-        force_file: bool,
-        expected_file_type: i32,
         kind: MediaKind,
+        expected_file_type: i32,
+        doc: DocumentSend,
         options: SendOptions,
-        reply_to_message_id: Option<i32>,
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
-        let caption = caption.to_string();
+        let DocumentSend {
+            media,
+            thumb,
+            file_name,
+            caption,
+            entities_json,
+            spoiler,
+            ttl_seconds,
+            duration,
+            width,
+            height,
+            performer,
+            title,
+            force_file,
+        } = doc;
         let what = kind.kind_string();
         let input = MediaInput::classify(&media, what)?;
         let thumb_input = match thumb {
@@ -432,134 +452,119 @@ impl PyClient {
             None => None,
         };
         let entities = entities_from_json(entities_json.as_deref())?;
-
-        let client = self.client.clone();
-        let session = Arc::clone(&self.session);
-        let cached = self.cached(chat_id);
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
-        let peers_full = Arc::clone(&self.peers_full);
-        // The kind the caller named decides the attributes, no matter what
-        // the media actually is (Pyrogram's senders are equally literal).
-        let kind = if voice { MediaKind::Voice } else { kind };
 
-        let handle = runtime().handle().clone();
-        let result: CoreResult<(Value, PeerRefs)> = handle
-            .spawn(async move {
-                let thumb_file = match thumb_input {
-                    Some(input) => uploaded_thumb(&client, input).await?,
-                    None => None,
-                };
+        self.run(move |ctx| async move {
+            let client = &ctx.client;
+            let thumb_file = match thumb_input {
+                Some(input) => uploaded_thumb(client, input).await?,
+                None => None,
+            };
 
-                let media = match input {
-                    MediaInput::File(path) => {
-                        let path = std::path::PathBuf::from(path);
-                        let data = std::fs::read(&path).map_err(|e| {
-                            err_payload(
-                                "io",
-                                format!("failed to read {what} {}: {e}", path.display()),
-                            )
-                        })?;
-                        let name = path
-                            .file_name()
-                            .map(|n| n.to_string_lossy().into_owned())
-                            .unwrap_or_default();
-                        let attributes = kind.attributes(
-                            duration,
-                            width,
-                            height,
-                            performer,
-                            title,
-                            Some(file_name.as_deref().unwrap_or(&name)),
-                        );
-                        uploaded_document(
-                            &client,
-                            data,
-                            file_name.unwrap_or(name),
-                            kind.mime_fallback(),
-                            force_file,
-                            spoiler,
-                            ttl_seconds,
-                            thumb_file,
-                            attributes,
+            let media = match input {
+                MediaInput::File(path) => {
+                    let path = std::path::PathBuf::from(path);
+                    let data = std::fs::read(&path).map_err(|e| {
+                        err_payload(
+                            "io",
+                            format!("failed to read {what} {}: {e}", path.display()),
                         )
-                        .await?
-                    }
-                    MediaInput::Bytes(data) => {
-                        let name = file_name.clone().unwrap_or_else(|| "file.bin".to_string());
-                        let attributes = kind.attributes(
-                            duration,
-                            width,
-                            height,
-                            performer,
-                            title,
-                            file_name.as_deref(),
-                        );
-                        uploaded_document(
-                            &client,
-                            data,
-                            name,
-                            kind.mime_fallback(),
-                            force_file,
-                            spoiler,
-                            ttl_seconds,
-                            thumb_file,
-                            attributes,
-                        )
-                        .await?
-                    }
-                    // Telegram fetches the file itself; the echo carries
-                    // whatever it produced.
-                    MediaInput::Url(url) => tl::enums::InputMedia::DocumentExternal(
-                        tl::types::InputMediaDocumentExternal {
-                            spoiler,
-                            url,
-                            ttl_seconds,
-                            video_cover: None,
-                            video_timestamp: None,
-                        },
-                    ),
-                    // The stateless re-send: the packed file_id carries the
-                    // document's identity — checked against the type this
-                    // method accepts, exactly Pyrogram's error.
-                    MediaInput::FileId(file_id) => {
-                        let (id, access_hash, file_reference) =
-                            unpack_file_id_of_type(&file_id, expected_file_type)?;
-                        tl::enums::InputMedia::Document(tl::types::InputMediaDocument {
-                            spoiler,
-                            id: tl::enums::InputDocument::Document(tl::types::InputDocument {
-                                id,
-                                access_hash,
-                                file_reference,
-                            }),
-                            video_cover: None,
-                            video_timestamp: None,
-                            ttl_seconds,
-                            query: None,
-                        })
-                    }
-                };
+                    })?;
+                    let name = path
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    let attributes = kind.attributes(
+                        duration,
+                        width,
+                        height,
+                        performer,
+                        title,
+                        Some(file_name.as_deref().unwrap_or(&name)),
+                    );
+                    uploaded_document(
+                        client,
+                        data,
+                        file_name.unwrap_or(name),
+                        kind.mime_fallback(),
+                        force_file,
+                        spoiler,
+                        ttl_seconds,
+                        thumb_file,
+                        attributes,
+                    )
+                    .await?
+                }
+                MediaInput::Bytes(data) => {
+                    let name = file_name.clone().unwrap_or_else(|| "file.bin".to_string());
+                    let attributes = kind.attributes(
+                        duration,
+                        width,
+                        height,
+                        performer,
+                        title,
+                        file_name.as_deref(),
+                    );
+                    uploaded_document(
+                        client,
+                        data,
+                        name,
+                        kind.mime_fallback(),
+                        force_file,
+                        spoiler,
+                        ttl_seconds,
+                        thumb_file,
+                        attributes,
+                    )
+                    .await?
+                }
+                // Telegram fetches the file itself; the echo carries
+                // whatever it produced.
+                MediaInput::Url(url) => {
+                    tl::enums::InputMedia::DocumentExternal(tl::types::InputMediaDocumentExternal {
+                        spoiler,
+                        url,
+                        ttl_seconds,
+                        video_cover: None,
+                        video_timestamp: None,
+                    })
+                }
+                // The stateless re-send: the packed file_id carries the
+                // document's identity — checked against the type this
+                // method accepts, exactly Pyrogram's error.
+                MediaInput::FileId(file_id) => {
+                    let (id, access_hash, file_reference) =
+                        unpack_file_id_of_type(&file_id, expected_file_type)?;
+                    tl::enums::InputMedia::Document(tl::types::InputMediaDocument {
+                        spoiler,
+                        id: tl::enums::InputDocument::Document(tl::types::InputDocument {
+                            id,
+                            access_hash,
+                            file_reference,
+                        }),
+                        video_cover: None,
+                        video_timestamp: None,
+                        ttl_seconds,
+                        query: None,
+                    })
+                }
+            };
 
-                send_media_and_echo(
-                    &client,
-                    &session,
-                    &peers_full,
-                    cached,
-                    chat_id,
-                    media,
-                    &caption,
+            send_media_and_echo(
+                &ctx,
+                chat_id,
+                media,
+                what,
+                Caption {
+                    text: caption,
                     entities,
-                    options,
-                    reply_to_message_id,
-                    reply_markup,
-                    kind.kind_string(),
-                )
-                .await
-            })
+                },
+                options,
+                reply_markup,
+            )
             .await
-            .map_err(native_task_panic)?;
-
-        let (message, refs) = result.map_err(to_py_err)?;
-        self.cache_extend(refs);
-        Ok(message.to_string())
+        })
+        .await
+        .map(|message| message.to_string())
     }
 }

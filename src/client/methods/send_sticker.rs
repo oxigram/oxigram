@@ -25,30 +25,21 @@ impl PyClient {
         reply_to_message_id: Option<i32>,
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
+        // Stickers take no thumb and Pyrogram's send_sticker sends no caption.
         self.send_document_family(
             chat_id,
-            sticker,
-            None, // stickers take no thumb (Pyrogram's send_sticker has none)
-            file_name,
-            "", // Pyrogram's send_sticker sends no caption
-            None,
-            false,
-            None,
-            0.0,
-            0,
-            0,
-            false, // audio
-            None,
-            None,
-            false, // force_file
-            FILE_TYPE_STICKER,
             MediaKind::Sticker,
+            FILE_TYPE_STICKER,
+            DocumentSend {
+                file_name,
+                ..DocumentSend::new(sticker)
+            },
             SendOptions {
                 silent: disable_notification,
                 schedule_date,
                 noforwards: protect_content,
+                reply_to_message_id,
             },
-            reply_to_message_id,
             reply_markup_json,
         )
         .await

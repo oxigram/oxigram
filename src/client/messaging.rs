@@ -1,13 +1,9 @@
 //! Send-path helpers shared by every `messages.*` send/edit: random ids, reply references, the entity-list bridge,
 //! mention-name entity fix-ups and the short-sent private-send chat patch.
 
-use std::collections::HashMap;
 use std::sync::atomic::{AtomicI64, Ordering};
-use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use grammers_client::client::Client;
-use grammers_client::peer::Peer;
 use grammers_session::storages::SqliteSession;
 use grammers_session::types::PeerId;
 // `SqliteSession`'s `peer` — the same call grammers' high-level methods
@@ -18,7 +14,7 @@ use pyo3::prelude::*;
 use serde_json::Value;
 
 use crate::client::bridge::config_err;
-use crate::client::peers::resolve_peer_obj;
+use crate::client::context::Ctx;
 use crate::convert::{chat_json_stub, peer_json};
 
 /// The delivery flags every `messages.send*` takes.
@@ -30,6 +26,16 @@ pub(crate) struct SendOptions {
     pub schedule_date: Option<i32>,
     /// Forbid forwarding and saving (`protect_content`).
     pub noforwards: bool,
+    /// The message this one replies to, if any.
+    pub reply_to_message_id: Option<i32>,
+}
+
+/// The text a media send carries: the caption and the entity list the
+/// Python layer parsed for it.
+#[derive(Default)]
+pub(crate) struct Caption {
+    pub text: String,
+    pub entities: Vec<tl::enums::MessageEntity>,
 }
 
 /// Generate a "random" id for a message send, the same way grammers does:
@@ -79,22 +85,13 @@ pub(crate) fn input_reply_to(reply_to_msg_id: i32) -> tl::enums::InputReplyTo {
 /// update that triggered it; resolutions feed the cache too). Only a
 /// never-seen peer pays one resolve; group sends echo the full `Updates`
 /// with users/chats and are unaffected.
-pub(crate) async fn patch_short_sent_chat(
-    client: &Client,
-    session: &SqliteSession,
-    peers_full: &Mutex<HashMap<i64, Peer>>,
-    chat_id: i64,
-    message_value: &mut Value,
-) {
+pub(crate) async fn patch_short_sent_chat(ctx: &Ctx, chat_id: i64, message_value: &mut Value) {
     if !message_value["chat"].is_null() {
         return;
     }
-    // Read and drop the lock before any await: the resolve below may take
-    // arbitrarily long.
-    let cached_full = peers_full.lock().unwrap().get(&chat_id).cloned();
-    let chat = match cached_full {
+    let chat = match ctx.cached_peer(chat_id) {
         Some(peer) => peer_json(&peer),
-        None => match resolve_peer_obj(client, session, peers_full, chat_id).await {
+        None => match ctx.resolve_peer_obj(chat_id).await {
             // The resolve's ingest already cached the full peer; nothing
             // more to keep.
             Ok(peer) => peer_json(&peer),

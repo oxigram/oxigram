@@ -27,50 +27,36 @@ impl PyClient {
         reply_to_message_id: Option<i32>,
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
-        let client = self.client.clone();
-        let session = Arc::clone(&self.session);
-        let cached = self.cached(chat_id);
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
-        let peers_full = Arc::clone(&self.peers_full);
 
-        let handle = runtime().handle().clone();
-        let result: CoreResult<(Value, PeerRefs)> = handle
-            .spawn(async move {
-                let media = tl::enums::InputMedia::Contact(tl::types::InputMediaContact {
-                    phone_number,
-                    first_name,
-                    // Pyrogram's send_contact: `last_name or ""`, `vcard or ""`.
-                    last_name: last_name.unwrap_or_default(),
-                    vcard: vcard.unwrap_or_default(),
-                });
+        self.run(move |ctx| async move {
+            let media = tl::enums::InputMedia::Contact(tl::types::InputMediaContact {
+                phone_number,
+                first_name,
+                // Pyrogram's send_contact: `last_name or ""`, `vcard or ""`.
+                last_name: last_name.unwrap_or_default(),
+                vcard: vcard.unwrap_or_default(),
+            });
 
-                // A contact sends an empty message — no caption path; the
-                // echo carries the contact.
-                send_media_and_echo(
-                    &client,
-                    &session,
-                    &peers_full,
-                    cached,
-                    chat_id,
-                    media,
-                    "",
-                    Vec::new(),
-                    SendOptions {
-                        silent: disable_notification,
-                        schedule_date,
-                        noforwards: protect_content,
-                    },
+            // A contact sends an empty message — no caption path; the
+            // echo carries the contact.
+            send_media_and_echo(
+                &ctx,
+                chat_id,
+                media,
+                crate::convert::MEDIA_KIND_CONTACT,
+                Caption::default(),
+                SendOptions {
+                    silent: disable_notification,
+                    schedule_date,
+                    noforwards: protect_content,
                     reply_to_message_id,
-                    reply_markup,
-                    crate::convert::MEDIA_KIND_CONTACT,
-                )
-                .await
-            })
+                },
+                reply_markup,
+            )
             .await
-            .map_err(native_task_panic)?;
-
-        let (message, refs) = result.map_err(to_py_err)?;
-        self.cache_extend(refs);
-        Ok(message.to_string())
+        })
+        .await
+        .map(|message| message.to_string())
     }
 }

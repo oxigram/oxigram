@@ -393,94 +393,76 @@ impl PyClient {
             });
         }
 
-        let client = self.client.clone();
-        let session = Arc::clone(&self.session);
-        let cached = self.cached(chat_id);
-        let peers_full = Arc::clone(&self.peers_full);
+        self.run(move |ctx| async move {
+            let peer_ref = ctx.peer_ref(chat_id).await?;
+            let peer: tl::enums::InputPeer = peer_ref.into();
 
-        let handle = runtime().handle().clone();
-        let result: CoreResult<(Value, PeerRefs)> = handle
-            .spawn(async move {
-                let peer_ref = match cached {
-                    Some(peer_ref) => peer_ref,
-                    None => {
-                        let peer =
-                            resolve_peer_obj(&client, &session, &peers_full, chat_id).await?;
-                        peer_to_ref(&peer, chat_id).await?
-                    }
-                };
-                let peer: tl::enums::InputPeer = peer_ref.into();
+            // One single-media per member, its own random id, its own
+            // caption and entities (mention entities bound to the
+            // session's access hashes like every send).
+            let mut multi_media = Vec::with_capacity(group_items.len());
+            for item in &group_items {
+                let media = group_item_media(&ctx.client, &peer, item).await?;
+                let entities = resolve_mention_entities(&ctx.session, item.entities.clone()).await;
+                multi_media.push(tl::enums::InputSingleMedia::Media(
+                    tl::types::InputSingleMedia {
+                        media,
+                        random_id: generate_random_id(),
+                        message: item.caption.clone(),
+                        entities,
+                    },
+                ));
+            }
 
-                // One single-media per member, its own random id, its own
-                // caption and entities (mention entities bound to the
-                // session's access hashes like every send).
-                let mut multi_media = Vec::with_capacity(group_items.len());
-                for item in &group_items {
-                    let media = group_item_media(&client, &peer, item).await?;
-                    let entities = resolve_mention_entities(&session, item.entities.clone()).await;
-                    multi_media.push(tl::enums::InputSingleMedia::Media(
-                        tl::types::InputSingleMedia {
-                            media,
-                            random_id: generate_random_id(),
-                            message: item.caption.clone(),
-                            entities,
-                        },
-                    ));
-                }
+            let updates = ctx
+                .client
+                .invoke(&tl::functions::messages::SendMultiMedia {
+                    silent: disable_notification,
+                    background: false,
+                    clear_draft: false,
+                    noforwards: protect_content,
+                    update_stickersets_order: false,
+                    invert_media: false,
+                    allow_paid_floodskip: false,
+                    peer,
+                    reply_to: reply_to_message_id.map(input_reply_to),
+                    multi_media,
+                    schedule_date,
+                    send_as: None,
+                    quick_reply_shortcut: None,
+                    effect: None,
+                    allow_paid_stars: None,
+                })
+                .await
+                .map_err(|e| invocation_payload(&e))?;
 
-                let updates = client
-                    .invoke(&tl::functions::messages::SendMultiMedia {
-                        silent: disable_notification,
-                        background: false,
-                        clear_draft: false,
-                        noforwards: protect_content,
-                        update_stickersets_order: false,
-                        invert_media: false,
-                        allow_paid_floodskip: false,
-                        peer,
-                        reply_to: reply_to_message_id.map(input_reply_to),
-                        multi_media,
-                        schedule_date,
-                        send_as: None,
-                        quick_reply_shortcut: None,
-                        effect: None,
-                        allow_paid_stars: None,
-                    })
-                    .await
-                    .map_err(|e| invocation_payload(&e))?;
-
-                // Everything the reply carried: peers ingested, every
-                // echoed message built from it — the group, in send order.
-                let refs = ingest_updates(&client, &session, &peers_full, &updates).await;
-                let (messages, users, chats): (
-                    Vec<tl::enums::Message>,
-                    Vec<tl::enums::User>,
-                    Vec<tl::enums::Chat>,
-                ) = match &updates {
-                    tl::enums::Updates::Updates(u) => (
-                        sent_group_messages(&u.updates),
-                        u.users.clone(),
-                        u.chats.clone(),
-                    ),
-                    tl::enums::Updates::Combined(u) => (
-                        sent_group_messages(&u.updates),
-                        u.users.clone(),
-                        u.chats.clone(),
-                    ),
-                    _ => (Vec::new(), Vec::new(), Vec::new()),
-                };
-                let list: Vec<Value> = messages
-                    .iter()
-                    .map(|message| raw_message_json(message, &users, &chats))
-                    .collect();
-                Ok((Value::Array(list), refs))
-            })
-            .await
-            .map_err(native_task_panic)?;
-
-        let (messages, refs) = result.map_err(to_py_err)?;
-        self.cache_extend(refs);
-        Ok(messages.to_string())
+            // Everything the reply carried: peers ingested, every
+            // echoed message built from it — the group, in send order.
+            ctx.ingest_updates(&updates).await;
+            let (messages, users, chats): (
+                Vec<tl::enums::Message>,
+                Vec<tl::enums::User>,
+                Vec<tl::enums::Chat>,
+            ) = match &updates {
+                tl::enums::Updates::Updates(u) => (
+                    sent_group_messages(&u.updates),
+                    u.users.clone(),
+                    u.chats.clone(),
+                ),
+                tl::enums::Updates::Combined(u) => (
+                    sent_group_messages(&u.updates),
+                    u.users.clone(),
+                    u.chats.clone(),
+                ),
+                _ => (Vec::new(), Vec::new(), Vec::new()),
+            };
+            let list: Vec<Value> = messages
+                .iter()
+                .map(|message| raw_message_json(message, &users, &chats))
+                .collect();
+            Ok(Value::Array(list).to_string())
+        })
+        .await
     }
 }
 

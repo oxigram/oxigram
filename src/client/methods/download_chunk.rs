@@ -23,13 +23,12 @@ impl PyClient {
             )));
         }
 
-        let client = self.client.clone();
-        let handle = runtime().handle().clone();
-        let result: CoreResult<Vec<u8>> = handle
-            .spawn(async move {
+        let bytes = self
+            .run(move |ctx| async move {
                 let downloadable = download_location(&file_id)?;
                 let mut chunk = Vec::new();
-                let mut download = client
+                let mut download = ctx
+                    .client
                     .iter_download(&downloadable)
                     .chunk_size(chunk_size)
                     .skip_chunks(chunk_offset);
@@ -41,10 +40,7 @@ impl PyClient {
                 }
                 Ok(chunk)
             })
-            .await
-            .map_err(native_task_panic)?;
-
-        let bytes = result.map_err(to_py_err)?;
+            .await?;
         Ok(Python::attach(|py| {
             PyBytes::new(py, &bytes).into_any().unbind()
         }))

@@ -11,17 +11,12 @@ impl PyClient {
     /// stream owns that state and seeds it from `bot_sign_in` — so there is
     /// no wire data to keep here.
     async fn is_authorized(&self) -> PyResult<bool> {
-        let client = self.client.clone();
-        let handle = runtime().handle().clone();
-        let result: Result<bool, Value> = handle
-            .spawn(async move {
-                client
-                    .is_authorized()
-                    .await
-                    .map_err(|e| invocation_payload(&e))
-            })
-            .await
-            .map_err(native_task_panic)?;
-        result.map_err(to_py_err)
+        self.run(|ctx| async move {
+            ctx.client
+                .is_authorized()
+                .await
+                .map_err(|e| invocation_payload(&e))
+        })
+        .await
     }
 }

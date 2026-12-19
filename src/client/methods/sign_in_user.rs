@@ -17,47 +17,38 @@ impl PyClient {
         phone_code_hash: String,
         phone_code: String,
     ) -> PyResult<String> {
-        let client = self.client.clone();
-        let session = Arc::clone(&self.session);
-        let peers_full = Arc::clone(&self.peers_full);
-
-        let handle = runtime().handle().clone();
-        let result: CoreResult<Value> = handle
-            .spawn(async move {
-                match client
-                    .invoke(&tl::functions::auth::SignIn {
-                        phone_number,
-                        phone_code_hash,
-                        phone_code: Some(phone_code),
-                        email_verification: None,
-                    })
-                    .await
-                {
-                    Ok(tl::enums::auth::Authorization::Authorization(auth)) => {
-                        let (user, refs) =
-                            complete_user_login(&client, &session, &peers_full, auth.user).await?;
-                        let _ = refs;
-                        Ok(json!({"status": "signed_in", "user": user}))
-                    }
-                    Ok(tl::enums::auth::Authorization::SignUpRequired(signup)) => {
-                        // The terms ride along for the caller to accept;
-                        // their absence is Pyrogram's `False`.
-                        let terms = signup.terms_of_service.map(|terms| {
-                            let tl::enums::help::TermsOfService::Service(terms) = terms;
-                            let tl::enums::DataJson::Json(id) = terms.id;
-                            json!({"id": id.data, "text": terms.text})
-                        });
-                        Ok(json!({"status": "sign_up_required", "terms": terms}))
-                    }
-                    // 2FA: surface as the RPC error it is — the Python
-                    // layer maps it to `SessionPasswordNeeded`, and
-                    // `check_password` continues the flow.
-                    Err(e) => Err(invocation_payload(&e)),
+        self.run(move |ctx| async move {
+            let envelope = match ctx
+                .client
+                .invoke(&tl::functions::auth::SignIn {
+                    phone_number,
+                    phone_code_hash,
+                    phone_code: Some(phone_code),
+                    email_verification: None,
+                })
+                .await
+            {
+                Ok(tl::enums::auth::Authorization::Authorization(auth)) => {
+                    let user = complete_user_login(&ctx, auth.user).await?;
+                    json!({"status": "signed_in", "user": user})
                 }
-            })
-            .await
-            .map_err(native_task_panic)?;
-
-        result.map_err(to_py_err).map(|v| v.to_string())
+                Ok(tl::enums::auth::Authorization::SignUpRequired(signup)) => {
+                    // The terms ride along for the caller to accept; their
+                    // absence is Pyrogram's `False`.
+                    let terms = signup.terms_of_service.map(|terms| {
+                        let tl::enums::help::TermsOfService::Service(terms) = terms;
+                        let tl::enums::DataJson::Json(id) = terms.id;
+                        json!({"id": id.data, "text": terms.text})
+                    });
+                    json!({"status": "sign_up_required", "terms": terms})
+                }
+                // 2FA: surface as the RPC error it is — the Python layer
+                // maps it to `SessionPasswordNeeded`, and `check_password`
+                // continues the flow.
+                Err(e) => return Err(invocation_payload(&e)),
+            };
+            Ok(envelope.to_string())
+        })
+        .await
     }
 }

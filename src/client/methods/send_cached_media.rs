@@ -56,67 +56,56 @@ impl PyClient {
         let media_kind = file_type_media_kind(decoded.file_type)
             .ok_or_else(|| config_err(format!("Unknown file id: {file_id}")))?;
 
-        let client = self.client.clone();
-        let session = Arc::clone(&self.session);
-        let cached = self.cached(chat_id);
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
-        let peers_full = Arc::clone(&self.peers_full);
 
-        let handle = runtime().handle().clone();
-        let result: CoreResult<(Value, PeerRefs)> = handle
-            .spawn(async move {
-                let media = if decoded.is_photo {
-                    tl::enums::InputMedia::Photo(tl::types::InputMediaPhoto {
-                        spoiler: false,
-                        live_photo: false,
-                        id: tl::enums::InputPhoto::Photo(tl::types::InputPhoto {
-                            id: decoded.id,
-                            access_hash: decoded.access_hash,
-                            file_reference: decoded.file_reference,
-                        }),
-                        ttl_seconds: None,
-                        video: None,
-                    })
-                } else {
-                    tl::enums::InputMedia::Document(tl::types::InputMediaDocument {
-                        spoiler: false,
-                        id: tl::enums::InputDocument::Document(tl::types::InputDocument {
-                            id: decoded.id,
-                            access_hash: decoded.access_hash,
-                            file_reference: decoded.file_reference,
-                        }),
-                        video_cover: None,
-                        video_timestamp: None,
-                        ttl_seconds: None,
-                        query: None,
-                    })
-                };
+        self.run(move |ctx| async move {
+            let media = if decoded.is_photo {
+                tl::enums::InputMedia::Photo(tl::types::InputMediaPhoto {
+                    spoiler: false,
+                    live_photo: false,
+                    id: tl::enums::InputPhoto::Photo(tl::types::InputPhoto {
+                        id: decoded.id,
+                        access_hash: decoded.access_hash,
+                        file_reference: decoded.file_reference,
+                    }),
+                    ttl_seconds: None,
+                    video: None,
+                })
+            } else {
+                tl::enums::InputMedia::Document(tl::types::InputMediaDocument {
+                    spoiler: false,
+                    id: tl::enums::InputDocument::Document(tl::types::InputDocument {
+                        id: decoded.id,
+                        access_hash: decoded.access_hash,
+                        file_reference: decoded.file_reference,
+                    }),
+                    video_cover: None,
+                    video_timestamp: None,
+                    ttl_seconds: None,
+                    query: None,
+                })
+            };
 
-                send_media_and_echo(
-                    &client,
-                    &session,
-                    &peers_full,
-                    cached,
-                    chat_id,
-                    media,
-                    &caption,
+            send_media_and_echo(
+                &ctx,
+                chat_id,
+                media,
+                media_kind,
+                Caption {
+                    text: caption,
                     entities,
-                    SendOptions {
-                        silent: disable_notification,
-                        schedule_date,
-                        noforwards: protect_content,
-                    },
+                },
+                SendOptions {
+                    silent: disable_notification,
+                    schedule_date,
+                    noforwards: protect_content,
                     reply_to_message_id,
-                    reply_markup,
-                    media_kind,
-                )
-                .await
-            })
+                },
+                reply_markup,
+            )
             .await
-            .map_err(native_task_panic)?;
-
-        let (message, refs) = result.map_err(to_py_err)?;
-        self.cache_extend(refs);
-        Ok(message.to_string())
+        })
+        .await
+        .map(|message| message.to_string())
     }
 }

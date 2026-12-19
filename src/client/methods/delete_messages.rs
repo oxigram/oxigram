@@ -14,45 +14,32 @@ impl PyClient {
         message_ids: Vec<i32>,
         revoke: bool,
     ) -> PyResult<usize> {
-        let client = self.client.clone();
-        let session = Arc::clone(&self.session);
-        let peers_full = Arc::clone(&self.peers_full);
-        let cached = self.cached(chat_id);
+        self.run(move |ctx| async move {
+            let peer_ref = ctx.peer_ref(chat_id).await?;
 
-        let handle = runtime().handle().clone();
-        let result: CoreResult<usize> = handle
-            .spawn(async move {
-                let peer_ref = match cached {
-                    Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
-                };
+            // The wire returns `affectedMessages` (a pts pair); the number
+            // of messages actually deleted is the pts_count, exactly what
+            // grammers reports back.
+            let affected = if peer_ref.id.kind() == PeerKind::Channel {
+                ctx.client
+                    .invoke(&tl::functions::channels::DeleteMessages {
+                        channel: peer_ref.into(),
+                        id: message_ids,
+                    })
+                    .await
+            } else {
+                ctx.client
+                    .invoke(&tl::functions::messages::DeleteMessages {
+                        revoke,
+                        id: message_ids,
+                    })
+                    .await
+            }
+            .map_err(|e| invocation_payload(&e))?;
 
-                // The wire returns `affectedMessages` (a pts pair); the number
-                // of messages actually deleted is the pts_count, exactly what
-                // grammers reports back.
-                let affected = if peer_ref.id.kind() == PeerKind::Channel {
-                    client
-                        .invoke(&tl::functions::channels::DeleteMessages {
-                            channel: peer_ref.into(),
-                            id: message_ids.clone(),
-                        })
-                        .await
-                } else {
-                    client
-                        .invoke(&tl::functions::messages::DeleteMessages {
-                            revoke,
-                            id: message_ids.clone(),
-                        })
-                        .await
-                }
-                .map_err(|e| invocation_payload(&e))?;
-
-                let tl::enums::messages::AffectedMessages::Messages(affected) = affected;
-                Ok(affected.pts_count as usize)
-            })
-            .await
-            .map_err(native_task_panic)?;
-
-        result.map_err(to_py_err)
+            let tl::enums::messages::AffectedMessages::Messages(affected) = affected;
+            Ok(affected.pts_count as usize)
+        })
+        .await
     }
 }

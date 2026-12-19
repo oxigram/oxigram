@@ -16,14 +16,12 @@ impl PyClient {
         file_id: String,
         file_path: Option<String>,
     ) -> PyResult<Py<PyAny>> {
-        let client = self.client.clone();
-        let handle = runtime().handle().clone();
-        let result: CoreResult<DownloadOutcome> = handle
-            .spawn(async move {
+        let outcome = self
+            .run(move |ctx| async move {
                 let downloadable = download_location(&file_id)?;
                 match file_path {
                     Some(path) => {
-                        client
+                        ctx.client
                             .download_media(&downloadable, &path)
                             .await
                             .map_err(|e| invocation_payload(&e))?;
@@ -31,7 +29,7 @@ impl PyClient {
                     }
                     None => {
                         let mut file = Vec::new();
-                        let mut download = client.iter_download(&downloadable);
+                        let mut download = ctx.client.iter_download(&downloadable);
                         while let Some(chunk) =
                             download.next().await.map_err(|e| invocation_payload(&e))?
                         {
@@ -41,17 +39,11 @@ impl PyClient {
                     }
                 }
             })
-            .await
-            .map_err(native_task_panic)?;
+            .await?;
 
-        match result {
-            Ok(DownloadOutcome::Path(path)) => Ok(Python::attach(|py| {
-                PyString::new(py, &path).into_any().unbind()
-            })),
-            Ok(DownloadOutcome::Bytes(data)) => Ok(Python::attach(|py| {
-                PyBytes::new(py, &data).into_any().unbind()
-            })),
-            Err(payload) => Err(to_py_err(payload)),
-        }
+        Ok(Python::attach(|py| match outcome {
+            DownloadOutcome::Path(path) => PyString::new(py, &path).into_any().unbind(),
+            DownloadOutcome::Bytes(data) => PyBytes::new(py, &data).into_any().unbind(),
+        }))
     }
 }

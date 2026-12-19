@@ -25,45 +25,29 @@ impl PyClient {
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
         let emoji = emoji.to_string();
-        let client = self.client.clone();
-        let session = Arc::clone(&self.session);
-        let cached = self.cached(chat_id);
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
-        let peers_full = Arc::clone(&self.peers_full);
+        self.run(move |ctx| async move {
+            let media = tl::enums::InputMedia::Dice(tl::types::InputMediaDice { emoticon: emoji });
 
-        let handle = runtime().handle().clone();
-        let result: CoreResult<(Value, PeerRefs)> = handle
-            .spawn(async move {
-                let media =
-                    tl::enums::InputMedia::Dice(tl::types::InputMediaDice { emoticon: emoji });
-
-                // A dice sends an empty message — no caption path; the echo
-                // carries the rolled value.
-                send_media_and_echo(
-                    &client,
-                    &session,
-                    &peers_full,
-                    cached,
-                    chat_id,
-                    media,
-                    "",
-                    Vec::new(),
-                    SendOptions {
-                        silent: disable_notification,
-                        schedule_date,
-                        noforwards: protect_content,
-                    },
+            // A dice sends an empty message — no caption path; the echo
+            // carries the rolled value.
+            send_media_and_echo(
+                &ctx,
+                chat_id,
+                media,
+                crate::convert::MEDIA_KIND_DICE,
+                Caption::default(),
+                SendOptions {
+                    silent: disable_notification,
+                    schedule_date,
+                    noforwards: protect_content,
                     reply_to_message_id,
-                    reply_markup,
-                    crate::convert::MEDIA_KIND_DICE,
-                )
-                .await
-            })
+                },
+                reply_markup,
+            )
             .await
-            .map_err(native_task_panic)?;
-
-        let (message, refs) = result.map_err(to_py_err)?;
-        self.cache_extend(refs);
-        Ok(message.to_string())
+            .map(|message| message.to_string())
+        })
+        .await
     }
 }

@@ -10,38 +10,11 @@ impl PyClient {
     /// default == unban" — with the reply's peers kept.
     #[pyo3(signature = (chat_id, user_id))]
     async fn unban_chat_member(&self, chat_id: i64, user_id: i64) -> PyResult<()> {
-        let client = self.client.clone();
-        let session = Arc::clone(&self.session);
-        let peers_full = Arc::clone(&self.peers_full);
-        let chat_cached = self.cached(chat_id);
-        let user_cached = self.cached(user_id);
-
-        let handle = runtime().handle().clone();
-        let result: CoreResult<PeerRefs> = handle
-            .spawn(async move {
-                let chat_ref = match chat_cached {
-                    Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
-                };
-                let user_ref = match user_cached {
-                    Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, &session, &peers_full, user_id).await?,
-                };
-
-                edit_banned_raw(
-                    &client,
-                    &session,
-                    &peers_full,
-                    chat_ref,
-                    user_ref,
-                    all_allowed_banned_rights(),
-                )
-                .await
-            })
-            .await
-            .map_err(native_task_panic)?;
-
-        self.cache_extend(result.map_err(to_py_err)?);
-        Ok(())
+        self.run(move |ctx| async move {
+            let chat_ref = ctx.peer_ref(chat_id).await?;
+            let user_ref = ctx.peer_ref(user_id).await?;
+            edit_banned_raw(&ctx, chat_ref, user_ref, all_allowed_banned_rights()).await
+        })
+        .await
     }
 }

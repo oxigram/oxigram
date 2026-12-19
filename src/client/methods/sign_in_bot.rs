@@ -12,39 +12,23 @@ impl PyClient {
     /// of `bot_sign_in` — the wire reply (`auth.Authorization`) carries
     /// nothing beyond the user it already hands back.
     async fn sign_in_bot(&self, token: String) -> PyResult<Option<String>> {
-        let client = self.client.clone();
-        let session = Arc::clone(&self.session);
         let api_hash = self.api_hash.clone();
-        let peers_full = Arc::clone(&self.peers_full);
-        let handle = runtime().handle().clone();
-        let result: CoreResult<Option<(Value, PeerRefs)>> = handle
-            .spawn(async move {
-                if !client
-                    .is_authorized()
-                    .await
-                    .map_err(|e| invocation_payload(&e))?
-                {
-                    let user = client
-                        .bot_sign_in(&token, &api_hash)
-                        .await
-                        .map_err(|e| invocation_payload(&e))?;
-                    let refs =
-                        ingest_peers(&session, &peers_full, &[Peer::User(user.clone())]).await;
-
-                    Ok(Some((user_json(&user), refs)))
-                } else {
-                    Ok(None)
-                }
-            })
-            .await
-            .map_err(native_task_panic)?;
-
-        match result.map_err(to_py_err)? {
-            Some((me, refs)) => {
-                self.cache_extend(refs);
-                Ok(Some(me.to_string()))
+        self.run(move |ctx| async move {
+            let client = &ctx.client;
+            if client
+                .is_authorized()
+                .await
+                .map_err(|e| invocation_payload(&e))?
+            {
+                return Ok(None);
             }
-            None => Ok(None),
-        }
+            let user = client
+                .bot_sign_in(&token, &api_hash)
+                .await
+                .map_err(|e| invocation_payload(&e))?;
+            ctx.ingest_peers(&[Peer::User(user.clone())]).await;
+            Ok(Some(user_json(&user).to_string()))
+        })
+        .await
     }
 }

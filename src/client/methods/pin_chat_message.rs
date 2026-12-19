@@ -14,36 +14,22 @@ impl PyClient {
         disable_notification: bool,
         both_sides: bool,
     ) -> PyResult<Option<String>> {
-        let client = self.client.clone();
-        let session = Arc::clone(&self.session);
-        let peers_full = Arc::clone(&self.peers_full);
-        let cached = self.cached(chat_id);
-
-        let handle = runtime().handle().clone();
-        let result: CoreResult<(Option<Value>, PeerRefs)> = handle
-            .spawn(async move {
-                let peer_ref = match cached {
-                    Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
-                };
-                let updates = client
-                    .invoke(&tl::functions::messages::UpdatePinnedMessage {
-                        silent: disable_notification,
-                        peer: peer_ref.into(),
-                        id: message_id,
-                        unpin: false,
-                        pm_oneside: !both_sides,
-                    })
-                    .await
-                    .map_err(|e| invocation_payload(&e))?;
-                let refs = ingest_updates(&client, &session, &peers_full, &updates).await;
-                Ok((first_new_message_json(&updates), refs))
-            })
-            .await
-            .map_err(native_task_panic)?;
-
-        let (message, refs) = result.map_err(to_py_err)?;
-        self.cache_extend(refs);
-        Ok(message.map(|message| message.to_string()))
+        self.run(move |ctx| async move {
+            let peer_ref = ctx.peer_ref(chat_id).await?;
+            let updates = ctx
+                .client
+                .invoke(&tl::functions::messages::UpdatePinnedMessage {
+                    silent: disable_notification,
+                    peer: peer_ref.into(),
+                    id: message_id,
+                    unpin: false,
+                    pm_oneside: !both_sides,
+                })
+                .await
+                .map_err(|e| invocation_payload(&e))?;
+            ctx.ingest_updates(&updates).await;
+            Ok(first_new_message_json(&updates).map(|message| message.to_string()))
+        })
+        .await
     }
 }

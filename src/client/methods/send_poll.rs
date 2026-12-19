@@ -57,97 +57,83 @@ impl PyClient {
         // No entities without a solution — the wire ties both to one flag.
         let solution_entities = solution.as_ref().map(|_| solution_entities);
 
-        let client = self.client.clone();
-        let session = Arc::clone(&self.session);
-        let cached = self.cached(chat_id);
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
-        let peers_full = Arc::clone(&self.peers_full);
         let question = question.to_string();
         let solution = solution.clone();
 
-        let handle = runtime().handle().clone();
-        let result: CoreResult<(Value, PeerRefs)> = handle
-            .spawn(async move {
-                // The poll itself, Pyrogram's exact field mapping — the id
-                // a random i64 like Pyrogram's `rnd_id()`, the answers
-                // numbered `bytes([i])`, the anonymous flag inverted into
-                // `public_voters`, the new layer-227 flags all off.
-                let poll = tl::types::Poll {
-                    id: generate_random_id(),
-                    closed: is_closed,
-                    public_voters: !is_anonymous,
-                    multiple_choice: allows_multiple_answers,
-                    quiz,
-                    open_answers: false,
-                    revoting_disabled: false,
-                    shuffle_answers: false,
-                    hide_results_until_close: false,
-                    creator: false,
-                    subscribers_only: false,
-                    question: tl::enums::TextWithEntities::Entities(tl::types::TextWithEntities {
-                        text: question,
-                        entities: Vec::new(),
-                    }),
-                    answers: options
-                        .iter()
-                        .enumerate()
-                        .map(|(i, text)| {
-                            tl::enums::PollAnswer::Answer(tl::types::PollAnswer {
-                                text: tl::enums::TextWithEntities::Entities(
-                                    tl::types::TextWithEntities {
-                                        text: text.clone(),
-                                        entities: Vec::new(),
-                                    },
-                                ),
-                                option: vec![i as u8],
-                                media: None,
-                                added_by: None,
-                                date: None,
-                            })
+        self.run(move |ctx| async move {
+            // The poll itself, Pyrogram's exact field mapping — the id
+            // a random i64 like Pyrogram's `rnd_id()`, the answers
+            // numbered `bytes([i])`, the anonymous flag inverted into
+            // `public_voters`, the new layer-227 flags all off.
+            let poll = tl::types::Poll {
+                id: generate_random_id(),
+                closed: is_closed,
+                public_voters: !is_anonymous,
+                multiple_choice: allows_multiple_answers,
+                quiz,
+                open_answers: false,
+                revoting_disabled: false,
+                shuffle_answers: false,
+                hide_results_until_close: false,
+                creator: false,
+                subscribers_only: false,
+                question: tl::enums::TextWithEntities::Entities(tl::types::TextWithEntities {
+                    text: question,
+                    entities: Vec::new(),
+                }),
+                answers: options
+                    .iter()
+                    .enumerate()
+                    .map(|(i, text)| {
+                        tl::enums::PollAnswer::Answer(tl::types::PollAnswer {
+                            text: tl::enums::TextWithEntities::Entities(
+                                tl::types::TextWithEntities {
+                                    text: text.clone(),
+                                    entities: Vec::new(),
+                                },
+                            ),
+                            option: vec![i as u8],
+                            media: None,
+                            added_by: None,
+                            date: None,
                         })
-                        .collect(),
-                    close_period: open_period,
-                    close_date,
-                    countries_iso2: None,
-                    hash: 0,
-                };
+                    })
+                    .collect(),
+                close_period: open_period,
+                close_date,
+                countries_iso2: None,
+                hash: 0,
+            };
 
-                let media = tl::enums::InputMedia::Poll(Box::new(tl::types::InputMediaPoll {
-                    poll: tl::enums::Poll::Poll(poll),
-                    correct_answers: correct_option_id.map(|id| vec![id]),
-                    attached_media: None,
-                    solution,
-                    solution_entities,
-                    solution_media: None,
-                }));
+            let media = tl::enums::InputMedia::Poll(Box::new(tl::types::InputMediaPoll {
+                poll: tl::enums::Poll::Poll(poll),
+                correct_answers: correct_option_id.map(|id| vec![id]),
+                attached_media: None,
+                solution,
+                solution_entities,
+                solution_media: None,
+            }));
 
-                // A poll sends an empty message — no caption path, no
-                // entities; the echo carries the poll.
-                send_media_and_echo(
-                    &client,
-                    &session,
-                    &peers_full,
-                    cached,
-                    chat_id,
-                    media,
-                    "",
-                    Vec::new(),
-                    SendOptions {
-                        silent: disable_notification,
-                        schedule_date,
-                        noforwards: protect_content,
-                    },
+            // A poll sends an empty message — no caption path, no
+            // entities; the echo carries the poll.
+            send_media_and_echo(
+                &ctx,
+                chat_id,
+                media,
+                crate::convert::MEDIA_KIND_POLL,
+                Caption::default(),
+                SendOptions {
+                    silent: disable_notification,
+                    schedule_date,
+                    noforwards: protect_content,
                     reply_to_message_id,
-                    reply_markup,
-                    crate::convert::MEDIA_KIND_POLL,
-                )
-                .await
-            })
+                },
+                reply_markup,
+            )
             .await
-            .map_err(native_task_panic)?;
-
-        let (message, refs) = result.map_err(to_py_err)?;
-        self.cache_extend(refs);
-        Ok(message.to_string())
+        })
+        .await
+        .map(|message| message.to_string())
     }
 }

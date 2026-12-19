@@ -29,28 +29,26 @@ impl PyClient {
         let message = self
             .send_document_family(
                 chat_id,
-                animation,
-                thumb,
-                file_name,
-                caption,
-                entities_json,
-                has_spoiler,
-                None, // animations carry no ttl
-                duration,
-                width,
-                height,
-                false,
-                None,
-                None,
-                false,
-                FILE_TYPE_ANIMATION,
                 MediaKind::Animation,
+                FILE_TYPE_ANIMATION,
+                // animations carry no ttl
+                DocumentSend {
+                    thumb,
+                    file_name,
+                    caption: caption.to_string(),
+                    entities_json,
+                    spoiler: has_spoiler,
+                    duration,
+                    width,
+                    height,
+                    ..DocumentSend::new(animation)
+                },
                 SendOptions {
                     silent: disable_notification,
                     schedule_date,
                     noforwards: protect_content,
+                    reply_to_message_id,
                 },
-                reply_to_message_id,
                 reply_markup_json,
             )
             .await?;
@@ -65,11 +63,10 @@ impl PyClient {
                 else {
                     return Ok(message);
                 };
-                let client = self.client.clone();
-                let handle = runtime().handle().clone();
-                let _ = handle
-                    .spawn(async move {
-                        client
+                // Best effort, like Pyrogram: the send already succeeded.
+                let _ = self
+                    .run(move |ctx| async move {
+                        ctx.client
                             .invoke(&tl::functions::messages::SaveGif {
                                 id: tl::enums::InputDocument::Document(tl::types::InputDocument {
                                     id,
@@ -79,6 +76,8 @@ impl PyClient {
                                 unsave: true,
                             })
                             .await
+                            .map(|_| ())
+                            .map_err(|e| invocation_payload(&e))
                     })
                     .await;
             }

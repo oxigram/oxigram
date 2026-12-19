@@ -7,14 +7,10 @@
 //! hierarchy (`oxigram/errors.py`).
 
 use grammers_client::InvocationError;
-use grammers_session::types::PeerRef;
 use pyo3::prelude::*;
 use serde_json::{json, Value};
 
 use crate::OxigramError;
-
-/// (marked chat id, peer ref) pairs collected from calls to extend the cache.
-pub(crate) type PeerRefs = Vec<(i64, PeerRef)>;
 
 /// Native work result with the JSON error payload channel (`to_py_err` maps it).
 pub(crate) type CoreResult<T> = Result<T, Value>;

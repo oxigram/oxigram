@@ -20,30 +20,24 @@ impl PyClient {
         reply_to_message_id: Option<i32>,
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
+        // No thumb and no filename attribute on voice notes (Pyrogram's
+        // send_voice has neither).
         self.send_document_family(
             chat_id,
-            voice,
-            None, // no thumb on voice notes (Pyrogram's send_voice has none)
-            None, // and no filename attribute either
-            caption,
-            entities_json,
-            false,
-            None,
-            f64::from(duration),
-            0,
-            0,
-            true, // voice
-            None,
-            None,
-            false,
-            FILE_TYPE_VOICE,
             MediaKind::Voice,
+            FILE_TYPE_VOICE,
+            DocumentSend {
+                caption: caption.to_string(),
+                entities_json,
+                duration: f64::from(duration),
+                ..DocumentSend::new(voice)
+            },
             SendOptions {
                 silent: disable_notification,
                 schedule_date,
                 noforwards: protect_content,
+                reply_to_message_id,
             },
-            reply_to_message_id,
             reply_markup_json,
         )
         .await

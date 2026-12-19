@@ -15,12 +15,14 @@
 //!
 //! Layout: `methods/` holds one file per `#[pymethods]` method; the
 //! sibling modules hold the shared machinery each group of methods is
-//! built on (`bridge` payloads, `peers` resolution/ingestion, `messaging`
+//! built on (`context` the per-call `Ctx` and the `run` spawner, `bridge`
+//! payloads, `peers` resolution/ingestion, `messaging`
 //! send-path helpers, `media` uploads, `admin` rights, `auth` login
 //! completion, `updates` stream machinery, `downloads` file locations).
 
 mod admin;
 mod auth;
+mod context;
 // the boundary payloads other core modules (`file_id`, `migration`) raise
 // through too
 pub(crate) mod bridge;
@@ -32,18 +34,17 @@ mod methods;
 mod peers;
 mod updates;
 
-use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
 use grammers_client::client::{Client, UpdateStream};
-use grammers_client::peer::Peer;
 use grammers_client::sender::SenderPoolFatHandle;
 use grammers_session::storages::SqliteSession;
-use grammers_session::types::PeerRef;
 use grammers_session::updates::UpdatesLike;
 use pyo3::prelude::*;
 use tokio::sync::{mpsc, oneshot};
+
+use crate::client::context::{PeerCache, RefCache};
 
 // ---------------------------------------------------------------------------
 // PyClient
@@ -60,13 +61,13 @@ pub struct PyClient {
     session: Arc<SqliteSession>,
     handle: SenderPoolFatHandle,
     /// marked chat id -> peer ref (access hash), filled from updates and sends.
-    peers: Mutex<HashMap<i64, PeerRef>>,
+    peers: RefCache,
     /// marked chat id -> full peer object (names included), filled from
     /// updates and resolutions. Private-chat sends reply with
     /// `updateShortSentMessage`, which carries no peer list, so the returned
     /// message's chat is filled from here — without it every private send
     /// would cost an extra resolve round trip.
-    peers_full: Arc<Mutex<HashMap<i64, Peer>>>,
+    peers_full: PeerCache,
     /// update receiver from the sender pool, consumed by `start_updates`.
     updates_rx: Mutex<Option<mpsc::UnboundedReceiver<UpdatesLike>>>,
     /// the grammers update stream once pumping has started. Shared with the

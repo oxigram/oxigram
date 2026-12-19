@@ -11,7 +11,6 @@ impl PyClient {
     /// peer lists into the session on the way — nothing it receives is
     /// dropped before `next_update` sees it.
     async fn start_updates(&self, catch_up: bool) -> PyResult<()> {
-        let client = self.client.clone();
         let updates_rx = self
             .updates_rx
             .lock()
@@ -19,10 +18,9 @@ impl PyClient {
             .take()
             .ok_or_else(|| config_err("updates were already started for this client"))?;
 
-        let handle = runtime().handle().clone();
-        let result: Result<UpdateStream, Value> = handle
-            .spawn(async move {
-                client
+        let stream = self
+            .run(move |ctx| async move {
+                ctx.client
                     .stream_updates(
                         updates_rx,
                         UpdatesConfiguration {
@@ -33,11 +31,8 @@ impl PyClient {
                     .await
                     .map_err(|e| err_payload("session", e.to_string()))
             })
-            .await
-            .map_err(native_task_panic)?;
-
-        let stream = result.map_err(to_py_err)?;
-        *self.stream.lock().unwrap() = Some(stream);
+            .await?;
+        self.put_stream(stream);
         Ok(())
     }
 }

@@ -41,31 +41,26 @@ impl PyClient {
             )));
         }
 
+        // Pyrogram's send_video_note sends no caption; `length` is the square
+        // side — both dimensions, Pyrogram's w/h.
         self.send_document_family(
             chat_id,
-            video_note,
-            thumb,
-            file_name,
-            "", // Pyrogram's send_video_note sends no caption
-            None,
-            false,
-            None,
-            f64::from(duration),
-            // `length` is the square side — both dimensions, Pyrogram's w/h.
-            length,
-            length,
-            false, // audio
-            None,
-            None,
-            false, // force_file
-            FILE_TYPE_VIDEO_NOTE,
             MediaKind::VideoNote,
+            FILE_TYPE_VIDEO_NOTE,
+            DocumentSend {
+                thumb,
+                file_name,
+                duration: f64::from(duration),
+                width: length,
+                height: length,
+                ..DocumentSend::new(video_note)
+            },
             SendOptions {
                 silent: disable_notification,
                 schedule_date,
                 noforwards: protect_content,
+                reply_to_message_id,
             },
-            reply_to_message_id,
             reply_markup_json,
         )
         .await

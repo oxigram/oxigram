@@ -31,11 +31,9 @@ impl PyClient {
         // The guard owns the stream for the duration of the call and returns
         // it to the slot on every exit path — including a drop mid-flight.
         let guard = StreamGuard::new(Arc::clone(&self.stream), stream);
-        let peers_full = Arc::clone(&self.peers_full);
 
-        let handle = runtime().handle().clone();
-        let result: CoreResult<(Option<Value>, PeerRefs)> = handle
-            .spawn(async move {
+        let value = self
+            .run(move |ctx| async move {
                 let mut guard = guard;
                 // Borrow the stream out of the guard (never move it): the
                 // guard keeps owning it, so a drop at any await point still
@@ -45,36 +43,29 @@ impl PyClient {
                     .as_mut()
                     .expect("the guard carries the stream");
                 tokio::select! {
-                    _ = rx => Ok((None, Vec::new())),
+                    _ = rx => Ok(None),
                     outcome = async {
                         match stream.next().await {
                             Ok(update) => {
-                                let refs = match &update {
-                                    Update::NewMessage(message) | Update::MessageEdited(message) => {
-                                        // Full chat + sender peers ride along
-                                        // with every message update; keeping
-                                        // them makes private-chat replies
-                                        // self-contained (short-sent replies
-                                        // carry no peer list of their own).
-                                        for peer in [message.peer(), message.sender()].into_iter().flatten() {
-                                            cache_full_peer(&peers_full, peer);
-                                        }
-                                        collect_refs(message).await
-                                    }
-                                    _ => Vec::new(),
-                                };
-                                Ok((Some(update_json(&update)), refs))
+                                if let Update::NewMessage(message) | Update::MessageEdited(message) =
+                                    &update
+                                {
+                                    // Full chat + sender peers ride along
+                                    // with every message update; keeping
+                                    // them makes private-chat replies
+                                    // self-contained (short-sent replies
+                                    // carry no peer list of their own).
+                                    ctx.remember_message_peers(message).await;
+                                }
+                                Ok(Some(update_json(&update)))
                             }
                             Err(e) => Err(invocation_payload(&e)),
                         }
                     } => outcome,
                 }
             })
-            .await
-            .map_err(native_task_panic)?;
+            .await?;
 
-        let (value, refs) = result.map_err(to_py_err)?;
-        self.cache_extend(refs);
         Ok(value.map(|v| Python::attach(|py| value_to_pyobject(py, &v))))
     }
 }

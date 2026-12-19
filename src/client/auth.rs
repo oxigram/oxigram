@@ -2,12 +2,7 @@
 //! completion of `auth.signIn`/`check_password` and the Bot-API-style
 //! sent-code type names.
 
-use std::collections::HashMap;
-use std::sync::Mutex;
-
-use grammers_client::client::Client;
 use grammers_client::peer::{Peer, User};
-use grammers_session::storages::SqliteSession;
 use grammers_session::types::{PeerInfo, UpdateState, UpdatesState};
 // `SqliteSession`'s `cache_peer`/`set_update_state` — the same calls
 // grammers' login makes against the session.
@@ -15,28 +10,24 @@ use grammers_session::Session as _;
 use grammers_tl_types as tl;
 use serde_json::Value;
 
-use crate::client::bridge::PeerRefs;
-use crate::client::peers::ingest_peers;
+use crate::client::bridge::CoreResult;
+use crate::client::context::Ctx;
 use crate::convert::user_json;
 
 /// Finish a user login the way grammers' `complete_login` does (the
 /// user-auth counterpart of what `bot_sign_in` does internally): seed the
 /// update state from `updates.getState`, cache the signed-in self user into
 /// the session with `is_self`, and return it.
-pub(crate) async fn complete_user_login(
-    client: &Client,
-    session: &SqliteSession,
-    peers_full: &Mutex<HashMap<i64, Peer>>,
-    user: tl::enums::User,
-) -> Result<(Value, PeerRefs), Value> {
-    let update_state = client
+pub(crate) async fn complete_user_login(ctx: &Ctx, user: tl::enums::User) -> CoreResult<Value> {
+    let update_state = ctx
+        .client
         .invoke(&tl::functions::updates::GetState {})
         .await
         .ok();
     let _ = update_state;
 
-    let user = User::from_raw(client, user);
-    let refs = ingest_peers(session, peers_full, &[Peer::User(user.clone())]).await;
+    let user = User::from_raw(&ctx.client, user);
+    ctx.ingest_peers(&[Peer::User(user.clone())]).await;
 
     // The self peer is what "me" / "self" resolves to, and it needs the
     // session-cached `is_self` marker grammers' login sets (a plain
@@ -48,11 +39,12 @@ pub(crate) async fn complete_user_login(
             bot: Some(user.is_bot()),
             is_self: Some(true),
         };
-        let _ = session.cache_peer(&info).await;
+        let _ = ctx.session.cache_peer(&info).await;
     }
 
     if let Some(tl::enums::updates::State::State(state)) = update_state {
-        let _ = session
+        let _ = ctx
+            .session
             .set_update_state(UpdateState::All(UpdatesState {
                 pts: state.pts,
                 qts: state.qts,
@@ -63,7 +55,7 @@ pub(crate) async fn complete_user_login(
             .await;
     }
 
-    Ok((user_json(&user), refs))
+    Ok(user_json(&user))
 }
 
 /// A `auth.SentCodeType` as its Bot-API-style name (Pyrogram's

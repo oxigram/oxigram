@@ -14,25 +14,19 @@ impl PyClient {
         url: Option<String>,
         cache_time: i64,
     ) -> PyResult<()> {
-        let client = self.client.clone();
-
-        let handle = runtime().handle().clone();
-        handle
-            .spawn(async move {
-                client
-                    .invoke(&tl::functions::messages::SetBotCallbackAnswer {
-                        alert: show_alert,
-                        query_id,
-                        message: text,
-                        url,
-                        cache_time: cache_time as i32,
-                    })
-                    .await
-                    .map(|_| ())
-                    .map_err(|e| invocation_payload(&e))
-            })
-            .await
-            .map_err(native_task_panic)?
-            .map_err(to_py_err)
+        self.run(move |ctx| async move {
+            ctx.client
+                .invoke(&tl::functions::messages::SetBotCallbackAnswer {
+                    alert: show_alert,
+                    query_id,
+                    message: text,
+                    url,
+                    cache_time: cache_time as i32,
+                })
+                .await
+                .map(|_| ())
+                .map_err(|e| invocation_payload(&e))
+        })
+        .await
     }
 }

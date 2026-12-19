@@ -13,26 +13,14 @@ impl PyClient {
     /// of being reduced to a permissions summary.
     #[pyo3(signature = (chat_id, user_id))]
     async fn get_chat_member(&self, chat_id: i64, user_id: i64) -> PyResult<String> {
-        let client = self.client.clone();
-        let session = Arc::clone(&self.session);
-        let peers_full = Arc::clone(&self.peers_full);
-        let chat_cached = self.cached(chat_id);
-        let user_cached = self.cached(user_id);
+        self.run(move |ctx| async move {
+            let chat_ref = ctx.peer_ref(chat_id).await?;
+            let user_ref = ctx.peer_ref(user_id).await?;
 
-        let handle = runtime().handle().clone();
-        let result: CoreResult<Value> = handle
-            .spawn(async move {
-                let chat_ref = match chat_cached {
-                    Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, &session, &peers_full, chat_id).await?,
-                };
-                let user_ref = match user_cached {
-                    Some(peer_ref) => peer_ref,
-                    None => resolve_ref(&client, &session, &peers_full, user_id).await?,
-                };
-
-                if chat_ref.id.kind() == PeerKind::Channel {
-                    let res = client
+            match chat_ref.id.kind() {
+                PeerKind::Channel => {
+                    let res = ctx
+                        .client
                         .invoke(&tl::functions::channels::GetParticipant {
                             channel: chat_ref.into(),
                             participant: user_ref.into(),
@@ -40,27 +28,19 @@ impl PyClient {
                         .await
                         .map_err(|e| invocation_payload(&e))?;
                     let tl::enums::channels::ChannelParticipant::Participant(p) = res;
-                    let _ = ingest_peers(
-                        &session,
-                        &peers_full,
-                        &wire_peers(&client, p.users.clone(), p.chats),
-                    )
-                    .await;
-                    Ok(channel_member_json(&p.participant, &p.users))
-                } else if chat_ref.id.kind() == PeerKind::Chat {
-                    let full = client
+                    ctx.ingest_wire(p.users.clone(), p.chats).await;
+                    Ok(channel_member_json(&p.participant, &p.users).to_string())
+                }
+                PeerKind::Chat => {
+                    let full = ctx
+                        .client
                         .invoke(&tl::functions::messages::GetFullChat {
                             chat_id: chat_ref.into(),
                         })
                         .await
                         .map_err(|e| invocation_payload(&e))?;
                     let tl::enums::messages::ChatFull::Full(full) = full;
-                    let _ = ingest_peers(
-                        &session,
-                        &peers_full,
-                        &wire_peers(&client, full.users.clone(), full.chats),
-                    )
-                    .await;
+                    ctx.ingest_wire(full.users.clone(), full.chats).await;
                     let tl::enums::ChatFull::Full(chat_full) = full.full_chat else {
                         return Err(err_payload("other", "unexpected ChatFull response"));
                     };
@@ -76,14 +56,11 @@ impl PyClient {
                         .into_iter()
                         .find(|p| p.user_id() == user_ref.id.bare_id().unwrap_or_default())
                         .ok_or_else(|| rpc_payload_name(400, "USER_NOT_PARTICIPANT", None))?;
-                    Ok(chat_member_json(&participant, &full.users))
-                } else {
-                    Err(peer_id_invalid())
+                    Ok(chat_member_json(&participant, &full.users).to_string())
                 }
-            })
-            .await
-            .map_err(native_task_panic)?;
-
-        result.map_err(to_py_err).map(|v| v.to_string())
+                PeerKind::User => Err(peer_id_invalid()),
+            }
+        })
+        .await
     }
 }

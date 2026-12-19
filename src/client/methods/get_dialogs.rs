@@ -21,75 +21,52 @@ impl PyClient {
         offset_peer_id: Option<i64>,
         limit: i32,
     ) -> PyResult<String> {
-        let client = self.client.clone();
-        let session = Arc::clone(&self.session);
-        let peers_full = Arc::clone(&self.peers_full);
-        let cached = offset_peer_id.and_then(|id| self.cached(id));
+        self.run(move |ctx| async move {
+            let offset_peer = match offset_peer_id {
+                Some(id) => ctx.peer_ref(id).await?.into(),
+                // the very beginning of the dialog list
+                None => tl::enums::InputPeer::Empty,
+            };
 
-        let handle = runtime().handle().clone();
-        let result: CoreResult<(Value, PeerRefs)> = handle
-            .spawn(async move {
-                let offset_peer = match cached {
-                    Some(peer_ref) => peer_ref.into(),
-                    None => match offset_peer_id {
-                        Some(id) => resolve_ref(&client, &session, &peers_full, id)
-                            .await?
-                            .into(),
-                        // the very beginning of the dialog list
-                        None => tl::enums::InputPeer::Empty,
-                    },
-                };
+            let res = ctx
+                .client
+                .invoke(&tl::functions::messages::GetDialogs {
+                    exclude_pinned: false,
+                    folder_id: None,
+                    offset_date,
+                    offset_id,
+                    offset_peer,
+                    limit,
+                    hash: 0,
+                })
+                .await
+                .map_err(|e| invocation_payload(&e))?;
 
-                let res = client
-                    .invoke(&tl::functions::messages::GetDialogs {
-                        exclude_pinned: false,
-                        folder_id: None,
-                        offset_date,
-                        offset_id,
-                        offset_peer,
-                        limit,
-                        hash: 0,
-                    })
-                    .await
-                    .map_err(|e| invocation_payload(&e))?;
-
-                let (dialogs, messages, users, chats) = match res {
-                    tl::enums::messages::Dialogs::Dialogs(r) => {
-                        (r.dialogs, r.messages, r.users, r.chats)
+            let (dialogs, messages, users, chats) = match res {
+                tl::enums::messages::Dialogs::Dialogs(r) => {
+                    (r.dialogs, r.messages, r.users, r.chats)
+                }
+                tl::enums::messages::Dialogs::Slice(r) => (r.dialogs, r.messages, r.users, r.chats),
+                // hash-addressed requests only; the Python layer never
+                // sends one — treat it as an empty page.
+                tl::enums::messages::Dialogs::NotModified(_) => {
+                    (Vec::new(), Vec::new(), Vec::new(), Vec::new())
+                }
+            };
+            ctx.ingest_wire(users.clone(), chats.clone()).await;
+            // `dialogFolder`s are folder headers, not conversations —
+            // exactly the entries Pyrogram's parser skips.
+            let dialogs: Vec<Value> = dialogs
+                .iter()
+                .filter_map(|dialog| match dialog {
+                    tl::enums::Dialog::Dialog(dialog) => {
+                        Some(dialog_json(dialog, &messages, &users, &chats))
                     }
-                    tl::enums::messages::Dialogs::Slice(r) => {
-                        (r.dialogs, r.messages, r.users, r.chats)
-                    }
-                    // hash-addressed requests only; the Python layer never
-                    // sends one — treat it as an empty page.
-                    tl::enums::messages::Dialogs::NotModified(_) => {
-                        (Vec::new(), Vec::new(), Vec::new(), Vec::new())
-                    }
-                };
-                let refs = ingest_peers(
-                    &session,
-                    &peers_full,
-                    &wire_peers(&client, users.clone(), chats.clone()),
-                )
-                .await;
-                // `dialogFolder`s are folder headers, not conversations —
-                // exactly the entries Pyrogram's parser skips.
-                let dialogs: Vec<Value> = dialogs
-                    .iter()
-                    .filter_map(|dialog| match dialog {
-                        tl::enums::Dialog::Dialog(dialog) => {
-                            Some(dialog_json(dialog, &messages, &users, &chats))
-                        }
-                        tl::enums::Dialog::Folder(_) => None,
-                    })
-                    .collect();
-                Ok((Value::Array(dialogs), refs))
-            })
-            .await
-            .map_err(native_task_panic)?;
-
-        let (dialogs, refs) = result.map_err(to_py_err)?;
-        self.cache_extend(refs);
-        Ok(dialogs.to_string())
+                    tl::enums::Dialog::Folder(_) => None,
+                })
+                .collect();
+            Ok(Value::Array(dialogs).to_string())
+        })
+        .await
     }
 }
