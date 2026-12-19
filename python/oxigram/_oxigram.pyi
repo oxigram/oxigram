@@ -359,6 +359,12 @@ class PyClient:
         Set the default member permissions of a group (`permissions_json` is
         a pyrogram `ChatPermissions` object). Returns the chat as `chat` JSON.
         """
+    async def set_chat_photo(self, /, chat_id: int, photo: Any |None = None, video: Any |None = None, video_start_ts: float |None = None) -> None:
+        """
+        Set the photo (or animated video) of a group or channel. `photo` is a
+        local path, bytes or a photo file_id; `video` a local path or bytes.
+        A user raises `ValueError`.
+        """
     async def set_chat_protected_content(self, /, chat_id: int, enabled: bool) -> None:
         """
         Turn forwarding and saving protection of a chat's content on or off.

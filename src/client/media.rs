@@ -318,6 +318,26 @@ async fn upload(
     uploaded.map(|u| u.raw).map_err(upload_error)
 }
 
+/// Upload a local path or bytes (chat and profile photos and videos, which
+/// take no URL or file_id).
+pub(crate) async fn upload_local(
+    client: &Client,
+    input: MediaInput,
+    default_name: &str,
+    what: &str,
+) -> Result<tl::enums::InputFile, Value> {
+    let MediaInput::Local(payload) = input else {
+        return Err(err_payload(
+            "config",
+            format!("{what} must be a local path, raw bytes or a binary file object"),
+        ));
+    };
+    let name = payload
+        .name(None)
+        .unwrap_or_else(|| default_name.to_string());
+    upload(client, payload, name, what).await
+}
+
 /// Upload a thumbnail; Telegram fetches URL and file-id thumbs itself, so
 /// those upload nothing.
 async fn upload_thumb(

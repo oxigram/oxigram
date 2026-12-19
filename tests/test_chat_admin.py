@@ -195,3 +195,25 @@ def test_chat_lists_and_counts():
     assert nearby[1].distance == 120
     assert nearby[0].distance is None
     assert native.last("get_nearby_chats").args == {"latitude": 1.5, "longitude": -2.5}
+
+
+def test_set_chat_photo_reads_file_objects_and_passes_the_rest(tmp_path):
+    import io
+
+    app, native = _client()
+    assert run(app.set_chat_photo(-1001, photo="AgACAgIAAx0")) is True
+    assert native.last("set_chat_photo").args == {
+        "chat_id": -1001,
+        "photo": "AgACAgIAAx0",
+        "video": None,
+        "video_start_ts": None,
+    }
+    path = tmp_path / "p.jpg"
+    path.write_bytes(b"jpg")
+    run(app.set_chat_photo(-1001, photo=path, video=io.BytesIO(b"mp4"), video_start_ts=1.5))
+    assert native.last("set_chat_photo").args == {
+        "chat_id": -1001,
+        "photo": str(path),
+        "video": b"mp4",
+        "video_start_ts": 1.5,
+    }

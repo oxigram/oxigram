@@ -68,6 +68,7 @@ mod send_voice;
 mod set_administrator_title;
 mod set_chat_description;
 mod set_chat_permissions;
+mod set_chat_photo;
 mod set_chat_protected_content;
 mod set_chat_title;
 mod set_chat_username;
@@ -113,7 +114,8 @@ use crate::client::downloads::{download_location, DownloadOutcome};
 use crate::client::markup::reply_markup_from_json;
 use crate::client::media::{
     external_media, file_id_media, input_document_media, input_photo_media, reupload_reference,
-    send_media_and_echo, uploaded_media, MediaFields, MediaInput, MediaKind, MediaSend,
+    send_media_and_echo, upload_local, uploaded_media, MediaFields, MediaInput, MediaKind,
+    MediaSend,
 };
 use crate::client::messaging::{
     entities_from_json, generate_random_id, input_reply_to, patch_short_sent_chat,
@@ -127,5 +129,7 @@ use crate::convert::{
     first_new_message_json, messages_envelope_parts, peer_json, raw_message_json,
     sent_message_json, update_json, user_json, value_to_pyobject,
 };
-use crate::file_id::{unpack_file_id_of_type, unpack_sendable_file_id, FILE_TYPE_ANIMATION};
+use crate::file_id::{
+    unpack_file_id_of_type, unpack_sendable_file_id, FILE_TYPE_ANIMATION, FILE_TYPE_PHOTO,
+};
 use crate::runtime::runtime;

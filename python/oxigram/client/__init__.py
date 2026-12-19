@@ -88,6 +88,7 @@ from .methods.send_voice import send_voice
 from .methods.set_administrator_title import set_administrator_title
 from .methods.set_chat_description import set_chat_description
 from .methods.set_chat_permissions import set_chat_permissions
+from .methods.set_chat_photo import set_chat_photo
 from .methods.set_chat_protected_content import set_chat_protected_content
 from .methods.set_chat_title import set_chat_title
 from .methods.set_chat_username import set_chat_username
@@ -222,6 +223,7 @@ class Client(ClientBase):
     get_chat_online_count = get_chat_online_count
     get_send_as_chats = get_send_as_chats
     get_nearby_chats = get_nearby_chats
+    set_chat_photo = set_chat_photo
 
     # Usable on an instance and on the class (plugins); see `decorators`.
 
