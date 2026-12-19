@@ -22,6 +22,7 @@ from .handlers import (
     MessageReactionUpdatedHandler,
     PollHandler,
     RawUpdateHandler,
+    StoryHandler,
     UserStatusHandler,
 )
 from .types import (
@@ -35,6 +36,7 @@ from .types import (
     MessageReactionCountUpdated,
     MessageReactionUpdated,
     Poll,
+    Story,
     User,
 )
 from .utils import timestamp_to_datetime
@@ -267,4 +269,6 @@ class Dispatcher:
         if update_type == "message_reaction_count":
             counts = MessageReactionCountUpdated._parse(client, raw["message_reaction_count"])
             return counts, MessageReactionCountUpdatedHandler
+        if update_type == "story":
+            return Story._parse(client, raw["story"]), StoryHandler
         return None, None

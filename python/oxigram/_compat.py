@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from .enums import MessageServiceType
+from .enums import MessageMediaType, MessageServiceType
 
 if TYPE_CHECKING:
     from .client import Client
@@ -33,6 +33,26 @@ PYROGRAM_SERVICE_TYPES = frozenset(
         MessageServiceType.VIDEO_CHAT_SCHEDULED,
         MessageServiceType.VIDEO_CHAT_MEMBERS_INVITED,
         MessageServiceType.WEB_APP_DATA,
+    }
+)
+
+PYROGRAM_MEDIA_TYPES = frozenset(
+    {
+        MessageMediaType.AUDIO,
+        MessageMediaType.DOCUMENT,
+        MessageMediaType.PHOTO,
+        MessageMediaType.STICKER,
+        MessageMediaType.VIDEO,
+        MessageMediaType.ANIMATION,
+        MessageMediaType.VOICE,
+        MessageMediaType.VIDEO_NOTE,
+        MessageMediaType.CONTACT,
+        MessageMediaType.LOCATION,
+        MessageMediaType.VENUE,
+        MessageMediaType.POLL,
+        MessageMediaType.WEB_PAGE,
+        MessageMediaType.DICE,
+        MessageMediaType.GAME,
     }
 )
 

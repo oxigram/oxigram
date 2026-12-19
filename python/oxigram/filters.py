@@ -255,6 +255,7 @@ forum_topic_reopened = _bool_filter("forum_topic_reopened")
 general_forum_topic_hidden = _bool_filter("general_forum_topic_hidden")
 general_forum_topic_unhidden = _bool_filter("general_forum_topic_unhidden")
 topic_message = _bool_filter("is_topic_message")
+story = _bool_filter("story")
 scheduled = _bool_filter("scheduled")
 from_scheduled = _bool_filter("from_scheduled")
 
@@ -479,6 +480,7 @@ __all__ = [
     "scheduled",
     "service",
     "sticker",
+    "story",
     "supergroup_chat_created",
     "text",
     "topic_message",

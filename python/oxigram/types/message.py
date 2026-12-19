@@ -7,7 +7,7 @@ from datetime import datetime
 from io import BytesIO
 from typing import TYPE_CHECKING, Any
 
-from .._compat import PYROGRAM_SERVICE_TYPES, is_legacy
+from .._compat import PYROGRAM_MEDIA_TYPES, PYROGRAM_SERVICE_TYPES, is_legacy
 from ..enums import ChatType, MessageMediaType, MessageServiceType, ParseMode, PollType
 from ..errors import MessageIdsEmpty
 from ..utils import get_channel_id, timestamp_to_datetime
@@ -43,6 +43,7 @@ from .service import (
     WebAppData,
     video_chat_scheduled,
 )
+from .story import Story
 from .update import Update
 from .user import User
 from .venue import Venue
@@ -143,6 +144,7 @@ class Message(Update):
         self.message_thread_id: int | None = None
         self.is_topic_message: bool | None = None
         self.quote: TextQuote | None = None
+        self.story: Story | None = None
         self.forum_topic_created: ForumTopicCreated | None = None
         self.forum_topic_edited: ForumTopicEdited | None = None
         self.forum_topic_closed: ForumTopicClosed | None = None
@@ -247,6 +249,8 @@ class Message(Update):
             with contextlib.suppress(ValueError):
                 media = MessageMediaType(media)
         self.media = media
+        story = data.get("story")
+        self.story = Story._parse(client, story) if story else None
         self.photo = Photo._from_dict(data.get("photo"))
         # Whichever kind the core classified fills its field; the others stay None.
         for kind, media_cls in MEDIA_KIND_TYPES.items():
@@ -266,6 +270,18 @@ class Message(Update):
             self.caption_entities = entities
         else:
             self.entities = entities
+        if (
+            is_legacy(client)
+            and self.media not in (None, True)
+            and self.media not in PYROGRAM_MEDIA_TYPES
+        ):
+            # media Pyrogram did not know (`True` is an untyped document,
+            # which it did): no media there, and the body is text, as it
+            # was without the media
+            self.media = None
+            if self.caption is not None:
+                self.text, self.caption = self.caption, None
+                self.entities, self.caption_entities = self.caption_entities, None
         # Str remembers the entities, for `text.html` / `text.markdown`
         if self.text:
             self.text = Str(self.text).init(entities or [])

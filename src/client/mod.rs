@@ -23,6 +23,7 @@ mod media;
 mod messaging;
 mod methods;
 mod peers;
+mod stories;
 mod updates;
 
 use std::sync::atomic::AtomicBool;

@@ -110,6 +110,14 @@ what the shims show instead):
   `@app.on_message_reaction` gets a `MessageReactionUpdated` (who changed
   which reactions on a message) and `@app.on_message_reaction_count` a
   `MessageReactionCountUpdated` (a channel post's anonymous counts).
+- **Stories**: `send_story` (an `InputMediaPhoto`/`InputMediaVideo`,
+  with `StoryPrivacy`, period and pinning), `edit_story`, `delete_stories`,
+  `pin_stories` / `unpin_stories`, `get_stories`, `get_chat_stories`,
+  `get_pinned_stories`, `get_stories_archive`, `read_stories`,
+  `export_story_link`; `Story` with bound `delete`/`edit`/`pin`/
+  `download`/…; stories shared in chats as `Message.story`
+  (`MessageMediaType.STORY`, `filters.story`); `@app.on_story` for posted,
+  edited and deleted stories (user accounts).
 
 `python/hydrogram` exposes the same implementation under Hydrogram's import
 paths, with its `helpers` (`ikb`, `kb`, …) and `raw.all.layer`, so Hydrogram

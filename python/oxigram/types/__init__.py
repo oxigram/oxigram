@@ -109,6 +109,7 @@ from .service import (
     VideoChatStarted,
     WebAppData,
 )
+from .story import Story, StoryViews
 from .update import Update
 from .user import User
 from .venue import Venue
@@ -214,6 +215,8 @@ __all__ = [
     "SentCode",
     "SentWebAppMessage",
     "Sticker",
+    "Story",
+    "StoryViews",
     "StrippedThumbnail",
     "TermsOfService",
     "TextQuote",

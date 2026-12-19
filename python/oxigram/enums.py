@@ -105,6 +105,17 @@ class MessageMediaType(AutoName):
     WEB_PAGE = auto()
     DICE = auto()
     GAME = auto()
+    # Not in Pyrogram 2.0.106: a shim client never sees these (see `_compat`).
+    STORY = auto()
+
+
+class StoryPrivacy(AutoName):
+    """Who may see a story (past Pyrogram 2.0.106)."""
+
+    PUBLIC = auto()
+    CONTACTS = auto()
+    CLOSE_FRIENDS = auto()
+    SELECTED_USERS = auto()
 
 
 class PollType(AutoName):
@@ -266,5 +277,6 @@ __all__ = [
     "ParseMode",
     "PollType",
     "SentCodeType",
+    "StoryPrivacy",
     "UserStatus",
 ]

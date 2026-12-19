@@ -22,6 +22,7 @@ from ..handlers import (
     MessageReactionCountUpdatedHandler,
     MessageReactionUpdatedHandler,
     PollHandler,
+    StoryHandler,
     UserStatusHandler,
 )
 from ..sync import resolve
@@ -61,6 +62,7 @@ from .methods.delete_contacts import delete_contacts
 from .methods.delete_forum_topic import delete_forum_topic
 from .methods.delete_messages import delete_messages
 from .methods.delete_profile_photos import delete_profile_photos
+from .methods.delete_stories import delete_stories
 from .methods.delete_supergroup import delete_supergroup
 from .methods.delete_user_history import delete_user_history
 from .methods.disconnect import disconnect
@@ -75,9 +77,11 @@ from .methods.edit_message_caption import edit_message_caption
 from .methods.edit_message_media import edit_message_media
 from .methods.edit_message_reply_markup import edit_message_reply_markup
 from .methods.edit_message_text import edit_message_text
+from .methods.edit_story import edit_story
 from .methods.enable_cloud_password import enable_cloud_password
 from .methods.export_chat_invite_link import export_chat_invite_link
 from .methods.export_session_string import export_session_string
+from .methods.export_story_link import export_story_link
 from .methods.forward_messages import forward_messages
 from .methods.get_bot_commands import get_bot_commands
 from .methods.get_bot_default_privileges import get_bot_default_privileges
@@ -99,6 +103,7 @@ from .methods.get_chat_menu_button import get_chat_menu_button
 from .methods.get_chat_online_count import get_chat_online_count
 from .methods.get_chat_photos import get_chat_photos
 from .methods.get_chat_photos_count import get_chat_photos_count
+from .methods.get_chat_stories import get_chat_stories
 from .methods.get_common_chats import get_common_chats
 from .methods.get_contacts import get_contacts
 from .methods.get_contacts_count import get_contacts_count
@@ -119,7 +124,10 @@ from .methods.get_media_group import get_media_group
 from .methods.get_messages import get_messages
 from .methods.get_nearby_chats import get_nearby_chats
 from .methods.get_password_hint import get_password_hint
+from .methods.get_pinned_stories import get_pinned_stories
 from .methods.get_send_as_chats import get_send_as_chats
+from .methods.get_stories import get_stories
+from .methods.get_stories_archive import get_stories_archive
 from .methods.get_users import get_users
 from .methods.guess_extension import guess_extension
 from .methods.guess_mime_type import guess_mime_type
@@ -133,8 +141,10 @@ from .methods.load_plugins import load_plugins
 from .methods.log_out import log_out
 from .methods.mark_chat_unread import mark_chat_unread
 from .methods.pin_chat_message import pin_chat_message
+from .methods.pin_stories import pin_stories
 from .methods.promote_chat_member import promote_chat_member
 from .methods.read_chat_history import read_chat_history
+from .methods.read_stories import read_stories
 from .methods.recover_password import recover_password
 from .methods.remove_cloud_password import remove_cloud_password
 from .methods.reopen_forum_topic import reopen_forum_topic
@@ -169,6 +179,7 @@ from .methods.send_poll import send_poll
 from .methods.send_reaction import send_reaction
 from .methods.send_recovery_code import send_recovery_code
 from .methods.send_sticker import send_sticker
+from .methods.send_story import send_story
 from .methods.send_venue import send_venue
 from .methods.send_video import send_video
 from .methods.send_video_note import send_video_note
@@ -204,6 +215,7 @@ from .methods.unblock_user import unblock_user
 from .methods.unhide_general_forum_topic import unhide_general_forum_topic
 from .methods.unpin_all_chat_messages import unpin_all_chat_messages
 from .methods.unpin_chat_message import unpin_chat_message
+from .methods.unpin_stories import unpin_stories
 from .methods.update_profile import update_profile
 from .methods.vote_poll import vote_poll
 
@@ -437,6 +449,20 @@ class Client(ClientBase):
     get_forum_topics = get_forum_topics
     get_forum_topics_by_id = get_forum_topics_by_id
 
+    # -- stories --------------------------------------------------------------------
+
+    send_story = send_story
+    edit_story = edit_story
+    delete_stories = delete_stories
+    pin_stories = pin_stories
+    unpin_stories = unpin_stories
+    get_stories = get_stories
+    get_chat_stories = get_chat_stories
+    get_pinned_stories = get_pinned_stories
+    get_stories_archive = get_stories_archive
+    read_stories = read_stories
+    export_story_link = export_story_link
+
     # -- contacts ----------------------------------------------------------------
 
     add_contact = add_contact
@@ -461,4 +487,5 @@ class Client(ClientBase):
     # past Pyrogram 2.0.106
     on_message_reaction = _HybridDecorator(MessageReactionUpdatedHandler)
     on_message_reaction_count = _HybridDecorator(MessageReactionCountUpdatedHandler)
+    on_story = _HybridDecorator(StoryHandler)
     on_disconnect = _DisconnectHybridDecorator()

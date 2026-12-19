@@ -25,6 +25,7 @@ mod delete_contacts;
 mod delete_forum_topic;
 mod delete_messages;
 mod delete_profile_photos;
+mod delete_stories;
 mod delete_user_history;
 mod download_chunk;
 mod download_media;
@@ -34,8 +35,10 @@ mod edit_inline_message;
 mod edit_message_media;
 mod edit_message_reply_markup;
 mod edit_message_text;
+mod edit_story;
 mod export_auth_key;
 mod export_chat_invite_link;
+mod export_story_link;
 mod forward_messages;
 mod get_bot_commands;
 mod get_bot_default_privileges;
@@ -68,8 +71,11 @@ mod get_me;
 mod get_messages;
 mod get_nearby_chats;
 mod get_password_hint;
+mod get_peer_stories;
 mod get_send_as_chats;
 mod get_sticker_set_name;
+mod get_stories_by_id;
+mod get_stories_page;
 mod get_user_photos;
 mod get_users;
 mod hide_all_chat_join_requests;
@@ -84,6 +90,7 @@ mod pin_chat_message;
 mod promote_chat_member;
 mod raw_invoke;
 mod read_chat_history;
+mod read_stories;
 mod recover_password;
 mod resend_code;
 mod resolve_peer;
@@ -109,6 +116,7 @@ mod send_poll;
 mod send_reaction;
 mod send_recovery_code;
 mod send_sticker;
+mod send_story;
 mod send_venue;
 mod send_video;
 mod send_video_note;
@@ -138,6 +146,7 @@ mod sign_up;
 mod start_updates;
 mod stop;
 mod stop_poll;
+mod toggle_stories_pinned;
 mod unban_chat_member;
 mod unpin_all_chat_messages;
 mod unpin_chat_message;
@@ -185,6 +194,7 @@ use crate::client::messaging::{
     resolve_mention_entities, Caption, ReplyTo, SendOptions,
 };
 use crate::client::peers::{input_peer_json, updates_peer_lists};
+use crate::client::stories::{Privacy, StoryMedia};
 use crate::client::updates::{peer_map_lists, StreamGuard};
 use crate::client::PyClient;
 use crate::convert::{
@@ -192,10 +202,10 @@ use crate::convert::{
     chat_joiner_json, chat_member_json, chat_reactions_json, custom_emoji_sticker_json,
     dialog_json, edited_message_json, emoji_status_json, entities_value, exported_invite_json,
     first_new_message_json, forum_topics_page_json, invite_link_json, messages_envelope_parts,
-    messages_page_json, new_messages_json, pack_inline_message_id, peer_json,
-    photo_json_from_photo, raw_message_json, raw_user_json, sent_message_json,
-    unpack_inline_message_id, update_json, updates_edited_message_json, updates_poll_json,
-    user_json, value_to_pyobject,
+    messages_page_json, new_messages_json, pack_inline_message_id, peer_from_marked, peer_json,
+    peer_stories_json, photo_json_from_photo, raw_message_json, raw_user_json, sent_message_json,
+    stories_page_json, unpack_inline_message_id, update_json, updates_edited_message_json,
+    updates_poll_json, updates_story_json, user_json, value_to_pyobject,
 };
 use crate::file_id::{
     unpack_file_id_of_type, unpack_sendable_file_id, FILE_TYPE_ANIMATION, FILE_TYPE_PHOTO,

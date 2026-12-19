@@ -122,9 +122,14 @@ NEW_IN_OXIGRAM = {
         "forum_topic_reopened",
         "general_forum_topic_hidden",
         "general_forum_topic_unhidden",
+        "story",
         "topic_message",
     },
-    "handlers": {"MessageReactionCountUpdatedHandler", "MessageReactionUpdatedHandler"},
+    "handlers": {
+        "MessageReactionCountUpdatedHandler",
+        "MessageReactionUpdatedHandler",
+        "StoryHandler",
+    },
 }
 
 

@@ -20,12 +20,14 @@ mod forum;
 mod invites;
 mod profile;
 mod reactions;
+mod stories;
 mod updates;
 
 pub(crate) use admin_log::chat_event_json;
 pub(crate) use forum::forum_topics_page_json;
 pub(crate) use profile::emoji_status_json;
 pub(crate) use reactions::chat_reactions_json;
+pub(crate) use stories::{peer_stories_json, stories_page_json, updates_story_json};
 use updates::user_status_fields;
 
 pub(crate) use invites::{
@@ -51,6 +53,8 @@ pub(crate) const MEDIA_KIND_VENUE: &str = "venue";
 pub(crate) const MEDIA_KIND_CONTACT: &str = "contact";
 pub(crate) const MEDIA_KIND_DICE: &str = "dice";
 pub(crate) const MEDIA_KIND_GAME: &str = "game";
+/// Past Pyrogram 2.0.106: a story shared in a chat.
+pub(crate) const MEDIA_KIND_STORY: &str = "story";
 
 // `Poll.type` values (Pyrogram's `PollType`).
 const POLL_TYPE_QUIZ: &str = "quiz";
@@ -407,7 +411,11 @@ fn text_and_caption(media: &Value, raw_text: &str) -> (Option<String>, Option<St
 /// The media fields of a schema `message`: `media`, one null-or-object field
 /// per kind, and `has_media_spoiler`. `media` is the kind string, `false`
 /// for no (or unsupported) media, or `true` for a document without an object.
-fn media_object_fields(media: Option<&tl::enums::MessageMedia>) -> serde_json::Map<String, Value> {
+fn media_object_fields(
+    media: Option<&tl::enums::MessageMedia>,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> serde_json::Map<String, Value> {
     let mut fields = serde_json::Map::new();
     for kind in [
         MEDIA_KIND_PHOTO,
@@ -425,6 +433,7 @@ fn media_object_fields(media: Option<&tl::enums::MessageMedia>) -> serde_json::M
         MEDIA_KIND_DICE,
         MEDIA_KIND_GAME,
         MEDIA_KIND_WEB_PAGE,
+        MEDIA_KIND_STORY,
     ] {
         fields.insert(kind.into(), Value::Null);
     }
@@ -467,7 +476,12 @@ fn media_object_fields(media: Option<&tl::enums::MessageMedia>) -> serde_json::M
             }
             _ => (json!(false), Value::Null, false),
         },
-        // Media Pyrogram has no type for.
+        Some(tl::enums::MessageMedia::Story(story)) => (
+            json!(MEDIA_KIND_STORY),
+            stories::story_media_json(story, users, chats),
+            false,
+        ),
+        // Media oxigram has no type for.
         Some(_) => (json!(false), Value::Null, false),
     };
 
@@ -923,6 +937,7 @@ fn raw_update_json(
         tl::enums::Update::BotChatInviteRequester(request) => {
             updates::chat_join_request_json(request, users, chats)
         }
+        tl::enums::Update::Story(update) => stories::story_update_json(update, users, chats),
         tl::enums::Update::BotMessageReaction(update) => {
             updates::message_reaction_json(update, users, chats)
         }
@@ -1465,7 +1480,7 @@ pub(crate) fn raw_message_json(
         }
     };
 
-    let media_fields = media_object_fields(media);
+    let media_fields = media_object_fields(media, users, chats);
     // Service messages carry neither text nor caption.
     let (text, caption) = if matches!(message, tl::enums::Message::Service(_)) {
         (None, None)
@@ -1779,7 +1794,7 @@ pub(crate) fn bare_message(id: i32, chat_id: i64, text: &str, out: bool) -> tl::
 
 /// The raw `Peer` a marked (Bot API) chat id stands for: users positive,
 /// basic groups negative, channels below -10^12.
-fn peer_from_marked(chat_id: i64) -> tl::enums::Peer {
+pub(crate) fn peer_from_marked(chat_id: i64) -> tl::enums::Peer {
     const CHANNEL_OFFSET: i64 = 1_000_000_000_000;
     if chat_id >= 0 {
         tl::enums::Peer::User(tl::types::PeerUser { user_id: chat_id })

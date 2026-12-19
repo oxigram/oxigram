@@ -145,6 +145,10 @@ class PyClient:
         """
         Delete the account's profile photos by their photo file ids.
         """
+    async def delete_stories(self, /, chat_id: SupportsIndex, story_ids: SupportsGetItem[int, SupportsIndex]) -> list[int]:
+        """
+        Delete stories; returns the ids that were deleted.
+        """
     async def delete_user_history(self, /, chat_id: SupportsIndex, user_id: SupportsIndex) -> bool:
         """
         Delete every message a user sent in a supergroup. True when
@@ -199,6 +203,13 @@ class PyClient:
         """
         Edit the text of an existing message; returns the edited message JSON.
         """
+    async def edit_story(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, media: Any | None = None, thumb: Any | None = None, meta_json: str | None = None, caption: str | None = None, entities_json: str | None = None, privacy_json: str | None = None) -> str | None:
+        """
+        Edit a story: its media (`(media, thumb, meta_json)` as in
+        `send_story`), its caption (`caption` with `entities_json`; an
+        empty one removes it) or who may see it (`privacy_json`). What is
+        left `None` stays. Returns the story as schema `story` JSON.
+        """
     def export_auth_key(self, /) -> tuple[int, bytes] | None:
         """
         The home DC and its permanent auth key, for exporting the session;
@@ -208,6 +219,10 @@ class PyClient:
         """
         Replace a chat's primary invite link with a new one, revoking the
         old; returns the new link.
+        """
+    async def export_story_link(self, /, chat_id: SupportsIndex, story_id: SupportsIndex) -> str:
+        """
+        The t.me link of a public story.
         """
     async def forward_messages(self, /, chat_id: SupportsIndex, from_chat_id: SupportsIndex, message_ids: SupportsGetItem[int, SupportsIndex], disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, message_thread_id: SupportsIndex | None = None) -> str:
         """
@@ -378,6 +393,11 @@ class PyClient:
         """
         The hint of the pending 2FA password, if any.
         """
+    async def get_peer_stories(self, /, chat_id: SupportsIndex) -> str:
+        """
+        The stories a chat has up right now, as `{"max_read_id",
+        "stories"}` JSON (`stories` of schema `story`).
+        """
     async def get_send_as_chats(self, /, chat_id: SupportsIndex) -> str:
         """
         The identities the account can send as in a chat, as a JSON list of
@@ -386,6 +406,18 @@ class PyClient:
     async def get_sticker_set_name(self, /, set_id: SupportsIndex, access_hash: SupportsIndex) -> str:
         """
         The short name of the sticker set `(set_id, access_hash)` names.
+        """
+    async def get_stories_by_id(self, /, chat_id: SupportsIndex, story_ids: SupportsGetItem[int, SupportsIndex]) -> str:
+        """
+        Stories of a chat by id, as `{"count", "stories"}` JSON (`stories`
+        of schema `story`; a deleted one keeps only its id).
+        """
+    async def get_stories_page(self, /, chat_id: SupportsIndex, archive: bool = False, offset_id: SupportsIndex = 0, limit: SupportsIndex = 100) -> str:
+        """
+        One page of a chat's stories kept on its profile, or with `archive`
+        of every story it posted (own chats only), newest first, as
+        `{"count", "stories"}` JSON. The next page starts before
+        `offset_id`.
         """
     async def get_user_photos(self, /, user_id: SupportsIndex, offset: SupportsIndex = 0, limit: SupportsIndex = 100) -> str:
         """
@@ -453,6 +485,11 @@ class PyClient:
     async def read_chat_history(self, /, chat_id: SupportsIndex, max_id: SupportsIndex = 0) -> None:
         """
         Mark a chat's messages read up to `max_id` (0: all of them).
+        """
+    async def read_stories(self, /, chat_id: SupportsIndex, max_id: SupportsIndex) -> list[int]:
+        """
+        Mark a chat's stories up to `max_id` as seen; returns the ids that
+        were newly marked.
         """
     async def recover_password(self, /, recovery_code: str) -> str:
         """
@@ -586,6 +623,14 @@ class PyClient:
         """
         Send a static `.webp` or animated `.tgs` sticker. Returns the sent
         message JSON.
+        """
+    async def send_story(self, /, chat_id: SupportsIndex, media: Any, thumb: Any | None, meta_json: str, privacy_json: str, period: SupportsIndex | None = None, pinned: bool = True, protect_content: bool = False) -> str | None:
+        """
+        Post a story as the account or a channel it may post in.
+        `(media, thumb, meta_json)` is the `InputMediaPhoto`/`InputMediaVideo`
+        descriptor (with its caption), `privacy_json` who may see it, and
+        `period` how many seconds it stays up. Returns the story as schema
+        `story` JSON (`None` if the reply carried none).
         """
     async def send_venue(self, /, chat_id: SupportsIndex, latitude: SupportsFloat | SupportsIndex, longitude: SupportsFloat | SupportsIndex, title: str, address: str, foursquare_id: str = "", foursquare_type: str = "", disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, reply_to: str | None = None, reply_markup_json: str | None = None) -> str:
         """
@@ -728,6 +773,11 @@ class PyClient:
         Close a poll (`poll_id` is its id), optionally swapping the
         message's inline keyboard. Returns the final poll as `poll` JSON, or
         `None` when the reply carries no poll.
+        """
+    async def toggle_stories_pinned(self, /, chat_id: SupportsIndex, story_ids: SupportsGetItem[int, SupportsIndex], pinned: bool) -> list[int]:
+        """
+        Keep stories on the profile after they expire (`pinned`), or stop
+        keeping them; returns the ids that changed.
         """
     async def unban_chat_member(self, /, chat_id: SupportsIndex, user_id: SupportsIndex) -> None:
         """

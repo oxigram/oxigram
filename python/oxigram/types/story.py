@@ -1,0 +1,228 @@
+"""Stories (past Pyrogram 2.0.106): what a user or channel posted, as
+`Client.get_stories` and friends return it, `Message.story` shares it and
+`Client.on_story` reports it."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import TYPE_CHECKING, Any
+
+from ..enums import MessageMediaType
+from ..utils import timestamp_to_datetime
+from .chat import Chat
+from .formatted import Str
+from .media import Video
+from .message_entity import MessageEntity
+from .object import Object
+from .photo import Photo
+from .service import Reaction
+from .update import Update
+from .user import User
+
+if TYPE_CHECKING:
+    from ..client import Client
+    from ..enums import ParseMode, StoryPrivacy
+    from .input_media import InputMedia
+
+
+class StoryViews(Object):
+    """How a story was received: views, forwards, reactions (each with its
+    count) and, for one's own stories, some recent viewers."""
+
+    def __init__(
+        self,
+        *,
+        views_count: int,
+        forwards_count: int | None = None,
+        reactions_count: int | None = None,
+        reactions: list[Reaction] | None = None,
+        recent_viewers: list[User] | None = None,
+    ) -> None:
+        self.views_count = views_count
+        self.forwards_count = forwards_count
+        self.reactions_count = reactions_count
+        self.reactions = reactions
+        self.recent_viewers = recent_viewers
+
+
+def _chat(client: Client | None, data: Any) -> Chat | None:
+    chat = Chat._from_dict(data)
+    if chat is not None and client is not None:
+        chat._bind(client)
+    return chat
+
+
+class Story(Update):
+    """A story a user or channel (``chat``) posted.
+
+    ``media`` is a photo or a video. A story that no longer exists has only
+    ``id``, ``chat`` and ``is_deleted``; one Telegram left out of a list
+    (``is_skipped``) only its dates too, until fetched by id. A story shared
+    in a message whose story Telegram did not send along has only ``id`` and
+    ``chat``.
+    """
+
+    def __init__(
+        self,
+        *,
+        id: int,
+        chat: Chat | None = None,
+        client: Client | None = None,
+        **fields: Any,
+    ) -> None:
+        self._client = client
+        self.id = id
+        self.chat = chat
+        self.from_user: User | None = fields.get("from_user")
+        self.sender_chat: Chat | None = fields.get("sender_chat")
+        self.date: datetime | None = fields.get("date")
+        self.expire_date: datetime | None = fields.get("expire_date")
+        self.media: MessageMediaType | None = fields.get("media")
+        self.photo: Photo | None = fields.get("photo")
+        self.video: Video | None = fields.get("video")
+        self.caption: Str | None = fields.get("caption")
+        self.caption_entities: list[MessageEntity] | None = fields.get("caption_entities")
+        self.is_pinned: bool | None = fields.get("is_pinned")
+        self.is_public: bool | None = fields.get("is_public")
+        self.is_close_friends: bool | None = fields.get("is_close_friends")
+        self.is_contacts: bool | None = fields.get("is_contacts")
+        self.is_selected_contacts: bool | None = fields.get("is_selected_contacts")
+        self.is_edited: bool | None = fields.get("is_edited")
+        self.is_outgoing: bool | None = fields.get("is_outgoing")
+        self.has_protected_content: bool | None = fields.get("has_protected_content")
+        self.views: StoryViews | None = fields.get("views")
+        self.sent_reaction: Reaction | None = fields.get("sent_reaction")
+        self.forward_from: User | None = fields.get("forward_from")
+        self.forward_from_chat: Chat | None = fields.get("forward_from_chat")
+        self.forward_sender_name: str | None = fields.get("forward_sender_name")
+        self.forward_from_story_id: int | None = fields.get("forward_from_story_id")
+        self.is_deleted: bool | None = fields.get("is_deleted")
+        self.is_skipped: bool | None = fields.get("is_skipped")
+
+    @classmethod
+    def _parse(cls, client: Client | None, data: dict[str, Any]) -> Story:
+        entities = [MessageEntity(**entity) for entity in data.get("entities") or []] or None
+        caption = data.get("caption")
+        media = data.get("media")
+        video = data.get("video")
+        views = data.get("views")
+        reaction = data.get("sent_reaction")
+        return cls(
+            id=data["id"],
+            chat=_chat(client, data.get("chat")),
+            client=client,
+            from_user=User._parse(client, data.get("from_user")),
+            sender_chat=_chat(client, data.get("sender_chat")),
+            date=timestamp_to_datetime(data.get("date")),
+            expire_date=timestamp_to_datetime(data.get("expire_date")),
+            media=MessageMediaType(media) if media in ("photo", "video") else None,
+            photo=Photo._from_dict(data.get("photo")),
+            video=Video(**video) if video else None,
+            caption=Str(caption).init(entities or []) if caption else None,
+            caption_entities=entities,
+            is_pinned=data.get("is_pinned"),
+            is_public=data.get("is_public"),
+            is_close_friends=data.get("is_close_friends"),
+            is_contacts=data.get("is_contacts"),
+            is_selected_contacts=data.get("is_selected_contacts"),
+            is_edited=data.get("is_edited"),
+            is_outgoing=data.get("is_outgoing"),
+            has_protected_content=data.get("has_protected_content"),
+            views=StoryViews(
+                views_count=views["views_count"],
+                forwards_count=views.get("forwards_count"),
+                reactions_count=views.get("reactions_count"),
+                reactions=[Reaction(**item) for item in views.get("reactions") or []],
+                recent_viewers=[
+                    user
+                    for item in views.get("recent_viewers") or []
+                    if (user := User._parse(client, item)) is not None
+                ],
+            )
+            if views
+            else None,
+            sent_reaction=Reaction(**reaction) if reaction else None,
+            forward_from=User._parse(client, data.get("forward_from")),
+            forward_from_chat=_chat(client, data.get("forward_from_chat")),
+            forward_sender_name=data.get("forward_sender_name"),
+            forward_from_story_id=data.get("forward_from_story_id"),
+            is_deleted=data.get("is_deleted"),
+            is_skipped=data.get("is_skipped"),
+        )
+
+    # -- bound methods ---------------------------------------------------------
+
+    def _bound(self) -> tuple[Client, int]:
+        if self._client is None:
+            raise ConnectionError("this Story is not bound to a client")
+        if self.chat is None or self.chat.id is None:
+            raise ValueError("this story has no chat")
+        return self._client, self.chat.id
+
+    async def delete(self) -> bool:
+        """Delete this story; see :meth:`Client.delete_stories`."""
+        client, chat_id = self._bound()
+        return bool(await client.delete_stories(chat_id, self.id))
+
+    async def edit(
+        self,
+        media: InputMedia | None = None,
+        caption: str | None = None,
+        parse_mode: ParseMode | None = None,
+        caption_entities: list[MessageEntity] | None = None,
+        privacy: StoryPrivacy | None = None,
+        allowed_users: list[int | str] | None = None,
+        disallowed_users: list[int | str] | None = None,
+    ) -> Story:
+        """Edit this story; see :meth:`Client.edit_story`."""
+        client, chat_id = self._bound()
+        return await client.edit_story(
+            chat_id,
+            self.id,
+            media=media,
+            caption=caption,
+            parse_mode=parse_mode,
+            caption_entities=caption_entities,
+            privacy=privacy,
+            allowed_users=allowed_users,
+            disallowed_users=disallowed_users,
+        )
+
+    async def edit_caption(
+        self,
+        caption: str,
+        parse_mode: ParseMode | None = None,
+        caption_entities: list[MessageEntity] | None = None,
+    ) -> Story:
+        """Replace this story's caption (an empty one removes it)."""
+        return await self.edit(
+            caption=caption, parse_mode=parse_mode, caption_entities=caption_entities
+        )
+
+    async def pin(self) -> bool:
+        """Keep this story on the profile after it expires."""
+        client, chat_id = self._bound()
+        return bool(await client.pin_stories(chat_id, self.id))
+
+    async def unpin(self) -> bool:
+        """Stop keeping this story on the profile."""
+        client, chat_id = self._bound()
+        return bool(await client.unpin_stories(chat_id, self.id))
+
+    async def export_link(self) -> str:
+        """This story's t.me link; see :meth:`Client.export_story_link`."""
+        client, chat_id = self._bound()
+        return await client.export_story_link(chat_id, self.id)
+
+    async def read(self) -> bool:
+        """Mark the chat's stories up to this one as seen."""
+        client, chat_id = self._bound()
+        return bool(await client.read_stories(chat_id, self.id))
+
+    async def download(self, file_name: str = "downloads/", **kwargs: Any) -> Any:
+        """Download this story's photo or video; see :meth:`Client.download_media`."""
+        client, _ = self._bound()
+        media = self.photo or self.video
+        if media is None:
+            raise ValueError("this story has no media to download")
+        return await client.download_media(media, file_name, **kwargs)
