@@ -7,8 +7,10 @@
     "python/pyrogram/types.py",
     "python/pyrogram/errors.py",
     "python/pyrogram/enums.py",
+    "python/pyrogram/emoji.py",
     "python/hydrogram/types.py",
     "python/hydrogram/enums.py",
+    "python/hydrogram/emoji.py",
     "python/hydrogram/errors/exceptions.py"
   ],
   "venvPath": ".",
