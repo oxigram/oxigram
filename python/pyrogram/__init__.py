@@ -12,6 +12,7 @@ from oxigram import (
     StopPropagation,
     StopTransmission,
     __version__,
+    compose,
     idle,
 )
 
@@ -23,6 +24,7 @@ __all__ = [
     "StopPropagation",
     "StopTransmission",
     "__version__",
+    "compose",
     "enums",
     "errors",
     "filters",

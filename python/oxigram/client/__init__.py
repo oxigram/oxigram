@@ -16,7 +16,7 @@ from ..handlers import (
     InlineQueryHandler,
     MessageHandler,
 )
-from .base import WORKERS, ClientBase, ainput, idle, random_id
+from .base import WORKERS, ClientBase, ainput, compose, idle, random_id
 from .decorators import _HybridDecorator, _RawHybridDecorator
 from .methods.answer_callback_query import answer_callback_query
 from .methods.answer_inline_query import answer_inline_query
@@ -77,7 +77,7 @@ from .methods.unban_chat_member import unban_chat_member
 from .methods.unpin_all_chat_messages import unpin_all_chat_messages
 from .methods.unpin_chat_message import unpin_chat_message
 
-__all__ = ["WORKERS", "Client", "ainput", "idle", "random_id"]
+__all__ = ["WORKERS", "Client", "ainput", "compose", "idle", "random_id"]
 
 
 class Client(ClientBase):

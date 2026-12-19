@@ -17,7 +17,7 @@ import logging
 import os
 import re
 import signal
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
@@ -318,3 +318,24 @@ async def idle() -> None:
             loop.add_signal_handler(sig, handler)
 
     await stop.wait()
+
+
+async def compose(clients: Iterable[Client], sequential: bool = False) -> None:
+    """Start several clients, wait in :func:`idle` until a stop signal,
+    then stop them all. With ``sequential`` the clients start and stop one
+    after another instead of concurrently."""
+    clients = list(clients)
+
+    async def each(method: str) -> None:
+        calls = (getattr(client, method)() for client in clients)
+        if sequential:
+            for call in calls:
+                await call
+        else:
+            await asyncio.gather(*calls)
+
+    await each("start")
+    try:
+        await idle()
+    finally:
+        await each("stop")

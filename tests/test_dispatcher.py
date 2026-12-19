@@ -363,3 +363,28 @@ def test_on_raw_update_registers_on_instances_and_plugins():
     async def plugin(client, update, users, chats): ...
 
     assert plugin.handlers == [(RawUpdateHandler, plugin, None, 1)]
+
+
+@pytest.mark.parametrize("sequential", [False, True])
+def test_compose_starts_idles_and_stops_every_client(monkeypatch, sequential):
+    import pyrogram
+    from oxigram.client import base
+
+    log = []
+
+    class FakeClient:
+        def __init__(self, name):
+            self.name = name
+
+        async def start(self):
+            log.append(("start", self.name))
+
+        async def stop(self):
+            log.append(("stop", self.name))
+
+    async def no_idle():
+        log.append(("idle",))
+
+    monkeypatch.setattr(base, "idle", no_idle)
+    asyncio.run(pyrogram.compose([FakeClient("a"), FakeClient("b")], sequential=sequential))
+    assert log == [("start", "a"), ("start", "b"), ("idle",), ("stop", "a"), ("stop", "b")]
