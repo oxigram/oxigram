@@ -321,3 +321,27 @@ def test_chat_event_log_pages_below_the_last_event_and_parses_actions():
     assert sent["ban"] and sent["unkick"] and sent["pinned"]
     assert not sent["join"]
     assert calls[0]["user_ids"] == [7]
+
+
+def test_chat_members_carry_pyrogram_fields():
+    from oxigram import enums, types
+
+    member = types.ChatMember._from_dict(
+        {
+            "status": "restricted",
+            "user": {"id": 5, "first_name": "Ann"},
+            "until_date": 100,
+            "joined_date": 50,
+            "is_member": True,
+            "restricted_by": {"id": 6, "first_name": "Bo"},
+            "permissions": {"can_send_messages": True},
+            "custom_title": None,
+        }
+    )
+    assert member.status == enums.ChatMemberStatus.RESTRICTED
+    assert member.until_date.timestamp() == 100
+    assert member.joined_date.timestamp() == 50
+    assert member.restricted_by.first_name == "Bo"
+    assert member.permissions.can_send_messages is True
+    assert member.banned_rights is member.permissions
+    assert member.chat is None

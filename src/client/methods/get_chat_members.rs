@@ -91,12 +91,11 @@ impl PyClient {
                     return Err(err_payload("other", "participants not modified"))
                 }
             };
-            ctx.ingest_wire(users.clone(), chats).await;
-
             let members: Vec<Value> = participants
                 .iter()
-                .map(|p| channel_member_json(p, &users))
+                .map(|p| channel_member_json(p, &users, &chats))
                 .collect();
+            ctx.ingest_wire(users, chats).await;
             Ok(json!({"total": count, "members": members}).to_string())
         })
         .await

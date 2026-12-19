@@ -20,8 +20,9 @@ pub(crate) fn chat_event_json(
     use tl::enums::ChannelAdminLogEventAction as A;
     let tl::enums::ChannelAdminLogEvent::Event(event) = event;
     let message = |message: &tl::enums::Message| raw_message_json(message, users, chats);
-    let member =
-        |participant: &tl::enums::ChannelParticipant| channel_member_json(participant, users);
+    let member = |participant: &tl::enums::ChannelParticipant| {
+        channel_member_json(participant, users, chats)
+    };
     let photo = |photo: &tl::enums::Photo| match photo {
         tl::enums::Photo::Photo(photo) => photo_json_from_photo(photo, None),
         tl::enums::Photo::Empty(_) => None,
@@ -212,6 +213,70 @@ mod tests {
             &[],
         );
         assert_eq!(slow["new_slow_mode"], 30);
+    }
+
+    #[test]
+    fn banned_and_admin_members_carry_pyrogram_fields() {
+        let users = [super::super::tests::raw_user(None)];
+        let banned = channel_member_json(
+            &tl::enums::ChannelParticipant::Banned(tl::types::ChannelParticipantBanned {
+                left: true,
+                peer: tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 }),
+                kicked_by: 42,
+                date: 7,
+                banned_rights: tl::enums::ChatBannedRights::Rights(tl::types::ChatBannedRights {
+                    view_messages: true,
+                    until_date: 99,
+                    ..crate::client::admin::all_allowed_banned_rights()
+                }),
+                rank: None,
+            }),
+            &users,
+            &[],
+        );
+        assert_eq!(banned["status"], "banned");
+        assert_eq!(banned["until_date"], 99);
+        assert_eq!(banned["joined_date"], 7);
+        assert_eq!(banned["is_member"], false);
+        assert_eq!(banned["restricted_by"]["id"], 42);
+        assert_eq!(banned["permissions"]["can_send_messages"], true);
+
+        let in_channel = channel_member_json(
+            &tl::enums::ChannelParticipant::Banned(tl::types::ChannelParticipantBanned {
+                left: false,
+                peer: tl::enums::Peer::Channel(tl::types::PeerChannel { channel_id: 5 }),
+                kicked_by: 42,
+                date: 7,
+                banned_rights: tl::enums::ChatBannedRights::Rights(
+                    crate::client::admin::all_allowed_banned_rights(),
+                ),
+                rank: None,
+            }),
+            &users,
+            &[],
+        );
+        assert!(in_channel["user"].is_null());
+        assert_eq!(in_channel["chat"]["id"], -1000000000005_i64);
+
+        let admin = channel_member_json(
+            &tl::enums::ChannelParticipant::Admin(tl::types::ChannelParticipantAdmin {
+                can_edit: true,
+                is_self: false,
+                user_id: 42,
+                inviter_id: None,
+                promoted_by: 42,
+                date: 3,
+                admin_rights: tl::enums::ChatAdminRights::Rights(
+                    crate::client::admin::no_admin_rights(),
+                ),
+                rank: Some("boss".into()),
+            }),
+            &users,
+            &[],
+        );
+        assert_eq!(admin["custom_title"], "boss");
+        assert_eq!(admin["can_be_edited"], true);
+        assert!(admin["invited_by"].is_null());
     }
 
     #[test]

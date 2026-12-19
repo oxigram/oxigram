@@ -146,10 +146,10 @@ pub(crate) fn chat_member_updated_json(
             u.actor_id,
             u.prev_participant
                 .as_ref()
-                .map(|p| channel_member_json(p, users)),
+                .map(|p| channel_member_json(p, users, chats)),
             u.new_participant
                 .as_ref()
-                .map(|p| channel_member_json(p, users)),
+                .map(|p| channel_member_json(p, users, chats)),
             u.invite.as_ref(),
         ),
         _ => return None,

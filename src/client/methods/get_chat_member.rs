@@ -20,8 +20,9 @@ impl PyClient {
                         .await
                         .map_err(|e| invocation_payload(&e))?;
                     let tl::enums::channels::ChannelParticipant::Participant(p) = res;
-                    ctx.ingest_wire(p.users.clone(), p.chats).await;
-                    Ok(channel_member_json(&p.participant, &p.users).to_string())
+                    let member = channel_member_json(&p.participant, &p.users, &p.chats);
+                    ctx.ingest_wire(p.users, p.chats).await;
+                    Ok(member.to_string())
                 }
                 PeerKind::Chat => {
                     let full = ctx

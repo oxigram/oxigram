@@ -1830,61 +1830,73 @@ fn short_sent_message_json(
     value
 }
 
-/// A raw channel participant (supergroup/channel) as schema `chat_member`.
+/// A raw channel participant (supergroup/channel) as schema `chat_member`,
+/// with Pyrogram's `ChatMember` fields; a banned or departed chat (not a
+/// user) is the member's `chat`.
 pub(crate) fn channel_member_json(
     participant: &tl::enums::ChannelParticipant,
     users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
 ) -> Value {
-    let (user_id, status, privileges, banned_rights) = match participant {
-        tl::enums::ChannelParticipant::Creator(p) => (
-            p.user_id,
-            MEMBER_STATUS_OWNER,
-            admin_rights_json(&p.admin_rights),
-            Value::Null,
-        ),
-        tl::enums::ChannelParticipant::Admin(p) => (
-            p.user_id,
-            MEMBER_STATUS_ADMIN,
-            admin_rights_json(&p.admin_rights),
-            Value::Null,
-        ),
-        tl::enums::ChannelParticipant::Participant(p) => {
-            (p.user_id, MEMBER_STATUS_MEMBER, Value::Null, Value::Null)
-        }
-        tl::enums::ChannelParticipant::ParticipantSelf(p) => {
-            (p.user_id, MEMBER_STATUS_MEMBER, Value::Null, Value::Null)
-        }
+    let user = |id: i64| find_user(users, id).map_or(Value::Null, raw_user_json);
+    let peer_user_or_chat = |peer: &tl::enums::Peer| match peer {
+        tl::enums::Peer::User(p) => (user(p.user_id), Value::Null),
+        other => (Value::Null, raw_peer_chat_json(other, users, chats)),
+    };
+    let fields = match participant {
+        tl::enums::ChannelParticipant::Creator(p) => json!({
+            "status": MEMBER_STATUS_OWNER,
+            "user": user(p.user_id),
+            "custom_title": p.rank,
+            "privileges": admin_rights_json(&p.admin_rights),
+        }),
+        tl::enums::ChannelParticipant::Admin(p) => json!({
+            "status": MEMBER_STATUS_ADMIN,
+            "user": user(p.user_id),
+            "joined_date": p.date,
+            "promoted_by": user(p.promoted_by),
+            "invited_by": p.inviter_id.map_or(Value::Null, user),
+            "custom_title": p.rank,
+            "can_be_edited": p.can_edit,
+            "privileges": admin_rights_json(&p.admin_rights),
+        }),
+        tl::enums::ChannelParticipant::Participant(p) => json!({
+            "status": MEMBER_STATUS_MEMBER,
+            "user": user(p.user_id),
+            "joined_date": p.date,
+        }),
+        tl::enums::ChannelParticipant::ParticipantSelf(p) => json!({
+            "status": MEMBER_STATUS_MEMBER,
+            "user": user(p.user_id),
+            "joined_date": p.date,
+            "invited_by": user(p.inviter_id),
+        }),
         tl::enums::ChannelParticipant::Banned(p) => {
-            let user_id = match &p.peer {
-                tl::enums::Peer::User(peer) => peer.user_id,
-                tl::enums::Peer::Chat(peer) => peer.chat_id,
-                tl::enums::Peer::Channel(peer) => peer.channel_id,
-            };
-            let banned = banned_rights_json(&p.banned_rights);
             let tl::enums::ChatBannedRights::Rights(rights) = &p.banned_rights;
-            let status = if rights.view_messages {
-                MEMBER_STATUS_BANNED
-            } else {
-                MEMBER_STATUS_RESTRICTED
-            };
-            (user_id, status, Value::Null, banned)
+            let (member_user, member_chat) = peer_user_or_chat(&p.peer);
+            let permissions = banned_rights_json(&p.banned_rights);
+            json!({
+                "status": if rights.view_messages {
+                    MEMBER_STATUS_BANNED
+                } else {
+                    MEMBER_STATUS_RESTRICTED
+                },
+                "user": member_user,
+                "chat": member_chat,
+                "until_date": rights.until_date,
+                "joined_date": p.date,
+                "is_member": !p.left,
+                "restricted_by": user(p.kicked_by),
+                "permissions": permissions,
+                "banned_rights": permissions,
+            })
         }
         tl::enums::ChannelParticipant::Left(p) => {
-            let user_id = match &p.peer {
-                tl::enums::Peer::User(peer) => peer.user_id,
-                tl::enums::Peer::Chat(peer) => peer.chat_id,
-                tl::enums::Peer::Channel(peer) => peer.channel_id,
-            };
-            (user_id, MEMBER_STATUS_LEFT, Value::Null, Value::Null)
+            let (member_user, member_chat) = peer_user_or_chat(&p.peer);
+            json!({"status": MEMBER_STATUS_LEFT, "user": member_user, "chat": member_chat})
         }
     };
-
-    versioned(json!({
-        "status": status,
-        "user": find_user(users, user_id).map_or(Value::Null, raw_user_json),
-        "privileges": privileges,
-        "banned_rights": banned_rights,
-    }))
+    versioned(fields)
 }
 
 /// A raw basic-group participant as schema `chat_member`.
@@ -1892,18 +1904,26 @@ pub(crate) fn chat_member_json(
     participant: &tl::enums::ChatParticipant,
     users: &[tl::enums::User],
 ) -> Value {
-    let (user_id, status) = match participant {
-        tl::enums::ChatParticipant::Creator(p) => (p.user_id, MEMBER_STATUS_OWNER),
-        tl::enums::ChatParticipant::Admin(p) => (p.user_id, MEMBER_STATUS_ADMIN),
-        tl::enums::ChatParticipant::Participant(p) => (p.user_id, MEMBER_STATUS_MEMBER),
+    let user = |id: i64| find_user(users, id).map_or(Value::Null, raw_user_json);
+    let fields = match participant {
+        tl::enums::ChatParticipant::Creator(p) => json!({
+            "status": MEMBER_STATUS_OWNER,
+            "user": user(p.user_id),
+        }),
+        tl::enums::ChatParticipant::Admin(p) => json!({
+            "status": MEMBER_STATUS_ADMIN,
+            "user": user(p.user_id),
+            "joined_date": p.date,
+            "invited_by": user(p.inviter_id),
+        }),
+        tl::enums::ChatParticipant::Participant(p) => json!({
+            "status": MEMBER_STATUS_MEMBER,
+            "user": user(p.user_id),
+            "joined_date": p.date,
+            "invited_by": user(p.inviter_id),
+        }),
     };
-
-    versioned(json!({
-        "status": status,
-        "user": find_user(users, user_id).map_or(Value::Null, raw_user_json),
-        "privileges": Value::Null,
-        "banned_rights": Value::Null,
-    }))
+    versioned(fields)
 }
 
 #[cfg(test)]

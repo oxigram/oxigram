@@ -16,7 +16,9 @@ if TYPE_CHECKING:
 
 
 class ChatMember:
-    """A chat member: status, user, admin privileges and restriction state."""
+    """A chat member: status, user (or, for a banned chat, ``chat``), admin
+    privileges or restrictions, and who invited, promoted or restricted
+    them, when."""
 
     def __init__(
         self,
@@ -24,23 +26,46 @@ class ChatMember:
         user: dict[str, Any] | None = None,
         privileges: dict[str, Any] | None = None,
         banned_rights: dict[str, Any] | None = None,
+        chat: dict[str, Any] | None = None,
+        joined_date: int | None = None,
+        custom_title: str | None = None,
+        until_date: int | None = None,
+        invited_by: dict[str, Any] | None = None,
+        promoted_by: dict[str, Any] | None = None,
+        restricted_by: dict[str, Any] | None = None,
+        is_member: bool | None = None,
+        can_be_edited: bool | None = None,
+        permissions: dict[str, Any] | None = None,
         **_extra: Any,
     ) -> None:
-        from .chat import ChatPermissions, ChatPrivileges
+        from .chat import Chat, ChatPermissions, ChatPrivileges
+        from .user import User
 
         self._user_data = user or {}
-        self.privileges: ChatPrivileges | None = (
-            ChatPrivileges._from_dict(privileges) if privileges else None
-        )
-        self.banned_rights: ChatPermissions | None = (
-            ChatPermissions._from_dict(banned_rights) if banned_rights else None
-        )
         self.status: ChatMemberStatus | None = (
             ChatMemberStatus(status) if status is not None else None
         )
-        # filled lazily by the `user` property (avoids an import cycle)
+        self.chat: Chat | None = Chat._from_dict(chat)
+        self.joined_date = timestamp_to_datetime(joined_date)
+        self.custom_title = custom_title
+        self.until_date = timestamp_to_datetime(until_date)
+        self.invited_by: User | None = User._from_dict(invited_by)
+        self.promoted_by: User | None = User._from_dict(promoted_by)
+        self.restricted_by: User | None = User._from_dict(restricted_by)
+        self.is_member = is_member
+        self.can_be_edited = can_be_edited
+        self.privileges: ChatPrivileges | None = (
+            ChatPrivileges._from_dict(privileges) if privileges else None
+        )
+        self.permissions: ChatPermissions | None = (
+            ChatPermissions._from_dict(permissions) if permissions else None
+        )
+        # oxigram's earlier name for `permissions`
+        self.banned_rights: ChatPermissions | None = (
+            ChatPermissions._from_dict(banned_rights) if banned_rights else self.permissions
+        )
+        # filled lazily by the `user` property
         self._user: User | None = None
-        self.__dict__.update(_extra)
 
     @classmethod
     def _from_dict(cls, data: dict[str, Any]) -> ChatMember:
