@@ -19,6 +19,8 @@ from ..handlers import (
     EditedMessageHandler,
     InlineQueryHandler,
     MessageHandler,
+    MessageReactionCountUpdatedHandler,
+    MessageReactionUpdatedHandler,
     PollHandler,
     UserStatusHandler,
 )
@@ -456,4 +458,7 @@ class Client(ClientBase):
     on_chat_member_updated = _HybridDecorator(ChatMemberUpdatedHandler)
     on_chat_join_request = _HybridDecorator(ChatJoinRequestHandler)
     on_chosen_inline_result = _HybridDecorator(ChosenInlineResultHandler)
+    # past Pyrogram 2.0.106
+    on_message_reaction = _HybridDecorator(MessageReactionUpdatedHandler)
+    on_message_reaction_count = _HybridDecorator(MessageReactionCountUpdatedHandler)
     on_disconnect = _DisconnectHybridDecorator()

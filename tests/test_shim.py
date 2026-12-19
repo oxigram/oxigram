@@ -124,7 +124,7 @@ NEW_IN_OXIGRAM = {
         "general_forum_topic_unhidden",
         "topic_message",
     },
-    "handlers": set(),
+    "handlers": {"MessageReactionCountUpdatedHandler", "MessageReactionUpdatedHandler"},
 }
 
 

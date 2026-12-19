@@ -1,15 +1,16 @@
 //! The update kinds Pyrogram has handlers for beyond messages and queries:
 //! deleted messages, user statuses, polls, chosen inline results, chat
-//! member changes and join requests, as schema envelopes. Each takes the
-//! users and chats the update arrived with.
+//! member changes, join requests and (past Pyrogram) message reactions, as
+//! schema envelopes. Each takes the users and chats the update arrived with.
 
 use grammers_tl_types as tl;
 use serde_json::{json, Value};
 
+use super::reactions::reaction_json;
 use super::{
     channel_member_json, chat_member_json, find_user, invite_link_json, location_media_json,
-    marked_channel_id, pack_inline_message_id, poll_media_json, raw_peer_chat_json, raw_user_json,
-    user_or_stub, versioned,
+    marked_channel_id, pack_inline_message_id, poll_media_json, raw_peer_chat_json,
+    raw_sender_json, raw_user_json, user_or_stub, versioned,
 };
 use crate::file_id::b64_urlsafe_encode;
 
@@ -187,6 +188,61 @@ pub(crate) fn chat_join_request_json(
     }))
 }
 
+/// Reactions as a list of `{"emoji"}` / `{"custom_emoji_id"}` (paid ones
+/// left out, as on messages).
+fn reaction_list(reactions: &[tl::enums::Reaction]) -> Vec<Value> {
+    reactions.iter().filter_map(reaction_json).collect()
+}
+
+/// A change of the reactions one user (or an anonymous admin, as
+/// `actor_chat`) put on a message, as envelope `message_reaction`.
+pub(crate) fn message_reaction_json(
+    update: &tl::types::UpdateBotMessageReaction,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
+    let (user, actor_chat) = raw_sender_json(Some(&update.actor), users, chats);
+    versioned(json!({
+        "type": "message_reaction",
+        "message_reaction": {
+            "chat": raw_peer_chat_json(&update.peer, users, chats),
+            "message_id": update.msg_id,
+            "date": update.date,
+            "user": user,
+            "actor_chat": actor_chat,
+            "old_reaction": reaction_list(&update.old_reactions),
+            "new_reaction": reaction_list(&update.new_reactions),
+        },
+    }))
+}
+
+/// The new anonymous reaction counts of a message, as envelope
+/// `message_reaction_count`.
+pub(crate) fn message_reaction_count_json(
+    update: &tl::types::UpdateBotMessageReactions,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
+    let reactions: Vec<Value> = update
+        .reactions
+        .iter()
+        .filter_map(|tl::enums::ReactionCount::Count(count)| {
+            let mut reaction = reaction_json(&count.reaction)?;
+            reaction["count"] = json!(count.count);
+            Some(reaction)
+        })
+        .collect();
+    versioned(json!({
+        "type": "message_reaction_count",
+        "message_reaction_count": {
+            "chat": raw_peer_chat_json(&update.peer, users, chats),
+            "message_id": update.msg_id,
+            "date": update.date,
+            "reactions": reactions,
+        },
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -337,5 +393,56 @@ mod tests {
         assert_eq!(result["inline_message_id"], "AgAAABXNWwcAAAAA1v________8");
         assert_eq!(result["from_user"]["first_name"], "Alice");
         assert!(result["location"].is_null());
+    }
+
+    fn emoji(emoticon: &str) -> tl::enums::Reaction {
+        tl::enums::Reaction::Emoji(tl::types::ReactionEmoji {
+            emoticon: emoticon.into(),
+        })
+    }
+
+    #[test]
+    fn message_reactions_name_the_user_and_both_sets() {
+        let update = tl::types::UpdateBotMessageReaction {
+            peer: tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 }),
+            msg_id: 7,
+            date: 11,
+            actor: tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 }),
+            old_reactions: vec![emoji("👍")],
+            new_reactions: vec![
+                tl::enums::Reaction::CustomEmoji(tl::types::ReactionCustomEmoji { document_id: 5 }),
+                tl::enums::Reaction::Paid,
+            ],
+            qts: 1,
+        };
+        let value = message_reaction_json(&update, &[user(42)], &[]);
+        assert_eq!(value["type"], "message_reaction");
+        let reaction = &value["message_reaction"];
+        assert_eq!(reaction["message_id"], 7);
+        assert_eq!(reaction["user"]["id"], 42);
+        assert!(reaction["actor_chat"].is_null());
+        assert_eq!(reaction["chat"]["type"], "private");
+        assert_eq!(reaction["old_reaction"], json!([{"emoji": "👍"}]));
+        assert_eq!(reaction["new_reaction"], json!([{"custom_emoji_id": 5}]));
+    }
+
+    #[test]
+    fn reaction_counts_list_each_reaction() {
+        let update = tl::types::UpdateBotMessageReactions {
+            peer: tl::enums::Peer::Channel(tl::types::PeerChannel { channel_id: 7 }),
+            msg_id: 3,
+            date: 11,
+            reactions: vec![tl::enums::ReactionCount::Count(tl::types::ReactionCount {
+                chosen_order: None,
+                reaction: emoji("🔥"),
+                count: 4,
+            })],
+            qts: 1,
+        };
+        let value = message_reaction_count_json(&update, &[], &[]);
+        assert_eq!(value["type"], "message_reaction_count");
+        let counts = &value["message_reaction_count"];
+        assert_eq!(counts["chat"]["id"], -1000000000007i64);
+        assert_eq!(counts["reactions"], json!([{"emoji": "🔥", "count": 4}]));
     }
 }

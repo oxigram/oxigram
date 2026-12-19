@@ -18,6 +18,8 @@ from .handlers import (
     Handler,
     InlineQueryHandler,
     MessageHandler,
+    MessageReactionCountUpdatedHandler,
+    MessageReactionUpdatedHandler,
     PollHandler,
     RawUpdateHandler,
     UserStatusHandler,
@@ -30,6 +32,8 @@ from .types import (
     ChosenInlineResult,
     InlineQuery,
     Message,
+    MessageReactionCountUpdated,
+    MessageReactionUpdated,
     Poll,
     User,
 )
@@ -256,4 +260,11 @@ class Dispatcher:
             return updated, ChatMemberUpdatedHandler
         if update_type == "chat_join_request":
             return _join_request(client, raw["chat_join_request"]), ChatJoinRequestHandler
+        # past Pyrogram 2.0.106: no handler of a shim's client takes these
+        if update_type == "message_reaction":
+            reaction = MessageReactionUpdated._parse(client, raw["message_reaction"])
+            return reaction, MessageReactionUpdatedHandler
+        if update_type == "message_reaction_count":
+            counts = MessageReactionCountUpdated._parse(client, raw["message_reaction_count"])
+            return counts, MessageReactionCountUpdatedHandler
         return None, None

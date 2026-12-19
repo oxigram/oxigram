@@ -8,6 +8,8 @@ from .edited_message_handler import EditedMessageHandler
 from .handler import Handler
 from .inline_query_handler import InlineQueryHandler
 from .message_handler import MessageHandler
+from .message_reaction_count_updated_handler import MessageReactionCountUpdatedHandler
+from .message_reaction_updated_handler import MessageReactionUpdatedHandler
 from .poll_handler import PollHandler
 from .raw_update_handler import RawUpdateHandler
 from .user_status_handler import UserStatusHandler
@@ -23,6 +25,8 @@ __all__ = [
     "Handler",
     "InlineQueryHandler",
     "MessageHandler",
+    "MessageReactionCountUpdatedHandler",
+    "MessageReactionUpdatedHandler",
     "PollHandler",
     "RawUpdateHandler",
     "UserStatusHandler",

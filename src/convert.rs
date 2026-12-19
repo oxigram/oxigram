@@ -923,6 +923,12 @@ fn raw_update_json(
         tl::enums::Update::BotChatInviteRequester(request) => {
             updates::chat_join_request_json(request, users, chats)
         }
+        tl::enums::Update::BotMessageReaction(update) => {
+            updates::message_reaction_json(update, users, chats)
+        }
+        tl::enums::Update::BotMessageReactions(update) => {
+            updates::message_reaction_count_json(update, users, chats)
+        }
         other => {
             updates::chat_member_updated_json(other, users, chats).unwrap_or_else(raw_envelope)
         }

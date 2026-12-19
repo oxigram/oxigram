@@ -106,6 +106,10 @@ what the shims show instead):
   message in another chat, or quote part of it); `forward_messages` and
   `copy_message` take the topic too. `Message.reply_*` on a topic message
   stays in the topic, and received replies carry their `Message.quote`.
+- **Reaction updates** (bots administering the chat):
+  `@app.on_message_reaction` gets a `MessageReactionUpdated` (who changed
+  which reactions on a message) and `@app.on_message_reaction_count` a
+  `MessageReactionCountUpdated` (a channel post's anonymous counts).
 
 `python/hydrogram` exposes the same implementation under Hydrogram's import
 paths, with its `helpers` (`ikb`, `kb`, …) and `raw.all.layer`, so Hydrogram

@@ -90,6 +90,7 @@ from .media import (
 )
 from .message import Message
 from .message_entity import MessageEntity
+from .message_reaction import MessageReactionCountUpdated, MessageReactionUpdated
 from .object import List, Object
 from .photo import Photo, Thumbnail
 from .poll import Poll, PollOption
@@ -198,6 +199,8 @@ __all__ = [
     "MenuButtonWebApp",
     "Message",
     "MessageEntity",
+    "MessageReactionCountUpdated",
+    "MessageReactionUpdated",
     "MessageReactions",
     "Object",
     "Photo",
