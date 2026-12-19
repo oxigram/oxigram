@@ -8,8 +8,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from ._from_dict import FromDict
 
-class Contact:
+
+class Contact(FromDict):
     """A phone contact.
 
     Parameters:
@@ -44,12 +46,6 @@ class Contact:
         self.last_name = last_name
         self.user_id = user_id
         self.vcard = vcard
-
-    @classmethod
-    def _from_dict(cls, data: dict[str, Any] | None) -> Contact | None:
-        if data is None:
-            return None
-        return cls(**data)
 
     def json(self) -> dict[str, Any]:
         return {

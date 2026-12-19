@@ -5,8 +5,10 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
+from ._from_dict import FromDict
 
-class Thumbnail:
+
+class Thumbnail(FromDict):
     """One size of a photo.
 
     Instances are built from the native schema dicts; like Pyrogram, every
@@ -30,12 +32,6 @@ class Thumbnail:
         self.height = height
         self.file_size = file_size
 
-    @classmethod
-    def _from_dict(cls, data: dict[str, Any] | None) -> Thumbnail | None:
-        if data is None:
-            return None
-        return cls(**data)
-
     def json(self) -> dict[str, Any]:
         return {
             "file_id": self.file_id,
@@ -51,7 +47,7 @@ class Thumbnail:
         )
 
 
-class Photo:
+class Photo(FromDict):
     """A photo (Pyrogram-compatible subset: the file ids, the main size's
     dimensions and the thumbnails).
 
@@ -84,12 +80,6 @@ class Photo:
         self.thumbs: list[Thumbnail] | None = (
             [Thumbnail(**thumb) for thumb in thumbs] if thumbs else None
         )
-
-    @classmethod
-    def _from_dict(cls, data: dict[str, Any] | None) -> Photo | None:
-        if data is None:
-            return None
-        return cls(**data)
 
     def json(self) -> dict[str, Any]:
         return {

@@ -195,12 +195,10 @@ MEDIA_KIND_TYPES: dict[str, type[_DocumentMedia]] = {
 }
 
 __all__ = [
-    "MEDIA_KIND_TYPES",
     "Animation",
     "Audio",
     "Document",
     "Sticker",
-    "Thumbnail",
     "Video",
     "VideoNote",
     "Voice",

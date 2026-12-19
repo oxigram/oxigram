@@ -15,10 +15,11 @@ from datetime import datetime
 from typing import Any
 
 from ..enums import PollType
+from ._from_dict import FromDict
 from .message_entity import MessageEntity
 
 
-class PollOption:
+class PollOption(FromDict):
     """One answer option of a poll.
 
     ``data`` is the option's raw payload bytes (the 0-based index a poll is
@@ -39,12 +40,6 @@ class PollOption:
             data = base64.urlsafe_b64decode(data + "=" * (-len(data) % 4))
         self.data: bytes | None = data
 
-    @classmethod
-    def _from_dict(cls, data: dict[str, Any] | None) -> PollOption | None:
-        if data is None:
-            return None
-        return cls(**data)
-
     def json(self) -> dict[str, Any]:
         return {
             "text": self.text,
@@ -56,7 +51,7 @@ class PollOption:
         return f"PollOption(text={self.text!r}, voter_count={self.voter_count!r})"
 
 
-class Poll:
+class Poll(FromDict):
     """A native Telegram poll (Pyrogram-compatible subset).
 
     ``id`` is a string, like the Bot API's (and Pyrogram's) poll ids.
@@ -107,12 +102,6 @@ class Poll:
         )
         self.open_period = open_period
         self.close_date = datetime.fromtimestamp(close_date) if close_date else None
-
-    @classmethod
-    def _from_dict(cls, data: dict[str, Any] | None) -> Poll | None:
-        if data is None:
-            return None
-        return cls(**data)
 
     def json(self) -> dict[str, Any]:
         return {

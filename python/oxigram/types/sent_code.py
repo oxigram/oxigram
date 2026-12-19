@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from ._from_dict import FromDict
 
-class SentCode:
+
+class SentCode(FromDict):
     """The reply of `Client.send_code` (Pyrogram's ``types.SentCode``)."""
 
     def __init__(
@@ -22,28 +24,16 @@ class SentCode:
         self.next_type = next_type
         self.timeout = timeout
 
-    @classmethod
-    def _from_dict(cls, data: dict[str, Any] | None) -> SentCode | None:
-        if data is None:
-            return None
-        return cls(**data)
-
     def __repr__(self) -> str:
         return f"SentCode(type={self.type!r}, timeout={self.timeout!r})"
 
 
-class TermsOfService:
+class TermsOfService(FromDict):
     """The terms a new account must accept (Pyrogram's sign-up return value)."""
 
     def __init__(self, *, id: str | None = None, text: str | None = None, **_extra: Any) -> None:
         self.id = id
         self.text = text
-
-    @classmethod
-    def _from_dict(cls, data: dict[str, Any] | None) -> TermsOfService | None:
-        if data is None:
-            return None
-        return cls(**data)
 
     def __repr__(self) -> str:
         return f"TermsOfService(id={self.id!r})"

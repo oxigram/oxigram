@@ -8,10 +8,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from ._from_dict import FromDict
 from .location import Location
 
 
-class Venue:
+class Venue(FromDict):
     """A venue.
 
     Parameters:
@@ -50,12 +51,6 @@ class Venue:
         self.address = address
         self.foursquare_id = foursquare_id
         self.foursquare_type = foursquare_type
-
-    @classmethod
-    def _from_dict(cls, data: dict[str, Any] | None) -> Venue | None:
-        if data is None:
-            return None
-        return cls(**data)
 
     def json(self) -> dict[str, Any]:
         return {

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from ._from_dict import FromDict
 
-class WebPage:
+
+class WebPage(FromDict):
     """A link preview.
 
     Parameters:
@@ -49,12 +51,6 @@ class WebPage:
         self.embed_height = embed_height
         self.duration = duration
         self.author = author
-
-    @classmethod
-    def _from_dict(cls, data: dict[str, Any] | None) -> WebPage | None:
-        if data is None:
-            return None
-        return cls(**data)
 
     def __repr__(self) -> str:
         return f"WebPage(url={self.url!r}, title={self.title!r})"

@@ -10,12 +10,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from ..enums import MessageEntityType
+from ._from_dict import FromDict
 
 if TYPE_CHECKING:
     from .user import User
 
 
-class MessageEntity:
+class MessageEntity(FromDict):
     """One formatted span of a message.
 
     ``offset`` and ``length`` are UTF-16 code units, Telegram's convention.
@@ -57,12 +58,6 @@ class MessageEntity:
         return self.user.id if self.user is not None else None
 
     # -- construction ---------------------------------------------------------
-
-    @classmethod
-    def _from_dict(cls, data: dict[str, Any] | None) -> MessageEntity | None:
-        if data is None:
-            return None
-        return cls(**data)
 
     def _to_native_dict(self) -> dict[str, Any]:
         """The schema form the native layer's entity JSON expects."""

@@ -8,8 +8,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from ._from_dict import FromDict
 
-class Location:
+
+class Location(FromDict):
     """A point on the map.
 
     Parameters:
@@ -29,12 +31,6 @@ class Location:
     ) -> None:
         self.longitude = longitude
         self.latitude = latitude
-
-    @classmethod
-    def _from_dict(cls, data: dict[str, Any] | None) -> Location | None:
-        if data is None:
-            return None
-        return cls(**data)
 
     def json(self) -> dict[str, Any]:
         return {"longitude": self.longitude, "latitude": self.latitude}

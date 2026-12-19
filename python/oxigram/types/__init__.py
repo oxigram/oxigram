@@ -27,14 +27,13 @@ from .media import (
     Audio,
     Document,
     Sticker,
-    Thumbnail,
     Video,
     VideoNote,
     Voice,
 )
 from .message import Message
 from .message_entity import MessageEntity
-from .photo import Photo
+from .photo import Photo, Thumbnail
 from .poll import Poll, PollOption
 from .reply_keyboard import ForceReply, KeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove
 from .sent_code import SentCode, TermsOfService

@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from ..enums import ChatMembersFilter, ChatType
+from ._from_dict import FromDict
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -13,7 +14,7 @@ if TYPE_CHECKING:
     from .message import Message
 
 
-class Chat:
+class Chat(FromDict):
     """A chat (private conversation, basic group, supergroup or channel).
 
     Instances coming from updates are bound to the receiving client, so
@@ -63,12 +64,6 @@ class Chat:
         )
         self.pinned_message: Message | None = pinned_message
         self._client: Client | None = None
-
-    @classmethod
-    def _from_dict(cls, data: dict[str, Any] | None) -> Chat | None:
-        if data is None:
-            return None
-        return cls(**data)
 
     # -- client binding ------------------------------------------------------
 
@@ -166,7 +161,7 @@ class Chat:
         return hash(self.id)
 
 
-class ChatPrivileges:
+class ChatPrivileges(FromDict):
     """What an administrator is allowed to do (Pyrogram-compatible dataclass)."""
 
     def __init__(
@@ -215,18 +210,12 @@ class ChatPrivileges:
             )
         }
 
-    @classmethod
-    def _from_dict(cls, data: dict[str, Any] | None) -> ChatPrivileges | None:
-        if data is None:
-            return None
-        return cls(**data)
-
     def __repr__(self) -> str:
         granted = [k for k, v in self._to_dict().items() if v]
         return f"ChatPrivileges({', '.join(granted)})"
 
 
-class ChatPermissions:
+class ChatPermissions(FromDict):
     """What a member is allowed to do in a chat (all False == fully muted)."""
 
     def __init__(
@@ -265,12 +254,6 @@ class ChatPermissions:
                 "can_pin_messages",
             )
         }
-
-    @classmethod
-    def _from_dict(cls, data: dict[str, Any] | None) -> ChatPermissions | None:
-        if data is None:
-            return None
-        return cls(**data)
 
     def __repr__(self) -> str:
         granted = [k for k, v in self._to_dict().items() if v]

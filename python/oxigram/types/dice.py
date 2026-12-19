@@ -8,8 +8,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from ._from_dict import FromDict
 
-class Dice:
+
+class Dice(FromDict):
     """A dice with a random value from 1 to 6 for currently supported base emoji.
 
     Parameters:
@@ -25,12 +27,6 @@ class Dice:
     ) -> None:
         self.emoji = emoji
         self.value = value
-
-    @classmethod
-    def _from_dict(cls, data: dict[str, Any] | None) -> Dice | None:
-        if data is None:
-            return None
-        return cls(**data)
 
     def json(self) -> dict[str, Any]:
         return {"emoji": self.emoji, "value": self.value}

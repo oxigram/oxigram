@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..enums import ChatType
+from ._from_dict import FromDict
 
 
-class User:
+class User(FromDict):
     """A Telegram user (Pyrogram-compatible subset)."""
 
     def __init__(
@@ -32,12 +32,6 @@ class User:
         self.dc_id = dc_id
         self.is_verified = bool(is_verified)
         self.is_deleted = bool(is_deleted)
-
-    @classmethod
-    def _from_dict(cls, data: dict[str, Any] | None) -> User | None:
-        if data is None:
-            return None
-        return cls(**data)
 
     @property
     def name(self) -> str:
@@ -76,8 +70,3 @@ class User:
 
     def __hash__(self) -> int:
         return hash(self.id)
-
-
-def chat_type_of(user: User) -> ChatType:
-    """The ChatType a private chat with this user would have (Pyrogram semantics)."""
-    return ChatType.BOT if user.is_bot else ChatType.PRIVATE

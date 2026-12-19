@@ -9,11 +9,12 @@ from __future__ import annotations
 
 from typing import Any
 
+from ._from_dict import FromDict
 from .media import Animation
 from .photo import Photo
 
 
-class Game:
+class Game(FromDict):
     """A game.
 
     Use BotFather to create and edit games, their short names act as unique
@@ -63,12 +64,6 @@ class Game:
             if isinstance(animation, Animation) or animation is None
             else Animation(**animation)
         )
-
-    @classmethod
-    def _from_dict(cls, data: dict[str, Any] | None) -> Game | None:
-        if data is None:
-            return None
-        return cls(**data)
 
     def json(self) -> dict[str, Any]:
         return {
