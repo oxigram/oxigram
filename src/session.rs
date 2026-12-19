@@ -19,8 +19,8 @@
 //! The same code backs in-memory sessions (`in_memory`, `session_string`),
 //! on an in-memory sqlite database.
 //!
-//! Peer writes are committed by a thread of their own, and skipped when
-//! they would change nothing (`writer`).
+//! Peer and update-state writes are committed by a thread of their own;
+//! peer writes are skipped when they would change nothing (`writer`).
 
 mod writer;
 
@@ -754,57 +754,16 @@ impl Session for PyrogramSession {
         })
     }
 
+    /// Queued, as `record_peers` is: every update moves the state, and
+    /// committing it there put a disk sync in front of every handler.
+    /// Reads of the state (`updates_state`) wait for the queue.
     fn set_update_state(&self, update: UpdateState) -> BoxFuture<'_, Result<()>> {
         Box::pin(async move {
-            let Some(me) = self.state().user_id else {
-                // Nothing to keep before an account signs in.
-                return Ok(());
-            };
-            let mut db = self.db();
-            let tx = db.transaction()?;
-            let ensure_row = |tx: &rusqlite::Transaction<'_>| {
-                tx.execute(
-                    "INSERT INTO oxigram_update_state (id, user_id, pts, qts, date, seq) \
-                     VALUES (0, ?1, 0, 0, 0, 0) \
-                     ON CONFLICT (id) DO UPDATE SET user_id = excluded.user_id, \
-                     pts = 0, qts = 0, date = 0, seq = 0 WHERE user_id != excluded.user_id",
-                    [me],
-                )
-            };
-            match update {
-                UpdateState::All(state) => {
-                    tx.execute(
-                        "REPLACE INTO oxigram_update_state (id, user_id, pts, qts, date, seq) \
-                         VALUES (0, ?1, ?2, ?3, ?4, ?5)",
-                        params![me, state.pts, state.qts, state.date, state.seq],
-                    )?;
-                    tx.execute("DELETE FROM oxigram_channel_state", [])?;
-                    let mut stmt = tx.prepare(
-                        "INSERT INTO oxigram_channel_state (id, pts, user_id) VALUES (?1, ?2, ?3)",
-                    )?;
-                    for channel in state.channels {
-                        stmt.execute(params![channel.id, channel.pts, me])?;
-                    }
-                }
-                UpdateState::Primary { pts, date, seq } => {
-                    ensure_row(&tx)?;
-                    tx.execute(
-                        "UPDATE oxigram_update_state SET pts = ?1, date = ?2, seq = ?3",
-                        params![pts, date, seq],
-                    )?;
-                }
-                UpdateState::Secondary { qts } => {
-                    ensure_row(&tx)?;
-                    tx.execute("UPDATE oxigram_update_state SET qts = ?1", [qts])?;
-                }
-                UpdateState::Channel { id, pts } => {
-                    tx.execute(
-                        "REPLACE INTO oxigram_channel_state (id, pts, user_id) VALUES (?1, ?2, ?3)",
-                        params![id, pts, me],
-                    )?;
-                }
+            // Nothing to keep before an account signs in.
+            if let Some(user_id) = self.state().user_id {
+                self.writer
+                    .submit(vec![Op::UpdateState { user_id, update }]);
             }
-            tx.commit()?;
             Ok(())
         })
     }

@@ -1,11 +1,14 @@
-//! The peer cache's writes, made off the caller's path.
+//! The peer cache's and the update state's writes, made off the caller's
+//! path.
 //!
-//! Every reply and update carries peers for the session to cache.
-//! Committing them where they arrive put a disk sync (milliseconds each)
-//! in front of every send and every handler, where Pyrogram keeps them in
-//! an open transaction until it stops. Here a thread of its own commits
-//! whatever has queued, in one transaction, and a write that would leave
-//! its row as it is is not queued at all.
+//! Every reply and update carries peers for the session to cache, and
+//! every update moves the update state. Committing them where they arrive
+//! put a disk sync (milliseconds each) in front of every send and every
+//! handler, where Pyrogram keeps peers in an open transaction until it
+//! stops. Here a thread of its own commits whatever has queued, in one
+//! transaction. A peer write that would leave its row as it is is not
+//! queued at all, and an update-state write replaces the queued ones it
+//! overwrites.
 //!
 //! Reads wait for the writes they could see: a peer lookup for the
 //! pending writes of that peer, anything else for the whole queue
@@ -16,6 +19,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use grammers_session::types::UpdateState;
 use rusqlite::{params, Connection};
 
 use super::{PeerRow, Result, SessionError};
@@ -40,6 +44,8 @@ pub(super) enum Op {
     },
     /// The signed-in account.
     SetSelf { user_id: i64, is_bot: Option<bool> },
+    /// A change to the update state of the account `user_id`.
+    UpdateState { user_id: i64, update: UpdateState },
 }
 
 impl Op {
@@ -48,8 +54,32 @@ impl Op {
         match self {
             Self::Replace(row) => Some(row.id),
             Self::Upsert { id, .. } => Some(*id),
-            Self::SetSelf { .. } => None,
+            Self::SetSelf { .. } | Self::UpdateState { .. } => None,
         }
+    }
+
+    /// Whether this write leaves nothing of the queued write `older`.
+    fn overwrites(&self, older: &Op) -> bool {
+        let (
+            Self::UpdateState { user_id, update },
+            Self::UpdateState {
+                user_id: older_user_id,
+                update: older,
+            },
+        ) = (self, older)
+        else {
+            return false;
+        };
+        user_id == older_user_id
+            && match (update, older) {
+                (UpdateState::All(_), _)
+                | (UpdateState::Primary { .. }, UpdateState::Primary { .. })
+                | (UpdateState::Secondary { .. }, UpdateState::Secondary { .. }) => true,
+                (UpdateState::Channel { id, .. }, UpdateState::Channel { id: older, .. }) => {
+                    id == older
+                }
+                _ => false,
+            }
     }
 }
 
@@ -131,7 +161,7 @@ impl Memo {
                 }
                 true
             }
-            Op::SetSelf { .. } => true,
+            Op::SetSelf { .. } | Op::UpdateState { .. } => true,
         }
     }
 }
@@ -213,7 +243,10 @@ impl Writer {
         for id in ops.iter().filter_map(Op::peer_id) {
             queue.pending.insert(id, batch);
         }
-        queue.ops.extend(ops);
+        for op in ops {
+            queue.ops.retain(|older| !op.overwrites(older));
+            queue.ops.push(op);
+        }
         self.shared.changed.notify_all();
     }
 
@@ -319,9 +352,61 @@ fn apply(shared: &Shared, ops: &[Op]) -> rusqlite::Result<()> {
                     params![user_id, is_bot],
                 )?;
             }
+            Op::UpdateState { user_id, update } => write_update_state(&tx, *user_id, update)?,
         }
     }
     tx.commit()
+}
+
+/// Write one change to the update state of the account `me`. A primary
+/// state kept for another account starts over.
+fn write_update_state(
+    tx: &rusqlite::Transaction<'_>,
+    me: i64,
+    update: &UpdateState,
+) -> rusqlite::Result<()> {
+    let ensure_row = || {
+        tx.prepare_cached(
+            "INSERT INTO oxigram_update_state (id, user_id, pts, qts, date, seq) \
+             VALUES (0, ?1, 0, 0, 0, 0) \
+             ON CONFLICT (id) DO UPDATE SET user_id = excluded.user_id, \
+             pts = 0, qts = 0, date = 0, seq = 0 WHERE user_id != excluded.user_id",
+        )?
+        .execute([me])
+    };
+    match update {
+        UpdateState::All(state) => {
+            tx.execute(
+                "REPLACE INTO oxigram_update_state (id, user_id, pts, qts, date, seq) \
+                 VALUES (0, ?1, ?2, ?3, ?4, ?5)",
+                params![me, state.pts, state.qts, state.date, state.seq],
+            )?;
+            tx.execute("DELETE FROM oxigram_channel_state", [])?;
+            let mut stmt = tx.prepare_cached(
+                "INSERT INTO oxigram_channel_state (id, pts, user_id) VALUES (?1, ?2, ?3)",
+            )?;
+            for channel in &state.channels {
+                stmt.execute(params![channel.id, channel.pts, me])?;
+            }
+        }
+        UpdateState::Primary { pts, date, seq } => {
+            ensure_row()?;
+            tx.prepare_cached("UPDATE oxigram_update_state SET pts = ?1, date = ?2, seq = ?3")?
+                .execute(params![pts, date, seq])?;
+        }
+        UpdateState::Secondary { qts } => {
+            ensure_row()?;
+            tx.prepare_cached("UPDATE oxigram_update_state SET qts = ?1")?
+                .execute([qts])?;
+        }
+        UpdateState::Channel { id, pts } => {
+            tx.prepare_cached(
+                "REPLACE INTO oxigram_channel_state (id, pts, user_id) VALUES (?1, ?2, ?3)",
+            )?
+            .execute(params![id, pts, me])?;
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -362,6 +447,47 @@ mod tests {
         assert!(memo.changes(&row(2), now), "the row's type changed back");
         assert!(!memo.changes(&row(2), now + REFRESH / 2));
         assert!(memo.changes(&row(2), now + REFRESH));
+    }
+
+    fn state(user_id: i64, update: UpdateState) -> Op {
+        Op::UpdateState { user_id, update }
+    }
+
+    /// An update-state write overwrites the queued writes of the same
+    /// account and part of the state, and nothing else.
+    #[test]
+    fn update_states_overwrite_only_what_they_replace() {
+        let primary = || {
+            state(
+                1,
+                UpdateState::Primary {
+                    pts: 1,
+                    date: 1,
+                    seq: 1,
+                },
+            )
+        };
+        let secondary = || state(1, UpdateState::Secondary { qts: 1 });
+        let channel = |id| state(1, UpdateState::Channel { id, pts: 1 });
+        let all = || state(1, UpdateState::All(Default::default()));
+
+        assert!(primary().overwrites(&primary()));
+        assert!(!primary().overwrites(&secondary()));
+        assert!(!primary().overwrites(&all()));
+        assert!(secondary().overwrites(&secondary()));
+        assert!(channel(5).overwrites(&channel(5)));
+        assert!(!channel(5).overwrites(&channel(6)));
+        assert!(all().overwrites(&primary()));
+        assert!(all().overwrites(&channel(5)));
+        assert!(!primary().overwrites(&state(
+            2,
+            UpdateState::Primary {
+                pts: 1,
+                date: 1,
+                seq: 1
+            }
+        )));
+        assert!(!primary().overwrites(&upsert(1, None)));
     }
 
     /// grammers' view alone does not say what the row's username is, nor,
