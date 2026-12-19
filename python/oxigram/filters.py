@@ -414,7 +414,11 @@ class chat(Filter, set):  # type: ignore[misc]  # Filter's operators win the MRO
 
 
 __all__ = [
+    "CUSTOM_FILTER_NAME",
+    "AndFilter",
     "Filter",
+    "InvertFilter",
+    "OrFilter",
     "all",
     "animation",
     "audio",

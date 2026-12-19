@@ -179,3 +179,14 @@ def test_emoji_constants(shim):
     assert emoji.LIGHT_SKIN_TONE == "\U0001f3fb"
     assert emoji.ZERO_WIDTH_JOINER == "\u200d"
     assert importlib.import_module(shim).emoji is emoji
+
+
+@pytest.mark.parametrize("shim", ["pyrogram", "hydrogram"])
+def test_filter_composition_classes_are_exported(shim):
+    import importlib
+
+    filters = importlib.import_module(f"{shim}.filters")
+    assert isinstance(filters.text & filters.private, filters.AndFilter)
+    assert isinstance(filters.text | filters.private, filters.OrFilter)
+    assert isinstance(~filters.text, filters.InvertFilter)
+    assert filters.CUSTOM_FILTER_NAME == "CustomFilter"
