@@ -1435,6 +1435,41 @@ pub fn edited_message_json(
 /// reply — the send-path mirror of `edited_message_json` and Pyrogram's
 /// return value for `send_message` / the media send methods.
 ///
+/// The update list and peer lists of a full `Updates` envelope (none for the
+/// short forms).
+fn updates_parts(
+    updates: &tl::enums::Updates,
+) -> (
+    Option<&[tl::enums::Update]>,
+    &[tl::enums::User],
+    &[tl::enums::Chat],
+) {
+    match updates {
+        tl::enums::Updates::Updates(u) => (Some(&u.updates), &u.users, &u.chats),
+        tl::enums::Updates::Combined(u) => (Some(&u.updates), &u.users, &u.chats),
+        _ => (None, &[], &[]),
+    }
+}
+
+/// The message a new-message update carries; other updates riding along
+/// (`updateReadHistory`, …) carry none.
+fn new_message(update: &tl::enums::Update) -> Option<&tl::enums::Message> {
+    match update {
+        tl::enums::Update::NewMessage(u) => Some(&u.message),
+        tl::enums::Update::NewChannelMessage(u) => Some(&u.message),
+        tl::enums::Update::NewScheduledMessage(u) => Some(&u.message),
+        _ => None,
+    }
+}
+
+/// The first new message of an `Updates` reply as schema `message`: the
+/// service message an action such as a pin produces, if any.
+pub fn first_new_message_json(updates: &tl::enums::Updates) -> Option<Value> {
+    let (list, users, chats) = updates_parts(updates);
+    let message = list?.iter().find_map(new_message)?;
+    Some(raw_message_json(message, users, chats))
+}
+
 /// The envelope (`updateNewMessage` / `updateNewChannelMessage`, and
 /// `updateNewScheduledMessage` for scheduled sends) carries the sent message
 /// together with its peers; when several messages are echoed, the one bound
@@ -1454,29 +1489,10 @@ pub fn sent_message_json(
         return short_sent_message_json(short, text, reply_to_message_id);
     }
 
-    let (list, users, chats): (
-        Option<&[tl::enums::Update]>,
-        &[tl::enums::User],
-        &[tl::enums::Chat],
-    ) = match updates {
-        tl::enums::Updates::Updates(u) => (Some(&u.updates), &u.users, &u.chats),
-        tl::enums::Updates::Combined(u) => (Some(&u.updates), &u.users, &u.chats),
-        _ => (None, &[], &[]),
-    };
-
-    // The new messages of this envelope; other updates riding along
-    // (`updateReadHistory`, …) are not candidates.
-    fn sent(update: &tl::enums::Update) -> Option<&tl::enums::Message> {
-        match update {
-            tl::enums::Update::NewMessage(u) => Some(&u.message),
-            tl::enums::Update::NewChannelMessage(u) => Some(&u.message),
-            tl::enums::Update::NewScheduledMessage(u) => Some(&u.message),
-            _ => None,
-        }
-    }
+    let (list, users, chats) = updates_parts(updates);
 
     if let Some(list) = list {
-        let candidates: Vec<&tl::enums::Message> = list.iter().filter_map(sent).collect();
+        let candidates: Vec<&tl::enums::Message> = list.iter().filter_map(new_message).collect();
         let message = match candidates.len() {
             1 => candidates.first().copied(),
             0 => None,

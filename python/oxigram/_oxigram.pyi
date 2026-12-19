@@ -246,9 +246,12 @@ class PyClient:
         promptly (the `stop()` oneshot or the next update) and the
         `StreamGuard` returns the stream either way.
         """
-    async def pin_chat_message(self, /, chat_id: int, message_id: int, both_sides: bool = False, silent: bool = False) -> None:
+    async def pin_chat_message(self, /, chat_id: int, message_id: int, disable_notification: bool = False, both_sides: bool = False) -> str |None:
         """
-        Pin a message in a chat.
+        Pin a message in a chat. In private chats it is pinned for both
+        sides only with `both_sides`. Returns the service message announcing
+        the pin as JSON (schema `message`), or `None` when Telegram sends
+        none.
         """
     async def promote_chat_member(self, /, chat_id: int, user_id: int, privileges_json: str) -> None:
         """
@@ -561,7 +564,7 @@ class PyClient:
         """
         Unpin every message in a chat.
         """
-    async def unpin_chat_message(self, /, chat_id: int, message_id: int) -> None:
+    async def unpin_chat_message(self, /, chat_id: int, message_id: int = 0) -> None:
         """
         Unpin one message.
         """

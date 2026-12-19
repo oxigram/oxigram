@@ -107,8 +107,8 @@ use crate::client::updates::StreamGuard;
 use crate::client::PyClient;
 use crate::convert::{
     channel_member_json, chat_member_json, dialog_json, edited_message_json,
-    messages_envelope_parts, peer_json, raw_message_json, sent_message_json, update_json,
-    user_json, value_to_pyobject,
+    first_new_message_json, messages_envelope_parts, peer_json, raw_message_json,
+    sent_message_json, update_json, user_json, value_to_pyobject,
 };
 use crate::file_id::{
     unpack_document_file_id, unpack_photo_file_id, unpack_sendable_file_id, FILE_TYPE_ANIMATION,

@@ -933,3 +933,31 @@ def test_delete_messages_takes_any_iterable_and_returns_the_count(message_ids, s
     assert deleted == len(sent)
     call = native.last("delete_messages")
     assert call.args == {"chat_id": 111, "message_ids": sent, "revoke": False}
+
+
+def test_pin_chat_message_follows_pyrogram():
+    app, native = _client()
+    native.replies["pin_chat_message"] = json.dumps(
+        {"v": 1, "id": 9, "service": True, "chat": {"v": 1, "id": 111, "type": "private"}}
+    )
+
+    # positional order is Pyrogram's: disable_notification, then both_sides
+    message = asyncio.run(app.pin_chat_message(111, 5, True, True))
+    assert isinstance(message, types.Message)
+    assert message.id == 9
+    assert native.last("pin_chat_message").args == {
+        "chat_id": 111,
+        "message_id": 5,
+        "disable_notification": True,
+        "both_sides": True,
+    }
+
+    native.replies["pin_chat_message"] = None
+    assert asyncio.run(app.pin_chat_message(111, 5)) is None
+    assert native.last("pin_chat_message")["both_sides"] is False
+
+
+def test_unpin_chat_message_defaults_to_the_latest_pin():
+    app, native = _client()
+    assert asyncio.run(app.unpin_chat_message(111)) is True
+    assert native.last("unpin_chat_message").args == {"chat_id": 111, "message_id": 0}

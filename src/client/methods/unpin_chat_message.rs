@@ -5,7 +5,7 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Unpin one message.
-    #[pyo3(signature = (chat_id, message_id))]
+    #[pyo3(signature = (chat_id, message_id = 0))]
     async fn unpin_chat_message(&self, chat_id: i64, message_id: i32) -> PyResult<()> {
         let client = self.client.clone();
         let session = Arc::clone(&self.session);

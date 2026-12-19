@@ -830,6 +830,23 @@ class Message(Update):
             reply_markup=reply_markup,
         )
 
+    async def pin(
+        self, disable_notification: bool = False, both_sides: bool = False
+    ) -> Message | None:
+        """Pin this message (see :meth:`Client.pin_chat_message`)."""
+        return await self.client.pin_chat_message(
+            chat_id=self._bound_chat_id(),
+            message_id=self._bound_message_id(),
+            disable_notification=disable_notification,
+            both_sides=both_sides,
+        )
+
+    async def unpin(self) -> bool:
+        """Unpin this message."""
+        return await self.client.unpin_chat_message(
+            chat_id=self._bound_chat_id(), message_id=self._bound_message_id()
+        )
+
     async def delete(self, revoke: bool = True) -> int:
         return await self.client.delete_messages(
             chat_id=self._bound_chat_id(),
