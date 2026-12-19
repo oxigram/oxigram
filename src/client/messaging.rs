@@ -65,6 +65,17 @@ pub(crate) fn raw_reply_markup_from_json(markup: Option<&str>) -> Option<tl::enu
     ))
 }
 
+/// The delivery flags every `messages.send*` takes.
+#[derive(Clone, Copy)]
+pub(crate) struct SendOptions {
+    /// Deliver without a notification (`disable_notification`).
+    pub silent: bool,
+    /// Schedule the message for this unix time instead of sending it now.
+    pub schedule_date: Option<i32>,
+    /// Forbid forwarding and saving (`protect_content`).
+    pub noforwards: bool,
+}
+
 /// Generate a "random" id for a message send, the same way grammers does:
 /// a nanosecond timestamp seeds an atomic counter, which then increments.
 pub(crate) fn generate_random_id() -> i64 {

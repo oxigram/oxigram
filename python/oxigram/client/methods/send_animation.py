@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from ...types import Message
+from ...utils import datetime_to_timestamp
 from ._inputs import _normalize_media_input, _normalize_thumb
 
 if TYPE_CHECKING:
@@ -28,7 +30,7 @@ async def send_animation(
     file_name: str | None = None,
     disable_notification: bool | None = None,
     reply_to_message_id: int | None = None,
-    schedule_date: Any | None = None,
+    schedule_date: datetime | None = None,
     protect_content: bool | None = None,
     reply_markup: Any | None = None,
     progress: Any | None = None,
@@ -59,6 +61,8 @@ async def send_animation(
         thumb,
         file_name,
         bool(disable_notification),
+        datetime_to_timestamp(schedule_date),
+        bool(protect_content),
         reply_to_message_id,
         self._reply_markup_json(reply_markup),
     )

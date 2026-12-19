@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from ...types import Message
+from ...utils import datetime_to_timestamp
 from ._inputs import _normalize_media_input
 
 if TYPE_CHECKING:
@@ -22,7 +24,7 @@ async def send_voice(
     duration: int = 0,
     disable_notification: bool | None = None,
     reply_to_message_id: int | None = None,
-    schedule_date: Any | None = None,
+    schedule_date: datetime | None = None,
     protect_content: bool | None = None,
     reply_markup: Any | None = None,
     progress: Any | None = None,
@@ -42,6 +44,8 @@ async def send_voice(
         entities_json,
         int(duration or 0),
         bool(disable_notification),
+        datetime_to_timestamp(schedule_date),
+        bool(protect_content),
         reply_to_message_id,
         self._reply_markup_json(reply_markup),
     )

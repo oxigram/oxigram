@@ -34,7 +34,7 @@ impl PyClient {
     /// through the shared media core, so the echo's peer lists are ingested
     /// and the message JSON is built from what the wire echoed.
     #[allow(clippy::too_many_arguments)]
-    #[pyo3(signature = (chat_id, file_id, caption = "", entities_json = None, disable_notification = false, reply_to_message_id = None, reply_markup_json = None))]
+    #[pyo3(signature = (chat_id, file_id, caption = "", entities_json = None, disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None, reply_markup_json = None))]
     async fn send_cached_media(
         &self,
         chat_id: i64,
@@ -42,6 +42,8 @@ impl PyClient {
         caption: &str,
         entities_json: Option<String>,
         disable_notification: bool,
+        schedule_date: Option<i32>,
+        protect_content: bool,
         reply_to_message_id: Option<i32>,
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
@@ -99,7 +101,11 @@ impl PyClient {
                     media,
                     &caption,
                     entities,
-                    disable_notification,
+                    SendOptions {
+                        silent: disable_notification,
+                        schedule_date,
+                        noforwards: protect_content,
+                    },
                     reply_to_message_id,
                     reply_markup,
                     media_kind,

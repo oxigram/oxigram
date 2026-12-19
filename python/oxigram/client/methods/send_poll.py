@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 from ...enums import PollType
 from ...types import Message
+from ...utils import datetime_to_timestamp
 
 if TYPE_CHECKING:
     from .. import Client
@@ -80,9 +81,11 @@ async def send_poll(
         solution,
         solution_entities_json,
         int(open_period) if open_period else None,
-        int(close_date.timestamp()) if close_date else None,
+        datetime_to_timestamp(close_date),
         bool(is_closed),
         bool(disable_notification),
+        datetime_to_timestamp(schedule_date),
+        bool(protect_content),
         reply_to_message_id,
         self._reply_markup_json(reply_markup),
     )

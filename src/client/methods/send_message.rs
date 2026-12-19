@@ -10,13 +10,15 @@ impl PyClient {
     /// Goes straight to the raw `messages.sendMessage` so the whole reply
     /// envelope is kept: the peer lists are ingested and the message JSON
     /// is built from what the wire echoed.
-    #[pyo3(signature = (chat_id, text, disable_notification = false, reply_to_message_id = None, link_preview = true, reply_markup_json = None, entities_json = None))]
+    #[pyo3(signature = (chat_id, text, disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None, link_preview = true, reply_markup_json = None, entities_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_message(
         &self,
         chat_id: i64,
         text: String,
         disable_notification: bool,
+        schedule_date: Option<i32>,
+        protect_content: bool,
         reply_to_message_id: Option<i32>,
         link_preview: bool,
         reply_markup_json: Option<String>,
@@ -61,10 +63,10 @@ impl PyClient {
                         random_id,
                         reply_markup,
                         entities,
-                        schedule_date: None,
+                        schedule_date,
                         schedule_repeat_period: None,
                         send_as: None,
-                        noforwards: false,
+                        noforwards: protect_content,
                         update_stickersets_order: false,
                         invert_media: false,
                         quick_reply_shortcut: None,

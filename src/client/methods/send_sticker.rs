@@ -12,13 +12,16 @@ impl PyClient {
     /// signature carries no caption and no spoiler — the wire message is
     /// empty. Returns the sent message JSON (schema `message`), the
     /// sticker media included.
-    #[pyo3(signature = (chat_id, sticker, file_name = None, disable_notification = false, reply_to_message_id = None, reply_markup_json = None))]
+    #[pyo3(signature = (chat_id, sticker, file_name = None, disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None, reply_markup_json = None))]
+    #[allow(clippy::too_many_arguments)]
     async fn send_sticker(
         &self,
         chat_id: i64,
         sticker: Py<PyAny>,
         file_name: Option<String>,
         disable_notification: bool,
+        schedule_date: Option<i32>,
+        protect_content: bool,
         reply_to_message_id: Option<i32>,
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
@@ -40,7 +43,11 @@ impl PyClient {
             false, // force_file
             FILE_TYPE_STICKER,
             MediaKind::Sticker,
-            disable_notification,
+            SendOptions {
+                silent: disable_notification,
+                schedule_date,
+                noforwards: protect_content,
+            },
             reply_to_message_id,
             reply_markup_json,
         )

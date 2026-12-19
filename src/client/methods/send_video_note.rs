@@ -14,7 +14,7 @@ impl PyClient {
     /// statelessly. Returns the sent message JSON (schema `message`), the
     /// video-note media included.
     #[allow(clippy::too_many_arguments)]
-    #[pyo3(signature = (chat_id, video_note, duration = 0, length = 1, thumb = None, file_name = None, disable_notification = false, reply_to_message_id = None, reply_markup_json = None))]
+    #[pyo3(signature = (chat_id, video_note, duration = 0, length = 1, thumb = None, file_name = None, disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None, reply_markup_json = None))]
     async fn send_video_note(
         &self,
         chat_id: i64,
@@ -24,6 +24,8 @@ impl PyClient {
         thumb: Option<Py<PyAny>>,
         file_name: Option<String>,
         disable_notification: bool,
+        schedule_date: Option<i32>,
+        protect_content: bool,
         reply_to_message_id: Option<i32>,
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
@@ -58,7 +60,11 @@ impl PyClient {
             false, // force_file
             FILE_TYPE_VIDEO_NOTE,
             MediaKind::VideoNote,
-            disable_notification,
+            SendOptions {
+                silent: disable_notification,
+                schedule_date,
+                noforwards: protect_content,
+            },
             reply_to_message_id,
             reply_markup_json,
         )

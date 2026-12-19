@@ -97,7 +97,7 @@ use crate::client::media::{
 };
 use crate::client::messaging::{
     entities_from_json, generate_random_id, input_reply_to, patch_short_sent_chat,
-    raw_reply_markup_from_json, resolve_mention_entities,
+    raw_reply_markup_from_json, resolve_mention_entities, SendOptions,
 };
 use crate::client::peers::{
     cache_full_peer, collect_refs, ingest_peers, ingest_updates, input_peer_json, peer_to_ref,

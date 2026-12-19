@@ -347,12 +347,14 @@ impl PyClient {
     /// send order), the echo's peer lists ingested. Telegram judges the
     /// member count (2–10) and lengths — invalid groups come back as the
     /// mapped RPC errors.
-    #[pyo3(signature = (chat_id, items, disable_notification = false, reply_to_message_id = None))]
+    #[pyo3(signature = (chat_id, items, disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None))]
     async fn send_media_group(
         &self,
         chat_id: i64,
         items: Vec<(Py<PyAny>, Option<Py<PyAny>>, String)>,
         disable_notification: bool,
+        schedule_date: Option<i32>,
+        protect_content: bool,
         reply_to_message_id: Option<i32>,
     ) -> PyResult<String> {
         // Everything Python-typed is classified while the GIL is held (the
@@ -430,14 +432,14 @@ impl PyClient {
                         silent: disable_notification,
                         background: false,
                         clear_draft: false,
-                        noforwards: false,
+                        noforwards: protect_content,
                         update_stickersets_order: false,
                         invert_media: false,
                         allow_paid_floodskip: false,
                         peer,
                         reply_to: reply_to_message_id.map(input_reply_to),
                         multi_media,
-                        schedule_date: None,
+                        schedule_date,
                         send_as: None,
                         quick_reply_shortcut: None,
                         effect: None,

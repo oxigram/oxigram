@@ -301,15 +301,15 @@ class PyClient:
         Raw `channels.editBanned` via `edit_banned_raw` — the flags grammers'
         builder sets, inverted the same way ("not allowed" == banned flag on).
         """
-    async def send_animation(self, /, chat_id: int, animation: Any, caption: str = "", unsave: bool = False, entities_json: str |None = None, has_spoiler: bool = False, duration: float = 0.0, width: int = 0, height: int = 0, thumb: Any |None = None, file_name: str |None = None, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_animation(self, /, chat_id: int, animation: Any, caption: str = "", unsave: bool = False, entities_json: str |None = None, has_spoiler: bool = False, duration: float = 0.0, width: int = 0, height: int = 0, thumb: Any |None = None, file_name: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
         Send an animation (GIF). Returns the sent message JSON (schema `message`).
         """
-    async def send_audio(self, /, chat_id: int, audio: Any, caption: str = "", entities_json: str |None = None, duration: int = 0, performer: str |None = None, title: str |None = None, thumb: Any |None = None, file_name: str |None = None, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_audio(self, /, chat_id: int, audio: Any, caption: str = "", entities_json: str |None = None, duration: int = 0, performer: str |None = None, title: str |None = None, thumb: Any |None = None, file_name: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
         Send an audio file. Returns the sent message JSON (schema `message`).
         """
-    async def send_cached_media(self, /, chat_id: int, file_id: str, caption: str = "", entities_json: str |None = None, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_cached_media(self, /, chat_id: int, file_id: str, caption: str = "", entities_json: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
         Send any media stored on Telegram's servers using a `file_id` —
         Pyrogram's `send_cached_media` / `get_input_media_from_file_id` with
@@ -343,7 +343,7 @@ class PyClient:
         crate-private, and Pyrogram's `sign_in(phone, hash, code)` surface
         needs the hash in the open.
         """
-    async def send_contact(self, /, chat_id: int, phone_number: str, first_name: str, last_name: str |None = None, vcard: str |None = None, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_contact(self, /, chat_id: int, phone_number: str, first_name: str, last_name: str |None = None, vcard: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
         Send a phone contact — `messages.sendMedia` with an
         `inputMediaContact`, Pyrogram's exact mapping (a missing last name
@@ -354,7 +354,7 @@ class PyClient:
         `messages.sendMedia`, so the reply envelope's peer lists are
         ingested and the message JSON is built from what the wire echoed.
         """
-    async def send_dice(self, /, chat_id: int, emoji: str = "🎲", disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_dice(self, /, chat_id: int, emoji: str = "🎲", disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
         Send an animated dice — `messages.sendMedia` with an `inputMediaDice`
         carrying the emoji (🎲 default, the six Telegram supports). The
@@ -365,14 +365,14 @@ class PyClient:
         `messages.sendMedia`, so the reply envelope's peer lists are
         ingested and the message JSON is built from what the wire echoed.
         """
-    async def send_document(self, /, chat_id: int, document: Any, thumb: Any |None = None, file_name: str |None = None, caption: str = "", entities_json: str |None = None, force_document: bool = False, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_document(self, /, chat_id: int, document: Any, thumb: Any |None = None, file_name: str |None = None, caption: str = "", entities_json: str |None = None, force_document: bool = False, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
         Send a document (a file, sent as-is). `document` follows
         Pyrogram's four input kinds; `force_document` stops Telegram from
         re-rendering it as something else (photos sent as documents).
         Returns the sent message JSON (schema `message`).
         """
-    async def send_game(self, /, chat_id: int, game_short_name: str, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_game(self, /, chat_id: int, game_short_name: str, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
         Send a game (bot-only) — `messages.sendMedia` with an
         `inputMediaGame` referencing our own bot's short name, Pyrogram's
@@ -384,7 +384,7 @@ class PyClient:
         `messages.sendMedia`, so the reply envelope's peer lists are
         ingested and the message JSON is built from what the wire echoed.
         """
-    async def send_location(self, /, chat_id: int, latitude: float, longitude: float, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_location(self, /, chat_id: int, latitude: float, longitude: float, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
         Send a point on the map — `messages.sendMedia` with an
         `inputMediaGeoPoint`, Pyrogram's exact mapping (a bare
@@ -395,7 +395,7 @@ class PyClient:
         `messages.sendMedia`, so the reply envelope's peer lists are
         ingested and the message JSON is built from what the wire echoed.
         """
-    async def send_media_group(self, /, chat_id: int, items: Sequence[tuple[Any, Any |None, str]], disable_notification: bool = False, reply_to_message_id: int |None = None) -> str:
+    async def send_media_group(self, /, chat_id: int, items: Sequence[tuple[Any, Any |None, str]], disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None) -> str:
         """
         Send a group of photos or videos as an album — Pyrogram's
         `send_media_group` over the raw `messages.sendMultiMedia`: each
@@ -417,7 +417,7 @@ class PyClient:
         member count (2–10) and lengths — invalid groups come back as the
         mapped RPC errors.
         """
-    async def send_message(self, /, chat_id: int, text: str, disable_notification: bool = False, reply_to_message_id: int |None = None, link_preview: bool = True, reply_markup_json: str |None = None, entities_json: str |None = None) -> str:
+    async def send_message(self, /, chat_id: int, text: str, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, link_preview: bool = True, reply_markup_json: str |None = None, entities_json: str |None = None) -> str:
         """
         Send a text message with the entity list the Python layer parsed;
         `reply_markup_json` is the serialized inline keyboard, if any.
@@ -426,7 +426,7 @@ class PyClient:
         envelope is kept: the peer lists are ingested and the message JSON
         is built from what the wire echoed.
         """
-    async def send_photo(self, /, chat_id: int, photo: Any, file_name: str |None = None, caption: str = "", has_spoiler: bool = False, ttl_seconds: int |None = None, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None, entities_json: str |None = None) -> str:
+    async def send_photo(self, /, chat_id: int, photo: Any, file_name: str |None = None, caption: str = "", has_spoiler: bool = False, ttl_seconds: int |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None, entities_json: str |None = None) -> str:
         """
         Send a photo; `photo` is one of Pyrogram's four input kinds — a
         local file path, raw bytes (uploaded under `file_name`), an HTTP(S)
@@ -441,7 +441,7 @@ class PyClient:
         reply envelope's peer lists are ingested and the message JSON is
         built from what the wire echoed.
         """
-    async def send_poll(self, /, chat_id: int, question: str, options_json: str, is_anonymous: bool = True, quiz: bool = False, allows_multiple_answers: bool = False, correct_option_id: int |None = None, solution: str |None = None, solution_entities_json: str |None = None, open_period: int |None = None, close_date: int |None = None, is_closed: bool = False, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_poll(self, /, chat_id: int, question: str, options_json: str, is_anonymous: bool = True, quiz: bool = False, allows_multiple_answers: bool = False, correct_option_id: int |None = None, solution: str |None = None, solution_entities_json: str |None = None, open_period: int |None = None, close_date: int |None = None, is_closed: bool = False, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
         Send a native poll — `messages.sendMedia` with an `inputMediaPoll`,
         the Pyrogram-compatible argument mapping (Pyrogram's senders pass
@@ -469,7 +469,7 @@ class PyClient:
         `messages.sendReaction` with a single emoji reaction, Pyrogram's
         exact mapping. Returns `True` on success, Pyrogram's contract.
         """
-    async def send_sticker(self, /, chat_id: int, sticker: Any, file_name: str |None = None, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_sticker(self, /, chat_id: int, sticker: Any, file_name: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
         Send a static `.webp` or animated `.tgs` sticker — the document
         family's sticker tier, Pyrogram's exact mapping: a plain uploaded
@@ -480,7 +480,7 @@ class PyClient:
         empty. Returns the sent message JSON (schema `message`), the
         sticker media included.
         """
-    async def send_venue(self, /, chat_id: int, latitude: float, longitude: float, title: str, address: str, foursquare_id: str = "", foursquare_type: str = "", disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_venue(self, /, chat_id: int, latitude: float, longitude: float, title: str, address: str, foursquare_id: str = "", foursquare_type: str = "", disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
         Send a venue — `messages.sendMedia` with an `inputMediaVenue`,
         Pyrogram's exact mapping (`provider` empty, the foursquare id/type
@@ -491,11 +491,11 @@ class PyClient:
         `messages.sendMedia`, so the reply envelope's peer lists are
         ingested and the message JSON is built from what the wire echoed.
         """
-    async def send_video(self, /, chat_id: int, video: Any, caption: str = "", entities_json: str |None = None, has_spoiler: bool = False, ttl_seconds: int |None = None, duration: float = 0.0, width: int = 0, height: int = 0, thumb: Any |None = None, file_name: str |None = None, supports_streaming: bool = True, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_video(self, /, chat_id: int, video: Any, caption: str = "", entities_json: str |None = None, has_spoiler: bool = False, ttl_seconds: int |None = None, duration: float = 0.0, width: int = 0, height: int = 0, thumb: Any |None = None, file_name: str |None = None, supports_streaming: bool = True, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
         Send a video. Returns the sent message JSON (schema `message`).
         """
-    async def send_video_note(self, /, chat_id: int, video_note: Any, duration: int = 0, length: int = 1, thumb: Any |None = None, file_name: str |None = None, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_video_note(self, /, chat_id: int, video_note: Any, duration: int = 0, length: int = 1, thumb: Any |None = None, file_name: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
         Send a round video note — the document family's video-note tier,
         Pyrogram's exact mapping: the `round_message` video attribute with
@@ -507,7 +507,7 @@ class PyClient:
         statelessly. Returns the sent message JSON (schema `message`), the
         video-note media included.
         """
-    async def send_voice(self, /, chat_id: int, voice: Any, caption: str = "", entities_json: str |None = None, duration: int = 0, disable_notification: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
+    async def send_voice(self, /, chat_id: int, voice: Any, caption: str = "", entities_json: str |None = None, duration: int = 0, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
         Send a voice note. Returns the sent message JSON (schema `message`).
         """

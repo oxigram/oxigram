@@ -23,7 +23,7 @@ impl PyClient {
     /// Returns the sent message JSON (schema `message`), poll media
     /// included — via the shared media send core, so the echo's peer lists
     /// are ingested and the message is built from what the wire echoed.
-    #[pyo3(signature = (chat_id, question, options_json, is_anonymous = true, quiz = false, allows_multiple_answers = false, correct_option_id = None, solution = None, solution_entities_json = None, open_period = None, close_date = None, is_closed = false, disable_notification = false, reply_to_message_id = None, reply_markup_json = None))]
+    #[pyo3(signature = (chat_id, question, options_json, is_anonymous = true, quiz = false, allows_multiple_answers = false, correct_option_id = None, solution = None, solution_entities_json = None, open_period = None, close_date = None, is_closed = false, disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None, reply_markup_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_poll(
         &self,
@@ -40,6 +40,8 @@ impl PyClient {
         close_date: Option<i32>,
         is_closed: bool,
         disable_notification: bool,
+        schedule_date: Option<i32>,
+        protect_content: bool,
         reply_to_message_id: Option<i32>,
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
@@ -130,7 +132,11 @@ impl PyClient {
                     media,
                     "",
                     Vec::new(),
-                    disable_notification,
+                    SendOptions {
+                        silent: disable_notification,
+                        schedule_date,
+                        noforwards: protect_content,
+                    },
                     reply_to_message_id,
                     reply_markup,
                     crate::convert::MEDIA_KIND_POLL,

@@ -21,7 +21,7 @@ use crate::client::bridge::{
 };
 use crate::client::messaging::{
     entities_from_json, generate_random_id, input_reply_to, patch_short_sent_chat,
-    raw_reply_markup_from_json, resolve_mention_entities,
+    raw_reply_markup_from_json, resolve_mention_entities, SendOptions,
 };
 use crate::client::peers::{ingest_updates, peer_to_ref, resolve_peer_obj};
 use crate::client::PyClient;
@@ -203,7 +203,7 @@ pub(crate) async fn send_media_and_echo(
     media: tl::enums::InputMedia,
     caption: &str,
     entities: Vec<tl::enums::MessageEntity>,
-    disable_notification: bool,
+    options: SendOptions,
     reply_to_message_id: Option<i32>,
     reply_markup: Option<tl::enums::ReplyMarkup>,
     media_kind: &'static str,
@@ -225,10 +225,10 @@ pub(crate) async fn send_media_and_echo(
     let random_id = generate_random_id();
     let updates = client
         .invoke(&tl::functions::messages::SendMedia {
-            silent: disable_notification,
+            silent: options.silent,
             background: false,
             clear_draft: false,
-            noforwards: false,
+            noforwards: options.noforwards,
             update_stickersets_order: false,
             invert_media: false,
             allow_paid_floodskip: false,
@@ -239,7 +239,7 @@ pub(crate) async fn send_media_and_echo(
             random_id,
             reply_markup,
             entities,
-            schedule_date: None,
+            schedule_date: options.schedule_date,
             schedule_repeat_period: None,
             send_as: None,
             quick_reply_shortcut: None,
@@ -419,7 +419,7 @@ impl PyClient {
         force_file: bool,
         expected_file_type: i32,
         kind: MediaKind,
-        disable_notification: bool,
+        options: SendOptions,
         reply_to_message_id: Option<i32>,
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
@@ -547,7 +547,7 @@ impl PyClient {
                     media,
                     &caption,
                     entities,
-                    disable_notification,
+                    options,
                     reply_to_message_id,
                     reply_markup,
                     kind.kind_string(),

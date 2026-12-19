@@ -12,13 +12,16 @@ impl PyClient {
     /// Same raw-wire policy as `send_message`: the send itself is a raw
     /// `messages.sendMedia`, so the reply envelope's peer lists are
     /// ingested and the message JSON is built from what the wire echoed.
-    #[pyo3(signature = (chat_id, latitude, longitude, disable_notification = false, reply_to_message_id = None, reply_markup_json = None))]
+    #[pyo3(signature = (chat_id, latitude, longitude, disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None, reply_markup_json = None))]
+    #[allow(clippy::too_many_arguments)]
     async fn send_location(
         &self,
         chat_id: i64,
         latitude: f64,
         longitude: f64,
         disable_notification: bool,
+        schedule_date: Option<i32>,
+        protect_content: bool,
         reply_to_message_id: Option<i32>,
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
@@ -50,7 +53,11 @@ impl PyClient {
                     media,
                     "",
                     Vec::new(),
-                    disable_notification,
+                    SendOptions {
+                        silent: disable_notification,
+                        schedule_date,
+                        noforwards: protect_content,
+                    },
                     reply_to_message_id,
                     reply_markup,
                     crate::convert::MEDIA_KIND_LOCATION,
