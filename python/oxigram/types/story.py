@@ -225,6 +225,11 @@ class Story(Update):
         client, chat_id = self._bound()
         return await client.export_story_link(chat_id, self.id)
 
+    async def forward(self, chat_id: int | str, **kwargs: Any) -> Any:
+        """Share this story in a chat; see :meth:`Client.forward_story`."""
+        client, from_chat_id = self._bound()
+        return await client.forward_story(chat_id, from_chat_id, self.id, **kwargs)
+
     async def read(self) -> bool:
         """Mark the chat's stories up to this one as seen."""
         client, chat_id = self._bound()
@@ -392,4 +397,32 @@ class StealthMode(Object):
         return cls(
             active_until_date=timestamp_to_datetime(data.get("active_until_date")),
             cooldown_until_date=timestamp_to_datetime(data.get("cooldown_until_date")),
+        )
+
+
+class StoryAlbum(Object):
+    """A named album of a chat's profile stories, with a photo or video
+    cover."""
+
+    def __init__(
+        self,
+        *,
+        album_id: int,
+        title: str,
+        icon_photo: Photo | None = None,
+        icon_video: Video | None = None,
+    ) -> None:
+        self.album_id = album_id
+        self.title = title
+        self.icon_photo = icon_photo
+        self.icon_video = icon_video
+
+    @classmethod
+    def _parse(cls, data: dict[str, Any]) -> StoryAlbum:
+        video = data.get("icon_video")
+        return cls(
+            album_id=data["album_id"],
+            title=data.get("title") or "",
+            icon_photo=Photo._from_dict(data.get("icon_photo")),
+            icon_video=Video(**video) if video else None,
         )

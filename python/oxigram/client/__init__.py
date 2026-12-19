@@ -52,6 +52,7 @@ from .methods.create_channel import create_channel
 from .methods.create_chat_invite_link import create_chat_invite_link
 from .methods.create_forum_topic import create_forum_topic
 from .methods.create_group import create_group
+from .methods.create_story_album import create_story_album
 from .methods.create_supergroup import create_supergroup
 from .methods.decline_all_chat_join_requests import decline_all_chat_join_requests
 from .methods.decline_chat_join_request import decline_chat_join_request
@@ -65,6 +66,7 @@ from .methods.delete_forum_topic import delete_forum_topic
 from .methods.delete_messages import delete_messages
 from .methods.delete_profile_photos import delete_profile_photos
 from .methods.delete_stories import delete_stories
+from .methods.delete_story_album import delete_story_album
 from .methods.delete_supergroup import delete_supergroup
 from .methods.delete_user_history import delete_user_history
 from .methods.disconnect import disconnect
@@ -80,11 +82,14 @@ from .methods.edit_message_media import edit_message_media
 from .methods.edit_message_reply_markup import edit_message_reply_markup
 from .methods.edit_message_text import edit_message_text
 from .methods.edit_story import edit_story
+from .methods.edit_story_album import edit_story_album
 from .methods.enable_cloud_password import enable_cloud_password
 from .methods.export_chat_invite_link import export_chat_invite_link
 from .methods.export_session_string import export_session_string
 from .methods.export_story_link import export_story_link
 from .methods.forward_messages import forward_messages
+from .methods.forward_story import forward_story
+from .methods.get_album_stories import get_album_stories
 from .methods.get_all_stories import get_all_stories
 from .methods.get_bot_commands import get_bot_commands
 from .methods.get_bot_default_privileges import get_bot_default_privileges
@@ -134,6 +139,7 @@ from .methods.get_stories import get_stories
 from .methods.get_stories_archive import get_stories_archive
 from .methods.get_stories_max_ids import get_stories_max_ids
 from .methods.get_stories_views import get_stories_views
+from .methods.get_story_albums import get_story_albums
 from .methods.get_story_reactions import get_story_reactions
 from .methods.get_story_viewers import get_story_viewers
 from .methods.get_users import get_users
@@ -160,6 +166,7 @@ from .methods.read_stories import read_stories
 from .methods.recover_password import recover_password
 from .methods.remove_cloud_password import remove_cloud_password
 from .methods.reopen_forum_topic import reopen_forum_topic
+from .methods.reorder_story_albums import reorder_story_albums
 from .methods.report_stories import report_stories
 from .methods.repost_story import repost_story
 from .methods.request_callback_answer import request_callback_answer
@@ -471,6 +478,13 @@ class Client(ClientBase):
 
     send_story = send_story
     repost_story = repost_story
+    forward_story = forward_story
+    create_story_album = create_story_album
+    edit_story_album = edit_story_album
+    delete_story_album = delete_story_album
+    reorder_story_albums = reorder_story_albums
+    get_story_albums = get_story_albums
+    get_album_stories = get_album_stories
     edit_story = edit_story
     delete_stories = delete_stories
     pin_stories = pin_stories

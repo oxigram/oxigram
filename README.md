@@ -133,7 +133,11 @@ what the shims show instead):
   `Story.areas` (`StoryAreaLocation`, `StoryAreaVenue`,
   `StoryAreaSuggestedReaction`, `StoryAreaChannelPost`, `StoryAreaLink`,
   `StoryAreaWeather`, `StoryAreaUniqueGift`, each at a
-  `StoryAreaPosition`), `music` (`Story.music`), and `repost_story`.
+  `StoryAreaPosition`), `music` (`Story.music`), `repost_story`, and
+  `forward_story` (`Story.forward`) to share a story in a chat.
+- **Story albums**: `create_story_album`, `edit_story_album`,
+  `delete_story_album`, `reorder_story_albums`, `get_story_albums`
+  (`StoryAlbum`), `get_album_stories`, and `album_ids` on `send_story`.
 
 `python/hydrogram` exposes the same implementation under Hydrogram's import
 paths, with its `helpers` (`ikb`, `kb`, …) and `raw.all.layer`, so Hydrogram

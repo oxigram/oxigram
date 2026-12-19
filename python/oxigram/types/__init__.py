@@ -115,6 +115,7 @@ from .story import (
     ReportResult,
     StealthMode,
     Story,
+    StoryAlbum,
     StoryInteraction,
     StoryViews,
 )
@@ -241,6 +242,7 @@ __all__ = [
     "StealthMode",
     "Sticker",
     "Story",
+    "StoryAlbum",
     "StoryArea",
     "StoryAreaChannelPost",
     "StoryAreaLink",

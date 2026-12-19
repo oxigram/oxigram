@@ -354,6 +354,34 @@ pub(crate) fn report_result_json(result: &tl::enums::ReportResult) -> Value {
     }
 }
 
+/// A story album as schema `story_album`: its id, title and cover.
+pub(crate) fn story_album_json(album: &tl::enums::StoryAlbum) -> Value {
+    let tl::enums::StoryAlbum::Album(album) = album;
+    json!({
+        "album_id": album.album_id,
+        "title": album.title,
+        "icon_photo": match &album.icon_photo {
+            Some(tl::enums::Photo::Photo(photo)) => super::photo_json_from_photo(photo, None),
+            _ => None,
+        },
+        "icon_video": album.icon_video.as_ref().and_then(super::document_json),
+    })
+}
+
+/// A `stories.Albums` reply as a list of schema `story_album`.
+pub(crate) fn story_albums_json(reply: &tl::enums::stories::Albums) -> Value {
+    match reply {
+        tl::enums::stories::Albums::Albums(reply) => Value::from(
+            reply
+                .albums
+                .iter()
+                .map(story_album_json)
+                .collect::<Vec<_>>(),
+        ),
+        tl::enums::stories::Albums::NotModified => json!([]),
+    }
+}
+
 /// A `stories.Stories` page of `peer`'s stories as `{"count", "stories"}`.
 pub(crate) fn stories_page_json(
     page: &tl::enums::stories::Stories,
@@ -810,5 +838,28 @@ mod tests {
         assert_eq!(areas[2]["is_dark"], true);
         assert_eq!(value["album_ids"], json!([2]));
         assert_eq!(value["music"], Value::Null);
+    }
+
+    #[test]
+    fn albums_name_their_cover() {
+        let album = tl::enums::StoryAlbum::Album(tl::types::StoryAlbum {
+            album_id: 2,
+            title: "Trips".into(),
+            icon_photo: None,
+            icon_video: None,
+        });
+        assert_eq!(
+            story_album_json(&album),
+            json!({"album_id": 2, "title": "Trips", "icon_photo": null, "icon_video": null})
+        );
+        let reply = tl::enums::stories::Albums::Albums(tl::types::stories::Albums {
+            hash: 0,
+            albums: vec![album],
+        });
+        assert_eq!(story_albums_json(&reply)[0]["album_id"], 2);
+        assert_eq!(
+            story_albums_json(&tl::enums::stories::Albums::NotModified),
+            json!([])
+        );
     }
 }

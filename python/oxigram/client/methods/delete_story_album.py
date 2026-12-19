@@ -1,0 +1,14 @@
+"""`Client.delete_story_album` — delete a story album."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .. import Client
+
+
+async def delete_story_album(self: Client, chat_id: int | str, album_id: int) -> bool:
+    """Delete a story album; its stories stay on the profile."""
+    resolved = await self._resolve_chat_id(chat_id)
+    return bool(await self._call(self._require_client().delete_story_album, resolved, album_id))

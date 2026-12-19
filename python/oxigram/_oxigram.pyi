@@ -115,6 +115,11 @@ class PyClient:
         """
         Create a basic group with the given users. Returns it as `chat` JSON.
         """
+    async def create_story_album(self, /, chat_id: SupportsIndex, title: str, story_ids: SupportsGetItem[int, SupportsIndex]) -> str:
+        """
+        Create a story album holding some of a chat's profile stories, as
+        schema `story_album` JSON.
+        """
     async def delete_bot_commands(self, /, scope_json: str, language_code: str = ...) -> bool:
         """
         Remove the bot's command list for a scope and language.
@@ -159,6 +164,10 @@ class PyClient:
     async def delete_stories(self, /, chat_id: SupportsIndex, story_ids: SupportsGetItem[int, SupportsIndex]) -> list[int]:
         """
         Delete stories; returns the ids that were deleted.
+        """
+    async def delete_story_album(self, /, chat_id: SupportsIndex, album_id: SupportsIndex) -> bool:
+        """
+        Delete a story album (its stories stay).
         """
     async def delete_user_history(self, /, chat_id: SupportsIndex, user_id: SupportsIndex) -> bool:
         """
@@ -241,6 +250,12 @@ class PyClient:
         Forward messages from one chat to another. Returns the forwarded
         messages as a JSON array of `message`; `message_thread_id` posts
         them in a forum topic.
+        """
+    async def get_album_stories_page(self, /, chat_id: SupportsIndex, album_id: SupportsIndex, offset: SupportsIndex = 0, limit: SupportsIndex = 100) -> str:
+        """
+        One page of the stories in an album, in the album's order, as
+        `{"count", "stories"}` JSON; the next page starts at `offset` (a
+        position in the album).
         """
     async def get_all_stories_page(self, /, hidden: bool = False, next: bool = False, state: str | None = None) -> str:
         """
@@ -453,6 +468,10 @@ class PyClient:
         The current view counts of some stories, as a JSON list of schema
         `story_views` in the order asked.
         """
+    async def get_story_albums(self, /, chat_id: SupportsIndex) -> str:
+        """
+        A chat's story albums, as a JSON list of schema `story_album`.
+        """
     async def get_story_reactions_page(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, reaction_json: str | None = None, forwards_first: bool = False, offset: str | None = None, limit: SupportsIndex = 100) -> str:
         """
         One page of who reacted to a story (one reaction only, with
@@ -547,6 +566,10 @@ class PyClient:
         """
         Sign in with the 2FA recovery code e-mailed by
         `send_recovery_code`. Returns the user as `user` JSON.
+        """
+    async def reorder_story_albums(self, /, chat_id: SupportsIndex, album_ids: SupportsGetItem[int, SupportsIndex]) -> bool:
+        """
+        Set the order of a chat's story albums.
         """
     async def report_stories(self, /, chat_id: SupportsIndex, story_ids: SupportsGetItem[int, SupportsIndex], option: SupportsGetItem[int, SupportsIndex] = ..., message: str = ...) -> str:
         """
@@ -700,6 +723,11 @@ class PyClient:
         the albums it joins; `forward_from_chat_id` and
         `forward_from_story_id` make it a repost (`forward_modified` when
         its caption or areas changed).
+        """
+    async def send_story_message(self, /, chat_id: SupportsIndex, from_chat_id: SupportsIndex, story_id: SupportsIndex, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, reply_to: str | None = None, reply_markup_json: str | None = None) -> str:
+        """
+        Share a story of `from_chat_id` in a chat, as a message. Returns the
+        sent message JSON.
         """
     async def send_story_reaction(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, reaction_json: str | None = None, add_to_recent: bool = True) -> None:
         """
@@ -881,6 +909,12 @@ class PyClient:
     async def update_profile(self, /, first_name: str | None = None, last_name: str | None = None, bio: str | None = None) -> None:
         """
         Change the account's name and bio; `None` keeps a field.
+        """
+    async def update_story_album(self, /, chat_id: SupportsIndex, album_id: SupportsIndex, title: str | None = None, delete_story_ids: SupportsGetItem[int, SupportsIndex] | None = None, add_story_ids: SupportsGetItem[int, SupportsIndex] | None = None, order: SupportsGetItem[int, SupportsIndex] | None = None) -> str:
+        """
+        Rename a story album, remove and add stories, or set their order;
+        what is left `None` stays. Returns the album as schema
+        `story_album` JSON.
         """
 
 def build_session(target: str, home_dc_id: SupportsIndex, auth_key: "bytes", self_json: str | None, peers_json: str) -> str:

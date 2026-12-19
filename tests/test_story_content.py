@@ -139,3 +139,66 @@ def test_repost_story_credits_the_original():
     call = native.last("send_story")
     assert json.loads(call["meta_json"])["caption"] == "mine"
     assert call["forward_modified"] is True
+
+
+def test_forward_story_shares_it_as_a_message():
+    sent = {
+        "v": 1,
+        "id": 50,
+        "chat": {"v": 1, "id": -1009, "type": "supergroup", "title": "Team"},
+        "media": "story",
+        "story": story(5),
+    }
+    app, native = _client(send_story_message=json.dumps(sent))
+    message = run(app.forward_story(-1009, 7, 5, message_thread_id=10))
+    assert message.story is not None and message.story.id == 5
+    call = native.last("send_story_message")
+    assert (call["chat_id"], call["from_chat_id"], call["story_id"]) == (-1009, 7, 5)
+    assert json.loads(call["reply_to"])["message_thread_id"] == 10
+
+    bound = Story._parse(app, story(5))
+    run(bound.forward(-1009))
+    assert native.last("send_story_message")["from_chat_id"] == ME
+
+
+ALBUM = {"album_id": 2, "title": "Trips", "icon_photo": PHOTO, "icon_video": None}
+
+
+def test_story_albums():
+    app, native = _client(
+        create_story_album=json.dumps(ALBUM),
+        update_story_album=json.dumps({**ALBUM, "title": "Travel"}),
+        delete_story_album=True,
+        reorder_story_albums=True,
+        get_story_albums=json.dumps([ALBUM]),
+    )
+    album = run(app.create_story_album(ME, "Trips", [3, 4]))
+    assert (album.album_id, album.title) == (2, "Trips")
+    assert album.icon_photo is not None
+    assert native.last("create_story_album")["story_ids"] == [3, 4]
+
+    renamed = run(app.edit_story_album(ME, 2, title="Travel", add_story_ids=[5]))
+    assert renamed.title == "Travel"
+    call = native.last("update_story_album")
+    assert (call["add_story_ids"], call["delete_story_ids"], call["order"]) == ([5], None, None)
+
+    assert run(app.delete_story_album(ME, 2)) is True
+    assert run(app.reorder_story_albums(ME, [3, 2])) is True
+    assert native.last("reorder_story_albums")["album_ids"] == [3, 2]
+    assert [a.album_id for a in run(app.get_story_albums(ME))] == [2]
+
+
+def test_get_album_stories_pages_by_position():
+    pages = [
+        json.dumps({"count": 3, "stories": [story(3), story(4)]}),
+        json.dumps({"count": 3, "stories": [story(5)]}),
+        json.dumps({"count": 3, "stories": []}),
+    ]
+    app, native = _client(get_album_stories_page=lambda params: pages.pop(0))
+
+    async def collect():
+        return [s async for s in app.get_album_stories(ME, 2)]
+
+    assert [s.id for s in asyncio.run(collect())] == [3, 4, 5]
+    calls = [c for c in native.calls if c.name == "get_album_stories_page"]
+    assert [c["offset"] for c in calls] == [0, 2, 3]

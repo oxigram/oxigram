@@ -18,6 +18,7 @@ mod create_channel;
 mod create_chat_invite_link;
 mod create_forum_topic;
 mod create_group;
+mod create_story_album;
 mod delete_bot_commands;
 mod delete_channel;
 mod delete_chat_admin_invite_links;
@@ -28,6 +29,7 @@ mod delete_forum_topic;
 mod delete_messages;
 mod delete_profile_photos;
 mod delete_stories;
+mod delete_story_album;
 mod delete_user_history;
 mod download_chunk;
 mod download_media;
@@ -42,6 +44,7 @@ mod export_auth_key;
 mod export_chat_invite_link;
 mod export_story_link;
 mod forward_messages;
+mod get_album_stories_page;
 mod get_all_stories_page;
 mod get_bot_commands;
 mod get_bot_default_privileges;
@@ -82,6 +85,7 @@ mod get_stories_by_id;
 mod get_stories_max_ids;
 mod get_stories_page;
 mod get_stories_views;
+mod get_story_albums;
 mod get_story_reactions_page;
 mod get_story_views_page;
 mod get_user_photos;
@@ -101,6 +105,7 @@ mod raw_invoke;
 mod read_chat_history;
 mod read_stories;
 mod recover_password;
+mod reorder_story_albums;
 mod report_stories;
 mod resend_code;
 mod resolve_peer;
@@ -128,6 +133,7 @@ mod send_reaction;
 mod send_recovery_code;
 mod send_sticker;
 mod send_story;
+mod send_story_message;
 mod send_story_reaction;
 mod send_venue;
 mod send_video;
@@ -166,6 +172,7 @@ mod unban_chat_member;
 mod unpin_all_chat_messages;
 mod unpin_chat_message;
 mod update_profile;
+mod update_story_album;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -220,9 +227,9 @@ use crate::convert::{
     invite_link_json, messages_envelope_parts, messages_page_json, new_messages_json,
     pack_inline_message_id, peer_from_marked, peer_json, peer_stories_json, photo_json_from_photo,
     raw_message_json, raw_user_json, report_result_json, sent_message_json, stories_page_json,
-    stories_views_json, story_reactions_page_json, story_views_page_json, unpack_inline_message_id,
-    update_json, updates_edited_message_json, updates_poll_json, updates_stealth_mode_json,
-    updates_story_json, user_json, value_to_pyobject,
+    stories_views_json, story_album_json, story_albums_json, story_reactions_page_json,
+    story_views_page_json, unpack_inline_message_id, update_json, updates_edited_message_json,
+    updates_poll_json, updates_stealth_mode_json, updates_story_json, user_json, value_to_pyobject,
 };
 use crate::file_id::{
     unpack_file_id_of_type, unpack_sendable_file_id, FILE_TYPE_ANIMATION, FILE_TYPE_PHOTO,
