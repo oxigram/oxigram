@@ -153,7 +153,8 @@ working user account (interactive login works too). Pyrogram does not store
 | Divergence | Why |
 |---|---|
 | unknown RPC error ids map to their code family (an unknown 400 is a `BadRequest`) | Pyrogram raises `UnknownError`; this keeps `except BadRequest` working |
-| `CallbackQuery.message` is a stub (chat and id, no content) | the update carries ids, not the message |
+| `CallbackQuery.message` falls back to a stub (chat and id) when the message cannot be fetched | Pyrogram drops the update instead |
+| Pyrogram's internal modules (`session`, `storage`, `crypto`, `file_id`, `parser`, `mime_types`) do not exist | MTProto, sessions and file ids live in the native core; the public surface (`Client`, `types`, `enums`, `filters`, `handlers`, `raw`, `errors`, `utils`, `emoji`, `sync`) is complete |
 | `login_url` buttons raise `NotImplementedError` | they need the bot as an input user |
 | `on_disconnect` fires once, when the client stops | grammers reconnects dropped connections itself, so there is no disconnect to report |
 | `Client.invoke` sends requests verbatim, with no flood-wait retry | raw callers get raw behavior; the typed methods sleep through flood waits up to `sleep_threshold` |

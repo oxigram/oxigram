@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import logging
 from typing import TYPE_CHECKING, Any, cast
 
 from ..enums import ParseMode
@@ -12,6 +13,8 @@ if TYPE_CHECKING:
     from .inline_keyboard import InlineKeyboardMarkup
     from .message_entity import MessageEntity
     from .reply_keyboard import ReplyMarkup
+
+log = logging.getLogger(__name__)
 
 
 class CallbackQuery(Update):
@@ -76,10 +79,33 @@ class CallbackQuery(Update):
             raise ValueError("this callback query has no id; it cannot be answered")
         return self.id
 
+    async def _fetch_message(self) -> None:
+        """Fill ``message`` as Pyrogram does: from the client's message
+        cache, else fetched. A message that cannot be fetched leaves the
+        stub (chat and id), which still edits and answers."""
+        client = self._client
+        if (
+            client is None
+            or self.chat is None
+            or self.chat.id is None
+            or self._message_id is None
+            or self._message is not None
+        ):
+            return
+        message = client.message_cache[(self.chat.id, self._message_id)]
+        if message is None:
+            try:
+                message = await client.get_messages(self.chat.id, self._message_id)
+            except Exception:
+                log.debug("callback query message %s not fetched", self._message_id, exc_info=True)
+                return
+        if isinstance(message, Message):
+            self._message = message
+
     @property
     def message(self) -> Message:
-        """The message carrying the pressed button (a stub holding chat + id,
-        enough to edit the message or inspect the chat)."""
+        """The message carrying the pressed button: the full message when it
+        was cached or could be fetched, else a stub holding chat + id."""
         if self._message is None:
             if self.chat is None or self.chat.id is None or self._message_id is None:
                 raise ValueError("this callback query did not come from a message")

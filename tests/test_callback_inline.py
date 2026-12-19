@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from conftest import NativeRecorder
 from oxigram import Client
 from oxigram.types import (
@@ -273,3 +275,47 @@ def test_input_message_content_replaces_the_media():
     )
     assert photo["send_message"]["kind"] == "text"
     assert photo["send_message"]["message"] == "t"
+
+
+def test_callback_query_message_is_cached_fetched_or_a_stub():
+    import json as _json
+
+    from oxigram.dispatcher import Dispatcher
+
+    fetched = {
+        "v": 1,
+        "id": 7,
+        "chat": {"v": 1, "id": 5, "type": "private"},
+        "text": "pick one",
+    }
+    app = Client("t_cbq", api_id=1, api_hash="h", workers=1)
+    native = NativeRecorder({"get_messages": _json.dumps([fetched])})
+    object.__setattr__(app, "_client", native)
+    query = {
+        "type": "callback_query",
+        "callback_query": {
+            "id": "1",
+            "from_user": {"id": 5},
+            "chat": {"id": 5, "type": "private"},
+            "message_id": 7,
+            "data": "x",
+        },
+    }
+
+    parsed, _ = asyncio.run(Dispatcher._parse(app, query))
+    assert parsed.message.text == "pick one"
+    assert native.last("get_messages") is not None
+
+    # now cached: no second fetch
+    calls = len(native.calls)
+    parsed, _ = asyncio.run(Dispatcher._parse(app, query))
+    assert parsed.message.text == "pick one"
+    assert len(native.calls) == calls
+
+    def gone(_params):
+        raise RuntimeError("no such message")
+
+    native.replies["get_messages"] = gone
+    query["callback_query"]["message_id"] = 8
+    parsed, _ = asyncio.run(Dispatcher._parse(app, query))
+    assert (parsed.message.id, parsed.message.chat.id, parsed.message.text) == (8, 5, None)
