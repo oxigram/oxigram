@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -38,7 +37,7 @@ async def send_media_group(
     and :obj:`~oxigram.types.InputMediaDocument` (2-10 of them; Telegram
     enforces the count). Each caption parses with its own ``parse_mode``.
     """
-    items: list[tuple[Any, Any | None, str]] = []
+    items: list[tuple[Any, Any | None, dict[str, Any]]] = []
     for descriptor in media:
         kind = getattr(descriptor, "_kind", "")
         if kind not in _GROUP_KINDS:
@@ -56,7 +55,7 @@ async def send_media_group(
             "caption": caption,
             "entities": parsed_entities,
         }
-        items.append((value, thumb, json.dumps(meta)))
+        items.append((value, thumb, meta))
 
     resolved = await self._resolve_chat_id(chat_id)
     payload = await self._call(

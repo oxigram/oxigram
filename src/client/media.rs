@@ -11,11 +11,12 @@ use grammers_client::InvocationError;
 use grammers_tl_types as tl;
 use pyo3::prelude::*;
 use pyo3::types::PyAny;
+use serde::Deserialize;
 use serde_json::Value;
 use tokio::io::{AsyncRead, ReadBuf};
 
 use crate::client::bridge::{
-    config_err, err_payload, invocation_payload, to_py_err, Arg, CoreResult, Schema,
+    config_err, err_payload, flag, invocation_payload, to_py_err, Arg, CoreResult, Schema,
 };
 use crate::client::context::Ctx;
 use crate::client::markup::{tl_reply_markup, ReplyMarkupArg};
@@ -105,13 +106,13 @@ pub(crate) enum MediaKind {
 
 impl MediaKind {
     /// The kind an `InputMedia*` descriptor names (`edit_message_media`,
-    /// `send_media_group`).
-    pub(crate) fn from_input_media(meta: &Value) -> Option<Self> {
-        Some(match meta["kind"].as_str()? {
+    /// `send_media_group`, stories).
+    pub(crate) fn from_input_media(meta: &InputMediaArg) -> Option<Self> {
+        Some(match meta.kind.as_str() {
             "photo" => Self::Photo,
             "video" => Self::Video {
                 // InputMediaVideo defaults it to True.
-                supports_streaming: meta["supports_streaming"].as_bool().unwrap_or(true),
+                supports_streaming: meta.supports_streaming.unwrap_or(true),
             },
             "audio" => Self::Audio,
             "animation" => Self::Animation,
@@ -275,18 +276,47 @@ pub(crate) struct MediaFields {
 impl MediaFields {
     /// The fields of an `InputMedia*` descriptor, the spoiler dropped for
     /// kinds Pyrogram drops it on.
-    pub(crate) fn from_descriptor(meta: &Value, kind: MediaKind) -> Self {
+    pub(crate) fn from_descriptor(meta: &InputMediaArg, kind: MediaKind) -> Self {
         Self {
-            file_name: meta["file_name"].as_str().map(str::to_string),
-            spoiler: kind.takes_spoiler() && meta["has_spoiler"].as_bool().unwrap_or(false),
-            duration: meta["duration"].as_f64().unwrap_or_default(),
-            width: meta["width"].as_i64().unwrap_or(0) as i32,
-            height: meta["height"].as_i64().unwrap_or(0) as i32,
-            performer: meta["performer"].as_str().map(str::to_string),
-            title: meta["title"].as_str().map(str::to_string),
+            file_name: meta.file_name.clone(),
+            spoiler: kind.takes_spoiler() && meta.has_spoiler,
+            duration: meta.duration.unwrap_or_default(),
+            width: meta.width.unwrap_or(0),
+            height: meta.height.unwrap_or(0),
+            performer: meta.performer.clone(),
+            title: meta.title.clone(),
             ..Self::default()
         }
     }
+}
+
+/// An `InputMedia*` descriptor as the Python layer passes it: the media's
+/// `kind`, its attributes, and its caption with the caption's entities.
+#[derive(Deserialize)]
+pub(crate) struct InputMediaArg {
+    pub(crate) kind: String,
+    #[serde(default)]
+    supports_streaming: Option<bool>,
+    #[serde(default)]
+    file_name: Option<String>,
+    #[serde(default, deserialize_with = "flag")]
+    has_spoiler: bool,
+    #[serde(default)]
+    duration: Option<f64>,
+    #[serde(default)]
+    width: Option<i32>,
+    #[serde(default)]
+    height: Option<i32>,
+    #[serde(default)]
+    performer: Option<String>,
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    pub(crate) caption: Option<String>,
+    #[serde(default)]
+    pub(crate) entities: Option<Vec<Entity>>,
+    #[serde(default, deserialize_with = "flag")]
+    pub(crate) show_caption_above_media: bool,
 }
 
 /// Map an `upload_stream` failure: RPC faults arrive wrapped in
@@ -892,10 +922,12 @@ mod tests {
 
     #[test]
     fn descriptor_drops_spoiler_where_pyrogram_does() {
-        let meta = serde_json::json!({"kind": "audio", "has_spoiler": true});
+        let descriptor =
+            |value| serde_json::from_value::<InputMediaArg>(value).expect("a descriptor");
+        let meta = descriptor(serde_json::json!({"kind": "audio", "has_spoiler": true}));
         let kind = MediaKind::from_input_media(&meta).unwrap();
         assert!(!MediaFields::from_descriptor(&meta, kind).spoiler);
-        let meta = serde_json::json!({"kind": "video", "has_spoiler": true});
+        let meta = descriptor(serde_json::json!({"kind": "video", "has_spoiler": true}));
         let kind = MediaKind::from_input_media(&meta).unwrap();
         assert!(matches!(
             kind,

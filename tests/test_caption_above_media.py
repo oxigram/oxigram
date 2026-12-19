@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-import json
 
 import oxigram
 from conftest import NativeRecorder, envelope
@@ -84,7 +83,7 @@ def test_caption_edits_put_the_caption_above():
             111, 5, types.InputMediaPhoto("p.jpg", show_caption_above_media=True)
         )
     )
-    meta = json.loads(native.last("edit_message_media")["media_json"])
+    meta = native.last("edit_message_media")["media_meta"]
     assert meta["show_caption_above_media"] is True
 
     run(app.edit_inline_caption("AQAAAA", "cap", show_caption_above_media=True))

@@ -1,5 +1,9 @@
 use super::*;
 
+/// One album member as the Python layer passes it: the media, its thumb,
+/// and its `InputMedia*` descriptor.
+type AlbumItem = (Py<PyAny>, Option<Py<PyAny>>, Arg<InputMediaArg>);
+
 /// One album member, its descriptor parsed out of the `InputMedia*`.
 struct GroupItem {
     input: MediaInput,
@@ -32,8 +36,8 @@ async fn group_item_media(
 
 #[pymethods]
 impl PyClient {
-    /// Send an album. `items` holds one `(media, thumb, meta_json)` tuple
-    /// per member; `meta_json` is the `InputMedia*` descriptor (`kind` of
+    /// Send an album. `items` holds one `(media, thumb, meta)` tuple
+    /// per member; `meta` is the `InputMedia*` descriptor (`kind` of
     /// photo/video/audio/document, `has_spoiler`, dimensions/duration,
     /// `supports_streaming`, performer/title, `file_name`, `caption`,
     /// `entities`). Returns the sent messages as a JSON list, in order.
@@ -41,21 +45,19 @@ impl PyClient {
     async fn send_media_group(
         &self,
         chat_id: i64,
-        items: Vec<(Py<PyAny>, Option<Py<PyAny>>, String)>,
+        items: Vec<AlbumItem>,
         send_options: Option<Arg<SendOptionsArg>>,
     ) -> PyResult<Schema> {
         let options = SendOptions::new(send_options)?;
         let mut group_items = Vec::with_capacity(items.len());
-        for (media, thumb, meta_json) in items {
-            let meta: Value = serde_json::from_str(&meta_json)
-                .map_err(|e| config_err(format!("invalid media descriptor: {e}")))?;
+        for (media, thumb, Arg(meta)) in items {
             // Animations cannot be album members.
             let kind = MediaKind::from_input_media(&meta)
                 .filter(|kind| !matches!(kind, MediaKind::Animation))
                 .ok_or_else(|| {
-                    let name = meta["kind"].as_str().unwrap_or_default();
                     config_err(format!(
-                        "{name:?} is not a supported type for send_media_group"
+                        "{:?} is not a supported type for send_media_group",
+                        meta.kind
                     ))
                 })?;
             group_items.push(GroupItem {
@@ -63,8 +65,8 @@ impl PyClient {
                 thumb: MediaInput::classify_opt(thumb, "thumb")?,
                 kind,
                 fields: MediaFields::from_descriptor(&meta, kind),
-                caption: meta["caption"].as_str().unwrap_or_default().to_string(),
-                entities: entities_from_value(&meta["entities"])?,
+                caption: meta.caption.unwrap_or_default(),
+                entities: tl_entities(meta.entities.map(Arg))?,
             });
         }
 

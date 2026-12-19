@@ -5,31 +5,28 @@ impl PyClient {
     /// Replace a message's media; returns the edited message.
     ///
     /// `media` is a local path, raw bytes, an HTTP(S) URL or a `file_id`;
-    /// `media_json` is the `InputMedia*` descriptor (kind, dimensions,
+    /// `media_meta` is the `InputMedia*` descriptor (kind, dimensions,
     /// duration, `has_spoiler`, `show_caption_above_media`, performer/title,
     /// `file_name`). A `caption`
     /// of `None` keeps the original caption; `""` clears it.
-    #[pyo3(signature = (chat_id, message_id, media, media_json, thumb = None, caption = None, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None))]
+    #[pyo3(signature = (chat_id, message_id, media, media_meta: "dict[str, Any]", thumb = None, caption = None, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None))]
     #[allow(clippy::too_many_arguments)]
     async fn edit_message_media(
         &self,
         chat_id: i64,
         message_id: i32,
         media: Py<PyAny>,
-        media_json: String,
+        media_meta: Arg<InputMediaArg>,
         thumb: Option<Py<PyAny>>,
         caption: Option<String>,
         entities: Option<Arg<Vec<Entity>>>,
         reply_markup: Option<Arg<ReplyMarkupArg>>,
     ) -> PyResult<Schema> {
-        let meta: Value = serde_json::from_str(&media_json)
-            .map_err(|e| config_err(format!("invalid media descriptor: {e}")))?;
-        let kind = MediaKind::from_input_media(&meta).ok_or_else(|| {
-            let name = meta["kind"].as_str().unwrap_or_default();
-            config_err(format!("unknown InputMedia kind {name:?}"))
-        })?;
+        let Arg(meta) = media_meta;
+        let kind = MediaKind::from_input_media(&meta)
+            .ok_or_else(|| config_err(format!("unknown InputMedia kind {:?}", meta.kind)))?;
         let fields = MediaFields::from_descriptor(&meta, kind);
-        let invert_media = meta["show_caption_above_media"].as_bool().unwrap_or(false);
+        let invert_media = meta.show_caption_above_media;
         let input = MediaInput::classify(&media, kind.kind_string())?;
         let thumb = MediaInput::classify_opt(thumb, "thumb")?;
         let entities = tl_entities(entities)?;

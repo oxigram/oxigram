@@ -3,7 +3,7 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Post a story as the account or a channel it may post in.
-    /// `(media, thumb, meta_json)` is the `InputMediaPhoto`/`InputMediaVideo`
+    /// `(media, thumb, meta)` is the `InputMediaPhoto`/`InputMediaVideo`
     /// descriptor (with its caption), `privacy_json` who may see it, and
     /// `period` how many seconds it stays up. Returns the story as schema
     /// `story` JSON (`None` if the reply carried none). `areas_json` lists
@@ -11,14 +11,14 @@ impl PyClient {
     /// the albums it joins; `forward_from_chat_id` and
     /// `forward_from_story_id` make it a repost (`forward_modified` when
     /// its caption or areas changed).
-    #[pyo3(signature = (chat_id, media, thumb, meta_json, privacy_json, period = None, pinned = true, protect_content = false, areas_json = None, music_file_id = None, album_ids = None, forward_from_chat_id = None, forward_from_story_id = None, forward_modified = false))]
+    #[pyo3(signature = (chat_id, media, thumb, meta: "dict[str, Any]", privacy_json, period = None, pinned = true, protect_content = false, areas_json = None, music_file_id = None, album_ids = None, forward_from_chat_id = None, forward_from_story_id = None, forward_modified = false))]
     #[allow(clippy::too_many_arguments)]
     async fn send_story(
         &self,
         chat_id: i64,
         media: Py<PyAny>,
         thumb: Option<Py<PyAny>>,
-        meta_json: String,
+        meta: Arg<InputMediaArg>,
         privacy_json: String,
         period: Option<i32>,
         pinned: bool,
@@ -30,7 +30,7 @@ impl PyClient {
         forward_from_story_id: Option<i32>,
         forward_modified: bool,
     ) -> PyResult<Option<Schema>> {
-        let story = StoryMedia::parse(media, thumb, &meta_json)?;
+        let story = StoryMedia::parse(media, thumb, meta.0)?;
         let privacy = Privacy::parse(&privacy_json)?;
         let areas = Areas::parse(areas_json.as_deref())?;
 

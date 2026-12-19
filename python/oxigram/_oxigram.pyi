@@ -201,7 +201,7 @@ class PyClient:
         Rename, re-icon, close, reopen, hide or unhide a forum topic; the
         fields left `None` stay as they are.
         """
-    async def edit_inline_message(self, /, inline_message_id: str, text: str | None = None, entities: "list[dict[str, Any]] | None" = None, link_preview: bool = True, media: Any | None = None, media_json: str | None = None, thumb: Any | None = None, reply_markup: "dict[str, Any] | None" = None, invert_media: bool = False, web_page: "dict[str, Any] | None" = None) -> bool:
+    async def edit_inline_message(self, /, inline_message_id: str, text: str | None = None, entities: "list[dict[str, Any]] | None" = None, link_preview: bool = True, media: Any | None = None, media_meta: "dict[str, Any] | None" = None, thumb: Any | None = None, reply_markup: "dict[str, Any] | None" = None, invert_media: bool = False, web_page: "dict[str, Any] | None" = None) -> bool:
         """
         Edit a message sent through inline mode, on the DC its id names:
         its text (or caption) with `entities`, its media (as in
@@ -210,12 +210,12 @@ class PyClient:
         `web_page` picks a text's link preview (see [`web_page_media`]).
         Returns whether Telegram applied the edit.
         """
-    async def edit_message_media(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, media: Any, media_json: str, thumb: Any | None = None, caption: str | None = None, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> Any:
+    async def edit_message_media(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, media: Any, media_meta: "dict[str, Any]", thumb: Any | None = None, caption: str | None = None, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> Any:
         """
         Replace a message's media; returns the edited message.
 
         `media` is a local path, raw bytes, an HTTP(S) URL or a `file_id`;
-        `media_json` is the `InputMedia*` descriptor (kind, dimensions,
+        `media_meta` is the `InputMedia*` descriptor (kind, dimensions,
         duration, `has_spoiler`, `show_caption_above_media`, performer/title,
         `file_name`). A `caption`
         of `None` keeps the original caption; `""` clears it.
@@ -231,9 +231,9 @@ class PyClient:
         text), and `web_page` picks the link preview (see
         [`web_page_media`]). Returns the edited message.
         """
-    async def edit_story(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, media: Any | None = None, thumb: Any | None = None, meta_json: str | None = None, caption: str | None = None, entities: "list[dict[str, Any]] | None" = None, privacy_json: str | None = None, areas_json: str | None = None, music_file_id: str | None = None) -> Any | None:
+    async def edit_story(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, media: Any | None = None, thumb: Any | None = None, meta: "dict[str, Any] | None" = None, caption: str | None = None, entities: "list[dict[str, Any]] | None" = None, privacy_json: str | None = None, areas_json: str | None = None, music_file_id: str | None = None) -> Any | None:
         """
-        Edit a story: its media (`(media, thumb, meta_json)` as in
+        Edit a story: its media (`(media, thumb, meta)` as in
         `send_story`), its caption (`caption` with `entities`; an
         empty one removes it) or who may see it (`privacy_json`). What is
         left `None` stays; `areas_json` replaces the clickable areas and
@@ -683,10 +683,10 @@ class PyClient:
         """
         Send a point on the map. Returns the sent message.
         """
-    async def send_media_group(self, /, chat_id: SupportsIndex, items: SupportsGetItem[int, tuple[Any, Any | None, str]], send_options: "dict[str, Any] | None" = None) -> Any:
+    async def send_media_group(self, /, chat_id: SupportsIndex, items: SupportsGetItem[int, tuple[Any, Any | None, Any]], send_options: "dict[str, Any] | None" = None) -> Any:
         """
-        Send an album. `items` holds one `(media, thumb, meta_json)` tuple
-        per member; `meta_json` is the `InputMedia*` descriptor (`kind` of
+        Send an album. `items` holds one `(media, thumb, meta)` tuple
+        per member; `meta` is the `InputMedia*` descriptor (`kind` of
         photo/video/audio/document, `has_spoiler`, dimensions/duration,
         `supports_streaming`, performer/title, `file_name`, `caption`,
         `entities`). Returns the sent messages as a JSON list, in order.
@@ -726,10 +726,10 @@ class PyClient:
         Send a static `.webp` or animated `.tgs` sticker. Returns the sent
         message.
         """
-    async def send_story(self, /, chat_id: SupportsIndex, media: Any, thumb: Any | None, meta_json: str, privacy_json: str, period: SupportsIndex | None = None, pinned: bool = True, protect_content: bool = False, areas_json: str | None = None, music_file_id: str | None = None, album_ids: SupportsGetItem[int, SupportsIndex] | None = None, forward_from_chat_id: SupportsIndex | None = None, forward_from_story_id: SupportsIndex | None = None, forward_modified: bool = False) -> Any | None:
+    async def send_story(self, /, chat_id: SupportsIndex, media: Any, thumb: Any | None, meta: "dict[str, Any]", privacy_json: str, period: SupportsIndex | None = None, pinned: bool = True, protect_content: bool = False, areas_json: str | None = None, music_file_id: str | None = None, album_ids: SupportsGetItem[int, SupportsIndex] | None = None, forward_from_chat_id: SupportsIndex | None = None, forward_from_story_id: SupportsIndex | None = None, forward_modified: bool = False) -> Any | None:
         """
         Post a story as the account or a channel it may post in.
-        `(media, thumb, meta_json)` is the `InputMediaPhoto`/`InputMediaVideo`
+        `(media, thumb, meta)` is the `InputMediaPhoto`/`InputMediaVideo`
         descriptor (with its caption), `privacy_json` who may see it, and
         `period` how many seconds it stays up. Returns the story as schema
         `story` JSON (`None` if the reply carried none). `areas_json` lists

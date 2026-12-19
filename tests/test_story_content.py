@@ -131,13 +131,13 @@ def test_repost_story_credits_the_original():
     assert reposted.id == 9
     call = native.last("send_story")
     assert call["media"] == "PHOTO"
-    assert json.loads(call["meta_json"])["caption"] == "orig"
+    assert call["meta"]["caption"] == "orig"
     assert (call["forward_from_chat_id"], call["forward_from_story_id"]) == (7, 5)
     assert call["forward_modified"] is False
 
     run(app.repost_story(ME, 7, 5, caption="mine"))
     call = native.last("send_story")
-    assert json.loads(call["meta_json"])["caption"] == "mine"
+    assert call["meta"]["caption"] == "mine"
     assert call["forward_modified"] is True
 
 

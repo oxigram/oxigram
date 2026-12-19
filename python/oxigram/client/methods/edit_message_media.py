@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from ...types import InputMedia, Message
@@ -50,7 +49,7 @@ async def edit_message_media(
         chat_id,
         message_id,
         value,
-        json.dumps(meta),
+        meta,
         _normalize_thumb(getattr(media, "thumb", None)),
         caption,
         parsed_entities,

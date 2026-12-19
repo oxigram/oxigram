@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-import json
 
 import pytest
 from conftest import NativeRecorder
@@ -327,25 +326,22 @@ def test_send_media_group_marshal():
     items = call["items"]
     assert len(items) == 3
 
-    (media, thumb, meta_json) = items[0]
+    (media, thumb, meta) = items[0]
     assert media == "photo1.jpg"
     assert thumb is None
-    meta = json.loads(meta_json)
     assert meta["kind"] == "photo"
     assert meta["has_spoiler"] is False
     assert meta["caption"] == ""
 
     # the second item's caption parsed with the Pyrogram dialect
-    (media, thumb, meta_json) = items[1]
-    meta = json.loads(meta_json)
+    (media, thumb, meta) = items[1]
     assert meta["caption"] == "photo caption"
     assert meta["entities"] == [{"type": "bold", "offset": 6, "length": 7}]
 
     # the video rides its URL, its caption verbatim (its parse_mode is None:
     # the client default, no dialect markers to parse)
-    (media, thumb, meta_json) = items[2]
+    (media, thumb, meta) = items[2]
     assert media == "https://example.com/clip.mp4"
-    meta = json.loads(meta_json)
     assert meta["kind"] == "video"
     assert meta["supports_streaming"] is True
     assert meta["caption"] == "video caption"
@@ -393,10 +389,9 @@ def test_send_media_group_normalizes_thumbs_and_file_objects():
             ],
         )
     )
-    (media, thumb, meta_json) = native.calls[0]["items"][0]
+    (media, thumb, meta) = native.calls[0]["items"][0]
     assert media == b"data"
     assert thumb == b"thumb"
-    meta = json.loads(meta_json)
     assert meta["file_name"] == "clip.mp4"
     assert (meta["duration"], meta["width"], meta["height"]) == (61, 1280, 720)
     assert meta["supports_streaming"] is False

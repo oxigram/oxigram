@@ -8,7 +8,7 @@ impl PyClient {
     /// a caption above the media (or the link preview above the text), and
     /// `web_page` picks a text's link preview (see [`web_page_media`]).
     /// Returns whether Telegram applied the edit.
-    #[pyo3(signature = (inline_message_id, text = None, entities: "list[dict[str, Any]] | None" = None, link_preview = true, media = None, media_json = None, thumb = None, reply_markup: "dict[str, Any] | None" = None, invert_media = false, web_page: "dict[str, Any] | None" = None))]
+    #[pyo3(signature = (inline_message_id, text = None, entities: "list[dict[str, Any]] | None" = None, link_preview = true, media = None, media_meta: "dict[str, Any] | None" = None, thumb = None, reply_markup: "dict[str, Any] | None" = None, invert_media = false, web_page: "dict[str, Any] | None" = None))]
     #[allow(clippy::too_many_arguments)]
     async fn edit_inline_message(
         &self,
@@ -17,7 +17,7 @@ impl PyClient {
         entities: Option<Arg<Vec<Entity>>>,
         link_preview: bool,
         media: Option<Py<PyAny>>,
-        media_json: Option<String>,
+        media_meta: Option<Arg<InputMediaArg>>,
         thumb: Option<Py<PyAny>>,
         reply_markup: Option<Arg<ReplyMarkupArg>>,
         mut invert_media: bool,
@@ -29,16 +29,13 @@ impl PyClient {
         let entities = tl_entities(entities)?;
         let reply_markup = tl_reply_markup(reply_markup)?;
         let web_page = web_page_media(web_page);
-        let media = match (media, media_json) {
-            (Some(media), Some(media_json)) => {
-                let meta: Value = serde_json::from_str(&media_json)
-                    .map_err(|e| config_err(format!("invalid media descriptor: {e}")))?;
+        let media = match (media, media_meta) {
+            (Some(media), Some(Arg(meta))) => {
                 let kind = MediaKind::from_input_media(&meta).ok_or_else(|| {
-                    let name = meta["kind"].as_str().unwrap_or_default();
-                    config_err(format!("unknown InputMedia kind {name:?}"))
+                    config_err(format!("unknown InputMedia kind {:?}", meta.kind))
                 })?;
                 let fields = MediaFields::from_descriptor(&meta, kind);
-                invert_media |= meta["show_caption_above_media"].as_bool().unwrap_or(false);
+                invert_media |= meta.show_caption_above_media;
                 let input = MediaInput::classify(&media, kind.kind_string())?;
                 Some((
                     kind,

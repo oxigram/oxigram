@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from ._inputs import _normalize_media_input, _normalize_thumb
@@ -35,7 +34,7 @@ async def edit_inline_media(
         text,
         parsed_entities,
         media=value,
-        media_json=json.dumps(meta),
+        media_meta=meta,
         thumb=_normalize_thumb(getattr(media, "thumb", None)),
         reply_markup=await self._reply_markup(reply_markup),
     )

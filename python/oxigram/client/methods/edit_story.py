@@ -35,7 +35,7 @@ async def edit_story(
     clickable areas (an empty list removes them), ``music`` the audio."""
     value: Any = None
     thumb: Any = None
-    meta: str | None = None
+    meta: dict[str, Any] | None = None
     if media is not None:
         value, thumb, meta = await story_media(self, media, None, None, None)
     text: str | None = None

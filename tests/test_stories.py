@@ -70,7 +70,7 @@ def test_send_story_posts_the_media_with_its_audience():
     call = native.last("send_story")
     assert call["chat_id"] == ME
     assert call["media"] == b"\x89PNG"
-    meta = json.loads(call["meta_json"])
+    meta = call["meta"]
     assert (meta["kind"], meta["caption"]) == ("photo", "hello")
     assert meta["entities"][0]["type"] == "bold"
     assert json.loads(call["privacy_json"]) == {
@@ -88,7 +88,7 @@ def test_send_story_posts_the_media_with_its_audience():
 def test_send_story_caption_replaces_the_media_caption():
     app, native = _client(send_story=story_dict())
     run(app.send_story(ME, InputMediaVideo("clip.mp4", caption="old"), caption="new"))
-    meta = json.loads(native.last("send_story")["meta_json"])
+    meta = native.last("send_story")["meta"]
     assert (meta["kind"], meta["caption"]) == ("video", "new")
 
 

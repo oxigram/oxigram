@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-import json
 
 import pytest
 from conftest import NativeRecorder
@@ -96,7 +95,7 @@ def test_copy_media_group_resends_the_album_by_file_id():
     assert call["chat_id"] == 99
     items = call["items"]
     assert [item[0] for item in items] == ["P5", "P6", "P7"]
-    captions = [json.loads(item[2])["caption"] for item in items]
+    captions = [item[2]["caption"] for item in items]
     # an empty caption in the list keeps the item's own (none here)
     assert captions == ["first", "", "third"]
 
@@ -364,7 +363,7 @@ def test_edit_inline_media_sends_the_descriptor():
     assert run(app.edit_inline_media(INLINE_ID, media)) is True
     call = native.last("edit_inline_message")
     assert call["media"] == "AgACAgIAAx0"
-    assert json.loads(call["media_json"])["kind"] == "photo"
+    assert call["media_meta"]["kind"] == "photo"
     assert call["text"] is None
 
 

@@ -9,8 +9,10 @@ use serde_json::Value;
 
 use crate::client::bridge::{config_err, err_payload, Arg, CoreResult};
 use crate::client::context::Ctx;
-use crate::client::media::{file_id_media, uploaded_media, MediaFields, MediaInput, MediaKind};
-use crate::client::messaging::entities_from_value;
+use crate::client::media::{
+    file_id_media, uploaded_media, InputMediaArg, MediaFields, MediaInput, MediaKind,
+};
+use crate::client::messaging::tl_entities;
 use crate::file_id::{unpack_file_id_of_type, FILE_TYPE_AUDIO};
 
 /// A story's media, parsed from an `InputMediaPhoto`/`InputMediaVideo`
@@ -25,14 +27,12 @@ pub(crate) struct StoryMedia {
 }
 
 impl StoryMedia {
-    /// Parse `(media, thumb, meta_json)`; stories take photos and videos.
+    /// Parse `(media, thumb, meta)`; stories take photos and videos.
     pub(crate) fn parse(
         media: Py<PyAny>,
         thumb: Option<Py<PyAny>>,
-        meta_json: &str,
+        meta: InputMediaArg,
     ) -> PyResult<Self> {
-        let meta: Value = serde_json::from_str(meta_json)
-            .map_err(|e| config_err(format!("invalid media descriptor: {e}")))?;
         let kind = MediaKind::from_input_media(&meta)
             .filter(|kind| matches!(kind, MediaKind::Photo | MediaKind::Video { .. }))
             .ok_or_else(|| config_err("a story is a photo or a video"))?;
@@ -41,8 +41,8 @@ impl StoryMedia {
             thumb: MediaInput::classify_opt(thumb, "thumb")?,
             kind,
             fields: MediaFields::from_descriptor(&meta, kind),
-            caption: meta["caption"].as_str().unwrap_or_default().to_string(),
-            entities: entities_from_value(&meta["entities"])?,
+            caption: meta.caption.unwrap_or_default(),
+            entities: tl_entities(meta.entities.map(Arg))?,
         })
     }
 

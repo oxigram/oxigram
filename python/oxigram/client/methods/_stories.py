@@ -21,8 +21,8 @@ async def story_media(
     caption: str | None,
     parse_mode: ParseMode | None,
     caption_entities: list[MessageEntity] | None,
-) -> tuple[Any, Any | None, str]:
-    """``(media, thumb, meta_json)`` for the core. The caption given
+) -> tuple[Any, Any | None, dict[str, Any]]:
+    """``(media, thumb, meta)`` for the core. The caption given
     replaces the descriptor's own."""
     kind = getattr(media, "_kind", "")
     if kind not in ("photo", "video"):
@@ -38,7 +38,7 @@ async def story_media(
         "caption": text,
         "entities": parsed_entities,
     }
-    return value, _normalize_thumb(getattr(media, "thumb", None)), json.dumps(meta)
+    return value, _normalize_thumb(getattr(media, "thumb", None)), meta
 
 
 async def privacy_json(

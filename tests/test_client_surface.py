@@ -762,7 +762,7 @@ def test_edit_message_media_marshal():
         assert call.name == "edit_message_media"
         assert (call["chat_id"], call["message_id"]) == (111, 5)
         assert call["media"] == b"bytes"
-        assert json.loads(call["media_json"]) == {
+        assert call["media_meta"] == {
             "kind": "video",
             "has_spoiler": True,
             "show_caption_above_media": False,
@@ -791,7 +791,7 @@ def test_edit_message_media_keeps_the_caption_when_none():
         call = native.calls[0]
         assert call.name == "edit_message_media"
         assert call["media"] == "https://example.com/p.png"
-        assert json.loads(call["media_json"]) == {
+        assert call["media_meta"] == {
             "kind": "photo",
             "has_spoiler": False,
             "show_caption_above_media": False,
@@ -818,7 +818,7 @@ def test_edit_message_media_reads_file_objects():
 
         call = native.calls[0]
         assert call["media"] == b"data"
-        assert json.loads(call["media_json"])["file_name"] == "clip.mp4"
+        assert call["media_meta"]["file_name"] == "clip.mp4"
 
     asyncio.run(main())
 

@@ -407,17 +407,6 @@ pub(crate) fn tl_entities(
         .collect()
 }
 
-/// An entity list nested in a larger argument (null for none), as TL
-/// entities.
-pub(crate) fn entities_from_value(value: &Value) -> PyResult<Vec<tl::enums::MessageEntity>> {
-    if value.is_null() {
-        return Ok(Vec::new());
-    }
-    let entities = Vec::<Entity>::deserialize(value)
-        .map_err(|e| config_err(format!("invalid entities: {e}")))?;
-    tl_entities(Some(Arg(entities)))
-}
-
 /// Whether `format` is a Bot API `date_time_format`: `r`, or an optional
 /// `w`, then `d` or `D`, then `t` or `T`.
 fn is_date_time_format(format: &str) -> bool {
@@ -478,6 +467,12 @@ pub(crate) async fn resolve_mention_entities(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn entities_from_value(value: &Value) -> PyResult<Vec<tl::enums::MessageEntity>> {
+        let entities = Vec::<Entity>::deserialize(value)
+            .map_err(|e| config_err(format!("invalid entities: {e}")))?;
+        tl_entities(Some(Arg(entities)))
+    }
     use crate::convert::entities_value;
 
     #[test]

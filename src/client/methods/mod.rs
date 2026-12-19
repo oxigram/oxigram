@@ -212,13 +212,12 @@ use crate::client::inline_results::{InlineResultArg, ResultSpec};
 use crate::client::markup::{tl_reply_markup, ReplyMarkupArg};
 use crate::client::media::{
     external_media, file_id_media, input_document_media, input_photo_media, reupload_reference,
-    send_media_and_echo, upload_local, uploaded_media, MediaFields, MediaInput, MediaKind,
-    MediaSend,
+    send_media_and_echo, upload_local, uploaded_media, InputMediaArg, MediaFields, MediaInput,
+    MediaKind, MediaSend,
 };
 use crate::client::messaging::{
-    entities_from_value, generate_random_id, messages_filter, patch_short_sent_chat,
-    resolve_mention_entities, tl_entities, web_page_media, Caption, Entity, SendOptions,
-    SendOptionsArg, WebPageArg,
+    generate_random_id, messages_filter, patch_short_sent_chat, resolve_mention_entities,
+    tl_entities, web_page_media, Caption, Entity, SendOptions, SendOptionsArg, WebPageArg,
 };
 use crate::client::peers::{input_peer_json, updates_peer_lists};
 use crate::client::stories::{
