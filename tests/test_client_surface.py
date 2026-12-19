@@ -6,6 +6,7 @@ itself is ``test_live_telegram.py``)."""
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import os
 import struct
@@ -1075,3 +1076,46 @@ def test_an_unknown_username_is_username_not_occupied():
     native.replies["resolve_username"] = None
     with pytest.raises(errors.UsernameNotOccupied):
         asyncio.run(app._resolve_chat_id("nobody_here"))
+
+
+@pytest.mark.parametrize(
+    ("method", "positional"),
+    [
+        # Pyrogram's positional order; oxigram's extras come after it
+        (
+            Client.send_game,
+            [
+                "chat_id",
+                "game_short_name",
+                "disable_notification",
+                "reply_to_message_id",
+                "protect_content",
+                "reply_markup",
+            ],
+        ),
+        (
+            types.CallbackQuery.edit_message_text,
+            ["text", "parse_mode", "disable_web_page_preview", "reply_markup"],
+        ),
+        (
+            types.Message.reply_photo,
+            [
+                "photo",
+                "quote",
+                "caption",
+                "parse_mode",
+                "caption_entities",
+                "has_spoiler",
+                "ttl_seconds",
+                "disable_notification",
+                "reply_to_message_id",
+                "reply_markup",
+                "progress",
+                "progress_args",
+            ],
+        ),
+    ],
+)
+def test_positional_order_follows_pyrogram(method, positional):
+    params = [name for name in inspect.signature(method).parameters if name != "self"]
+    assert params[: len(positional)] == positional

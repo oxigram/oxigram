@@ -379,6 +379,8 @@ class Message(Update):
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
         reply_markup: ReplyMarkup | None = None,
+        progress: Callable[..., Any] | None = None,
+        progress_args: tuple = (),
         **kwargs: Any,
     ) -> Message | None:
         """Reply with a photo; see :meth:`Client.send_photo`."""
@@ -392,6 +394,8 @@ class Message(Update):
             ttl_seconds=ttl_seconds,
             disable_notification=disable_notification,
             reply_markup=reply_markup,
+            progress=progress,
+            progress_args=progress_args,
             **kwargs,
         )
 

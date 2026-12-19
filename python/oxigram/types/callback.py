@@ -136,9 +136,9 @@ class CallbackQuery(Update):
         self,
         text: str,
         parse_mode: ParseMode | None = None,
-        entities: list[MessageEntity] | None = None,
         disable_web_page_preview: bool | None = None,
         reply_markup: ReplyMarkup | None = None,
+        entities: list[MessageEntity] | None = None,
     ) -> Message | bool:
         """Edit the text of the message that carried the pressed button.
 

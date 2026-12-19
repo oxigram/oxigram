@@ -19,9 +19,9 @@ async def send_game(
     game_short_name: str,
     disable_notification: bool | None = None,
     reply_to_message_id: int | None = None,
-    schedule_date: datetime | None = None,
     protect_content: bool | None = None,
     reply_markup: ReplyMarkup | None = None,
+    schedule_date: datetime | None = None,
 ) -> Message:
     """Send a game. Returns the sent Message.
 
