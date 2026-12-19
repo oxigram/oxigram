@@ -1,4 +1,5 @@
-//! The update kinds Pyrogram has handlers for beyond messages and queries:
+//! Updates as schema envelopes (`update_json` routes each kind), and the
+//! update kinds Pyrogram has handlers for beyond messages and queries:
 //! deleted messages, user statuses, polls, chosen inline results, chat
 //! member changes, join requests and (past Pyrogram) message reactions, as
 //! schema envelopes. Each takes the users and chats the update arrived with.
@@ -13,6 +14,120 @@ use super::{
     raw_sender_json, raw_user_json, user_or_stub, versioned,
 };
 use crate::file_id::b64_urlsafe_encode;
+
+use grammers_client::message::Message;
+use grammers_client::peer::Peer;
+use grammers_client::update::Update;
+
+use super::*;
+
+/// A grammers `Message` as schema `message`, with chat and sender from
+/// grammers' peer map. Its own fields, with the users and chats it references
+/// (forward origin, `via_bot`, new members, …) resolved from the update's
+/// lists; its sender and chat come from grammers' peers.
+pub(crate) fn message_json(
+    message: &Message,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
+    let mut value = raw_message_json(&message.raw, users, chats);
+    let (from_user, sender_chat) = match message.sender() {
+        Some(Peer::User(user)) => (user_json(user), Value::Null),
+        // Anonymous admins and channel posts.
+        Some(peer @ (Peer::Group(_) | Peer::Channel(_) | Peer::Community(_))) => {
+            (Value::Null, peer_json(peer))
+        }
+        None => (Value::Null, Value::Null),
+    };
+    if let Some(chat) = message.peer() {
+        value["chat"] = peer_json(chat);
+    }
+    value["from_user"] = from_user;
+    value["sender_chat"] = sender_chat;
+    value
+}
+
+/// An `Update` as an envelope: `new_message` / `edited_message` /
+/// `callback_query` / `inline_query` / `chosen_inline_result` /
+/// `deleted_messages` / `user_status` / `poll` / `chat_member_updated` /
+/// `chat_join_request`, else `raw`. `users` and `chats` are the peers it
+/// arrived with.
+pub(crate) fn update_json(
+    update: &Update,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
+    match update {
+        Update::NewMessage(message) => versioned(
+            json!({"type": "new_message", "message": message_json(message, users, chats)}),
+        ),
+        Update::MessageEdited(message) => versioned(
+            json!({"type": "edited_message", "message": message_json(message, users, chats)}),
+        ),
+        Update::CallbackQuery(query) => versioned(json!({
+            "type": "callback_query",
+            "callback_query": callback_query_json(query),
+        })),
+        Update::InlineQuery(query) => versioned(json!({
+            "type": "inline_query",
+            "inline_query": inline_query_json(query),
+        })),
+        Update::MessageDeleted(deletion) => {
+            updates::deleted_messages_json(deletion.channel_id(), deletion.messages())
+        }
+        Update::InlineSend(send) => match &send.raw {
+            tl::enums::Update::BotInlineSend(raw) => updates::chosen_inline_result_json(raw, users),
+            _ => raw_envelope(),
+        },
+        Update::Raw(raw) => raw_update_json(&raw.raw, users, chats),
+        _ => raw_envelope(),
+    }
+}
+
+/// A raw update (one grammers has no type for) as its envelope: scheduled
+/// messages, user statuses, polls, join requests and member changes, else
+/// `raw`.
+pub(crate) fn raw_update_json(
+    update: &tl::enums::Update,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
+    match update {
+        // Scheduled messages reach message handlers, marked as such.
+        tl::enums::Update::NewScheduledMessage(update) => {
+            let mut message = raw_message_json(&update.message, users, chats);
+            message["scheduled"] = json!(true);
+            versioned(json!({"type": "new_message", "message": message}))
+        }
+        tl::enums::Update::UserStatus(status) => updates::user_status_json(status, users),
+        tl::enums::Update::MessagePoll(poll) => updates::poll_update_json(poll),
+        tl::enums::Update::BotChatInviteRequester(request) => {
+            updates::chat_join_request_json(request, users, chats)
+        }
+        tl::enums::Update::Story(update) => stories::story_update_json(update, users, chats),
+        tl::enums::Update::ReadStories(update) => stories::stories_read_json(update, users, chats),
+        tl::enums::Update::StoriesStealthMode(update) => stories::stealth_mode_update_json(update),
+        update @ (tl::enums::Update::SentStoryReaction(_)
+        | tl::enums::Update::NewStoryReaction(_)) => {
+            stories::story_reaction_update_json(update, users, chats).unwrap_or_else(raw_envelope)
+        }
+        tl::enums::Update::BotMessageReaction(update) => {
+            updates::message_reaction_json(update, users, chats)
+        }
+        tl::enums::Update::BotMessageReactions(update) => {
+            updates::message_reaction_count_json(update, users, chats)
+        }
+        other => {
+            updates::chat_member_updated_json(other, users, chats).unwrap_or_else(raw_envelope)
+        }
+    }
+}
+
+/// The envelope of an update no typed handler takes (raw handlers still
+/// get it).
+pub(crate) fn raw_envelope() -> Value {
+    versioned(json!({"type": "raw", "name": "raw"}))
+}
 
 /// Pyrogram's `UserStatus` value and the dates that come with it:
 /// `(status, last_online_date, next_offline_date)`.
