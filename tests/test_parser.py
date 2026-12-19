@@ -126,7 +126,11 @@ def test_send_message_passes_disable_notification():
     app.send_message(111, "hi", disable_notification=True)
     call = native.calls[0]
     assert call.name == "send_message"
-    assert (call["chat_id"], call["text"], call["disable_notification"]) == (111, "hi", True)
+    assert (call["chat_id"], call["text"], call.options) == (
+        111,
+        "hi",
+        {"disable_notification": True},
+    )
 
 
 def _client_knowing(*user_ids):

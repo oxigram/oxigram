@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, Any
 from ...enums import ParseMode
 from ...types import Message, MessageEntity
 from ...types.reply_keyboard import ReplyMarkup
-from ...utils import datetime_to_timestamp
 from ._inputs import _normalize_media_input, _normalize_thumb
 
 if TYPE_CHECKING:
@@ -59,14 +58,14 @@ async def send_document(
         caption,
         entities_json,
         bool(force_document),
-        bool(disable_notification),
-        datetime_to_timestamp(schedule_date),
-        bool(protect_content),
         await self._send_options_json(
             reply_to_message_id,
             message_thread_id,
             reply_parameters,
             message_effect_id=message_effect_id,
+            disable_notification=disable_notification,
+            schedule_date=schedule_date,
+            protect_content=protect_content,
         ),
         await self._reply_markup_json(reply_markup),
         progress=progress,

@@ -74,14 +74,14 @@ async def send_poll(
         open_period or None,
         datetime_to_timestamp(close_date),
         bool(is_closed),
-        bool(disable_notification),
-        datetime_to_timestamp(schedule_date),
-        bool(protect_content),
         await self._send_options_json(
             reply_to_message_id,
             message_thread_id,
             reply_parameters,
             message_effect_id=message_effect_id,
+            disable_notification=disable_notification,
+            schedule_date=schedule_date,
+            protect_content=protect_content,
         ),
         await self._reply_markup_json(reply_markup),
     )

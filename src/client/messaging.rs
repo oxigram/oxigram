@@ -32,27 +32,32 @@ pub(crate) struct SendOptions {
 }
 
 impl SendOptions {
-    /// The delivery flags plus the `options` JSON the Python layer builds
-    /// for every send: `reply_to` (see [`ReplyTo`]), `effect_id` and
-    /// `invert_media`. `None` is a plain send.
-    pub(crate) fn new(
-        silent: bool,
-        schedule_date: Option<i32>,
-        noforwards: bool,
-        options: Option<&str>,
-    ) -> PyResult<Self> {
+    /// The `options` JSON the Python layer builds for every send:
+    /// `disable_notification`, `schedule_date`, `protect_content`,
+    /// `reply_to` (see [`ReplyTo`]), `effect_id` and `invert_media`, each
+    /// optional. `None` is a plain send.
+    pub(crate) fn new(options: Option<&str>) -> PyResult<Self> {
         let value: Value = match options {
             Some(text) => serde_json::from_str(text)
                 .map_err(|e| config_err(format!("invalid send options: {e}")))?,
             None => Value::Null,
         };
+        let flag = |key: &str| value[key].as_bool().unwrap_or(false);
+        let schedule_date = match &value["schedule_date"] {
+            Value::Null => None,
+            date => Some(
+                date.as_i64()
+                    .and_then(|date| i32::try_from(date).ok())
+                    .ok_or_else(|| config_err(format!("invalid schedule_date: {date}")))?,
+            ),
+        };
         Ok(Self {
-            silent,
+            silent: flag("disable_notification"),
             schedule_date,
-            noforwards,
+            noforwards: flag("protect_content"),
             reply_to: ReplyTo::from_value(&value["reply_to"])?,
             effect: value["effect_id"].as_i64(),
-            invert_media: value["invert_media"].as_bool().unwrap_or(false),
+            invert_media: flag("invert_media"),
         })
     }
 
@@ -531,22 +536,22 @@ mod tests {
     }
 
     #[test]
-    fn send_options_carry_the_reply_and_the_effect() {
-        let plain = SendOptions::new(true, Some(9), false, None).unwrap();
-        assert!(plain.silent && plain.reply_to.is_none() && plain.effect.is_none());
-        assert_eq!(plain.schedule_date, Some(9));
+    fn send_options_carry_the_flags_the_reply_and_the_effect() {
+        let plain = SendOptions::new(None).unwrap();
+        assert!(!plain.silent && !plain.noforwards && plain.schedule_date.is_none());
+        assert!(plain.reply_to.is_none() && plain.effect.is_none());
 
-        let options = SendOptions::new(
-            false,
-            None,
-            true,
-            Some(r#"{"reply_to": {"message_id": 3}, "effect_id": 5104841245755180586}"#),
-        )
+        let options = SendOptions::new(Some(
+            r#"{"disable_notification": true, "schedule_date": 9, "protect_content": true,
+                "reply_to": {"message_id": 3}, "effect_id": 5104841245755180586}"#,
+        ))
         .unwrap();
+        assert!(options.silent && options.noforwards);
+        assert_eq!(options.schedule_date, Some(9));
         assert_eq!(options.reply_to_message_id(), Some(3));
         assert_eq!(options.effect, Some(5_104_841_245_755_180_586));
-        assert!(options.noforwards);
-        assert!(SendOptions::new(false, None, false, Some("{")).is_err());
+        assert!(SendOptions::new(Some("{")).is_err());
+        assert!(SendOptions::new(Some(r#"{"schedule_date": "soon"}"#)).is_err());
     }
 
     #[test]

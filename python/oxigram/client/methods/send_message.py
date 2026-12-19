@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 from ...enums import ParseMode
 from ...types import Message, MessageEntity
 from ...types.reply_keyboard import ReplyMarkup
-from ...utils import datetime_to_timestamp
 
 if TYPE_CHECKING:
     from ...types import LinkPreviewOptions, ReplyParameters
@@ -47,15 +46,15 @@ async def send_message(
         self._require_client().send_message,
         chat_id,
         message,
-        bool(disable_notification),
-        datetime_to_timestamp(schedule_date),
-        bool(protect_content),
         await self._send_options_json(
             reply_to_message_id,
             message_thread_id,
             reply_parameters,
             message_effect_id=message_effect_id,
             invert_media=above_text,
+            disable_notification=disable_notification,
+            schedule_date=schedule_date,
+            protect_content=protect_content,
         ),
         link_preview,
         await self._reply_markup_json(reply_markup),

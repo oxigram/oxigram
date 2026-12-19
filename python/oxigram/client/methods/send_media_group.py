@@ -7,7 +7,6 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from ...types import Message
-from ...utils import datetime_to_timestamp
 from ._inputs import _normalize_media_input, _normalize_thumb
 
 if TYPE_CHECKING:
@@ -64,9 +63,6 @@ async def send_media_group(
         self._require_client().send_media_group,
         resolved,
         items,
-        bool(disable_notification),
-        datetime_to_timestamp(schedule_date),
-        bool(protect_content),
         await self._send_options_json(
             reply_to_message_id,
             message_thread_id,
@@ -74,6 +70,9 @@ async def send_media_group(
             message_effect_id=message_effect_id,
             # one flag for the whole album
             invert_media=any(getattr(item, "show_caption_above_media", None) for item in media),
+            disable_notification=disable_notification,
+            schedule_date=schedule_date,
+            protect_content=protect_content,
         ),
     )
     return [await Message._parse(self, message) for message in payload]

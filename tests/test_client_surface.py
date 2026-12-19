@@ -238,7 +238,7 @@ def test_send_document_marshal():
         assert call["file_name"] == "a.bin"
         assert call["caption"] == "cap"
         assert call["force_document"] is False
-        assert call["disable_notification"] is False
+        assert call.options == {}
         assert message.document.file_name == "a.bin"
 
     asyncio.run(main())

@@ -3,25 +3,16 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Send a point on the map. Returns the sent message.
-    #[pyo3(signature = (chat_id, latitude, longitude, disable_notification = false, schedule_date = None, protect_content = false, send_options = None, reply_markup_json = None))]
-    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature = (chat_id, latitude, longitude, send_options = None, reply_markup_json = None))]
     async fn send_location(
         &self,
         chat_id: i64,
         latitude: f64,
         longitude: f64,
-        disable_notification: bool,
-        schedule_date: Option<i32>,
-        protect_content: bool,
         send_options: Option<String>,
         reply_markup_json: Option<String>,
     ) -> PyResult<Schema> {
-        let options = SendOptions::new(
-            disable_notification,
-            schedule_date,
-            protect_content,
-            send_options.as_deref(),
-        )?;
+        let options = SendOptions::new(send_options.as_deref())?;
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
 
         self.run(move |ctx| async move {

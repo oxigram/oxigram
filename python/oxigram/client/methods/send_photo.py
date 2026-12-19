@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING, Any
 from ...enums import ParseMode
 from ...types import Message, MessageEntity
 from ...types.reply_keyboard import ReplyMarkup
-from ...utils import datetime_to_timestamp
 
 if TYPE_CHECKING:
     from ...types import ReplyParameters
@@ -70,15 +69,15 @@ async def send_photo(
         caption,
         bool(has_spoiler),
         ttl_seconds or None,
-        bool(disable_notification),
-        datetime_to_timestamp(schedule_date),
-        bool(protect_content),
         await self._send_options_json(
             reply_to_message_id,
             message_thread_id,
             reply_parameters,
             message_effect_id=message_effect_id,
             invert_media=show_caption_above_media,
+            disable_notification=disable_notification,
+            schedule_date=schedule_date,
+            protect_content=protect_content,
         ),
         await self._reply_markup_json(reply_markup),
         entities_json,

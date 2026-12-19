@@ -5,8 +5,6 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from ...utils import datetime_to_timestamp
-
 if TYPE_CHECKING:
     from ...types import Message, ReplyParameters
     from ...types.reply_keyboard import ReplyMarkup
@@ -35,9 +33,13 @@ async def forward_story(
         chat_id,
         from_chat,
         story_id,
-        bool(disable_notification),
-        datetime_to_timestamp(schedule_date),
-        bool(protect_content),
-        await self._send_options_json(reply_to_message_id, message_thread_id, reply_parameters),
+        await self._send_options_json(
+            reply_to_message_id,
+            message_thread_id,
+            reply_parameters,
+            disable_notification=disable_notification,
+            schedule_date=schedule_date,
+            protect_content=protect_content,
+        ),
         await self._reply_markup_json(reply_markup),
     )

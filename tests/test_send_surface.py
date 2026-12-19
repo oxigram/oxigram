@@ -64,10 +64,7 @@ def test_send_location_marshal():
         "chat_id": 111,
         "latitude": -23.55,
         "longitude": -46.65,
-        "disable_notification": True,
-        "schedule_date": None,
-        "protect_content": False,
-        "send_options": None,
+        "send_options": '{"disable_notification": true}',
         "reply_markup_json": None,
     }
     assert len(native.calls) == 1
@@ -97,9 +94,6 @@ def test_send_venue_marshal():
         "address": "Venue address",
         "foursquare_id": "4bf5",
         "foursquare_type": "food/icecream",
-        "disable_notification": False,
-        "schedule_date": None,
-        "protect_content": False,
         "send_options": None,
         "reply_markup_json": None,
     }
@@ -121,9 +115,6 @@ def test_send_contact_marshal():
         "first_name": "Name",
         "last_name": "McName",
         "vcard": None,
-        "disable_notification": False,
-        "schedule_date": None,
-        "protect_content": False,
         "send_options": None,
         "reply_markup_json": None,
     }
@@ -138,9 +129,6 @@ def test_send_dice_defaults_to_the_dice_emoji():
     assert native.calls[0].args == {
         "chat_id": 111,
         "emoji": "🎲",
-        "disable_notification": False,
-        "schedule_date": None,
-        "protect_content": False,
         "send_options": None,
         "reply_markup_json": None,
     }
@@ -159,10 +147,7 @@ def test_send_sticker_marshal():
         "chat_id": 111,
         "sticker": "sticker.webp",
         "file_name": None,
-        "disable_notification": True,
-        "schedule_date": None,
-        "protect_content": False,
-        "send_options": None,
+        "send_options": '{"disable_notification": true}',
         "reply_markup_json": None,
         "progress": None,
     }
@@ -210,9 +195,6 @@ def test_send_game_marshal():
     assert native.calls[0].args == {
         "chat_id": 111,
         "game_short_name": "gamename",
-        "disable_notification": False,
-        "schedule_date": None,
-        "protect_content": False,
         "send_options": None,
         "reply_markup_json": None,
     }
@@ -339,16 +321,9 @@ def test_send_media_group_marshal():
     assert set(call.args) == {
         "chat_id",
         "items",
-        "disable_notification",
-        "schedule_date",
-        "protect_content",
         "send_options",
     }
-    assert (call["chat_id"], call["disable_notification"], call["send_options"]) == (
-        111,
-        True,
-        None,
-    )
+    assert (call["chat_id"], call.options) == (111, {"disable_notification": True})
     items = call["items"]
     assert len(items) == 3
 
@@ -454,9 +429,6 @@ def test_message_bound_reply_geo_and_contact():
         "chat_id": -100123,
         "latitude": -23.55,
         "longitude": -46.65,
-        "disable_notification": False,
-        "schedule_date": None,
-        "protect_content": False,
         "send_options": '{"reply_to": {"message_id": 9, "message_thread_id": null}}',
         "reply_markup_json": None,
     }
@@ -477,9 +449,6 @@ def test_message_bound_reply_geo_and_contact():
         "chat_id": -100123,
         "sticker": "sticker.webp",
         "file_name": None,
-        "disable_notification": False,
-        "schedule_date": None,
-        "protect_content": False,
         "send_options": '{"reply_to": {"message_id": 9, "message_thread_id": null}}',
         "reply_markup_json": None,
         "progress": None,
@@ -494,9 +463,6 @@ def test_message_bound_reply_geo_and_contact():
     assert native.calls[5].args == {
         "chat_id": -100123,
         "game_short_name": "gamename",
-        "disable_notification": False,
-        "schedule_date": None,
-        "protect_content": False,
         "send_options": '{"reply_to": {"message_id": 9, "message_thread_id": null}}',
         "reply_markup_json": None,
     }
@@ -659,5 +625,4 @@ def test_senders_forward_schedule_date_and_protect_content(method, args):
     when = datetime(2030, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
     _run(getattr(app, method)(*args, schedule_date=when, protect_content=True))
     call = native.last(method)
-    assert call["schedule_date"] == int(when.timestamp())
-    assert call["protect_content"] is True
+    assert call.options == {"schedule_date": int(when.timestamp()), "protect_content": True}

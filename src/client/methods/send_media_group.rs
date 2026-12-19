@@ -37,22 +37,14 @@ impl PyClient {
     /// photo/video/audio/document, `has_spoiler`, dimensions/duration,
     /// `supports_streaming`, performer/title, `file_name`, `caption`,
     /// `entities_json`). Returns the sent messages as a JSON list, in order.
-    #[pyo3(signature = (chat_id, items, disable_notification = false, schedule_date = None, protect_content = false, send_options = None))]
+    #[pyo3(signature = (chat_id, items, send_options = None))]
     async fn send_media_group(
         &self,
         chat_id: i64,
         items: Vec<(Py<PyAny>, Option<Py<PyAny>>, String)>,
-        disable_notification: bool,
-        schedule_date: Option<i32>,
-        protect_content: bool,
         send_options: Option<String>,
     ) -> PyResult<Schema> {
-        let options = SendOptions::new(
-            disable_notification,
-            schedule_date,
-            protect_content,
-            send_options.as_deref(),
-        )?;
+        let options = SendOptions::new(send_options.as_deref())?;
         let mut group_items = Vec::with_capacity(items.len());
         for (media, thumb, meta_json) in items {
             let meta: Value = serde_json::from_str(&meta_json)

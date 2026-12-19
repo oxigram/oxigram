@@ -44,9 +44,12 @@ from ..types import (
     User,
 )
 from ..types.reply_keyboard import ReplyMarkup
+from ..utils import datetime_to_timestamp
 from ._progress import UploadProgress
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from .._oxigram import PyClient as _PyClient
 
     # `ClientBase` is only ever mixed into `Client` (see `client/__init__.py`);
@@ -324,12 +327,22 @@ class ClientBase:
         *,
         message_effect_id: int | None = None,
         invert_media: bool | None = None,
+        disable_notification: bool | None = None,
+        schedule_date: datetime | None = None,
+        protect_content: bool | None = None,
     ) -> str | None:
         """A send's options as the core's ``send_options`` JSON (``None``
         for a plain send): ``reply_to``, the reply target, ``effect_id``,
-        the message effect, and ``invert_media``, a caption shown above
-        the media (or a link preview above the text)."""
+        the message effect, ``invert_media``, a caption shown above the
+        media (or a link preview above the text), and the delivery flags
+        ``disable_notification``, ``schedule_date`` and ``protect_content``."""
         options: dict[str, Any] = {}
+        if disable_notification:
+            options["disable_notification"] = True
+        if schedule_date is not None:
+            options["schedule_date"] = datetime_to_timestamp(schedule_date)
+        if protect_content:
+            options["protect_content"] = True
         reply = await self._reply_to(reply_to_message_id, message_thread_id, reply_parameters)
         if reply is not None:
             options["reply_to"] = reply
