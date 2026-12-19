@@ -54,6 +54,6 @@ async def edit_message_media(
         _normalize_thumb(getattr(media, "thumb", None)),
         caption,
         entities_json,
-        self._reply_markup_json(reply_markup),
+        await self._reply_markup_json(reply_markup),
     )
     return await Message._parse(self, json.loads(payload))

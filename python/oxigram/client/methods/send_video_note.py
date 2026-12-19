@@ -53,6 +53,6 @@ async def send_video_note(
         datetime_to_timestamp(schedule_date),
         bool(protect_content),
         reply_to_message_id,
-        self._reply_markup_json(reply_markup),
+        await self._reply_markup_json(reply_markup),
     )
     return await Message._parse(self, json.loads(payload))

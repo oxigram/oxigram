@@ -12,12 +12,12 @@ from .chat import Chat
 from .contact import Contact
 from .dice import Dice
 from .game import Game
-from .inline_keyboard import InlineKeyboardMarkup
 from .location import Location
 from .media import MEDIA_KIND_TYPES
 from .message_entity import MessageEntity
 from .photo import Photo
 from .poll import Poll
+from .reply_keyboard import ReplyMarkup, reply_markup_from_dict
 from .update import Update
 from .user import User
 from .venue import Venue
@@ -76,7 +76,7 @@ class Message(Update):
         self.dice: Dice | None = None
         self.game: Game | None = None
         self.web_page: WebPage | None = None
-        self.reply_markup: Any | None = None
+        self.reply_markup: ReplyMarkup | None = None
         self.entities: Any | None = None
         self.caption_entities: Any | None = None
         self.has_media_spoiler: bool | None = None
@@ -157,9 +157,7 @@ class Message(Update):
             self.caption_entities = entities
         else:
             self.entities = entities
-        # The inline keyboard rides along when the message carries one
-        # (the rows dialect the native core echoes edits in).
-        self.reply_markup = InlineKeyboardMarkup._from_dict(data.get("reply_markup"))
+        self.reply_markup = reply_markup_from_dict(data.get("reply_markup"))
         self.command = None
         self.matches = None
         return self

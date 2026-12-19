@@ -25,6 +25,7 @@ mod auth;
 // through too
 pub(crate) mod bridge;
 mod downloads;
+mod markup;
 mod media;
 mod messaging;
 mod methods;

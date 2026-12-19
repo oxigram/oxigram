@@ -24,6 +24,6 @@ async def edit_message_reply_markup(
         self._require_client().edit_message_reply_markup,
         resolved,
         int(message_id),
-        self._reply_markup_json(reply_markup),
+        await self._reply_markup_json(reply_markup),
     )
     return await Message._parse(self, json.loads(payload))

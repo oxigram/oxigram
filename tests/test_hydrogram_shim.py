@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import json
-
 import pytest
 
 
@@ -71,7 +69,7 @@ def test_helpers_ikb():
             [("Docs", "https://example.com", "url")],
         ]
     )
-    rows = json.loads(markup._to_native_json())
+    rows = markup._to_native()["rows"]
     assert rows == [
         [{"text": "One", "callback_data": "data1"}, {"text": "Two", "callback_data": "data2"}],
         [{"text": "Docs", "url": "https://example.com"}],

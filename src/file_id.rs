@@ -135,7 +135,7 @@ pub(crate) fn b64_urlsafe_encode(data: &[u8]) -> String {
 }
 
 /// The inverse of [`b64_urlsafe_encode`] (accepting the missing padding).
-fn b64_urlsafe_decode(text: &str) -> Option<Vec<u8>> {
+pub(crate) fn b64_urlsafe_decode(text: &str) -> Option<Vec<u8>> {
     const VALUES: &[i8; 256] = &{
         let mut table = [-1i8; 256];
         let alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";

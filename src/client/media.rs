@@ -19,9 +19,10 @@ use serde_json::Value;
 use crate::client::bridge::{
     config_err, err_payload, invocation_payload, native_task_panic, to_py_err, CoreResult, PeerRefs,
 };
+use crate::client::markup::reply_markup_from_json;
 use crate::client::messaging::{
     entities_from_json, generate_random_id, input_reply_to, patch_short_sent_chat,
-    raw_reply_markup_from_json, resolve_mention_entities, SendOptions,
+    resolve_mention_entities, SendOptions,
 };
 use crate::client::peers::{ingest_updates, peer_to_ref, resolve_peer_obj};
 use crate::client::PyClient;
@@ -435,7 +436,7 @@ impl PyClient {
         let client = self.client.clone();
         let session = Arc::clone(&self.session);
         let cached = self.cached(chat_id);
-        let reply_markup = raw_reply_markup_from_json(reply_markup_json.as_deref());
+        let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
         let peers_full = Arc::clone(&self.peers_full);
         // The kind the caller named decides the attributes, no matter what
         // the media actually is (Pyrogram's senders are equally literal).

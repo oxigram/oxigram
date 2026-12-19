@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 
 import pytest
@@ -32,17 +33,100 @@ def test_inline_markup_serializes_for_the_native_core():
             [InlineKeyboardButton("C", callback_data="c")],
         ]
     )
-    rows = json.loads(markup._to_native_json())
-    assert rows == [
-        [{"text": "A", "callback_data": "a"}, {"text": "B", "url": "https://x"}],
-        [{"text": "C", "callback_data": "c"}],
+    assert markup._to_native() == {
+        "type": "inline",
+        "rows": [
+            [{"text": "A", "callback_data": "a"}, {"text": "B", "url": "https://x"}],
+            [{"text": "C", "callback_data": "c"}],
+        ],
+    }
+
+
+def test_every_inline_button_kind_serializes():
+    from oxigram.types import CallbackGame, WebAppInfo
+
+    buttons = [
+        InlineKeyboardButton("bytes", callback_data=b"\xff\x00"),
+        InlineKeyboardButton("share", switch_inline_query="q"),
+        InlineKeyboardButton("here", switch_inline_query_current_chat="q"),
+        InlineKeyboardButton("play", callback_game=CallbackGame()),
+        InlineKeyboardButton("app", web_app=WebAppInfo("https://app")),
     ]
+    native = InlineKeyboardMarkup([buttons])._to_native()["rows"][0]
+    assert native == [
+        {"text": "bytes", "callback_data_b64": "_wA"},
+        {"text": "share", "switch_inline_query": "q"},
+        {"text": "here", "switch_inline_query_current_chat": "q"},
+        {"text": "play", "callback_game": True},
+        {"text": "app", "web_app_url": "https://app"},
+    ]
+    # and each parses back from the schema the core echoes
+    back = [InlineKeyboardButton._from_dict(button) for button in native]
+    assert back[0].callback_data == b"\xff\x00"
+    assert back[1].switch_inline_query == "q"
+    assert back[3].callback_game is not None
+    assert back[4].web_app.url == "https://app"
+
+
+def test_a_button_without_an_action_is_an_error():
+    with pytest.raises(ValueError, match="does nothing"):
+        InlineKeyboardMarkup([[InlineKeyboardButton("idle")]])._to_native()
+
+
+def test_user_buttons_carry_the_resolved_access_hash():
+    from oxigram import raw
+
+    app = make_client()
+
+    async def resolve_peer(peer_id):
+        return raw.types.InputPeerUser(user_id=peer_id, access_hash=77)
+
+    app.resolve_peer = resolve_peer
+    markup = InlineKeyboardMarkup([[InlineKeyboardButton("me", user_id=42)]])
+    native = json.loads(asyncio.run(app._reply_markup_json(markup)))
+    assert native["rows"] == [[{"text": "me", "user_id": 42, "access_hash": 77}]]
+
+
+def test_reply_keyboards_serialize_and_parse_back():
+    from oxigram.types import ForceReply, KeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove
+    from oxigram.types.reply_keyboard import reply_markup_from_dict
+
+    keyboard = ReplyKeyboardMarkup(
+        [["Yes", KeyboardButton("Share", request_contact=True)]],
+        resize_keyboard=True,
+        placeholder="pick",
+    )
+    assert keyboard._to_native() == {
+        "type": "reply",
+        "rows": [[{"text": "Yes"}, {"text": "Share", "request_contact": True}]],
+        "persistent": False,
+        "resize": True,
+        "single_use": False,
+        "selective": False,
+        "placeholder": "pick",
+    }
+    assert ReplyKeyboardRemove(selective=True)._to_native() == {
+        "type": "remove",
+        "selective": True,
+    }
+    assert ForceReply(placeholder="say")._to_native()["type"] == "force_reply"
+
+    parsed = reply_markup_from_dict(
+        {
+            "type": "reply",
+            "keyboard": [[{"text": "Share", "request_contact": True}]],
+            "resize_keyboard": True,
+        }
+    )
+    assert isinstance(parsed, ReplyKeyboardMarkup)
+    assert parsed.keyboard[0][0].request_contact is True
+    assert parsed.resize_keyboard is True
 
 
 def test_reply_markup_rejects_unknown_types():
     app = make_client()
     with pytest.raises(TypeError, match="unsupported reply_markup"):
-        app._reply_markup_json(object())
+        asyncio.run(app._reply_markup_json(object()))  # type: ignore[arg-type]
 
 
 # -- users ------------------------------------------------------------------------

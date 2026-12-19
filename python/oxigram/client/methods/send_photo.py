@@ -65,7 +65,7 @@ async def send_photo(
         datetime_to_timestamp(schedule_date),
         bool(protect_content),
         reply_to_message_id,
-        self._reply_markup_json(reply_markup),
+        await self._reply_markup_json(reply_markup),
         entities_json,
     )
     return await Message._parse(self, json.loads(payload))

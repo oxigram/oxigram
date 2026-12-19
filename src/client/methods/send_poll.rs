@@ -60,7 +60,7 @@ impl PyClient {
         let client = self.client.clone();
         let session = Arc::clone(&self.session);
         let cached = self.cached(chat_id);
-        let reply_markup = raw_reply_markup_from_json(reply_markup_json.as_deref());
+        let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
         let peers_full = Arc::clone(&self.peers_full);
         let question = question.to_string();
         let solution = solution.clone();

@@ -485,39 +485,98 @@ pub fn media_object_fields(
     fields
 }
 
-/// An inline keyboard as schema `reply_markup` — the same rows dialect
-/// `InlineKeyboardMarkup._to_native_json` produces on the way in, so the
-/// Python layer round-trips it into an `InlineKeyboardMarkup` again. The
-/// reply-keyboard family has no Pyrogram-dialect type on the Python side
-/// yet (a documented gap), so those buttons — and no markup at all —
-/// stay `None`.
+/// A message's reply markup as schema `reply_markup`, tagged by `type`:
+/// `inline` (`inline_keyboard` rows), `reply` (`keyboard` rows and its
+/// flags), `remove` or `force_reply`; the field names are Pyrogram's.
 fn reply_markup_json(markup: Option<&tl::enums::ReplyMarkup>) -> Value {
-    let Some(tl::enums::ReplyMarkup::ReplyInlineMarkup(markup)) = markup else {
+    let Some(markup) = markup else {
         return Value::Null;
     };
-    let rows: Vec<Value> = markup
-        .rows
-        .iter()
-        .map(|row| match row {
-            tl::enums::KeyboardButtonRow::Row(row) => row
-                .buttons
-                .iter()
-                .map(|button| match button {
-                    tl::enums::KeyboardButton::Callback(button) => json!({
-                        "text": button.text,
-                        "callback_data": String::from_utf8_lossy(&button.data).into_owned(),
-                    }),
-                    tl::enums::KeyboardButton::Url(button) => json!({
-                        "text": button.text,
-                        "url": button.url,
-                    }),
-                    // Button kinds with no Pyrogram-dialect serialization yet
-                    _ => Value::Null,
-                })
-                .collect(),
-        })
-        .collect();
-    versioned(json!({ "inline_keyboard": rows }))
+    let rows = |rows: &[tl::enums::KeyboardButtonRow]| -> Vec<Vec<Value>> {
+        rows.iter()
+            .map(|tl::enums::KeyboardButtonRow::Row(row)| {
+                row.buttons.iter().map(keyboard_button_json).collect()
+            })
+            .collect()
+    };
+    versioned(match markup {
+        tl::enums::ReplyMarkup::ReplyInlineMarkup(m) => json!({
+            "type": "inline",
+            "inline_keyboard": rows(&m.rows),
+        }),
+        tl::enums::ReplyMarkup::ReplyKeyboardMarkup(m) => json!({
+            "type": "reply",
+            "keyboard": rows(&m.rows),
+            "is_persistent": m.persistent,
+            "resize_keyboard": m.resize,
+            "one_time_keyboard": m.single_use,
+            "selective": m.selective,
+            "placeholder": m.placeholder,
+        }),
+        tl::enums::ReplyMarkup::ReplyKeyboardHide(m) => json!({
+            "type": "remove",
+            "selective": m.selective,
+        }),
+        tl::enums::ReplyMarkup::ReplyKeyboardForceReply(m) => json!({
+            "type": "force_reply",
+            "selective": m.selective,
+            "placeholder": m.placeholder,
+        }),
+    })
+}
+
+/// One keyboard button: its text plus the field that says what it does,
+/// named like Pyrogram's `InlineKeyboardButton` / `KeyboardButton`.
+/// Callback data that is not UTF-8 travels as `callback_data_b64`.
+fn keyboard_button_json(button: &tl::enums::KeyboardButton) -> Value {
+    use tl::enums::KeyboardButton as B;
+    match button {
+        B::Callback(b) => match std::str::from_utf8(&b.data) {
+            Ok(data) => json!({"text": b.text, "callback_data": data}),
+            Err(_) => json!({
+                "text": b.text,
+                "callback_data_b64": crate::file_id::b64_urlsafe_encode(&b.data),
+            }),
+        },
+        B::Url(b) => json!({"text": b.text, "url": b.url}),
+        B::UrlAuth(b) => json!({"text": b.text, "url": b.url}),
+        B::UserProfile(b) => json!({"text": b.text, "user_id": b.user_id}),
+        B::SwitchInline(b) if b.same_peer => {
+            json!({"text": b.text, "switch_inline_query_current_chat": b.query})
+        }
+        B::SwitchInline(b) => json!({"text": b.text, "switch_inline_query": b.query}),
+        B::Game(b) => json!({"text": b.text, "callback_game": true}),
+        B::WebView(b) => json!({"text": b.text, "web_app_url": b.url}),
+        B::SimpleWebView(b) => json!({"text": b.text, "web_app_url": b.url}),
+        B::RequestPhone(b) => json!({"text": b.text, "request_contact": true}),
+        B::RequestGeoLocation(b) => json!({"text": b.text, "request_location": true}),
+        // Plain buttons, and kinds Pyrogram has no field for: the text alone.
+        other => json!({"text": keyboard_button_text(other)}),
+    }
+}
+
+fn keyboard_button_text(button: &tl::enums::KeyboardButton) -> &str {
+    use tl::enums::KeyboardButton as B;
+    match button {
+        B::Button(b) => &b.text,
+        B::Callback(b) => &b.text,
+        B::Url(b) => &b.text,
+        B::RequestPhone(b) => &b.text,
+        B::RequestGeoLocation(b) => &b.text,
+        B::SwitchInline(b) => &b.text,
+        B::Game(b) => &b.text,
+        B::Buy(b) => &b.text,
+        B::UrlAuth(b) => &b.text,
+        B::InputKeyboardButtonUrlAuth(b) => &b.text,
+        B::RequestPoll(b) => &b.text,
+        B::InputKeyboardButtonUserProfile(b) => &b.text,
+        B::UserProfile(b) => &b.text,
+        B::WebView(b) => &b.text,
+        B::SimpleWebView(b) => &b.text,
+        B::RequestPeer(b) => &b.text,
+        B::InputKeyboardButtonRequestPeer(b) => &b.text,
+        B::Copy(b) => &b.text,
+    }
 }
 
 /// A raw TL entity list as schema `entities` (Pyrogram's

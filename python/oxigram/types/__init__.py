@@ -6,7 +6,13 @@ from .dialog import Dialog
 from .dice import Dice
 from .game import Game
 from .inline import InlineQuery, InlineQueryResultArticle, InputTextMessageContent
-from .inline_keyboard import InlineKeyboardButton, InlineKeyboardMarkup
+from .inline_keyboard import (
+    CallbackGame,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    LoginUrl,
+    WebAppInfo,
+)
 from .input_media import (
     InputMedia,
     InputMediaAnimation,
@@ -30,6 +36,7 @@ from .message import Message
 from .message_entity import MessageEntity
 from .photo import Photo
 from .poll import Poll, PollOption
+from .reply_keyboard import ForceReply, KeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove
 from .sent_code import SentCode, TermsOfService
 from .update import Update
 from .user import User
@@ -39,6 +46,7 @@ from .web_page import WebPage
 __all__ = [
     "Animation",
     "Audio",
+    "CallbackGame",
     "CallbackQuery",
     "Chat",
     "ChatMember",
@@ -48,6 +56,7 @@ __all__ = [
     "Dialog",
     "Dice",
     "Document",
+    "ForceReply",
     "Game",
     "InlineKeyboardButton",
     "InlineKeyboardMarkup",
@@ -60,12 +69,16 @@ __all__ = [
     "InputMediaPhoto",
     "InputMediaVideo",
     "InputTextMessageContent",
+    "KeyboardButton",
     "Location",
+    "LoginUrl",
     "Message",
     "MessageEntity",
     "Photo",
     "Poll",
     "PollOption",
+    "ReplyKeyboardMarkup",
+    "ReplyKeyboardRemove",
     "SentCode",
     "Sticker",
     "TermsOfService",
@@ -76,5 +89,6 @@ __all__ = [
     "Video",
     "VideoNote",
     "Voice",
+    "WebAppInfo",
     "WebPage",
 ]

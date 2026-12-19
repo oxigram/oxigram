@@ -1,5 +1,4 @@
-//! Send-path helpers shared by every `messages.*` send/edit: reply-markup
-//! decoding, random ids, reply references, the entity-list bridge,
+//! Send-path helpers shared by every `messages.*` send/edit: random ids, reply references, the entity-list bridge,
 //! mention-name entity fix-ups and the short-sent private-send chat patch.
 
 use std::collections::HashMap;
@@ -21,49 +20,6 @@ use serde_json::Value;
 use crate::client::bridge::config_err;
 use crate::client::peers::resolve_peer_obj;
 use crate::convert::{chat_json_stub, peer_json};
-
-/// Build the raw inline keyboard for direct `invoke` calls from the JSON
-/// form the Python layer sends — the same wire format grammers'
-/// `Button`s produce (data buttons are `keyboardButtonCallback`, url buttons
-/// are `keyboardButtonUrl`).
-pub(crate) fn raw_reply_markup_from_json(markup: Option<&str>) -> Option<tl::enums::ReplyMarkup> {
-    let value: Value = serde_json::from_str(markup?).ok()?;
-    let rows = value.as_array()?;
-
-    let mut tl_rows: Vec<tl::enums::KeyboardButtonRow> = Vec::with_capacity(rows.len());
-    for row in rows {
-        let row = row.as_array()?;
-        let mut buttons = Vec::with_capacity(row.len());
-        for button in row {
-            let text = button.get("text").and_then(Value::as_str)?;
-            let data = button.get("callback_data").and_then(Value::as_str);
-            let url = button.get("url").and_then(Value::as_str);
-            buttons.push(match (data, url) {
-                (Some(data), _) => {
-                    tl::enums::KeyboardButton::Callback(tl::types::KeyboardButtonCallback {
-                        requires_password: false,
-                        style: None,
-                        text: text.to_string(),
-                        data: data.as_bytes().to_vec(),
-                    })
-                }
-                (_, Some(url)) => tl::enums::KeyboardButton::Url(tl::types::KeyboardButtonUrl {
-                    style: None,
-                    text: text.to_string(),
-                    url: url.to_string(),
-                }),
-                (None, None) => return None,
-            });
-        }
-        tl_rows.push(tl::enums::KeyboardButtonRow::Row(
-            tl::types::KeyboardButtonRow { buttons },
-        ));
-    }
-
-    Some(tl::enums::ReplyMarkup::ReplyInlineMarkup(
-        tl::types::ReplyInlineMarkup { rows: tl_rows },
-    ))
-}
 
 /// The delivery flags every `messages.send*` takes.
 #[derive(Clone, Copy)]

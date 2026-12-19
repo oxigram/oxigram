@@ -26,7 +26,14 @@ from .. import errors
 from ..dispatcher import Dispatcher
 from ..enums import ParseMode
 from ..parser import Parser
-from ..types import InlineKeyboardMarkup, User
+from ..types import (
+    ForceReply,
+    InlineKeyboardMarkup,
+    ReplyKeyboardMarkup,
+    ReplyKeyboardRemove,
+    User,
+)
+from ..types.reply_keyboard import ReplyMarkup
 
 if TYPE_CHECKING:
     from .._oxigram import PyClient as _PyClient
@@ -202,16 +209,23 @@ class ClientBase:
             return parsed["message"], json.dumps(parsed["entities"])
         return parsed["message"], None
 
-    def _reply_markup_json(self, reply_markup: Any) -> str | None:
+    async def _reply_markup_json(self, reply_markup: ReplyMarkup | None) -> str | None:
+        """The markup as the core's JSON; ``user_id`` buttons get the user's
+        access hash, which the core needs and cannot look up itself."""
         if reply_markup is None:
             return None
-        if isinstance(reply_markup, InlineKeyboardMarkup):
-            return reply_markup._to_native_json()
-        if isinstance(reply_markup, list):
-            return InlineKeyboardMarkup(reply_markup)._to_native_json()
-        if hasattr(reply_markup, "_to_native_json"):
-            return reply_markup._to_native_json()  # type: ignore[union-attr]
-        raise TypeError(f"unsupported reply_markup {reply_markup!r}")
+        if not isinstance(
+            reply_markup,
+            (InlineKeyboardMarkup, ReplyKeyboardMarkup, ReplyKeyboardRemove, ForceReply),
+        ):
+            raise TypeError(f"unsupported reply_markup {reply_markup!r}")
+        native = reply_markup._to_native()
+        for row in native.get("rows", []) if native["type"] == "inline" else []:
+            for button in row:
+                if "user_id" in button:
+                    peer = await cast("Client", self).resolve_peer(button["user_id"])
+                    button["access_hash"] = getattr(peer, "access_hash", 0)
+        return json.dumps(native)
 
     async def _resolve_chat_id(self, chat_id: int | str) -> int:
         if isinstance(chat_id, str):

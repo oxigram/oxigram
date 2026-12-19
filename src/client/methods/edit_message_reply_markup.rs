@@ -21,7 +21,7 @@ impl PyClient {
         let session = Arc::clone(&self.session);
         let peers_full = Arc::clone(&self.peers_full);
         let cached = self.cached(chat_id);
-        let reply_markup = raw_reply_markup_from_json(reply_markup_json.as_deref());
+        let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
 
         let handle = runtime().handle().clone();
         let result: CoreResult<(Value, PeerRefs)> = handle

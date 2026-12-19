@@ -1,31 +1,109 @@
+"""Inline keyboards: Pyrogram's ``InlineKeyboardMarkup`` and its buttons."""
+
 from __future__ import annotations
 
-import json
+import base64
 from collections.abc import Sequence
 from typing import Any
 
 
-class InlineKeyboardButton:
-    """One button of an inline keyboard (callback_data, url, …)."""
+class WebAppInfo:
+    """A Web App a button opens."""
+
+    def __init__(self, url: str) -> None:
+        self.url = url
+
+
+class CallbackGame:
+    """Placeholder marking a button that launches the message's game."""
+
+
+class LoginUrl:
+    """A login-URL button's target. Oxigram cannot send these yet: they need
+    the bot as an input user, which the button JSON does not carry."""
 
     def __init__(
         self,
-        text: str | None = None,
-        callback_data: str | None = None,
+        url: str,
+        forward_text: str | None = None,
+        bot_username: str | None = None,
+        request_write_access: bool | None = None,
+        button_id: int | None = None,
+    ) -> None:
+        self.url = url
+        self.forward_text = forward_text
+        self.bot_username = bot_username
+        self.request_write_access = request_write_access
+        self.button_id = button_id
+
+
+class InlineKeyboardButton:
+    """One button of an inline keyboard; exactly one of the optional fields
+    says what pressing it does."""
+
+    def __init__(
+        self,
+        text: str,
+        callback_data: str | bytes | None = None,
         url: str | None = None,
-        **_extra: Any,
+        web_app: WebAppInfo | None = None,
+        login_url: LoginUrl | None = None,
+        user_id: int | None = None,
+        switch_inline_query: str | None = None,
+        switch_inline_query_current_chat: str | None = None,
+        callback_game: CallbackGame | None = None,
     ) -> None:
         self.text = text
         self.callback_data = callback_data
         self.url = url
-        self.__dict__.update(_extra)
+        self.web_app = web_app
+        self.login_url = login_url
+        self.user_id = user_id
+        self.switch_inline_query = switch_inline_query
+        self.switch_inline_query_current_chat = switch_inline_query_current_chat
+        self.callback_game = callback_game
 
-    def _to_dict(self) -> dict[str, str]:
-        button: dict[str, str] = {"text": self.text or ""}
-        if self.callback_data is not None:
-            button["callback_data"] = str(self.callback_data)
-        if self.url is not None:
-            button["url"] = str(self.url)
+    @classmethod
+    def _from_dict(cls, data: dict[str, Any]) -> InlineKeyboardButton:
+        callback_data: str | bytes | None = data.get("callback_data")
+        if "callback_data_b64" in data:
+            callback_data = _b64decode(data["callback_data_b64"])
+        url = data.get("url")
+        return cls(
+            text=data.get("text", ""),
+            callback_data=callback_data,
+            url=url,
+            web_app=WebAppInfo(data["web_app_url"]) if "web_app_url" in data else None,
+            user_id=data.get("user_id"),
+            switch_inline_query=data.get("switch_inline_query"),
+            switch_inline_query_current_chat=data.get("switch_inline_query_current_chat"),
+            callback_game=CallbackGame() if data.get("callback_game") else None,
+        )
+
+    def _to_native(self) -> dict[str, Any]:
+        """The button as the core's markup JSON. ``user_id`` buttons still
+        need their access hash, which the client adds."""
+        button: dict[str, Any] = {"text": self.text}
+        if isinstance(self.callback_data, bytes):
+            button["callback_data_b64"] = _b64encode(self.callback_data)
+        elif self.callback_data is not None:
+            button["callback_data"] = self.callback_data
+        elif self.url is not None:
+            button["url"] = self.url
+        elif self.user_id is not None:
+            button["user_id"] = self.user_id
+        elif self.switch_inline_query is not None:
+            button["switch_inline_query"] = self.switch_inline_query
+        elif self.switch_inline_query_current_chat is not None:
+            button["switch_inline_query_current_chat"] = self.switch_inline_query_current_chat
+        elif self.callback_game is not None:
+            button["callback_game"] = True
+        elif self.web_app is not None:
+            button["web_app_url"] = self.web_app.url
+        elif self.login_url is not None:
+            raise NotImplementedError("login_url buttons are not supported by oxigram yet")
+        else:
+            raise ValueError(f"inline button {self.text!r} does nothing: give it an action")
         return button
 
     def __repr__(self) -> str:
@@ -33,51 +111,43 @@ class InlineKeyboardButton:
 
 
 class InlineKeyboardMarkup:
-    """An inline keyboard attached to a message.
+    """An inline keyboard attached to a message: rows of
+    :class:`InlineKeyboardButton`."""
 
-    Rows accept both :class:`InlineKeyboardButton` instances and the compact
-    tuple form ``(text, callback_data | url, "url"?)`` that ``ikb``-style
-    helpers produce.
-    """
-
-    def __init__(
-        self,
-        inline_keyboard: Sequence[Sequence[InlineKeyboardButton | tuple | list]] | None = None,
-    ):
-        self.inline_keyboard = [list(row) for row in (inline_keyboard or [])]
+    def __init__(self, inline_keyboard: Sequence[Sequence[InlineKeyboardButton]]) -> None:
+        self.inline_keyboard = [list(row) for row in inline_keyboard]
 
     @classmethod
-    def _from_dict(cls, data: dict[str, Any] | None) -> InlineKeyboardMarkup | None:
-        if data is None:
-            return None
+    def _from_dict(cls, data: dict[str, Any]) -> InlineKeyboardMarkup:
         return cls(
-            inline_keyboard=[
-                [InlineKeyboardButton(**button) for button in row]
+            [
+                [InlineKeyboardButton._from_dict(button) for button in row]
                 for row in data.get("inline_keyboard", [])
             ]
         )
 
-    def _to_native_json(self) -> str:
-        """The serialized form the native core understands."""
-        rows: list[list[dict[str, str]]] = []
-        for row in self.inline_keyboard:
-            buttons: list[dict[str, str]] = []
-            for button in row:
-                native: dict[str, str] | None = None
-                if isinstance(button, InlineKeyboardButton):
-                    native = button._to_dict()
-                elif isinstance(button, (tuple, list)):
-                    text, value, *rest = button
-                    kind = rest[0] if rest else "callback_data"
-                    if kind == "url":
-                        native = {"text": str(text), "url": str(value)}
-                    else:
-                        native = {"text": str(text), "callback_data": str(value)}
-                if native is None:
-                    raise TypeError(f"cannot serialize button {button!r}")
-                buttons.append(native)
-            rows.append(buttons)
-        return json.dumps(rows)
+    def _to_native(self) -> dict[str, Any]:
+        return {
+            "type": "inline",
+            "rows": [[button._to_native() for button in row] for row in self.inline_keyboard],
+        }
 
     def __repr__(self) -> str:
         return f"InlineKeyboardMarkup(rows={len(self.inline_keyboard)})"
+
+
+def _b64encode(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def _b64decode(text: str) -> bytes:
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+__all__ = [
+    "CallbackGame",
+    "InlineKeyboardButton",
+    "InlineKeyboardMarkup",
+    "LoginUrl",
+    "WebAppInfo",
+]

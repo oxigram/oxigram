@@ -30,7 +30,7 @@ async def edit_message_text(
         int(message_id),
         message,
         not bool(disable_web_page_preview),
-        self._reply_markup_json(reply_markup),
+        await self._reply_markup_json(reply_markup),
         entities_json,
     )
     return await Message._parse(self, json.loads(payload))

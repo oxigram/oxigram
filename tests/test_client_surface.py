@@ -194,7 +194,11 @@ def _replies() -> dict:
         "edit_message_media": lambda params: _edited_message(),
         "edit_message_reply_markup": lambda params: _edited_message(
             caption="kept caption",
-            markup={"v": 1, "inline_keyboard": [[{"text": "A", "callback_data": "a"}]]},
+            markup={
+                "v": 1,
+                "type": "inline",
+                "inline_keyboard": [[{"text": "A", "callback_data": "a"}]],
+            },
         ),
         "send_document": _DOCUMENT_MESSAGE,
         "send_video": _DOCUMENT_MESSAGE,
@@ -215,6 +219,10 @@ def _replies() -> dict:
         "get_chat": _FULL_CHAT,
         "get_messages": _get_messages,
     }
+
+
+_KEYBOARD = types.InlineKeyboardMarkup([[types.InlineKeyboardButton("A", callback_data="a")]])
+_KEYBOARD_JSON = {"type": "inline", "rows": [[{"text": "A", "callback_data": "a"}]]}
 
 
 def _client() -> tuple[Client, NativeRecorder]:
@@ -690,7 +698,7 @@ def test_edit_message_caption_delegates_to_the_text_path():
             111,
             5,
             "cap **two**",
-            reply_markup=[[("A", "a")]],
+            reply_markup=_KEYBOARD,
         )
         assert isinstance(message, types.Message)
         assert message.caption == "new caption"  # from the canned reply
@@ -709,7 +717,7 @@ def test_edit_message_caption_delegates_to_the_text_path():
         assert (call["chat_id"], call["message_id"]) == (111, 5)
         assert call["text"] == "cap two"  # the Pyrogram dialect ran, like every text
         assert call["link_preview"] is True
-        assert json.loads(call["reply_markup_json"]) == [[{"text": "A", "callback_data": "a"}]]
+        assert json.loads(call["reply_markup_json"]) == _KEYBOARD_JSON
         assert json.loads(call["entities_json"]) == [{"type": "bold", "offset": 4, "length": 3}]
 
     asyncio.run(main())
@@ -734,7 +742,7 @@ def test_edit_message_media_marshal():
             111,
             5,
             media,
-            reply_markup=[[("A", "a")]],
+            reply_markup=_KEYBOARD,
         )
         assert isinstance(message, types.Message)
         assert message.caption == "new caption"  # from the canned reply
@@ -754,7 +762,7 @@ def test_edit_message_media_marshal():
         assert call["thumb"] == b"thumb"
         assert call["caption"] == "v cap"  # the Pyrogram dialect ran
         assert json.loads(call["entities_json"]) == [{"type": "bold", "offset": 2, "length": 3}]
-        assert json.loads(call["reply_markup_json"]) == [[{"text": "A", "callback_data": "a"}]]
+        assert json.loads(call["reply_markup_json"]) == _KEYBOARD_JSON
 
     asyncio.run(main())
 
@@ -815,7 +823,7 @@ def test_edit_message_reply_markup_marshal():
         assert native.calls[0].args == {
             "chat_id": 111,
             "message_id": 5,
-            "reply_markup_json": json.dumps([[{"text": "A", "callback_data": "a"}]]),
+            "reply_markup_json": json.dumps(_KEYBOARD_JSON),
         }
 
         # the echo's keyboard parses back into the markup type

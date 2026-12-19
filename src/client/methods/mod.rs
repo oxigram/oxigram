@@ -92,12 +92,13 @@ use crate::client::bridge::{
     peer_id_invalid, rpc_payload_name, to_py_err, CoreResult, PeerRefs,
 };
 use crate::client::downloads::{download_location, DownloadOutcome};
+use crate::client::markup::reply_markup_from_json;
 use crate::client::media::{
     send_media_and_echo, uploaded_document, uploaded_photo, uploaded_thumb, MediaInput, MediaKind,
 };
 use crate::client::messaging::{
     entities_from_json, generate_random_id, input_reply_to, patch_short_sent_chat,
-    raw_reply_markup_from_json, resolve_mention_entities, SendOptions,
+    resolve_mention_entities, SendOptions,
 };
 use crate::client::peers::{
     cache_full_peer, collect_refs, ingest_peers, ingest_updates, input_peer_json, peer_to_ref,
