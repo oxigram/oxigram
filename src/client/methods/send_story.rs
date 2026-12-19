@@ -4,14 +4,14 @@ use super::*;
 impl PyClient {
     /// Post a story as the account or a channel it may post in.
     /// `(media, thumb, meta)` is the `InputMediaPhoto`/`InputMediaVideo`
-    /// descriptor (with its caption), `privacy_json` who may see it, and
+    /// descriptor (with its caption), `privacy` who may see it, and
     /// `period` how many seconds it stays up. Returns the story as schema
-    /// `story` JSON (`None` if the reply carried none). `areas_json` lists
+    /// `story` JSON (`None` if the reply carried none). `areas` lists
     /// its clickable areas, `music_file_id` the audio it plays, `album_ids`
     /// the albums it joins; `forward_from_chat_id` and
     /// `forward_from_story_id` make it a repost (`forward_modified` when
     /// its caption or areas changed).
-    #[pyo3(signature = (chat_id, media, thumb, meta: "dict[str, Any]", privacy_json, period = None, pinned = true, protect_content = false, areas_json = None, music_file_id = None, album_ids = None, forward_from_chat_id = None, forward_from_story_id = None, forward_modified = false))]
+    #[pyo3(signature = (chat_id, media, thumb, meta: "dict[str, Any]", privacy: "dict[str, Any]", period = None, pinned = true, protect_content = false, areas: "list[dict[str, Any]] | None" = None, music_file_id = None, album_ids = None, forward_from_chat_id = None, forward_from_story_id = None, forward_modified = false))]
     #[allow(clippy::too_many_arguments)]
     async fn send_story(
         &self,
@@ -19,11 +19,11 @@ impl PyClient {
         media: Py<PyAny>,
         thumb: Option<Py<PyAny>>,
         meta: Arg<InputMediaArg>,
-        privacy_json: String,
+        privacy: Arg<Privacy>,
         period: Option<i32>,
         pinned: bool,
         protect_content: bool,
-        areas_json: Option<String>,
+        areas: Option<Arg<Vec<AreaArg>>>,
         music_file_id: Option<String>,
         album_ids: Option<Vec<i32>>,
         forward_from_chat_id: Option<i64>,
@@ -31,8 +31,8 @@ impl PyClient {
         forward_modified: bool,
     ) -> PyResult<Option<Schema>> {
         let story = StoryMedia::parse(media, thumb, meta.0)?;
-        let privacy = Privacy::parse(&privacy_json)?;
-        let areas = Areas::parse(areas_json.as_deref())?;
+        let Arg(privacy) = privacy;
+        let areas = Areas::new(areas);
 
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
@@ -40,7 +40,7 @@ impl PyClient {
             let caption = story.caption.clone();
             let entities = resolve_mention_entities(&ctx.session, story.entities.clone()).await;
             let media = story.input_media(&ctx.client).await?;
-            let media_areas = match &areas {
+            let media_areas = match areas {
                 Some(areas) => Some(areas.input(&ctx).await?),
                 None => None,
             };

@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-import json
 
 import oxigram
 import pytest
@@ -73,7 +72,7 @@ def test_send_story_posts_the_media_with_its_audience():
     meta = call["meta"]
     assert (meta["kind"], meta["caption"]) == ("photo", "hello")
     assert meta["entities"][0]["type"] == "bold"
-    assert json.loads(call["privacy_json"]) == {
+    assert call["privacy"] == {
         "kind": "contacts",
         "allowed_users": [],
         "disallowed_users": [7],
@@ -105,13 +104,13 @@ def test_edit_story_sends_only_what_changes():
     story = run(app.edit_story(ME, 3, caption="new"))
     call = native.last("edit_story")
     assert (call["story_id"], call["caption"], call["media"]) == (3, "new", None)
-    assert call["privacy_json"] is None
+    assert call["privacy"] is None
     assert story.caption == "new"
 
     run(app.edit_story(ME, 3, privacy=enums.StoryPrivacy.CLOSE_FRIENDS))
     call = native.last("edit_story")
     assert call["caption"] is None
-    assert json.loads(call["privacy_json"])["kind"] == "close_friends"
+    assert call["privacy"]["kind"] == "close_friends"
 
 
 @pytest.mark.parametrize(

@@ -4,10 +4,10 @@ use super::*;
 impl PyClient {
     /// Edit a story: its media (`(media, thumb, meta)` as in
     /// `send_story`), its caption (`caption` with `entities`; an
-    /// empty one removes it) or who may see it (`privacy_json`). What is
-    /// left `None` stays; `areas_json` replaces the clickable areas and
+    /// empty one removes it) or who may see it (`privacy`). What is
+    /// left `None` stays; `areas` replaces the clickable areas and
     /// `music_file_id` the audio. Returns the story as schema `story`.
-    #[pyo3(signature = (chat_id, story_id, media = None, thumb = None, meta: "dict[str, Any] | None" = None, caption = None, entities: "list[dict[str, Any]] | None" = None, privacy_json = None, areas_json = None, music_file_id = None))]
+    #[pyo3(signature = (chat_id, story_id, media = None, thumb = None, meta: "dict[str, Any] | None" = None, caption = None, entities: "list[dict[str, Any]] | None" = None, privacy: "dict[str, Any] | None" = None, areas: "list[dict[str, Any]] | None" = None, music_file_id = None))]
     #[allow(clippy::too_many_arguments)]
     async fn edit_story(
         &self,
@@ -18,17 +18,17 @@ impl PyClient {
         meta: Option<Arg<InputMediaArg>>,
         caption: Option<String>,
         entities: Option<Arg<Vec<Entity>>>,
-        privacy_json: Option<String>,
-        areas_json: Option<String>,
+        privacy: Option<Arg<Privacy>>,
+        areas: Option<Arg<Vec<AreaArg>>>,
         music_file_id: Option<String>,
     ) -> PyResult<Option<Schema>> {
-        let areas = Areas::parse(areas_json.as_deref())?;
+        let areas = Areas::new(areas);
         let story = match (media, meta) {
             (Some(media), Some(Arg(meta))) => Some(StoryMedia::parse(media, thumb, meta)?),
             _ => None,
         };
         let entities = tl_entities(entities)?;
-        let privacy = privacy_json.as_deref().map(Privacy::parse).transpose()?;
+        let privacy = privacy.map(|Arg(privacy)| privacy);
 
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
@@ -40,7 +40,7 @@ impl PyClient {
                 Some(story) => Some(story.input_media(&ctx.client).await?),
                 None => None,
             };
-            let media_areas = match &areas {
+            let media_areas = match areas {
                 Some(areas) => Some(areas.input(&ctx).await?),
                 None => None,
             };

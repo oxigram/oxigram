@@ -3,7 +3,6 @@ of who may see it."""
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
@@ -41,21 +40,19 @@ async def story_media(
     return value, _normalize_thumb(getattr(media, "thumb", None)), meta
 
 
-async def privacy_json(
+async def native_privacy(
     client: Client,
     privacy: StoryPrivacy | None,
     allowed_users: Iterable[int | str] | None,
     disallowed_users: Iterable[int | str] | None,
-) -> str:
-    """Who may see a story, as the core's ``privacy`` JSON."""
+) -> dict[str, Any]:
+    """Who may see a story, as the core's ``privacy``."""
     kind = StoryPrivacy(privacy or StoryPrivacy.PUBLIC)
     allowed = [await client._resolve_chat_id(user) for user in allowed_users or ()]
     disallowed = [await client._resolve_chat_id(user) for user in disallowed_users or ()]
     if kind is StoryPrivacy.SELECTED_USERS and not allowed:
         raise ValueError("StoryPrivacy.SELECTED_USERS needs allowed_users")
-    return json.dumps(
-        {"kind": kind.value, "allowed_users": allowed, "disallowed_users": disallowed}
-    )
+    return {"kind": kind.value, "allowed_users": allowed, "disallowed_users": disallowed}
 
 
 def stories_from(client: Client, page: dict[str, Any]) -> list[Story]:
@@ -74,8 +71,10 @@ def native_reaction(reaction: str | int | None) -> dict[str, Any] | None:
     return {"emoji": reaction}
 
 
-async def areas_json(client: Client, areas: Iterable[StoryArea] | None) -> str | None:
-    """A story's clickable areas as the core's JSON (None leaves them)."""
+async def native_areas(
+    client: Client, areas: Iterable[StoryArea] | None
+) -> list[dict[str, Any]] | None:
+    """A story's clickable areas as the core takes them (None leaves them)."""
     if areas is None:
         return None
     from ...types import StoryAreaChannelPost
@@ -86,7 +85,7 @@ async def areas_json(client: Client, areas: Iterable[StoryArea] | None) -> str |
         if isinstance(area, StoryAreaChannelPost):
             data["chat_id"] = await client._resolve_chat_id(area.chat_id)
         listed.append(data)
-    return json.dumps(listed)
+    return listed
 
 
 def music_file_id(music: Audio | str | None) -> str | None:

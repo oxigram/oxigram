@@ -221,7 +221,7 @@ use crate::client::messaging::{
 };
 use crate::client::peers::{input_peer_json, updates_peer_lists};
 use crate::client::stories::{
-    music_from_file_id, tl_reactions, Areas, Privacy, ReactionArg, StoryMedia,
+    music_from_file_id, tl_reactions, AreaArg, Areas, Privacy, ReactionArg, StoryMedia,
 };
 use crate::client::updates::{peer_map_lists, StreamGuard};
 use crate::client::PyClient;

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from ... import errors
 from ...types import InputMediaPhoto, InputMediaVideo, Story
-from ._stories import areas_json, privacy_json, story_media
+from ._stories import native_areas, native_privacy, story_media
 
 if TYPE_CHECKING:
     from ...enums import ParseMode, StoryPrivacy
@@ -58,11 +58,11 @@ async def repost_story(
         value,
         thumb,
         meta,
-        await privacy_json(self, privacy, allowed_users, disallowed_users),
+        await native_privacy(self, privacy, allowed_users, disallowed_users),
         period,
         pinned,
         protect_content,
-        await areas_json(self, areas),
+        await native_areas(self, areas),
         None,
         None,
         await self._resolve_chat_id(from_chat_id),

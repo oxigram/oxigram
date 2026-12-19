@@ -7,7 +7,7 @@ use pyo3::prelude::*;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::client::bridge::{config_err, err_payload, Arg, CoreResult};
+use crate::client::bridge::{config_err, err_payload, flag, or_default, Arg, CoreResult};
 use crate::client::context::Ctx;
 use crate::client::media::{
     file_id_media, uploaded_media, InputMediaArg, MediaFields, MediaInput, MediaKind,
@@ -62,39 +62,28 @@ impl StoryMedia {
     }
 }
 
-/// Who may see a story, as the `privacy` JSON describes it: `kind` (public,
-/// contacts, close_friends or selected_users) and the users allowed or
-/// left out.
+/// Who may see a story: `kind` and the users allowed or left out.
+#[derive(Deserialize)]
 pub(crate) struct Privacy {
-    kind: String,
+    #[serde(default, deserialize_with = "or_default")]
+    kind: PrivacyKind,
+    #[serde(default, deserialize_with = "or_default")]
     allowed_users: Vec<i64>,
+    #[serde(default, deserialize_with = "or_default")]
     disallowed_users: Vec<i64>,
 }
 
-impl Privacy {
-    pub(crate) fn parse(text: &str) -> PyResult<Self> {
-        let value: Value =
-            serde_json::from_str(text).map_err(|e| config_err(format!("invalid privacy: {e}")))?;
-        let ids = |key: &str| -> Vec<i64> {
-            value[key]
-                .as_array()
-                .map(|list| list.iter().filter_map(Value::as_i64).collect())
-                .unwrap_or_default()
-        };
-        let kind = value["kind"].as_str().unwrap_or("public").to_string();
-        if !matches!(
-            kind.as_str(),
-            "public" | "contacts" | "close_friends" | "selected_users"
-        ) {
-            return Err(config_err(format!("unknown story privacy {kind:?}")));
-        }
-        Ok(Self {
-            kind,
-            allowed_users: ids("allowed_users"),
-            disallowed_users: ids("disallowed_users"),
-        })
-    }
+#[derive(Deserialize, Default, PartialEq, Debug)]
+#[serde(rename_all = "snake_case")]
+enum PrivacyKind {
+    #[default]
+    Public,
+    Contacts,
+    CloseFriends,
+    SelectedUsers,
+}
 
+impl Privacy {
     /// The wire rules, resolving the users.
     pub(crate) async fn rules(&self, ctx: &Ctx) -> CoreResult<Vec<tl::enums::InputPrivacyRule>> {
         use tl::enums::InputPrivacyRule as R;
@@ -108,15 +97,15 @@ impl Privacy {
                 Ok::<Vec<tl::enums::InputUser>, Value>(users)
             }
         };
-        let mut rules = match self.kind.as_str() {
-            "contacts" => vec![R::InputPrivacyValueAllowContacts],
-            "close_friends" => vec![R::InputPrivacyValueAllowCloseFriends],
-            "selected_users" => vec![R::InputPrivacyValueAllowUsers(
+        let mut rules = match self.kind {
+            PrivacyKind::Contacts => vec![R::InputPrivacyValueAllowContacts],
+            PrivacyKind::CloseFriends => vec![R::InputPrivacyValueAllowCloseFriends],
+            PrivacyKind::SelectedUsers => vec![R::InputPrivacyValueAllowUsers(
                 tl::types::InputPrivacyValueAllowUsers {
                     users: users(&self.allowed_users).await?,
                 },
             )],
-            _ => vec![R::InputPrivacyValueAllowAll],
+            PrivacyKind::Public => vec![R::InputPrivacyValueAllowAll],
         };
         if !self.disallowed_users.is_empty() {
             rules.push(R::InputPrivacyValueDisallowUsers(
@@ -129,118 +118,212 @@ impl Privacy {
     }
 }
 
-/// A story's clickable areas, as the `areas` JSON lists them (schema
-/// `story_area` objects, as `area_json` writes them, plus `query_id` and
-/// `result_id` for a venue picked from an inline bot's results).
-pub(crate) struct Areas(Vec<Value>);
+/// One of a story's clickable areas (schema `story_area`, as `area_json`
+/// writes them, plus `query_id` and `result_id` for a venue picked from an
+/// inline bot's results).
+#[derive(Deserialize)]
+pub(crate) struct AreaArg {
+    #[serde(default, deserialize_with = "or_default")]
+    position: PositionArg,
+    #[serde(flatten)]
+    kind: AreaKind,
+}
+
+#[derive(Deserialize, Default)]
+struct PositionArg {
+    #[serde(default, deserialize_with = "or_default")]
+    x: f64,
+    #[serde(default, deserialize_with = "or_default")]
+    y: f64,
+    #[serde(default, deserialize_with = "or_default")]
+    width: f64,
+    #[serde(default, deserialize_with = "or_default")]
+    height: f64,
+    #[serde(default, deserialize_with = "or_default")]
+    rotation: f64,
+    #[serde(default)]
+    corner_radius: Option<f64>,
+}
+
+#[derive(Deserialize)]
+struct AddressArg {
+    #[serde(default, deserialize_with = "or_default")]
+    country_code: String,
+    #[serde(default)]
+    state: Option<String>,
+    #[serde(default)]
+    city: Option<String>,
+    #[serde(default)]
+    street: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum AreaKind {
+    Location {
+        #[serde(default, deserialize_with = "or_default")]
+        latitude: f64,
+        #[serde(default, deserialize_with = "or_default")]
+        longitude: f64,
+        #[serde(default)]
+        address: Option<AddressArg>,
+    },
+    Venue {
+        #[serde(default, deserialize_with = "or_default")]
+        latitude: f64,
+        #[serde(default, deserialize_with = "or_default")]
+        longitude: f64,
+        #[serde(default)]
+        query_id: Option<i64>,
+        #[serde(default)]
+        result_id: Option<String>,
+        #[serde(default, deserialize_with = "or_default")]
+        title: String,
+        #[serde(default, deserialize_with = "or_default")]
+        address: String,
+        #[serde(default, deserialize_with = "or_default")]
+        provider: String,
+        #[serde(default, deserialize_with = "or_default")]
+        venue_id: String,
+        #[serde(default, deserialize_with = "or_default")]
+        venue_type: String,
+    },
+    SuggestedReaction {
+        reaction: ReactionArg,
+        #[serde(default, deserialize_with = "flag")]
+        is_dark: bool,
+        #[serde(default, deserialize_with = "flag")]
+        is_flipped: bool,
+    },
+    ChannelPost {
+        #[serde(default, deserialize_with = "or_default")]
+        chat_id: i64,
+        #[serde(default, deserialize_with = "or_default")]
+        message_id: i32,
+    },
+    Link {
+        #[serde(default, deserialize_with = "or_default")]
+        url: String,
+    },
+    Weather {
+        #[serde(default, deserialize_with = "or_default")]
+        emoji: String,
+        #[serde(default, deserialize_with = "or_default")]
+        temperature: f64,
+        #[serde(default, deserialize_with = "or_default")]
+        color: i32,
+    },
+    UniqueGift {
+        #[serde(default, deserialize_with = "or_default")]
+        slug: String,
+    },
+}
+
+/// A story's clickable areas.
+pub(crate) struct Areas(Vec<AreaArg>);
 
 impl Areas {
-    pub(crate) fn parse(text: Option<&str>) -> PyResult<Option<Self>> {
-        let Some(text) = text else {
-            return Ok(None);
-        };
-        match serde_json::from_str(text) {
-            Ok(Value::Array(list)) => Ok(Some(Self(list))),
-            Ok(_) => Err(config_err("areas is a list")),
-            Err(e) => Err(config_err(format!("invalid areas: {e}"))),
-        }
+    pub(crate) fn new(areas: Option<Arg<Vec<AreaArg>>>) -> Option<Self> {
+        areas.map(|Arg(areas)| Self(areas))
     }
 
     /// The wire areas, resolving the channels of channel-post areas.
-    pub(crate) async fn input(&self, ctx: &Ctx) -> CoreResult<Vec<tl::enums::MediaArea>> {
+    pub(crate) async fn input(self, ctx: &Ctx) -> CoreResult<Vec<tl::enums::MediaArea>> {
         use tl::enums::MediaArea as A;
         let mut areas = Vec::with_capacity(self.0.len());
-        for area in &self.0 {
-            let float = |key: &str| area[key].as_f64().unwrap_or_default();
-            let text = |key: &str| area[key].as_str().unwrap_or_default().to_string();
-            let position = &area["position"];
+        for AreaArg { position, kind } in self.0 {
             let coordinates =
                 tl::enums::MediaAreaCoordinates::Coordinates(tl::types::MediaAreaCoordinates {
-                    x: position["x"].as_f64().unwrap_or_default(),
-                    y: position["y"].as_f64().unwrap_or_default(),
-                    w: position["width"].as_f64().unwrap_or_default(),
-                    h: position["height"].as_f64().unwrap_or_default(),
-                    rotation: position["rotation"].as_f64().unwrap_or_default(),
-                    radius: position["corner_radius"].as_f64(),
+                    x: position.x,
+                    y: position.y,
+                    w: position.width,
+                    h: position.height,
+                    rotation: position.rotation,
+                    radius: position.corner_radius,
                 });
-            let geo = || {
+            let geo = |latitude: f64, longitude: f64| {
                 tl::enums::GeoPoint::Point(tl::types::GeoPoint {
-                    long: float("longitude"),
-                    lat: float("latitude"),
+                    long: longitude,
+                    lat: latitude,
                     access_hash: 0,
                     accuracy_radius: None,
                 })
             };
-            areas.push(match area["type"].as_str().unwrap_or_default() {
-                "location" => A::GeoPoint(tl::types::MediaAreaGeoPoint {
+            areas.push(match kind {
+                AreaKind::Location {
+                    latitude,
+                    longitude,
+                    address,
+                } => A::GeoPoint(tl::types::MediaAreaGeoPoint {
                     coordinates,
-                    geo: geo(),
-                    address: area["address"].as_object().map(|address| {
-                        let field = |key: &str| {
-                            address.get(key).and_then(Value::as_str).map(str::to_string)
-                        };
+                    geo: geo(latitude, longitude),
+                    address: address.map(|address| {
                         tl::enums::GeoPointAddress::Address(tl::types::GeoPointAddress {
-                            country_iso2: field("country_code").unwrap_or_default(),
-                            state: field("state"),
-                            city: field("city"),
-                            street: field("street"),
+                            country_iso2: address.country_code,
+                            state: address.state,
+                            city: address.city,
+                            street: address.street,
                         })
                     }),
                 }),
-                "venue" => match (area["query_id"].as_i64(), area["result_id"].as_str()) {
-                    (Some(query_id), Some(result_id)) => {
-                        A::InputMediaAreaVenue(tl::types::InputMediaAreaVenue {
-                            coordinates,
-                            query_id,
-                            result_id: result_id.to_string(),
-                        })
-                    }
-                    _ => A::Venue(tl::types::MediaAreaVenue {
-                        coordinates,
-                        geo: geo(),
-                        title: text("title"),
-                        address: text("address"),
-                        provider: text("provider"),
-                        venue_id: text("venue_id"),
-                        venue_type: text("venue_type"),
-                    }),
-                },
-                "suggested_reaction" => {
-                    A::SuggestedReaction(tl::types::MediaAreaSuggestedReaction {
-                        dark: area["is_dark"].as_bool().unwrap_or_default(),
-                        flipped: area["is_flipped"].as_bool().unwrap_or_default(),
-                        coordinates,
-                        reaction: reaction_from_value(&area["reaction"])
-                            .map_err(|e| err_payload("value", e))?,
-                    })
-                }
-                "channel_post" => {
-                    let chat_id = area["chat_id"].as_i64().unwrap_or_default();
-                    A::InputMediaAreaChannelPost(tl::types::InputMediaAreaChannelPost {
-                        coordinates,
-                        channel: ctx.channel_ref(chat_id).await?.into(),
-                        msg_id: area["message_id"].as_i64().unwrap_or_default() as i32,
-                    })
-                }
-                "link" => A::Url(tl::types::MediaAreaUrl {
+                AreaKind::Venue {
+                    query_id: Some(query_id),
+                    result_id: Some(result_id),
+                    ..
+                } => A::InputMediaAreaVenue(tl::types::InputMediaAreaVenue {
                     coordinates,
-                    url: text("url"),
+                    query_id,
+                    result_id,
                 }),
-                "weather" => A::Weather(tl::types::MediaAreaWeather {
+                AreaKind::Venue {
+                    latitude,
+                    longitude,
+                    title,
+                    address,
+                    provider,
+                    venue_id,
+                    venue_type,
+                    ..
+                } => A::Venue(tl::types::MediaAreaVenue {
                     coordinates,
-                    emoji: text("emoji"),
-                    temperature_c: float("temperature"),
-                    color: area["color"].as_i64().unwrap_or_default() as i32,
+                    geo: geo(latitude, longitude),
+                    title,
+                    address,
+                    provider,
+                    venue_id,
+                    venue_type,
                 }),
-                "unique_gift" => A::StarGift(tl::types::MediaAreaStarGift {
+                AreaKind::SuggestedReaction {
+                    reaction,
+                    is_dark,
+                    is_flipped,
+                } => A::SuggestedReaction(tl::types::MediaAreaSuggestedReaction {
+                    dark: is_dark,
+                    flipped: is_flipped,
                     coordinates,
-                    slug: text("slug"),
+                    reaction: reaction.into_tl(),
                 }),
-                other => {
-                    return Err(err_payload(
-                        "value",
-                        format!("unknown story area type {other:?}"),
-                    ))
+                AreaKind::ChannelPost {
+                    chat_id,
+                    message_id,
+                } => A::InputMediaAreaChannelPost(tl::types::InputMediaAreaChannelPost {
+                    coordinates,
+                    channel: ctx.channel_ref(chat_id).await?.into(),
+                    msg_id: message_id,
+                }),
+                AreaKind::Link { url } => A::Url(tl::types::MediaAreaUrl { coordinates, url }),
+                AreaKind::Weather {
+                    emoji,
+                    temperature,
+                    color,
+                } => A::Weather(tl::types::MediaAreaWeather {
+                    coordinates,
+                    emoji,
+                    temperature_c: temperature,
+                    color,
+                }),
+                AreaKind::UniqueGift { slug } => {
+                    A::StarGift(tl::types::MediaAreaStarGift { coordinates, slug })
                 }
             });
         }
@@ -283,13 +366,6 @@ impl ReactionArg {
     }
 }
 
-/// A reaction nested in a larger argument, as the wire's.
-fn reaction_from_value(value: &Value) -> Result<tl::enums::Reaction, String> {
-    ReactionArg::deserialize(value)
-        .map(ReactionArg::into_tl)
-        .map_err(|_| "a reaction is an emoji or a custom emoji id".into())
-}
-
 /// A reaction list; none is an empty list.
 pub(crate) fn tl_reactions(reactions: Option<Arg<Vec<ReactionArg>>>) -> Vec<tl::enums::Reaction> {
     reactions
@@ -313,24 +389,30 @@ mod tests {
 
     #[test]
     fn privacy_parses_kinds_and_users() {
-        let privacy = Privacy::parse(
+        let privacy: Privacy = serde_json::from_str(
             r#"{"kind": "selected_users", "allowed_users": [1, 2], "disallowed_users": []}"#,
         )
         .unwrap();
-        assert_eq!(privacy.kind, "selected_users");
+        assert_eq!(privacy.kind, PrivacyKind::SelectedUsers);
         assert_eq!(privacy.allowed_users, vec![1, 2]);
         assert!(privacy.disallowed_users.is_empty());
-        assert_eq!(Privacy::parse("{}").unwrap().kind, "public");
-        assert!(Privacy::parse(r#"{"kind": "everyone"}"#).is_err());
+        let public: Privacy = serde_json::from_str("{}").unwrap();
+        assert_eq!(public.kind, PrivacyKind::Public);
+        assert!(serde_json::from_str::<Privacy>(r#"{"kind": "everyone"}"#).is_err());
     }
 
     #[test]
     fn areas_and_music_parse() {
-        assert!(Areas::parse(None).unwrap().is_none());
-        assert_eq!(Areas::parse(Some("[]")).unwrap().unwrap().0.len(), 0);
-        assert!(Areas::parse(Some("{}")).is_err());
+        assert!(Areas::new(None).is_none());
+        let area = serde_json::json!([{"type": "weather", "emoji": "☀", "temperature": 21.5,
+            "color": null, "position": {"x": 1, "y": 2, "width": 3, "height": 4}}]);
+        assert_eq!(
+            serde_json::from_value::<Vec<AreaArg>>(area).unwrap().len(),
+            1
+        );
+        let unknown = serde_json::json!([{"type": "sticker", "position": {}}]);
+        assert!(serde_json::from_value::<Vec<AreaArg>>(unknown).is_err());
         assert!(music_from_file_id("not a file id").is_err());
-        assert!(reaction_from_value(&serde_json::json!({"emoji": "👍"})).is_ok());
-        assert!(reaction_from_value(&serde_json::json!({})).is_err());
+        assert!(serde_json::from_value::<ReactionArg>(serde_json::json!({"emoji": "👍"})).is_ok());
     }
 }

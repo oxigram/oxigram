@@ -130,6 +130,16 @@ pub(crate) fn flag<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<
     Ok(Option::<bool>::deserialize(deserializer)?.unwrap_or(false))
 }
 
+/// An argument field where `null` means the type's default, as a missing
+/// one does (with `#[serde(default)]`).
+pub(crate) fn or_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Default + Deserialize<'de>,
+{
+    Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
+}
+
 /// `T`'s name without its module path, for error messages.
 fn short_type_name<T>() -> &'static str {
     let name = std::any::type_name::<T>();

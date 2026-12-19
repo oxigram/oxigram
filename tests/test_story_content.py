@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-import json
 
 import oxigram
 from conftest import NativeRecorder
@@ -62,7 +61,7 @@ def test_send_story_with_areas_music_and_albums():
         )
     )
     call = native.last("send_story")
-    areas = json.loads(call["areas_json"])
+    areas = call["areas"]
     assert [area["type"] for area in areas] == [
         "link",
         "suggested_reaction",
@@ -90,9 +89,9 @@ def test_edit_story_areas_and_music_object():
     audio = Audio(file_id="AUDIO", file_unique_id="U", duration=3)
     run(app.edit_story(ME, 3, areas=[], music=audio))
     call = native.last("edit_story")
-    assert (call["areas_json"], call["music_file_id"]) == ("[]", "AUDIO")
+    assert (call["areas"], call["music_file_id"]) == ([], "AUDIO")
     run(app.edit_story(ME, 3, caption="x"))
-    assert native.last("edit_story")["areas_json"] is None
+    assert native.last("edit_story")["areas"] is None
 
 
 def test_received_stories_carry_areas_music_and_albums():

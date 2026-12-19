@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from ... import errors
 from ...types import Story
-from ._stories import areas_json, music_file_id, privacy_json, story_media
+from ._stories import music_file_id, native_areas, native_privacy, story_media
 
 if TYPE_CHECKING:
     from ...enums import ParseMode, StoryPrivacy
@@ -60,11 +60,11 @@ async def send_story(
         value,
         thumb,
         meta,
-        await privacy_json(self, privacy, allowed_users, disallowed_users),
+        await native_privacy(self, privacy, allowed_users, disallowed_users),
         period,
         pinned,
         protect_content,
-        await areas_json(self, areas),
+        await native_areas(self, areas),
         music_file_id(music),
         list(album_ids) if album_ids is not None else None,
     )
