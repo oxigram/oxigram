@@ -281,20 +281,12 @@ pub fn document_media_json(
         .iter()
         .any(|a| matches!(a, tl::enums::DocumentAttribute::Animated));
 
-    let (kind, mut value) = if animated {
-        // Animation: the Video attributes (if any) carry duration/size.
-        let (duration, w, h) = parts
-            .video
-            .map(|v| (v.duration, v.w, v.h))
-            .unwrap_or((0.0, 0, 0));
-        let mut map = document_common_json(&parts, FILE_TYPE_ANIMATION);
-        map.insert("duration".into(), json!(duration as i64));
-        map.insert("width".into(), json!(w));
-        map.insert("height".into(), json!(h));
-        (MEDIA_KIND_ANIMATION, Value::Object(map))
+    let (kind, value) = if animated {
+        (MEDIA_KIND_ANIMATION, animation_json(&parts))
     } else if let Some(sticker) = parts.sticker {
-        // Sticker: dimensions from the ImageSize attribute if present;
-        // animated/video by Telegram's mime conventions.
+        // Sticker dimensions: the ImageSize attribute, else the Video one
+        // (video stickers), else Telegram's 512 px; animated/video by
+        // Telegram's mime conventions.
         let (w, h) = doc
             .attributes
             .iter()
@@ -302,7 +294,8 @@ pub fn document_media_json(
                 tl::enums::DocumentAttribute::ImageSize(s) => Some((s.w, s.h)),
                 _ => None,
             })
-            .unwrap_or((0, 0));
+            .or(parts.video.map(|v| (v.w, v.h)))
+            .unwrap_or((512, 512));
         let mut map = document_common_json(&parts, FILE_TYPE_STICKER);
         map.insert("width".into(), json!(w));
         map.insert("height".into(), json!(h));
@@ -311,7 +304,11 @@ pub fn document_media_json(
             json!(doc.mime_type == "application/x-tgsticker"),
         );
         map.insert("is_video".into(), json!(doc.mime_type == "video/webm"));
-        map.insert("emoji".into(), json!(sticker.alt));
+        map.insert(
+            "emoji".into(),
+            json!((!sticker.alt.is_empty()).then_some(&sticker.alt)),
+        );
+        map.insert("thumbs".into(), document_thumbs_json(&parts));
         (MEDIA_KIND_STICKER, Value::Object(map))
     } else if let Some(video) = parts.video {
         if video.round_message {
@@ -346,6 +343,7 @@ pub fn document_media_json(
             map.insert("duration".into(), json!(audio.duration));
             map.insert("performer".into(), json!(audio.performer));
             map.insert("title".into(), json!(audio.title));
+            map.insert("thumbs".into(), document_thumbs_json(&parts));
             (MEDIA_KIND_AUDIO, Value::Object(map))
         }
     } else {
@@ -353,11 +351,22 @@ pub fn document_media_json(
         map.insert("thumbs".into(), document_thumbs_json(&parts));
         (MEDIA_KIND_DOCUMENT, Value::Object(map))
     };
-
-    if let Value::Object(map) = &mut value {
-        map.insert("v".into(), json!(SCHEMA_VERSION));
-    }
     Some((kind, value))
+}
+
+/// An animated document as schema `animation`; its Video attribute, if any,
+/// carries the duration and size.
+fn animation_json(parts: &DocumentParts<'_>) -> Value {
+    let (duration, w, h) = parts
+        .video
+        .map(|v| (v.duration, v.w, v.h))
+        .unwrap_or((0.0, 0, 0));
+    let mut map = document_common_json(parts, FILE_TYPE_ANIMATION);
+    map.insert("duration".into(), json!(duration as i64));
+    map.insert("width".into(), json!(w));
+    map.insert("height".into(), json!(h));
+    map.insert("thumbs".into(), document_thumbs_json(parts));
+    Value::Object(map)
 }
 
 /// A voice waveform, URL-safe base64 without padding (the Python layer
@@ -775,31 +784,6 @@ pub fn dice_media_json(media: &tl::types::MessageMediaDice) -> Value {
     }))
 }
 
-/// The game's animation document as schema `animation` — Pyrogram's
-/// `Game._parse` builds it straight from the document (the game's own MP4):
-/// duration and dimensions from the video attribute when it carries one,
-/// zeros otherwise, and the packed ANIMATION `file_id` like every animation.
-fn game_animation_json(doc: &tl::types::Document) -> Value {
-    let (duration, w, h) = doc
-        .attributes
-        .iter()
-        .find_map(|attribute| match attribute {
-            tl::enums::DocumentAttribute::Video(v) => Some((v.duration, v.w, v.h)),
-            _ => None,
-        })
-        .unwrap_or((0.0, 0, 0));
-    let parts = document_parts(doc);
-    let mut map = document_common_json(&parts, FILE_TYPE_ANIMATION);
-    map.insert("duration".into(), json!(duration as i64));
-    map.insert("width".into(), json!(w));
-    map.insert("height".into(), json!(h));
-    let mut value = Value::Object(map);
-    if let Value::Object(map) = &mut value {
-        map.insert("v".into(), json!(SCHEMA_VERSION));
-    }
-    value
-}
-
 /// A `messageMediaGame` as schema `game` — exactly the fields Pyrogram's
 /// `Game._parse` sets: the game's identity and texts, its cover photo as
 /// the same `Photo` the message-photo tier builds, and its animation
@@ -811,7 +795,7 @@ pub fn game_media_json(media: &tl::types::MessageMediaGame) -> Value {
         tl::enums::Photo::Empty(_) => None,
     };
     let animation = match &game.document {
-        Some(tl::enums::Document::Document(doc)) => Some(game_animation_json(doc)),
+        Some(tl::enums::Document::Document(doc)) => Some(animation_json(&document_parts(doc))),
         _ => None,
     };
     versioned(json!({
@@ -3037,6 +3021,43 @@ mod tests {
         assert_eq!(value.pointer("/animation/duration"), Some(&json!(61)));
         assert_eq!(value.pointer("/animation/width"), Some(&json!(1280)));
         assert_eq!(value.pointer("/video"), Some(&Value::Null));
+    }
+
+    /// Video stickers carry no ImageSize attribute: their size comes from
+    /// the Video attribute, and an empty `alt` is no emoji.
+    #[test]
+    fn document_media_json_sizes_video_stickers() {
+        let media = tl_document(vec![
+            video_attribute(),
+            tl::enums::DocumentAttribute::Sticker(tl::types::DocumentAttributeSticker {
+                mask: false,
+                alt: String::new(),
+                stickerset: tl::enums::InputStickerSet::Empty,
+                mask_coords: None,
+            }),
+        ]);
+        let tl::enums::MessageMedia::Document(document) = &media else {
+            unreachable!()
+        };
+        let (kind, value) = document_media_json(document).expect("a document");
+        assert_eq!(kind, "sticker");
+        assert_eq!(value.pointer("/width"), Some(&json!(1280)));
+        assert_eq!(value.pointer("/emoji"), Some(&Value::Null));
+
+        let plain = tl_document(vec![tl::enums::DocumentAttribute::Sticker(
+            tl::types::DocumentAttributeSticker {
+                mask: false,
+                alt: "🙂".into(),
+                stickerset: tl::enums::InputStickerSet::Empty,
+                mask_coords: None,
+            },
+        )]);
+        let tl::enums::MessageMedia::Document(document) = &plain else {
+            unreachable!()
+        };
+        let (_, value) = document_media_json(document).expect("a document");
+        assert_eq!(value.pointer("/width"), Some(&json!(512)));
+        assert_eq!(value.pointer("/emoji"), Some(&json!("🙂")));
     }
 
     /// Audio attributes split voice notes from audio files, exactly
