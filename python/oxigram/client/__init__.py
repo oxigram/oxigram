@@ -18,7 +18,7 @@ from ..handlers import (
     MessageHandler,
 )
 from .base import WORKERS, ClientBase, ainput, idle, random_id
-from .decorators import _HybridDecorator
+from .decorators import _HybridDecorator, _RawHybridDecorator
 from .methods.answer_callback_query import answer_callback_query
 from .methods.answer_inline_query import answer_inline_query
 from .methods.authorize import _authorize
@@ -186,3 +186,4 @@ class Client(ClientBase):
     on_edited_message = _HybridDecorator(EditedMessageHandler)
     on_callback_query = _HybridDecorator(CallbackQueryHandler)
     on_inline_query = _HybridDecorator(InlineQueryHandler)
+    on_raw_update = _RawHybridDecorator()

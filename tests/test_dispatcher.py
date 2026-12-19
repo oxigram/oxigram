@@ -345,3 +345,21 @@ def test_dispatcher_restarts_on_a_new_event_loop(monkeypatch):
     asyncio.run(cycle())
     asyncio.run(cycle())
     assert seen == ["a", "b"]
+
+
+def test_on_raw_update_registers_on_instances_and_plugins():
+    app = make_client()
+    seen = []
+
+    @app.on_raw_update(group=3)
+    async def raw(client, update, users, chats):
+        seen.append(update["type"])
+
+    assert isinstance(app.dispatcher.groups[3][0], RawUpdateHandler)
+    process(app, envelope("hi"))
+    assert seen == ["new_message"]
+
+    @Client.on_raw_update(1)
+    async def plugin(client, update, users, chats): ...
+
+    assert plugin.handlers == [(RawUpdateHandler, plugin, None, 1)]
