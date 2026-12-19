@@ -56,9 +56,11 @@ class PyClient:
         `inline_results`); returns the sent message's inline message id, if
         any.
         """
-    async def ban_chat_member(self, /, chat_id: int, user_id: int, until_date: int |None = None) -> None:
+    async def ban_chat_member(self, /, chat_id: int, user_id: int, until_date: int |None = None) -> str |None:
         """
         Ban (and kick) a member. `until_date` is a unix timestamp, if any.
+        Returns the service message the kick produced as `message` JSON, if
+        Telegram sent one.
         """
     async def block_user(self, /, user_id: int, blocked: bool = True) -> bool:
         """
@@ -433,10 +435,10 @@ class PyClient:
         Resolve a username (without the @) into chat JSON, or `None` if it
         is not taken.
         """
-    async def restrict_chat_member(self, /, chat_id: int, user_id: int, permissions_json: str, until_date: int |None = None) -> None:
+    async def restrict_chat_member(self, /, chat_id: int, user_id: int, permissions_json: str, until_date: int |None = None) -> str:
         """
         Restrict a member. `permissions_json` is a pyrogram `ChatPermissions`
-        object (true == allowed).
+        object (true == allowed). Returns the chat as `chat` JSON.
         """
     async def save_file(self, /, media: Any, file_name: str |None = None) -> bytes:
         """

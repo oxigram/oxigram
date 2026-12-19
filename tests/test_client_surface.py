@@ -1026,12 +1026,27 @@ def test_ban_and_restrict_take_a_datetime_until_date():
 
     app, native = _client()
     native.default = None
+    native.replies["restrict_chat_member"] = json.dumps(
+        {"v": 1, "id": -100123, "type": "supergroup", "title": "G"}
+    )
     until = datetime(2031, 5, 6, tzinfo=timezone.utc)
-    asyncio.run(app.ban_chat_member(-100123, 42, until))
+    # no service message: True, as in Pyrogram
+    assert asyncio.run(app.ban_chat_member(-100123, 42, until)) is True
     assert native.last("ban_chat_member")["until_date"] == int(until.timestamp())
-    asyncio.run(app.restrict_chat_member(-100123, 42, types.ChatPermissions(), until))
+    chat = asyncio.run(app.restrict_chat_member(-100123, 42, types.ChatPermissions(), until))
+    assert isinstance(chat, types.Chat)
+    assert chat.id == -100123
     assert native.last("restrict_chat_member")["until_date"] == int(until.timestamp())
-    asyncio.run(app.ban_chat_member(-100123, 42))
+    native.replies["ban_chat_member"] = json.dumps(
+        {
+            "v": 1,
+            "id": 7,
+            "service": "left_chat_members",
+            "chat": {"v": 1, "id": -100123, "type": "supergroup"},
+        }
+    )
+    kicked = asyncio.run(app.ban_chat_member(-100123, 42))
+    assert isinstance(kicked, types.Message)
     assert native.last("ban_chat_member")["until_date"] is None
 
 

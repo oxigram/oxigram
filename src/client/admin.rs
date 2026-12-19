@@ -113,12 +113,14 @@ pub(crate) fn no_admin_rights() -> tl::types::ChatAdminRights {
 
 /// Apply banned rights: `channels.editBanned` for supergroups/channels; for
 /// basic groups only a full ban is possible, as `messages.deleteChatUser`.
+/// Returns Telegram's reply (with the service message a kick produces, and
+/// the chat).
 pub(crate) async fn edit_banned_raw(
     ctx: &Ctx,
     chat_ref: PeerRef,
     user_ref: PeerRef,
     rights: tl::types::ChatBannedRights,
-) -> CoreResult<()> {
+) -> CoreResult<tl::enums::Updates> {
     match chat_ref.id.kind() {
         PeerKind::Channel => {
             let updates = ctx
@@ -131,7 +133,7 @@ pub(crate) async fn edit_banned_raw(
                 .await
                 .map_err(|e| invocation_payload(&e))?;
             ctx.ingest_updates(&updates).await;
-            Ok(())
+            Ok(updates)
         }
         PeerKind::Chat => {
             if rights.view_messages {
@@ -145,7 +147,7 @@ pub(crate) async fn edit_banned_raw(
                     .await
                     .map_err(|e| invocation_payload(&e))?;
                 ctx.ingest_updates(&updates).await;
-                Ok(())
+                Ok(updates)
             } else {
                 Err(rpc_payload_name(400, "CHAT_INVALID", None))
             }

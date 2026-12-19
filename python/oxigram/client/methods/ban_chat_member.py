@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+from ...types import Message
 from ...utils import datetime_to_timestamp
 
 if TYPE_CHECKING:
@@ -16,15 +18,16 @@ async def ban_chat_member(
     chat_id: int | str,
     user_id: int | str,
     until_date: datetime | None = None,
-) -> bool:
+) -> Message | bool:
     """Ban (and kick) a member of a chat, until ``until_date`` if given
-    (otherwise for good)."""
+    (otherwise for good). Returns the service message announcing the kick
+    when Telegram sends one, else True."""
     resolved = await self._resolve_chat_id(chat_id)
     resolved_user = await self._resolve_chat_id(user_id)
-    await self._call(
+    payload = await self._call(
         self._require_client().ban_chat_member,
         resolved,
         resolved_user,
         datetime_to_timestamp(until_date),
     )
-    return True
+    return await Message._parse(self, json.loads(payload)) if payload else True

@@ -136,7 +136,9 @@ class Chat(FromDict):
         """The number of members in this chat."""
         return await self._bound_client().get_chat_members_count(self._bound_id())
 
-    async def ban_member(self, user_id: int | str, until_date: datetime | None = None) -> bool:
+    async def ban_member(
+        self, user_id: int | str, until_date: datetime | None = None
+    ) -> Message | bool:
         """Ban (and kick) a member from this chat."""
         return await self._bound_client().ban_chat_member(self._bound_id(), user_id, until_date)
 
@@ -149,7 +151,7 @@ class Chat(FromDict):
         user_id: int | str,
         permissions: ChatPermissions,
         until_date: datetime | None = None,
-    ) -> bool:
+    ) -> Chat:
         """Restrict what a member of this chat can do."""
         return await self._bound_client().restrict_chat_member(
             self._bound_id(), user_id, permissions, until_date
