@@ -7,6 +7,8 @@ from .update import Update
 
 if TYPE_CHECKING:
     from ..client import Client
+    from .location import Location
+    from .user import User
 
 
 class InlineQuery(Update):
@@ -131,3 +133,42 @@ class InputTextMessageContent:
         self.parse_mode = parse_mode
         self.disable_web_page_preview = disable_web_page_preview
         self.__dict__.update(_extra)
+
+
+class ChosenInlineResult(Update):
+    """An inline result a user picked and sent (needs inline feedback turned
+    on with @BotFather)."""
+
+    def __init__(
+        self,
+        *,
+        result_id: str,
+        from_user: User,
+        query: str,
+        location: Location | None = None,
+        inline_message_id: str | None = None,
+        client: Client | None = None,
+    ) -> None:
+        self.result_id = result_id
+        self.from_user = from_user
+        self.query = query
+        self.location = location
+        self.inline_message_id = inline_message_id
+        self._client = client
+
+    @classmethod
+    def _parse(cls, client: Client, data: dict[str, Any]) -> ChosenInlineResult:
+        from .location import Location
+        from .user import User
+
+        return cls(
+            result_id=data["result_id"],
+            from_user=User._from_dict(data["from_user"]) or User(),
+            query=data.get("query") or "",
+            location=Location._from_dict(data.get("location")),
+            inline_message_id=data.get("inline_message_id"),
+            client=client,
+        )
+
+    def __repr__(self) -> str:
+        return f"ChosenInlineResult(result_id={self.result_id!r}, query={self.query!r})"

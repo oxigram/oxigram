@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Any, Callable, TypeVar, cast
 from .. import bridge, errors
 from ..dispatcher import Dispatcher
 from ..enums import ParseMode
+from ..handlers import DisconnectHandler
 from ..parser import Parser
 from ..types import (
     Chat,
@@ -164,6 +165,8 @@ class ClientBase:
         # strong references to fire-and-forget tasks (block=False calls)
         self._background_tasks: set[asyncio.Task] = set()
         self._client: _PyClient | None = None
+        # The DisconnectHandler callback, called with the client on stop.
+        self.disconnect_handler: Callable[..., Any] | None = None
 
     def _chat(self, data: dict[str, Any] | str) -> Chat:
         """A schema ``chat`` (dict or JSON text) as a Chat bound to this client."""
@@ -307,11 +310,19 @@ class ClientBase:
     # -- handler registry -----------------------------------------------------------
 
     def add_handler(self, handler: Any, group: int = 0) -> Any:
-        self.dispatcher.add_handler(handler, group)
+        """Register a handler in ``group``. A :class:`DisconnectHandler` is
+        the client's one disconnect callback instead, replacing any other."""
+        if isinstance(handler, DisconnectHandler):
+            self.disconnect_handler = handler.callback
+        else:
+            self.dispatcher.add_handler(handler, group)
         return handler
 
     def remove_handler(self, handler: Any, group: int = 0) -> None:
-        self.dispatcher.remove_handler(handler, group)
+        if isinstance(handler, DisconnectHandler):
+            self.disconnect_handler = None
+        else:
+            self.dispatcher.remove_handler(handler, group)
 
     # -- misc -------------------------------------------------------------------------
 

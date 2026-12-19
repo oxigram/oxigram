@@ -10,13 +10,30 @@ from typing import TYPE_CHECKING, Any
 from .errors import ContinuePropagation, StopPropagation, Unauthorized
 from .handlers import (
     CallbackQueryHandler,
+    ChatJoinRequestHandler,
+    ChatMemberUpdatedHandler,
+    ChosenInlineResultHandler,
+    DeletedMessagesHandler,
     EditedMessageHandler,
     Handler,
     InlineQueryHandler,
     MessageHandler,
+    PollHandler,
     RawUpdateHandler,
+    UserStatusHandler,
 )
-from .types import CallbackQuery, InlineQuery, Message
+from .types import (
+    CallbackQuery,
+    Chat,
+    ChatJoinRequest,
+    ChatMemberUpdated,
+    ChosenInlineResult,
+    InlineQuery,
+    Message,
+    Poll,
+    User,
+)
+from .utils import timestamp_to_datetime
 
 if TYPE_CHECKING:
     from .client import Client
@@ -43,6 +60,32 @@ def _raw_update_args(envelope: dict) -> tuple[Any, dict[int, Any], dict[int, Any
     users = [_read_tl(data) for data in envelope.get("users") or ()]
     chats = [_read_tl(data) for data in envelope.get("chats") or ()]
     return update, {user.id: user for user in users}, {chat.id: chat for chat in chats}
+
+
+def _deleted_messages(client: Client, data: dict) -> list[Message]:
+    """Deleted ids as Pyrogram reports them: id-only Messages, with the
+    channel as their chat (no chat outside channels, where ids are
+    account-wide)."""
+    chat_id = data.get("chat_id")
+    chat = {"id": chat_id, "type": "channel"} if chat_id is not None else None
+    return [
+        Message._from_dict(client, {"id": message_id, "chat": chat})
+        for message_id in data["message_ids"]
+    ]
+
+
+def _join_request(client: Client, data: dict) -> ChatJoinRequest:
+    from .types import ChatInviteLink
+
+    chat = Chat._from_dict(data["chat"]) or Chat()
+    return ChatJoinRequest(
+        chat=chat._bind(client),
+        from_user=User._from_dict(data["from_user"]) or User(),
+        date=timestamp_to_datetime(data.get("date")),
+        bio=data.get("bio"),
+        invite_link=ChatInviteLink(**data["invite_link"]) if data.get("invite_link") else None,
+        client=client,
+    )
 
 
 class Dispatcher:
@@ -197,4 +240,18 @@ class Dispatcher:
             return CallbackQuery._from_dict(client, raw["callback_query"]), CallbackQueryHandler
         if update_type == "inline_query":
             return InlineQuery._from_dict(client, raw["inline_query"]), InlineQueryHandler
+        if update_type == "chosen_inline_result":
+            result = ChosenInlineResult._parse(client, raw["chosen_inline_result"])
+            return result, ChosenInlineResultHandler
+        if update_type == "deleted_messages":
+            return _deleted_messages(client, raw["deleted_messages"]), DeletedMessagesHandler
+        if update_type == "user_status":
+            return User._from_dict(raw["user"]), UserStatusHandler
+        if update_type == "poll":
+            return Poll._from_dict(raw["poll"]), PollHandler
+        if update_type == "chat_member_updated":
+            updated = ChatMemberUpdated._parse(client, raw["chat_member_updated"])
+            return updated, ChatMemberUpdatedHandler
+        if update_type == "chat_join_request":
+            return _join_request(client, raw["chat_join_request"]), ChatJoinRequestHandler
         return None, None

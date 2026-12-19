@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Callable, Protocol
 
-from ..handlers import Handler, RawUpdateHandler
+from ..handlers import DisconnectHandler, Handler, RawUpdateHandler
 
 if TYPE_CHECKING:
     from . import Client
@@ -77,6 +77,33 @@ class _RawHybridDecorator:
         def decorator_factory(group: int = 0):
             def decorator(func):
                 _register(obj, (RawUpdateHandler, func, None, group))
+                return func
+
+            return decorator
+
+        return decorator_factory
+
+
+class _DisconnectDecoratorFactory(Protocol):
+    """What ``@app.on_disconnect()`` looks like: it takes no arguments."""
+
+    def __call__(self) -> Callable[[Callable[..., Any]], Callable[..., Any]]: ...
+
+
+class _DisconnectHybridDecorator:
+    """``on_disconnect``: registers the client's disconnect callback."""
+
+    def __get__(
+        self,
+        obj: Client | None,
+        objtype: type[Client] | None = None,
+    ) -> _DisconnectDecoratorFactory:
+        def decorator_factory():
+            def decorator(func):
+                if obj is not None:
+                    obj.add_handler(DisconnectHandler(func))
+                else:
+                    _register(None, (DisconnectHandler, func, None, 0))
                 return func
 
             return decorator

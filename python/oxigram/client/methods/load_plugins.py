@@ -6,6 +6,8 @@ import importlib
 import pkgutil
 from typing import TYPE_CHECKING
 
+from ...handlers import DisconnectHandler
+
 if TYPE_CHECKING:
     from .. import Client
 
@@ -40,6 +42,11 @@ def load_plugins(self: Client, config: dict | None = None) -> int:
             if not callable(attr) or not handlers:
                 continue
             for handler_cls, func, flt, group in handlers:
-                self.add_handler(handler_cls(func, flt), group)
+                handler = (
+                    handler_cls(func)
+                    if handler_cls is DisconnectHandler
+                    else handler_cls(func, flt)
+                )
+                self.add_handler(handler, group)
                 registered += 1
     return registered

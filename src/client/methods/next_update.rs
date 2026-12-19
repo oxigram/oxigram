@@ -47,7 +47,7 @@ impl PyClient {
                             // chat and sender the message resolved.
                             ctx.remember_message_peers(message).await;
                         }
-                        let envelope = update_json(&update);
+                        let envelope = update_json(&update, &users, &chats);
                         let users: Vec<Vec<u8>> = users.iter().map(|u| u.to_bytes()).collect();
                         let chats: Vec<Vec<u8>> = chats.iter().map(|c| c.to_bytes()).collect();
                         Ok(Some((envelope, raw.to_bytes(), users, chats)))

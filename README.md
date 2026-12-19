@@ -46,8 +46,10 @@ top of it, including the parse-mode parser and the dispatcher, is Python.
 - **Chats**: `get_chat`, `get_chat_member`, the `get_chat_members`
   generator, `ban/unban/restrict/promote_chat_member`, and the bound
   `Chat`/`Message`/`CallbackQuery` methods.
-- **Updates**: new and edited messages, callback and inline queries
-  (`answer_*`), raw updates; handler groups and
+- **Updates**: new and edited messages, deleted messages, callback and
+  inline queries (`answer_*`), chosen inline results, user statuses, polls,
+  chat member changes, join requests, disconnects, and raw updates (raw TL
+  with their users and chats); handler groups and
   `StopPropagation`/`ContinuePropagation` follow Pyrogram's dispatcher.
 - **Parse modes**: Pyrogram's combined Markdown+HTML dialect, checked
   byte for byte against a corpus generated with real Pyrogram.
@@ -147,7 +149,7 @@ working user account (interactive login works too). Pyrogram does not store
 | `Message.scheduled` is never set | the update kind it comes from is not surfaced by grammers |
 | upload `progress` callbacks are not called | uploads stream inside the native core; download progress works |
 | `login_url` buttons raise `NotImplementedError` | they need the bot as an input user |
-| no `DeletedMessagesHandler`, `UserStatusHandler`, `PollHandler`, `ChatMemberUpdatedHandler`, `ChatJoinRequestHandler`, `DisconnectHandler` | not implemented yet |
+| `on_disconnect` fires once, when the client stops | grammers reconnects dropped connections itself, so there is no disconnect to report |
 | no sync `with app:` (use `async with` / `run()`) | Pyrogram wraps every method for sync use; oxigram does not |
 | `Client.invoke` sends requests verbatim, with no flood-wait retry | raw callers get raw behavior; the typed methods keep the retry policy |
 | command names with regex metacharacters match literally | Pyrogram splices them into a regex (and raises on invalid ones) |

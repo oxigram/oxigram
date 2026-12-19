@@ -1,0 +1,341 @@
+//! The update kinds Pyrogram has handlers for beyond messages and queries:
+//! deleted messages, user statuses, polls, chosen inline results, chat
+//! member changes and join requests, as schema envelopes. Each takes the
+//! users and chats the update arrived with.
+
+use grammers_tl_types as tl;
+use serde_json::{json, Value};
+
+use super::{
+    channel_member_json, chat_member_json, find_user, invite_link_json, location_media_json,
+    marked_channel_id, pack_inline_message_id, poll_media_json, raw_peer_chat_json, raw_user_json,
+    user_or_stub, versioned,
+};
+use crate::file_id::b64_urlsafe_encode;
+
+/// Pyrogram's `UserStatus` value and the dates that come with it:
+/// `(status, last_online_date, next_offline_date)`.
+pub(crate) fn user_status_fields(
+    status: Option<&tl::enums::UserStatus>,
+) -> (Option<&'static str>, Option<i32>, Option<i32>) {
+    match status {
+        None => (None, None, None),
+        Some(tl::enums::UserStatus::Online(online)) => (Some("online"), None, Some(online.expires)),
+        Some(tl::enums::UserStatus::Offline(offline)) => {
+            (Some("offline"), Some(offline.was_online), None)
+        }
+        Some(tl::enums::UserStatus::Recently(_)) => (Some("recently"), None, None),
+        Some(tl::enums::UserStatus::LastWeek(_)) => (Some("last_week"), None, None),
+        Some(tl::enums::UserStatus::LastMonth(_)) => (Some("last_month"), None, None),
+        Some(tl::enums::UserStatus::Empty) => (Some("long_ago"), None, None),
+    }
+}
+
+/// Deleted message ids and the channel they were in (`None` outside
+/// channels, where ids are account-wide), as envelope `deleted_messages`.
+pub(crate) fn deleted_messages_json(channel_id: Option<i64>, message_ids: &[i32]) -> Value {
+    versioned(json!({
+        "type": "deleted_messages",
+        "deleted_messages": {
+            "chat_id": channel_id.map(marked_channel_id),
+            "message_ids": message_ids,
+        },
+    }))
+}
+
+/// A user's new status as envelope `user_status`: the user (its id alone
+/// when the update carried no user object) with the status fields.
+pub(crate) fn user_status_json(
+    update: &tl::types::UpdateUserStatus,
+    users: &[tl::enums::User],
+) -> Value {
+    let mut user = user_or_stub(users, update.user_id);
+    let (status, last_online, next_offline) = user_status_fields(Some(&update.status));
+    user["status"] = json!(status);
+    user["last_online_date"] = json!(last_online);
+    user["next_offline_date"] = json!(next_offline);
+    versioned(json!({"type": "user_status", "user": user}))
+}
+
+/// A poll's new state as envelope `poll`. Without the poll itself (sent
+/// only when it changed) the options carry their votes and data but no
+/// text, as in Pyrogram.
+pub(crate) fn poll_update_json(update: &tl::types::UpdateMessagePoll) -> Value {
+    let poll = match &update.poll {
+        Some(poll) => poll_media_json(&tl::types::MessageMediaPoll {
+            poll: poll.clone(),
+            results: update.results.clone(),
+            attached_media: None,
+        }),
+        None => {
+            let tl::enums::PollResults::Results(results) = &update.results;
+            let mut chosen = Value::Null;
+            let mut correct = Value::Null;
+            let mut options = Vec::new();
+            for (i, result) in results.results.iter().flatten().enumerate() {
+                let tl::enums::PollAnswerVoters::Voters(result) = result;
+                if result.chosen {
+                    chosen = json!(i);
+                }
+                if result.correct {
+                    correct = json!(i);
+                }
+                options.push(json!({
+                    "text": "",
+                    "voter_count": result.voters.unwrap_or(0),
+                    "data": b64_urlsafe_encode(&result.option),
+                }));
+            }
+            versioned(json!({
+                "id": update.poll_id.to_string(),
+                "question": "",
+                "options": options,
+                "total_voter_count": results.total_voters.unwrap_or(0),
+                "is_closed": false,
+                "chosen_option_id": chosen,
+                "correct_option_id": correct,
+            }))
+        }
+    };
+    versioned(json!({"type": "poll", "poll": poll}))
+}
+
+/// The inline result a user picked, as envelope `chosen_inline_result`.
+pub(crate) fn chosen_inline_result_json(
+    update: &tl::types::UpdateBotInlineSend,
+    users: &[tl::enums::User],
+) -> Value {
+    versioned(json!({
+        "type": "chosen_inline_result",
+        "chosen_inline_result": {
+            "result_id": update.id,
+            "from_user": user_or_stub(users, update.user_id),
+            "query": update.query,
+            "location": update.geo.as_ref().map(location_media_json),
+            "inline_message_id": update.msg_id.as_ref().map(pack_inline_message_id),
+        },
+    }))
+}
+
+/// A member's change in a group or channel as envelope
+/// `chat_member_updated`; `old_chat_member`/`new_chat_member` are `null`
+/// when the user was not (or is no longer) in the chat.
+pub(crate) fn chat_member_updated_json(
+    update: &tl::enums::Update,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Option<Value> {
+    let (peer, date, actor_id, old, new, invite) = match update {
+        tl::enums::Update::ChatParticipant(u) => (
+            tl::enums::Peer::Chat(tl::types::PeerChat { chat_id: u.chat_id }),
+            u.date,
+            u.actor_id,
+            u.prev_participant
+                .as_ref()
+                .map(|p| chat_member_json(p, users)),
+            u.new_participant
+                .as_ref()
+                .map(|p| chat_member_json(p, users)),
+            u.invite.as_ref(),
+        ),
+        tl::enums::Update::ChannelParticipant(u) => (
+            tl::enums::Peer::Channel(tl::types::PeerChannel {
+                channel_id: u.channel_id,
+            }),
+            u.date,
+            u.actor_id,
+            u.prev_participant
+                .as_ref()
+                .map(|p| channel_member_json(p, users)),
+            u.new_participant
+                .as_ref()
+                .map(|p| channel_member_json(p, users)),
+            u.invite.as_ref(),
+        ),
+        _ => return None,
+    };
+    Some(versioned(json!({
+        "type": "chat_member_updated",
+        "chat_member_updated": {
+            "chat": raw_peer_chat_json(&peer, users, chats),
+            "from_user": user_or_stub(users, actor_id),
+            "date": date,
+            "old_chat_member": old,
+            "new_chat_member": new,
+            "invite_link": invite.and_then(|invite| invite_link_json(invite, Some(users))),
+        },
+    })))
+}
+
+/// A user's request to join a chat as envelope `chat_join_request`.
+pub(crate) fn chat_join_request_json(
+    update: &tl::types::UpdateBotChatInviteRequester,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
+    versioned(json!({
+        "type": "chat_join_request",
+        "chat_join_request": {
+            "chat": raw_peer_chat_json(&update.peer, users, chats),
+            "from_user": find_user(users, update.user_id)
+                .map(raw_user_json)
+                .unwrap_or_else(|| user_or_stub(users, update.user_id)),
+            "date": update.date,
+            "bio": (!update.about.is_empty()).then_some(&update.about),
+            "invite_link": invite_link_json(&update.invite, Some(users)),
+        },
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn user(id: i64) -> tl::enums::User {
+        let mut user = super::super::tests::raw_user(None);
+        if let tl::enums::User::User(u) = &mut user {
+            u.id = id;
+        }
+        user
+    }
+
+    #[test]
+    fn statuses_map_onto_pyrogram_values_and_dates() {
+        let online = tl::enums::UserStatus::Online(tl::types::UserStatusOnline { expires: 9 });
+        assert_eq!(
+            user_status_fields(Some(&online)),
+            (Some("online"), None, Some(9))
+        );
+        let offline =
+            tl::enums::UserStatus::Offline(tl::types::UserStatusOffline { was_online: 7 });
+        assert_eq!(
+            user_status_fields(Some(&offline)),
+            (Some("offline"), Some(7), None)
+        );
+        assert_eq!(
+            user_status_fields(Some(&tl::enums::UserStatus::Empty)).0,
+            Some("long_ago")
+        );
+        assert_eq!(user_status_fields(None), (None, None, None));
+
+        let update = tl::types::UpdateUserStatus {
+            user_id: 42,
+            status: online,
+        };
+        let envelope = user_status_json(&update, &[user(42)]);
+        assert_eq!(envelope["type"], "user_status");
+        assert_eq!(envelope["user"]["first_name"], "Alice");
+        assert_eq!(envelope["user"]["status"], "online");
+        assert_eq!(envelope["user"]["next_offline_date"], 9);
+        assert_eq!(user_status_json(&update, &[])["user"]["id"], 42);
+    }
+
+    #[test]
+    fn deleted_messages_carry_the_marked_channel() {
+        let envelope = deleted_messages_json(Some(1234), &[5, 6]);
+        assert_eq!(envelope["deleted_messages"]["chat_id"], -1000000001234_i64);
+        assert_eq!(envelope["deleted_messages"]["message_ids"], json!([5, 6]));
+        assert!(deleted_messages_json(None, &[5])["deleted_messages"]["chat_id"].is_null());
+    }
+
+    #[test]
+    fn a_poll_update_without_the_poll_keeps_the_votes() {
+        let update = tl::types::UpdateMessagePoll {
+            peer: None,
+            msg_id: None,
+            top_msg_id: None,
+            poll_id: 77,
+            poll: None,
+            results: tl::enums::PollResults::Results(Box::new(tl::types::PollResults {
+                min: false,
+                has_unread_votes: false,
+                can_view_stats: false,
+                results: Some(vec![tl::enums::PollAnswerVoters::Voters(
+                    tl::types::PollAnswerVoters {
+                        chosen: true,
+                        correct: false,
+                        option: vec![0],
+                        voters: Some(3),
+                        recent_voters: None,
+                    },
+                )]),
+                total_voters: Some(3),
+                recent_voters: None,
+                solution: None,
+                solution_entities: None,
+                solution_media: None,
+            })),
+        };
+        let poll = &poll_update_json(&update)["poll"];
+        assert_eq!(poll["id"], "77");
+        assert_eq!(poll["chosen_option_id"], 0);
+        assert_eq!(poll["options"][0]["voter_count"], 3);
+        assert_eq!(poll["total_voter_count"], 3);
+    }
+
+    #[test]
+    fn member_updates_and_join_requests_name_the_chat_and_users() {
+        let update = tl::enums::Update::ChannelParticipant(tl::types::UpdateChannelParticipant {
+            via_chatlist: false,
+            channel_id: 1234,
+            date: 10,
+            actor_id: 42,
+            user_id: 43,
+            prev_participant: None,
+            new_participant: Some(tl::enums::ChannelParticipant::Participant(
+                tl::types::ChannelParticipant {
+                    user_id: 43,
+                    date: 10,
+                    subscription_until_date: None,
+                    rank: None,
+                },
+            )),
+            invite: None,
+            qts: 0,
+        });
+        let envelope = chat_member_updated_json(&update, &[user(42), user(43)], &[]).unwrap();
+        let updated = &envelope["chat_member_updated"];
+        assert_eq!(updated["chat"]["id"], -1000000001234_i64);
+        assert_eq!(updated["from_user"]["id"], 42);
+        assert!(updated["old_chat_member"].is_null());
+        assert_eq!(updated["new_chat_member"]["status"], "member");
+        assert_eq!(updated["new_chat_member"]["user"]["id"], 43);
+
+        let request = tl::types::UpdateBotChatInviteRequester {
+            peer: tl::enums::Peer::Channel(tl::types::PeerChannel { channel_id: 1234 }),
+            date: 11,
+            user_id: 42,
+            about: String::new(),
+            invite: tl::enums::ExportedChatInvite::ChatInvitePublicJoinRequests,
+            qts: 0,
+            query_id: None,
+        };
+        let request = &chat_join_request_json(&request, &[user(42)], &[])["chat_join_request"];
+        assert_eq!(request["from_user"]["id"], 42);
+        assert!(request["bio"].is_null());
+        assert!(request["invite_link"].is_null());
+        assert_eq!(request["date"], 11);
+    }
+
+    #[test]
+    fn chosen_inline_results_pack_the_message_id() {
+        let update = tl::types::UpdateBotInlineSend {
+            user_id: 42,
+            query: "q".into(),
+            geo: None,
+            id: "r1".into(),
+            msg_id: Some(tl::enums::InputBotInlineMessageId::Id(
+                tl::types::InputBotInlineMessageId {
+                    dc_id: 2,
+                    id: 123456789,
+                    access_hash: -42,
+                },
+            )),
+        };
+        let result = &chosen_inline_result_json(&update, &[user(42)])["chosen_inline_result"];
+        assert_eq!(result["result_id"], "r1");
+        assert_eq!(result["inline_message_id"], "AgAAABXNWwcAAAAA1v________8");
+        assert_eq!(result["from_user"]["first_name"], "Alice");
+        assert!(result["location"].is_null());
+    }
+}

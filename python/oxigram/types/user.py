@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
+from ..enums import UserStatus
+from ..utils import timestamp_to_datetime
 from ._from_dict import FromDict
 
 
@@ -20,6 +23,9 @@ class User(FromDict):
         dc_id: int | None = None,
         is_verified: bool | None = None,
         is_deleted: bool | None = None,
+        status: str | UserStatus | None = None,
+        last_online_date: int | datetime | None = None,
+        next_offline_date: int | datetime | None = None,
         **_extra: Any,
     ) -> None:
         self.id = id
@@ -32,6 +38,17 @@ class User(FromDict):
         self.dc_id = dc_id
         self.is_verified = bool(is_verified)
         self.is_deleted = bool(is_deleted)
+        self.status: UserStatus | None = UserStatus(status) if status is not None else None
+        self.last_online_date = (
+            timestamp_to_datetime(last_online_date)
+            if isinstance(last_online_date, int)
+            else last_online_date
+        )
+        self.next_offline_date = (
+            timestamp_to_datetime(next_offline_date)
+            if isinstance(next_offline_date, int)
+            else next_offline_date
+        )
 
     @property
     def name(self) -> str:

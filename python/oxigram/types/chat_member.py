@@ -3,8 +3,15 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from ..enums import ChatMemberStatus
+from ..utils import timestamp_to_datetime
+from .update import Update
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
+    from ..client import Client
+    from .chat import Chat
+    from .invite_link import ChatInviteLink
     from .user import User
 
 
@@ -56,3 +63,53 @@ class ChatMember:
 
     def __repr__(self) -> str:
         return f"ChatMember(status={self.status!r}, user_id={self.user.id!r})"
+
+
+class ChatMemberUpdated(Update):
+    """A member's change in a group or channel: joining, leaving, a ban, a
+    promotion. ``old_chat_member``/``new_chat_member`` are ``None`` when the
+    user was not (or is no longer) in the chat."""
+
+    def __init__(
+        self,
+        *,
+        chat: Chat | None = None,
+        from_user: User | None = None,
+        date: datetime | None = None,
+        old_chat_member: ChatMember | None = None,
+        new_chat_member: ChatMember | None = None,
+        invite_link: ChatInviteLink | None = None,
+        client: Client | None = None,
+    ) -> None:
+        self.chat = chat
+        self.from_user = from_user
+        self.date = date
+        self.old_chat_member = old_chat_member
+        self.new_chat_member = new_chat_member
+        self.invite_link = invite_link
+        self._client = client
+
+    @classmethod
+    def _parse(cls, client: Client, data: dict[str, Any]) -> ChatMemberUpdated:
+        from .chat import Chat
+        from .invite_link import ChatInviteLink
+        from .user import User
+
+        def member(value: dict[str, Any] | None) -> ChatMember | None:
+            return ChatMember._from_dict(value) if value else None
+
+        chat = Chat._from_dict(data.get("chat"))
+        return cls(
+            chat=chat._bind(client) if chat else None,
+            from_user=User._from_dict(data.get("from_user")),
+            date=timestamp_to_datetime(data.get("date")),
+            old_chat_member=member(data.get("old_chat_member")),
+            new_chat_member=member(data.get("new_chat_member")),
+            invite_link=(
+                ChatInviteLink(**data["invite_link"]) if data.get("invite_link") else None
+            ),
+            client=client,
+        )
+
+    def __repr__(self) -> str:
+        return f"ChatMemberUpdated(chat={self.chat!r}, from_user={self.from_user!r})"

@@ -1,11 +1,16 @@
 from .callback import CallbackQuery
 from .chat import Chat, ChatPermissions, ChatPrivileges
-from .chat_member import ChatMember
+from .chat_member import ChatMember, ChatMemberUpdated
 from .contact import Contact
 from .dialog import Dialog
 from .dice import Dice
 from .game import Game
-from .inline import InlineQuery, InlineQueryResultArticle, InputTextMessageContent
+from .inline import (
+    ChosenInlineResult,
+    InlineQuery,
+    InlineQueryResultArticle,
+    InputTextMessageContent,
+)
 from .inline_keyboard import (
     CallbackGame,
     InlineKeyboardButton,
@@ -60,8 +65,10 @@ __all__ = [
     "ChatJoinRequest",
     "ChatJoiner",
     "ChatMember",
+    "ChatMemberUpdated",
     "ChatPermissions",
     "ChatPrivileges",
+    "ChosenInlineResult",
     "Contact",
     "Dialog",
     "Dice",

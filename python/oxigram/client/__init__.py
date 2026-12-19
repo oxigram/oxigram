@@ -12,12 +12,18 @@ from typing import Any
 
 from ..handlers import (
     CallbackQueryHandler,
+    ChatJoinRequestHandler,
+    ChatMemberUpdatedHandler,
+    ChosenInlineResultHandler,
+    DeletedMessagesHandler,
     EditedMessageHandler,
     InlineQueryHandler,
     MessageHandler,
+    PollHandler,
+    UserStatusHandler,
 )
 from .base import WORKERS, ClientBase, ainput, compose, idle, random_id
-from .decorators import _HybridDecorator, _RawHybridDecorator
+from .decorators import _DisconnectHybridDecorator, _HybridDecorator, _RawHybridDecorator
 from .methods.add_chat_members import add_chat_members
 from .methods.answer_callback_query import answer_callback_query
 from .methods.answer_inline_query import answer_inline_query
@@ -311,3 +317,10 @@ class Client(ClientBase):
     on_callback_query = _HybridDecorator(CallbackQueryHandler)
     on_inline_query = _HybridDecorator(InlineQueryHandler)
     on_raw_update = _RawHybridDecorator()
+    on_deleted_messages = _HybridDecorator(DeletedMessagesHandler)
+    on_user_status = _HybridDecorator(UserStatusHandler)
+    on_poll = _HybridDecorator(PollHandler)
+    on_chat_member_updated = _HybridDecorator(ChatMemberUpdatedHandler)
+    on_chat_join_request = _HybridDecorator(ChatJoinRequestHandler)
+    on_chosen_inline_result = _HybridDecorator(ChosenInlineResultHandler)
+    on_disconnect = _DisconnectHybridDecorator()

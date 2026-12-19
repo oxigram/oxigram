@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import inspect
 import logging
 from typing import TYPE_CHECKING
 
@@ -39,6 +40,20 @@ async def _do_stop(self: Client) -> None:
         await self.dispatcher.stop()
     self._client = None
     log.info("Client stopped")
+    await _notify_disconnect(self)
+
+
+async def _notify_disconnect(self: Client) -> None:
+    """Call the DisconnectHandler callback, if any; its failure is logged."""
+    callback = self.disconnect_handler
+    if callback is None:
+        return
+    try:
+        result = callback(self)
+        if inspect.isawaitable(result):
+            await result
+    except Exception:
+        log.exception("The disconnect handler failed")
 
 
 async def _hard_stop(self: Client) -> None:

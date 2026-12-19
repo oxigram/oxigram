@@ -16,6 +16,7 @@ use crate::file_id::{
 };
 
 mod invites;
+mod updates;
 
 pub(crate) use invites::{
     admin_with_invites_json, chat_joiner_json, exported_invite_json, invite_link_json,
@@ -832,9 +833,16 @@ fn message_json(message: &Message) -> Value {
     value
 }
 
-/// An `Update` as an envelope: `new_message` / `edited_message` / `callback_query`
-/// / `inline_query` / `raw`.
-pub(crate) fn update_json(update: &Update) -> Value {
+/// An `Update` as an envelope: `new_message` / `edited_message` /
+/// `callback_query` / `inline_query` / `chosen_inline_result` /
+/// `deleted_messages` / `user_status` / `poll` / `chat_member_updated` /
+/// `chat_join_request`, else `raw`. `users` and `chats` are the peers it
+/// arrived with.
+pub(crate) fn update_json(
+    update: &Update,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
     match update {
         Update::NewMessage(message) => {
             versioned(json!({"type": "new_message", "message": message_json(message)}))
@@ -850,10 +858,31 @@ pub(crate) fn update_json(update: &Update) -> Value {
             "type": "inline_query",
             "inline_query": inline_query_json(query),
         })),
-        Update::MessageDeleted(_) => versioned(json!({"type": "raw", "name": "message_deleted"})),
-        Update::InlineSend(_) => versioned(json!({"type": "raw", "name": "inline_send"})),
-        _ => versioned(json!({"type": "raw", "name": "raw"})),
+        Update::MessageDeleted(deletion) => {
+            updates::deleted_messages_json(deletion.channel_id(), deletion.messages())
+        }
+        Update::InlineSend(send) => match &send.raw {
+            tl::enums::Update::BotInlineSend(raw) => updates::chosen_inline_result_json(raw, users),
+            _ => raw_envelope(),
+        },
+        Update::Raw(raw) => match &raw.raw {
+            tl::enums::Update::UserStatus(status) => updates::user_status_json(status, users),
+            tl::enums::Update::MessagePoll(poll) => updates::poll_update_json(poll),
+            tl::enums::Update::BotChatInviteRequester(request) => {
+                updates::chat_join_request_json(request, users, chats)
+            }
+            other => {
+                updates::chat_member_updated_json(other, users, chats).unwrap_or_else(raw_envelope)
+            }
+        },
+        _ => raw_envelope(),
     }
+}
+
+/// The envelope of an update no typed handler takes (raw handlers still
+/// get it).
+fn raw_envelope() -> Value {
+    versioned(json!({"type": "raw", "name": "raw"}))
 }
 
 /// A `CallbackQuery` update as schema `callback_query`.
