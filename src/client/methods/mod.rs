@@ -14,6 +14,7 @@ mod check_chat_invite;
 mod check_password;
 mod create_channel;
 mod create_chat_invite_link;
+mod create_forum_topic;
 mod create_group;
 mod delete_bot_commands;
 mod delete_channel;
@@ -21,12 +22,14 @@ mod delete_chat_admin_invite_links;
 mod delete_chat_invite_link;
 mod delete_chat_photo;
 mod delete_contacts;
+mod delete_forum_topic;
 mod delete_messages;
 mod delete_profile_photos;
 mod delete_user_history;
 mod download_chunk;
 mod download_media;
 mod edit_chat_invite_link;
+mod edit_forum_topic;
 mod edit_inline_message;
 mod edit_message_media;
 mod edit_message_reply_markup;
@@ -58,6 +61,8 @@ mod get_dialogs;
 mod get_dialogs_count;
 mod get_discussion_message;
 mod get_discussion_replies;
+mod get_forum_topics;
+mod get_forum_topics_by_id;
 mod get_game_high_scores;
 mod get_me;
 mod get_messages;
@@ -186,10 +191,11 @@ use crate::convert::{
     admin_rights_json, admin_with_invites_json, channel_member_json, chat_event_json,
     chat_joiner_json, chat_member_json, chat_reactions_json, custom_emoji_sticker_json,
     dialog_json, edited_message_json, emoji_status_json, entities_value, exported_invite_json,
-    first_new_message_json, invite_link_json, messages_envelope_parts, messages_page_json,
-    new_messages_json, pack_inline_message_id, peer_json, photo_json_from_photo, raw_message_json,
-    raw_user_json, sent_message_json, unpack_inline_message_id, update_json,
-    updates_edited_message_json, updates_poll_json, user_json, value_to_pyobject,
+    first_new_message_json, forum_topics_page_json, invite_link_json, messages_envelope_parts,
+    messages_page_json, new_messages_json, pack_inline_message_id, peer_json,
+    photo_json_from_photo, raw_message_json, raw_user_json, sent_message_json,
+    unpack_inline_message_id, update_json, updates_edited_message_json, updates_poll_json,
+    user_json, value_to_pyobject,
 };
 use crate::file_id::{
     unpack_file_id_of_type, unpack_sendable_file_id, FILE_TYPE_ANIMATION, FILE_TYPE_PHOTO,

@@ -90,6 +90,18 @@ documented. Moving a bot over is a matter of replacing `pyrogram` (or
 - **Sync use**: as in Pyrogram, every method also works without `await`:
   `with app:`, plain scripts, and plain `def` handlers.
 
+### Past Pyrogram 2.0.106
+
+Available from `oxigram` (see "Existing Pyrogram and Hydrogram bots" for
+what the shims show instead):
+
+- **Forum topics**: `create_forum_topic`, `edit_forum_topic`,
+  `close_forum_topic` / `reopen_forum_topic`, `delete_forum_topic`,
+  `hide_general_forum_topic` / `unhide_general_forum_topic`,
+  `get_forum_topics`, `get_forum_topics_by_id`; `Chat.is_forum`,
+  `Message.message_thread_id` / `is_topic_message`, the topic service
+  messages (`forum_topic_created`, …) and their filters.
+
 `python/hydrogram` exposes the same implementation under Hydrogram's import
 paths, with its `helpers` (`ikb`, `kb`, …) and `raw.all.layer`, so Hydrogram
 bots run unmodified as well.

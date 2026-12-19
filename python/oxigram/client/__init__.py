@@ -39,11 +39,13 @@ from .methods.ban_chat_member import ban_chat_member
 from .methods.block_user import block_user
 from .methods.change_cloud_password import change_cloud_password
 from .methods.check_password import check_password
+from .methods.close_forum_topic import close_forum_topic
 from .methods.connect import connect
 from .methods.copy_media_group import copy_media_group
 from .methods.copy_message import copy_message
 from .methods.create_channel import create_channel
 from .methods.create_chat_invite_link import create_chat_invite_link
+from .methods.create_forum_topic import create_forum_topic
 from .methods.create_group import create_group
 from .methods.create_supergroup import create_supergroup
 from .methods.decline_all_chat_join_requests import decline_all_chat_join_requests
@@ -54,6 +56,7 @@ from .methods.delete_chat_admin_invite_links import delete_chat_admin_invite_lin
 from .methods.delete_chat_invite_link import delete_chat_invite_link
 from .methods.delete_chat_photo import delete_chat_photo
 from .methods.delete_contacts import delete_contacts
+from .methods.delete_forum_topic import delete_forum_topic
 from .methods.delete_messages import delete_messages
 from .methods.delete_profile_photos import delete_profile_photos
 from .methods.delete_supergroup import delete_supergroup
@@ -61,6 +64,7 @@ from .methods.delete_user_history import delete_user_history
 from .methods.disconnect import disconnect
 from .methods.download_media import download_media
 from .methods.edit_chat_invite_link import edit_chat_invite_link
+from .methods.edit_forum_topic import edit_forum_topic
 from .methods.edit_inline_caption import edit_inline_caption
 from .methods.edit_inline_media import edit_inline_media
 from .methods.edit_inline_reply_markup import edit_inline_reply_markup
@@ -104,6 +108,8 @@ from .methods.get_discussion_message import get_discussion_message
 from .methods.get_discussion_replies import get_discussion_replies
 from .methods.get_discussion_replies_count import get_discussion_replies_count
 from .methods.get_file import get_file
+from .methods.get_forum_topics import get_forum_topics
+from .methods.get_forum_topics_by_id import get_forum_topics_by_id
 from .methods.get_game_high_scores import get_game_high_scores
 from .methods.get_inline_bot_results import get_inline_bot_results
 from .methods.get_me import get_me
@@ -115,6 +121,7 @@ from .methods.get_send_as_chats import get_send_as_chats
 from .methods.get_users import get_users
 from .methods.guess_extension import guess_extension
 from .methods.guess_mime_type import guess_mime_type
+from .methods.hide_general_forum_topic import hide_general_forum_topic
 from .methods.import_contacts import import_contacts
 from .methods.initialize import initialize
 from .methods.invoke import invoke
@@ -128,6 +135,7 @@ from .methods.promote_chat_member import promote_chat_member
 from .methods.read_chat_history import read_chat_history
 from .methods.recover_password import recover_password
 from .methods.remove_cloud_password import remove_cloud_password
+from .methods.reopen_forum_topic import reopen_forum_topic
 from .methods.request_callback_answer import request_callback_answer
 from .methods.resend_code import resend_code
 from .methods.resolve_peer import resolve_peer
@@ -191,6 +199,7 @@ from .methods.terminate import terminate
 from .methods.unarchive_chats import unarchive_chats
 from .methods.unban_chat_member import unban_chat_member
 from .methods.unblock_user import unblock_user
+from .methods.unhide_general_forum_topic import unhide_general_forum_topic
 from .methods.unpin_all_chat_messages import unpin_all_chat_messages
 from .methods.unpin_chat_message import unpin_chat_message
 from .methods.update_profile import update_profile
@@ -413,6 +422,18 @@ class Client(ClientBase):
     get_inline_bot_results = get_inline_bot_results
     send_inline_bot_result = send_inline_bot_result
     request_callback_answer = request_callback_answer
+
+    # -- forum topics --------------------------------------------------------------
+
+    create_forum_topic = create_forum_topic
+    edit_forum_topic = edit_forum_topic
+    close_forum_topic = close_forum_topic
+    reopen_forum_topic = reopen_forum_topic
+    delete_forum_topic = delete_forum_topic
+    hide_general_forum_topic = hide_general_forum_topic
+    unhide_general_forum_topic = unhide_general_forum_topic
+    get_forum_topics = get_forum_topics
+    get_forum_topics_by_id = get_forum_topics_by_id
 
     # -- contacts ----------------------------------------------------------------
 

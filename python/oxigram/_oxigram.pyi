@@ -94,6 +94,12 @@ class PyClient:
         Create an additional invite link for a chat. Returns it as
         `chat_invite_link` JSON.
         """
+    async def create_forum_topic(self, /, chat_id: SupportsIndex, name: str, icon_color: SupportsIndex | None = None, icon_custom_emoji_id: SupportsIndex | None = None) -> str | None:
+        """
+        Create a topic in a forum; the reply's `forum_topic_created`
+        service message as schema `message` JSON (`None` if the reply
+        carried none).
+        """
     async def create_group(self, /, title: str, user_ids: SupportsGetItem[int, SupportsIndex]) -> str:
         """
         Create a basic group with the given users. Returns it as `chat` JSON.
@@ -122,6 +128,12 @@ class PyClient:
         """
         Remove users from the account's contacts. Returns the removed users
         as a JSON array of `user` (empty when none was a contact).
+        """
+    async def delete_forum_topic(self, /, chat_id: SupportsIndex, topic_id: SupportsIndex) -> None:
+        """
+        Delete a forum topic with all its messages. Telegram deletes a
+        large topic in batches, so the request repeats until nothing is
+        left.
         """
     async def delete_messages(self, /, chat_id: SupportsIndex, message_ids: SupportsGetItem[int, SupportsIndex], revoke: bool = True) -> int:
         """
@@ -156,6 +168,11 @@ class PyClient:
         Edit an invite link of a chat, or with `revoked` revoke it. Returns
         the resulting link (the replacement, for a revoked primary link) as
         `chat_invite_link` JSON.
+        """
+    async def edit_forum_topic(self, /, chat_id: SupportsIndex, topic_id: SupportsIndex, name: str | None = None, icon_custom_emoji_id: SupportsIndex | None = None, closed: bool | None = None, hidden: bool | None = None) -> None:
+        """
+        Rename, re-icon, close, reopen, hide or unhide a forum topic; the
+        fields left `None` stay as they are.
         """
     async def edit_inline_message(self, /, inline_message_id: str, text: str | None = None, entities_json: str | None = None, link_preview: bool = True, media: Any | None = None, media_json: str | None = None, thumb: Any | None = None, reply_markup_json: str | None = None) -> bool:
         """
@@ -324,6 +341,18 @@ class PyClient:
         """
         One page of the replies to a message (a channel post's comments) as
         `{"count", "messages"}` JSON, newest first, skipping `offset`.
+        """
+    async def get_forum_topics(self, /, chat_id: SupportsIndex, query: str | None = None, limit: SupportsIndex = 100, offset_date: SupportsIndex = 0, offset_id: SupportsIndex = 0, offset_topic: SupportsIndex = 0) -> str:
+        """
+        One page of a forum's topics, most recently active first, as
+        `{"count", "topics"}` JSON (`topics` of schema `forum_topic`). The
+        next page starts after the previous page's last topic: its top
+        message's date and id, and its own id.
+        """
+    async def get_forum_topics_by_id(self, /, chat_id: SupportsIndex, topic_ids: SupportsGetItem[int, SupportsIndex]) -> str:
+        """
+        Some of a forum's topics by id, as `{"count", "topics"}` JSON
+        (`topics` of schema `forum_topic`, a deleted one with only its id).
         """
     async def get_game_high_scores(self, /, user_id: SupportsIndex, chat_id: SupportsIndex, message_id: SupportsIndex) -> str:
         """

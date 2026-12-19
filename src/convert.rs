@@ -16,12 +16,14 @@ use crate::file_id::{
 };
 
 mod admin_log;
+mod forum;
 mod invites;
 mod profile;
 mod reactions;
 mod updates;
 
 pub(crate) use admin_log::chat_event_json;
+pub(crate) use forum::forum_topics_page_json;
 pub(crate) use profile::emoji_status_json;
 pub(crate) use reactions::chat_reactions_json;
 use updates::user_status_fields;
@@ -1260,6 +1262,7 @@ fn raw_chat_json(chat: &tl::enums::Chat) -> Value {
                 "members_count": c.participants_count,
                 "dc_id": photo_dc(&c.photo),
                 "has_protected_content": c.noforwards,
+                "is_forum": c.forum.then_some(true),
                 "first_name": None::<String>,
                 "last_name": None::<String>,
             }))
@@ -1633,7 +1636,19 @@ fn service_action_fields(
             "web_app_data",
             json!({"data": a.data, "button_text": a.text}),
         ),
-        _ => return serde_json::Map::new(),
+        action => {
+            let mut map = serde_json::Map::new();
+            if let Some((kind, value)) = forum::topic_action_fields(action) {
+                map.insert("service".into(), json!(kind));
+                map.insert(kind.into(), value);
+                // A topic's first message opens its thread.
+                if kind == "forum_topic_created" {
+                    map.insert("message_thread_id".into(), json!(m.id));
+                    map.insert("is_topic_message".into(), json!(true));
+                }
+            }
+            return map;
+        }
     };
     let mut map = serde_json::Map::new();
     map.insert("service".into(), json!(kind));
@@ -1655,9 +1670,19 @@ fn common_message_fields(
     chats: &[tl::enums::Chat],
 ) -> serde_json::Map<String, Value> {
     let (from_user, sender_chat) = raw_sender_json(from_id, users, chats);
-    let reply_to_message_id = match reply_to {
-        Some(tl::enums::MessageReplyHeader::Header(h)) => h.reply_to_msg_id,
-        _ => None,
+    let (reply_to_message_id, message_thread_id, is_topic_message) = match reply_to {
+        // In a forum topic, a message that replies to no other one replies
+        // to the topic's first message, which is the thread id.
+        Some(tl::enums::MessageReplyHeader::Header(h)) => (
+            h.reply_to_msg_id,
+            h.reply_to_top_id.or(if h.forum_topic {
+                h.reply_to_msg_id
+            } else {
+                None
+            }),
+            h.forum_topic.then_some(true),
+        ),
+        _ => (None, None, None),
     };
     let value = json!({
         "id": id,
@@ -1667,6 +1692,8 @@ fn common_message_fields(
         "from_user": from_user,
         "sender_chat": sender_chat,
         "reply_to_message_id": reply_to_message_id,
+        "message_thread_id": message_thread_id,
+        "is_topic_message": is_topic_message,
     });
     let Value::Object(map) = value else {
         unreachable!("built as an object")
@@ -2471,6 +2498,23 @@ mod tests {
         assert_eq!(
             raw_chat_json(&tl_channel(9, "News", false)).pointer("/type"),
             Some(&json!("channel"))
+        );
+    }
+
+    /// Forums are marked; other chats leave `is_forum` null, not false.
+    #[test]
+    fn raw_chat_json_marks_forums() {
+        assert_eq!(
+            raw_chat_json(&tl_channel(7, "Team", true)).pointer("/is_forum"),
+            Some(&Value::Null)
+        );
+        let tl::enums::Chat::Channel(mut forum) = tl_channel(7, "Team", true) else {
+            unreachable!("tl_channel builds a channel")
+        };
+        forum.forum = true;
+        assert_eq!(
+            raw_chat_json(&tl::enums::Chat::Channel(forum)).pointer("/is_forum"),
+            Some(&json!(true))
         );
     }
 

@@ -7,6 +7,7 @@ from datetime import datetime
 from io import BytesIO
 from typing import TYPE_CHECKING, Any
 
+from .._compat import PYROGRAM_SERVICE_TYPES, is_legacy
 from ..enums import ChatType, MessageMediaType, MessageServiceType, ParseMode, PollType
 from ..errors import MessageIdsEmpty
 from ..utils import get_channel_id, timestamp_to_datetime
@@ -14,6 +15,15 @@ from .chat import Chat
 from .contact import Contact
 from .dice import Dice
 from .formatted import Str
+from .forum_topic import (
+    TOPIC_SERVICE_TYPES,
+    ForumTopicClosed,
+    ForumTopicCreated,
+    ForumTopicEdited,
+    ForumTopicReopened,
+    GeneralForumTopicHidden,
+    GeneralForumTopicUnhidden,
+)
 from .game import Game
 from .inline_keyboard import InlineKeyboardMarkup
 from .location import Location
@@ -128,6 +138,15 @@ class Message(Update):
         self.web_app_data: WebAppData | None = None
         self.reactions: MessageReactions | None = None
         self.reply_to_top_message_id: int | None = None
+        # Past Pyrogram 2.0.106 (see `_compat`): forum topics.
+        self.message_thread_id: int | None = None
+        self.is_topic_message: bool | None = None
+        self.forum_topic_created: ForumTopicCreated | None = None
+        self.forum_topic_edited: ForumTopicEdited | None = None
+        self.forum_topic_closed: ForumTopicClosed | None = None
+        self.forum_topic_reopened: ForumTopicReopened | None = None
+        self.general_forum_topic_hidden: GeneralForumTopicHidden | None = None
+        self.general_forum_topic_unhidden: GeneralForumTopicUnhidden | None = None
         self.media_group_id: str | None = None
         self.scheduled: bool | None = None
         self.from_scheduled: bool | None = None
@@ -147,6 +166,9 @@ class Message(Update):
         self.date = timestamp_to_datetime(data.get("date"))
         self.outgoing = bool(data.get("outgoing"))
         self.service = MessageServiceType(data["service"]) if data.get("service") else None
+        if is_legacy(client) and self.service not in PYROGRAM_SERVICE_TYPES:
+            # a kind Pyrogram did not know leaves `service` unset there
+            self.service = None
         self.empty = bool(data.get("empty"))
         self.chat = Chat._from_dict(data.get("chat"))
         if self.chat is not None and client is not None:
@@ -208,6 +230,11 @@ class Message(Update):
         self.web_app_data = WebAppData(**web_app_data) if web_app_data else None
         self.reactions = MessageReactions._from_dict(data.get("reactions"))
         self.reply_to_top_message_id = data.get("reply_to_top_message_id")
+        self.message_thread_id = data.get("message_thread_id")
+        self.is_topic_message = data.get("is_topic_message")
+        for key, service_cls in TOPIC_SERVICE_TYPES.items():
+            value = data.get(key)
+            setattr(self, key, service_cls(**value) if value is not None else None)
         self._pinned_message_id = data.get("pinned_message_id")
         # `media` is a `MessageMediaType`; `True` marks a document the core
         # could not type (an empty document object).

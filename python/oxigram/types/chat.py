@@ -57,6 +57,7 @@ class Chat(FromDict):
         permissions: dict[str, Any] | ChatPermissions | None = None,
         available_reactions: Any | None = None,
         send_as_chat: Chat | None = None,
+        is_forum: bool | None = None,
         **_extra: Any,
     ) -> None:
         self.id = id
@@ -99,6 +100,8 @@ class Chat(FromDict):
             else available_reactions
         )
         self.send_as_chat = send_as_chat
+        # Past Pyrogram 2.0.106: True for forums, None otherwise.
+        self.is_forum = is_forum
         self._client: Client | None = None
 
     # -- client binding ------------------------------------------------------

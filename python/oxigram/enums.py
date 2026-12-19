@@ -78,6 +78,13 @@ class MessageServiceType(AutoName):
     VIDEO_CHAT_SCHEDULED = auto()
     VIDEO_CHAT_MEMBERS_INVITED = auto()
     WEB_APP_DATA = auto()
+    # Not in Pyrogram 2.0.106: a shim client never sees these (see `_compat`).
+    FORUM_TOPIC_CREATED = auto()
+    FORUM_TOPIC_EDITED = auto()
+    FORUM_TOPIC_CLOSED = auto()
+    FORUM_TOPIC_REOPENED = auto()
+    GENERAL_FORUM_TOPIC_HIDDEN = auto()
+    GENERAL_FORUM_TOPIC_UNHIDDEN = auto()
 
 
 class MessageMediaType(AutoName):

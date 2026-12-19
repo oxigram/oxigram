@@ -23,6 +23,15 @@ from .chat_preview import ChatPreview
 from .contact import Contact, InputPhoneContact
 from .dialog import Dialog
 from .dice import Dice
+from .forum_topic import (
+    ForumTopic,
+    ForumTopicClosed,
+    ForumTopicCreated,
+    ForumTopicEdited,
+    ForumTopicReopened,
+    GeneralForumTopicHidden,
+    GeneralForumTopicUnhidden,
+)
 from .game import Game
 from .inline import ChosenInlineResult, InlineQuery
 from .inline_keyboard import (
@@ -138,8 +147,15 @@ __all__ = [
     "Document",
     "EmojiStatus",
     "ForceReply",
+    "ForumTopic",
+    "ForumTopicClosed",
+    "ForumTopicCreated",
+    "ForumTopicEdited",
+    "ForumTopicReopened",
     "Game",
     "GameHighScore",
+    "GeneralForumTopicHidden",
+    "GeneralForumTopicUnhidden",
     "InlineKeyboardButton",
     "InlineKeyboardMarkup",
     "InlineQuery",

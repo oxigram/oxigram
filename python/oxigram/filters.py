@@ -247,6 +247,14 @@ game_high_score = _bool_filter("game_high_score")
 video_chat_started = _bool_filter("video_chat_started")
 video_chat_ended = _bool_filter("video_chat_ended")
 video_chat_members_invited = _bool_filter("video_chat_members_invited")
+# past Pyrogram 2.0.106 (not in the shims' filters)
+forum_topic_created = _bool_filter("forum_topic_created")
+forum_topic_edited = _bool_filter("forum_topic_edited")
+forum_topic_closed = _bool_filter("forum_topic_closed")
+forum_topic_reopened = _bool_filter("forum_topic_reopened")
+general_forum_topic_hidden = _bool_filter("general_forum_topic_hidden")
+general_forum_topic_unhidden = _bool_filter("general_forum_topic_unhidden")
+topic_message = _bool_filter("is_topic_message")
 scheduled = _bool_filter("scheduled")
 from_scheduled = _bool_filter("from_scheduled")
 
@@ -433,10 +441,16 @@ __all__ = [
     "delete_chat_photo",
     "dice",
     "document",
+    "forum_topic_closed",
+    "forum_topic_created",
+    "forum_topic_edited",
+    "forum_topic_reopened",
     "forwarded",
     "from_scheduled",
     "game",
     "game_high_score",
+    "general_forum_topic_hidden",
+    "general_forum_topic_unhidden",
     "group",
     "group_chat_created",
     "incoming",
@@ -467,6 +481,7 @@ __all__ = [
     "sticker",
     "supergroup_chat_created",
     "text",
+    "topic_message",
     "user",
     "venue",
     "via_bot",

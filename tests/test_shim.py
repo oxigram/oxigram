@@ -113,20 +113,40 @@ def test_raw_is_an_attribute_after_a_bare_import():
     assert result.stdout.strip() == "functions.Ping"
 
 
+# Names oxigram added past Pyrogram 2.0.106: the frozen shims leave them out.
+NEW_IN_OXIGRAM = {
+    "filters": {
+        "forum_topic_closed",
+        "forum_topic_created",
+        "forum_topic_edited",
+        "forum_topic_reopened",
+        "general_forum_topic_hidden",
+        "general_forum_topic_unhidden",
+        "topic_message",
+    },
+    "handlers": set(),
+}
+
+
 @pytest.mark.parametrize("package", ["filters", "handlers"])
 def test_shims_export_every_public_name(package):
     """The filters and handlers shims list their names one by one, so a
-    name added to oxigram must be added to both shims as well."""
+    name Pyrogram has must be added to both shims as well; names past
+    Pyrogram 2.0.106 stay out of them."""
     import importlib
 
     ours = importlib.import_module(f"oxigram.{package}")
+    pyrogram_names = set(ours.__all__) - NEW_IN_OXIGRAM[package]
     for shim in ("pyrogram", "hydrogram"):
         module = importlib.import_module(f"{shim}.{package}")
         missing = [
-            name for name in ours.__all__ if getattr(module, name, None) is not getattr(ours, name)
+            name
+            for name in sorted(pyrogram_names)
+            if getattr(module, name, None) is not getattr(ours, name)
         ]
         assert not missing, f"{shim}.{package} lacks {missing}"
-        assert set(ours.__all__) <= set(module.__all__)
+        assert pyrogram_names <= set(module.__all__)
+        assert not NEW_IN_OXIGRAM[package] & set(module.__all__)
 
 
 @pytest.mark.parametrize("shim", ["pyrogram", "hydrogram"])
