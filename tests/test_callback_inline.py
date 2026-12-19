@@ -116,13 +116,20 @@ def test_inline_article_text_is_parsed_client_side():
     assert call.name == "answer_inline_query"
     payload = json.loads(call["results_json"])
     assert payload[0]["id"] == "r1"
-    assert payload[0]["message_text"] == "hi there"
-    assert payload[0]["entities"] == [{"type": "bold", "offset": 0, "length": 2}]
+    assert payload[0]["kind"] == "result"
+    assert payload[0]["type"] == "article"
+    first = payload[0]["send_message"]
+    assert first["kind"] == "text"
+    assert first["message"] == "hi there"
+    assert first["entities"] == [{"type": "bold", "offset": 0, "length": 2}]
     # escaped markup stays literal text: nothing downstream re-parses it
-    assert payload[1]["message_text"] == "<b>x</b>"
-    assert payload[1]["entities"] is None
-    assert payload[1]["no_webpage"] is True
-    assert "parse_mode" not in payload[1]
+    second = payload[1]["send_message"]
+    assert second["message"] == "<b>x</b>"
+    assert second["entities"] is None
+    assert second["no_webpage"] is True
+    assert "parse_mode" not in second
+    # an id is generated when none is given
+    assert payload[1]["id"]
 
 
 def test_callback_query_keeps_binary_data_and_inline_ids():
@@ -178,3 +185,94 @@ def test_queries_are_updates_with_propagation_control():
             query.stop_propagation()
         with pytest.raises(ContinuePropagation):
             query.continue_propagation()
+
+
+def _answer(results):
+    import asyncio
+    import json
+
+    app = make_client()
+    native = NativeRecorder()
+    app._client = native
+    asyncio.run(app.answer_inline_query("5", results))
+    return json.loads(native.calls[0]["results_json"])
+
+
+def test_media_results_send_their_media_with_a_parsed_caption():
+    from oxigram.types import (
+        InlineKeyboardButton,
+        InlineKeyboardMarkup,
+        InlineQueryResultAnimation,
+        InlineQueryResultPhoto,
+    )
+
+    markup = InlineKeyboardMarkup([[InlineKeyboardButton("go", url="https://x")]])
+    photo, gif = _answer(
+        [
+            InlineQueryResultPhoto(
+                "https://x/p.jpg",
+                photo_width=10,
+                photo_height=20,
+                caption="**c**",
+                reply_markup=markup,
+            ),
+            InlineQueryResultAnimation("https://x/a.gif", thumb_url="https://x/t.jpg"),
+        ]
+    )
+    assert photo["type"] == "photo"
+    assert photo["content"]["attributes"] == [{"kind": "image_size", "w": 10, "h": 20}]
+    # without a thumb_url the photo is its own thumbnail
+    assert photo["thumb"] == photo["content"]
+    assert photo["send_message"]["kind"] == "auto"
+    assert photo["send_message"]["message"] == "c"
+    assert photo["send_message"]["entities"][0]["type"] == "bold"
+    assert photo["send_message"]["reply_markup"]["type"] == "inline"
+    assert gif["type"] == "gif"
+    assert gif["content"]["mime_type"] == "image/gif"
+    assert gif["thumb"]["url"] == "https://x/t.jpg"
+
+
+def test_location_venue_contact_and_cached_results():
+    from oxigram.types import (
+        InlineQueryResultCachedDocument,
+        InlineQueryResultCachedPhoto,
+        InlineQueryResultCachedSticker,
+        InlineQueryResultContact,
+        InlineQueryResultLocation,
+        InlineQueryResultVenue,
+    )
+
+    location, venue, contact, photo, document, sticker = _answer(
+        [
+            InlineQueryResultLocation("Here", 1.5, 2.5, live_period=60),
+            InlineQueryResultVenue("V", "Addr", 1.0, 2.0, google_place_id="g1"),
+            InlineQueryResultContact("+1", "Ann"),
+            InlineQueryResultCachedPhoto("PHOTO_ID", caption="c"),
+            InlineQueryResultCachedDocument("DOC_ID", "Doc"),
+            InlineQueryResultCachedSticker("STICKER_ID"),
+        ]
+    )
+    assert location["send_message"]["kind"] == "geo"
+    assert location["send_message"]["period"] == 60
+    assert venue["send_message"]["provider"] == "google"
+    assert venue["send_message"]["venue_id"] == "g1"
+    assert contact["title"] == "Ann"
+    assert contact["send_message"]["kind"] == "contact"
+    assert (photo["kind"], photo["file_id"]) == ("photo", "PHOTO_ID")
+    assert (document["kind"], document["type"], document["title"]) == ("document", "file", "Doc")
+    assert sticker["type"] == "sticker"
+    assert sticker["send_message"]["message"] == ""
+
+
+def test_input_message_content_replaces_the_media():
+    from oxigram.types import InlineQueryResultPhoto, InputTextMessageContent
+
+    (photo,) = _answer(
+        [
+            InlineQueryResultPhoto(
+                "https://x/p.jpg", input_message_content=InputTextMessageContent("t")
+            )
+        ]
+    )
+    assert photo["send_message"]["kind"] == "text"
+    assert photo["send_message"]["message"] == "t"

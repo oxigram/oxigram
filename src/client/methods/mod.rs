@@ -133,6 +133,7 @@ use crate::client::bridge::{
     config_err, err_payload, invocation_payload, peer_id_invalid, rpc_payload_name, to_py_err,
 };
 use crate::client::downloads::{download_location, DownloadOutcome};
+use crate::client::inline_results::{inline_result, ResultSpec};
 use crate::client::markup::reply_markup_from_json;
 use crate::client::media::{
     external_media, file_id_media, input_document_media, input_photo_media, reupload_reference,

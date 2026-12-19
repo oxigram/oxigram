@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from ..enums import ParseMode
 from .update import Update
 
 if TYPE_CHECKING:
@@ -74,65 +73,6 @@ class InlineQuery(Update):
 
     def __repr__(self) -> str:
         return f"InlineQuery(id={self.id!r}, query={self.query!r})"
-
-
-class InlineQueryResultArticle:
-    """An article inline result: title, description and the message it sends."""
-
-    def __init__(
-        self,
-        title: str | None = None,
-        description: str | None = None,
-        input_message_content: Any | None = None,
-        id: str | None = None,
-        thumb_url: str | None = None,
-        **_extra: Any,
-    ) -> None:
-        self.title = title
-        self.description = description
-        self.input_message_content = input_message_content
-        self.id = id
-        self.thumb_url = thumb_url
-        self.__dict__.update(_extra)
-
-    def _to_result_dict(self) -> tuple[dict[str, Any], Any]:
-        """The native result dict (text not yet parsed) and its parse mode."""
-        content = self.input_message_content or {}
-        if isinstance(content, InputTextMessageContent):
-            content = {
-                "message_text": content.message_text,
-                "parse_mode": content.parse_mode,
-                "disable_web_page_preview": content.disable_web_page_preview,
-            }
-        elif not isinstance(content, dict):
-            content = {"message_text": str(content)}
-
-        result: dict[str, Any] = {
-            "title": self.title or "",
-            "message_text": content.get("message_text") or "",
-            "no_webpage": bool(content.get("disable_web_page_preview")),
-        }
-        if self.description is not None:
-            result["description"] = self.description
-        if self.id is not None:
-            result["id"] = self.id
-        return result, content.get("parse_mode")
-
-
-class InputTextMessageContent:
-    """The plain-text message an article result sends."""
-
-    def __init__(
-        self,
-        message_text: str | None = None,
-        parse_mode: ParseMode | None = None,
-        disable_web_page_preview: bool | None = None,
-        **_extra: Any,
-    ) -> None:
-        self.message_text = message_text
-        self.parse_mode = parse_mode
-        self.disable_web_page_preview = disable_web_page_preview
-        self.__dict__.update(_extra)
 
 
 class ChosenInlineResult(Update):

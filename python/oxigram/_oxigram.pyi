@@ -37,9 +37,9 @@ class PyClient:
         """
     async def answer_inline_query(self, /, query_id: int, results_json: str, cache_time: int = 300, is_gallery: bool = False, is_personal: bool = False, next_offset: str |None = None, switch_pm_text: str |None = None, switch_pm_param: str |None = None) -> None:
         """
-        Answer an inline query with a list of article results (JSON):
-        `[{"title", "description"?, "id"?, "message_text", "entities"?,
-        "no_webpage"?}]`, the entities already parsed by the Python layer.
+        Answer an inline query with result descriptors (a JSON array; see
+        `inline_results`), their texts and entities already parsed by the
+        Python layer.
         """
     async def ban_chat_member(self, /, chat_id: int, user_id: int, until_date: int |None = None) -> None:
         """

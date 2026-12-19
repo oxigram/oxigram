@@ -1,18 +1,19 @@
-"""`Client.answer_inline_query` — answer an inline query with article results."""
+"""`Client.answer_inline_query` — answer an inline query."""
 
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from ...types import InlineQueryResult
     from .. import Client
 
 
 async def answer_inline_query(
     self: Client,
     inline_query_id: str,
-    results: list[Any],
+    results: list[InlineQueryResult],
     cache_time: int = 300,
     is_gallery: bool = False,
     is_personal: bool = False,
@@ -20,23 +21,12 @@ async def answer_inline_query(
     switch_pm_text: str = "",
     switch_pm_parameter: str = "",
 ) -> bool:
-    """Answer an inline query with a list of results (articles)."""
-    from ...types.inline import InlineQueryResultArticle
-
-    payload: list[dict[str, Any]] = []
-    for result in results:
-        if isinstance(result, InlineQueryResultArticle):
-            entry, parse_mode = result._to_result_dict()
-            entry["message_text"], entities_json = await self._parse_text_entities(
-                entry["message_text"], parse_mode, None
-            )
-            entry["entities"] = json.loads(entities_json) if entities_json else None
-            payload.append(entry)
-        elif isinstance(result, dict):
-            payload.append(result)
-        else:
-            raise TypeError(f"unsupported inline result {result!r}")
-
+    """Answer an inline query with up to 50 results (any of the
+    ``InlineQueryResult*`` types). Results are cached for ``cache_time``
+    seconds, per user with ``is_personal``; ``next_offset`` is what the
+    next query for more results carries, and ``switch_pm_text`` shows a
+    button that opens the bot's chat with ``/start switch_pm_parameter``."""
+    payload = [await result._write(self) for result in results]
     await self._call(
         self._require_client().answer_inline_query,
         int(inline_query_id),
