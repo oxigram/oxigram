@@ -622,8 +622,11 @@ pub fn photo_json_from_photo(photo: &tl::types::Photo, ttl_seconds: Option<i32>)
     };
 
     // Pyrogram's `Photo.thumbs`: every plain size but the largest, each with
-    // its own packed file_id (the size rides inside it).
-    let thumbs: Vec<Value> = plain_sizes[..plain_sizes.len() - 1]
+    // its own packed file_id (the size rides inside it). A photo with only
+    // progressive sizes has none.
+    let thumbs: Vec<Value> = plain_sizes
+        .split_last()
+        .map_or(&[][..], |(_, rest)| rest)
         .iter()
         .map(|&(r#type, w, h, size)| {
             versioned(json!({
@@ -2555,6 +2558,22 @@ mod tests {
             thumbs[0].pointer("/file_unique_id").and_then(Value::as_str),
             Some("AgADlTxGpdiU6Ug")
         );
+    }
+
+    /// A photo whose only real size is progressive has a main size but no
+    /// plain sizes, hence no thumbs.
+    #[test]
+    fn photo_media_json_handles_progressive_only_photos() {
+        let mut media = tl_photo_media();
+        let Some(tl::enums::Photo::Photo(photo)) = media.photo.as_mut() else {
+            unreachable!()
+        };
+        photo
+            .sizes
+            .retain(|size| !matches!(size, tl::enums::PhotoSize::Size(_)));
+        let value = photo_media_json(&media).expect("photo present");
+        assert_eq!(value.pointer("/file_size"), Some(&json!(7000)));
+        assert_eq!(value.pointer("/thumbs"), Some(&Value::Null));
     }
 
     /// A photo message keeps the `photo` media kind even when the photo
