@@ -40,15 +40,24 @@ pytestmark = pytest.mark.skipif(
     reason="live Telegram credentials not set "
     "(TELEGRAM_API_ID, TELEGRAM_API_HASH, TELEGRAM_BOT_TOKEN)",
 )
+needs_chat = pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
+CHAT_ID = int(TEST_CHAT) if TEST_CHAT and TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
 
 
-def make_client(tmp_path, name="live_test"):
+@pytest.fixture(scope="module")
+def session_dir(tmp_path_factory):
+    """One session for the whole module: the bot signs in once, not per test
+    (repeated sign-ins draw FLOOD_WAIT)."""
+    return tmp_path_factory.mktemp("live_session")
+
+
+def make_client(session_dir):
     return Client(
-        name,
+        "live_test",
         api_id=int(API_ID),
         api_hash=API_HASH,
         bot_token=BOT_TOKEN,
-        workdir=str(tmp_path),
+        workdir=str(session_dir),
         workers=1,
     )
 
@@ -74,9 +83,9 @@ def png_bytes(width=64, height=64):
     )
 
 
-def test_sign_in_and_get_me(tmp_path):
+def test_sign_in_and_get_me(tmp_path, session_dir):
     async def main():
-        app = make_client(tmp_path)
+        app = make_client(session_dir)
         async with app:
             assert app.me is not None
             assert app.me.is_bot is True
@@ -94,12 +103,12 @@ def test_sign_in_and_get_me(tmp_path):
     asyncio.run(main())
 
 
-@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
-def test_send_edit_delete_roundtrip(tmp_path):
-    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+@needs_chat
+def test_send_edit_delete_roundtrip(tmp_path, session_dir):
+    chat_id = CHAT_ID
 
     async def main():
-        app = make_client(tmp_path)
+        app = make_client(session_dir)
         async with app:
             sent = await app.send_message(chat_id, "oxigram live test")
             assert sent.id is not None
@@ -117,15 +126,15 @@ def test_send_edit_delete_roundtrip(tmp_path):
     asyncio.run(main())
 
 
-@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
-def test_reply_message_roundtrip(tmp_path):
+@needs_chat
+def test_reply_message_roundtrip(tmp_path, session_dir):
     """`Message.reply_to_message` end to end: a sent reply carries the
     replied-to message (Pyrogram's `replies=1` send path), `get_messages`
     fetches by id and by reply, and a deleted message parses as empty."""
-    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+    chat_id = CHAT_ID
 
     async def main():
-        app = make_client(tmp_path, "live_reply_test")
+        app = make_client(session_dir)
         async with app:
             original = await app.send_message(chat_id, "oxigram reply source")
             reply = await app.send_message(
@@ -168,16 +177,16 @@ def test_reply_message_roundtrip(tmp_path):
     asyncio.run(main())
 
 
-@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
-def test_send_photo_roundtrip(tmp_path):
+@needs_chat
+def test_send_photo_roundtrip(tmp_path, session_dir):
     """The photo tier end to end: upload by path, reply, resend by file_id."""
-    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+    chat_id = CHAT_ID
 
     async def main():
         photo_path = tmp_path / "live_test_photo.png"
         photo_path.write_bytes(png_bytes())
 
-        app = make_client(tmp_path)
+        app = make_client(session_dir)
         async with app:
             sent = await app.send_photo(chat_id, str(photo_path), caption="oxigram live photo test")
             assert sent.id is not None
@@ -207,18 +216,18 @@ def test_send_photo_roundtrip(tmp_path):
     asyncio.run(main())
 
 
-@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
-def test_edit_media_roundtrip(tmp_path):
+@needs_chat
+def test_edit_media_roundtrip(tmp_path, session_dir):
     """The edit tier end to end: caption edits, markup-only edits, and
     media replacement — by upload and by the packed file_id (Pyrogram's
     `edit_message_media` flow)."""
-    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+    chat_id = CHAT_ID
 
     async def main():
         photo_path = tmp_path / "edit_source.png"
         photo_path.write_bytes(png_bytes())
 
-        app = make_client(tmp_path, "live_edit_test")
+        app = make_client(session_dir)
         async with app:
             sent = await app.send_photo(chat_id, str(photo_path), caption="original caption")
             assert sent.caption == "original caption"
@@ -269,15 +278,15 @@ def test_edit_media_roundtrip(tmp_path):
     asyncio.run(main())
 
 
-@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
-def test_send_document_family_roundtrip(tmp_path):
+@needs_chat
+def test_send_document_family_roundtrip(tmp_path, session_dir):
     """The document tier end to end: document, video, voice, animation —
     each sent by path/bytes, received with its typed object, and re-sent
     by the packed file_id."""
-    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+    chat_id = CHAT_ID
 
     async def main():
-        app = make_client(tmp_path)
+        app = make_client(session_dir)
         async with app:
             ids = []
 
@@ -324,20 +333,20 @@ def test_send_document_family_roundtrip(tmp_path):
     asyncio.run(main())
 
 
-@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
-def test_send_tier_roundtrip(tmp_path):
+@needs_chat
+def test_send_tier_roundtrip(tmp_path, session_dir):
     """The send tier end to end: location, venue, contact, dice, video
     note, chat actions, media groups, cached media and reactions — each
     sent, received with its typed object and re-sent where the wire allows
     it. (Stickers need a real .webp asset and games a BotFather game, so
     their mock-marshaled paths stay unit-tested.)"""
-    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+    chat_id = CHAT_ID
 
     async def main():
         from oxigram import errors
         from oxigram.enums import ChatAction
 
-        app = make_client(tmp_path)
+        app = make_client(session_dir)
         async with app:
             ids = []
 
@@ -419,17 +428,17 @@ def test_send_tier_roundtrip(tmp_path):
     asyncio.run(main())
 
 
-@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
-def test_send_poll_roundtrip(tmp_path):
+@needs_chat
+def test_send_poll_roundtrip(tmp_path, session_dir):
     """The poll tier end to end: a regular poll and a quiz, each returned
     with its typed object and the Pyrogram field mapping, plus the bound
     method."""
-    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+    chat_id = CHAT_ID
 
     async def main():
         from oxigram.enums import PollType
 
-        app = make_client(tmp_path, "live_poll_test")
+        app = make_client(session_dir)
         async with app:
             poll = await app.send_poll(chat_id, "oxigram live poll?", ["Yes", "No", "Maybe"])
             assert poll.media == MessageMediaType.POLL
@@ -463,19 +472,19 @@ def test_send_poll_roundtrip(tmp_path):
     asyncio.run(main())
 
 
-@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
-def test_get_chat(tmp_path):
+@needs_chat
+def test_get_chat(tmp_path, session_dir):
     """`get_chat` end to end: the full-chat metadata of the test chat —
     whichever peer-kind path it exercises (private user, basic group,
     supergroup or channel) — with the pinned message fetched like
     Pyrogram's second get_messages call."""
-    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+    chat_id = CHAT_ID
 
     async def main():
         from oxigram.enums import ChatType
         from oxigram.types import Message
 
-        app = make_client(tmp_path, "live_get_chat")
+        app = make_client(session_dir)
         async with app:
             chat = await app.get_chat(chat_id)
             assert chat.id is not None
@@ -502,13 +511,13 @@ def test_get_chat(tmp_path):
     asyncio.run(main())
 
 
-@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
-def test_download_media(tmp_path):
+@needs_chat
+def test_download_media(tmp_path, session_dir):
     """Send, download to disk and to memory, and stream chunk by chunk."""
-    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+    chat_id = CHAT_ID
 
     async def main():
-        app = make_client(tmp_path)
+        app = make_client(session_dir)
         async with app:
             photo = await app.send_photo(chat_id, png_bytes(), caption="dl test")
             assert photo.photo is not None
@@ -535,14 +544,14 @@ def test_download_media(tmp_path):
     asyncio.run(main())
 
 
-@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
-def test_parse_mode_entities_roundtrip(tmp_path):
+@needs_chat
+def test_parse_mode_entities_roundtrip(tmp_path, session_dir):
     """The dialect parser end to end: entities survive the wire and the
     edited message carries the right ones."""
-    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+    chat_id = CHAT_ID
 
     async def main():
-        app = make_client(tmp_path)
+        app = make_client(session_dir)
         async with app:
             text = "**bold** __italic__ --underline-- ~~strike~~ `code` [link](https://example.com)"
             sent = await app.send_message(chat_id, text)
@@ -582,14 +591,14 @@ def test_parse_mode_entities_roundtrip(tmp_path):
     asyncio.run(main())
 
 
-@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
-def test_raw_invoke(tmp_path):
+@needs_chat
+def test_raw_invoke(tmp_path, session_dir):
     """The raw-TL escape hatch end to end: a raw request serialized by the
     dynamic schema, invoked, and parsed back."""
-    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+    chat_id = CHAT_ID
 
     async def main():
-        app = make_client(tmp_path)
+        app = make_client(session_dir)
         async with app:
             from oxigram.raw import functions
 
@@ -609,14 +618,14 @@ def test_raw_invoke(tmp_path):
     asyncio.run(main())
 
 
-@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
-def test_resolve_peer(tmp_path):
+@needs_chat
+def test_resolve_peer(tmp_path, session_dir):
     """`resolve_peer` end to end: every id shape resolves to the right
     InputPeer, and the returned object drives a raw invoke."""
-    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+    chat_id = CHAT_ID
 
     async def main():
-        app = make_client(tmp_path, name="live_resolve_peer")
+        app = make_client(session_dir)
         async with app:
             from oxigram.raw import functions, types
 
@@ -657,71 +666,23 @@ def test_resolve_peer(tmp_path):
     asyncio.run(main())
 
 
-@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
-def test_get_chat_history_roundtrip(tmp_path):
-    """`get_chat_history` end to end: the generator walks the messages just
-    sent newest first, and `get_chat_history_count` answers."""
-    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
+@needs_chat
+def test_history_and_dialogs_are_user_only(tmp_path, session_dir):
+    """Telegram serves `messages.getHistory` and `messages.getDialogs` to
+    user accounts only (Pyrogram documents both as "Usable by: Users"); the
+    live suite signs in as a bot, so it pins the bot-side error."""
+    from oxigram.errors import BotMethodInvalid
 
     async def main():
-        app = make_client(tmp_path, name="live_history")
+        app = make_client(session_dir)
         async with app:
-            sent = [await app.send_message(chat_id, f"oxigram history {i}") for i in (1, 2, 3)]
-
-            # the generator, newest first: the three messages just sent
-            seen = [m async for m in app.get_chat_history(chat_id, limit=3)]
-            assert [m.id for m in seen] == [s.id for s in reversed(sent)]
-            assert [m.text for m in seen] == [
-                "oxigram history 3",
-                "oxigram history 2",
-                "oxigram history 1",
-            ]
-
-            # a limit below the window size stops the generator early
-            short = [m async for m in app.get_chat_history(chat_id, limit=2)]
-            assert [m.id for m in short] == [sent[-1].id, sent[-2].id]
-
-            # private chats and basic groups answer without a total count
-            # (the wire limitation), supergroups and channels with the real
-            # one — both are Pyrogram's figure
-            count = await app.get_chat_history_count(chat_id)
-            assert isinstance(count, int) and count >= 1
-
-            deleted = [s.id for s in sent]
-            assert await app.delete_messages(chat_id, deleted) == len(deleted)
-
-    asyncio.run(main())
-
-
-@pytest.mark.skipif(not TEST_CHAT, reason="TELEGRAM_TEST_CHAT_ID not set")
-def test_get_dialogs_roundtrip(tmp_path):
-    """`get_dialogs` end to end: the dialogs page out with parsed chats and
-    top messages, the dialog of the chat just written to is at the top,
-    and the counts answer."""
-    chat_id = int(TEST_CHAT) if TEST_CHAT.lstrip("-").isdigit() else TEST_CHAT
-
-    async def main():
-        app = make_client(tmp_path, name="live_dialogs")
-        async with app:
-            newest = await app.send_message(chat_id, "oxigram dialog top")
-
-            # our chat has the newest top message, so it is in the first
-            # dialogs the generator serves
-            dialogs = [d async for d in app.get_dialogs(limit=10)]
-            assert dialogs
-            our = next((d for d in dialogs if d.chat.id == newest.chat.id), None)
-            assert our is not None
-            assert our.top_message is not None
-            assert our.top_message.id == newest.id
-            assert our.top_message.text == "oxigram dialog top"
-            assert our.unread_messages_count >= 0
-
-            # Pyrogram's figure: a one-dialog window (the wire carries no
-            # count in `messages.dialogs`), or the pinned list's length
-            count = await app.get_dialogs_count()
-            assert isinstance(count, int) and count >= 1
-            assert isinstance(await app.get_dialogs_count(pinned_only=True), int)
-
-            await app.delete_messages(chat_id, [newest.id])
+            with pytest.raises(BotMethodInvalid):
+                [m async for m in app.get_chat_history(CHAT_ID, limit=1)]
+            with pytest.raises(BotMethodInvalid):
+                await app.get_chat_history_count(CHAT_ID)
+            with pytest.raises(BotMethodInvalid):
+                [d async for d in app.get_dialogs(limit=1)]
+            with pytest.raises(BotMethodInvalid):
+                await app.get_dialogs_count()
 
     asyncio.run(main())
