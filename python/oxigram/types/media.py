@@ -13,10 +13,11 @@ import base64
 from datetime import datetime
 from typing import Any
 
+from .object import Object
 from .photo import Thumbnail
 
 
-class _DocumentMedia:
+class _DocumentMedia(Object):
     """The identity fields every document kind carries."""
 
     def __init__(

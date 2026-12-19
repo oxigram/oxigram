@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..enums import ChatMemberStatus
 from ..utils import timestamp_to_datetime
+from .object import Object
 from .update import Update
 
 if TYPE_CHECKING:
@@ -15,7 +16,7 @@ if TYPE_CHECKING:
     from .user import User
 
 
-class ChatMember:
+class ChatMember(Object):
     """A chat member: status, user (or, for a banned chat, ``chat``), admin
     privileges or restrictions, and who invited, promoted or restricted
     them, when."""

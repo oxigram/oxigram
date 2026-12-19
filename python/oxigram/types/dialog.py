@@ -6,12 +6,13 @@ from typing import TYPE_CHECKING, Any
 
 from .chat import Chat
 from .message import Message
+from .object import Object
 
 if TYPE_CHECKING:
     from ..client import Client
 
 
-class Dialog:
+class Dialog(Object):
     """A dialog: a chat plus its place in the account's dialog list.
 
     Built by :meth:`~pyrogram.Client.get_dialogs` — the fields are

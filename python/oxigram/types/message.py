@@ -4,7 +4,6 @@ import contextlib
 import json
 import logging
 from datetime import datetime
-from enum import Enum
 from io import BytesIO
 from typing import TYPE_CHECKING, Any
 
@@ -19,6 +18,7 @@ from .inline_keyboard import InlineKeyboardMarkup
 from .location import Location
 from .media import MEDIA_KIND_TYPES
 from .message_entity import MessageEntity
+from .object import pyrogram_dump
 from .photo import Photo
 from .poll import Poll
 from .reply_keyboard import ReplyKeyboardMarkup, ReplyMarkup, reply_markup_from_dict
@@ -42,29 +42,6 @@ if TYPE_CHECKING:
     from ..client import Client
 
 log = logging.getLogger(__name__)
-
-
-def _pyrogram_dump(value: Any) -> Any:
-    """``value`` the way Pyrogram prints its objects: a ``"_"`` key naming the
-    type, then every public attribute that is not None; datetimes and enums as
-    strings, bytes as their repr."""
-    if isinstance(value, Enum):
-        return f"enums.{value!r}"
-    if value is None or isinstance(value, (str, int, float, bool)):
-        return value
-    if isinstance(value, datetime):
-        return str(value)
-    if isinstance(value, bytes):
-        return repr(value)
-    if isinstance(value, (list, tuple)):
-        return [_pyrogram_dump(item) for item in value]
-    if isinstance(value, dict):
-        return {key: _pyrogram_dump(item) for key, item in value.items()}
-    out: dict[str, Any] = {"_": type(value).__name__}
-    for key, item in vars(value).items():
-        if not key.startswith("_") and item is not None:
-            out[key] = _pyrogram_dump(item)
-    return out
 
 
 def _obj_json(obj: Any) -> Any:
@@ -1236,7 +1213,7 @@ class Message(Update):
         return out
 
     def __str__(self) -> str:
-        return json.dumps(_pyrogram_dump(self), indent=4, ensure_ascii=False)
+        return json.dumps(pyrogram_dump(self), indent=4, ensure_ascii=False)
 
     # -- misc -------------------------------------------------------------------
 

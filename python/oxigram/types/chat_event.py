@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..enums import ChatEventAction
 from ..utils import timestamp_to_datetime
+from .object import Object
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -50,7 +51,7 @@ _PLAIN = (
 )
 
 
-class ChatEvent:
+class ChatEvent(Object):
     """One entry of a supergroup's or channel's admin log: who did what
     (``action``), with the old and new values that action changed. Fields
     other actions set are ``None``."""
@@ -110,7 +111,7 @@ def _pascal(name: str) -> str:
     return name[:1].upper() + name[1:]
 
 
-class ChatEventFilter:
+class ChatEventFilter(Object):
     """Which kinds of admin log events :meth:`Client.get_chat_event_log`
     lists (none set: all of them)."""
 

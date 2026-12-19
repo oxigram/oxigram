@@ -3,9 +3,10 @@ from __future__ import annotations
 from typing import Any
 
 from ..errors import ContinuePropagation, StopPropagation
+from .object import Object
 
 
-class Update:
+class Update(Object):
     """Base class for update objects."""
 
     # Set by ``filters.regex`` / ``filters.command`` on a match.

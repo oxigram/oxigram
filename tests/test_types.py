@@ -748,3 +748,37 @@ def test_service_payloads_reactions_and_thread_ids():
     )
     assert isinstance(chat.available_reactions, ChatReactions)
     assert chat.available_reactions.all_are_enabled is True
+
+
+def test_every_type_is_an_object_that_prints_like_pyrogram():
+    import inspect
+    import json
+
+    from oxigram import types
+    from oxigram.types import List, Message, Object, User
+
+    for name, cls in vars(types).items():
+        if inspect.isclass(cls) and cls.__module__.startswith("oxigram.types") and cls is not List:
+            if name in ("InputPhoneContact",):  # builds the raw object instead
+                continue
+            assert issubclass(cls, Object), name
+
+    user = User(id=5, first_name="Ann")
+    dumped = json.loads(str(user))
+    assert dumped["_"] == "User"
+    assert dumped["first_name"] == "Ann"
+    assert "_client" not in dumped
+    assert repr(types.BotCommand("a", "b")).startswith("BotCommand(")
+
+    listed = List([user])
+    assert isinstance(listed, list)
+    assert json.loads(str(listed))[0]["id"] == 5
+
+    message = Message._from_dict(
+        None, {"id": 1, "chat": {"id": 5, "type": "private"}, "from_user": {"id": 5}}
+    )
+    sentinel = object()
+    message.bind(sentinel)  # type: ignore[arg-type]
+    assert message._client is sentinel
+    assert message.from_user._client is sentinel
+    assert message.chat._client is sentinel

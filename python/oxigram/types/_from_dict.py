@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from typing import Any, TypeVar
 
+from .object import Object
+
 _T = TypeVar("_T", bound="FromDict")
 
 
-class FromDict:
+class FromDict(Object):
     """Adds ``_from_dict``: the type built from its schema dict's keys, or
     ``None`` for a missing (``None``) dict."""
 

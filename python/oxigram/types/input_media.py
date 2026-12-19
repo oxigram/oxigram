@@ -12,9 +12,10 @@ from typing import Any, BinaryIO, ClassVar
 
 from ..enums import ParseMode
 from .message_entity import MessageEntity
+from .object import Object
 
 
-class InputMedia:
+class InputMedia(Object):
     """The descriptor base: a media source plus the caption that travels
     with it (``None`` keeps the caption of the message being edited)."""
 

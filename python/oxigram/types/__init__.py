@@ -80,6 +80,7 @@ from .media import (
 )
 from .message import Message
 from .message_entity import MessageEntity
+from .object import List, Object
 from .photo import Photo, Thumbnail
 from .poll import Poll, PollOption
 from .profile import ChatPhoto, EmojiStatus, Restriction
@@ -169,6 +170,7 @@ __all__ = [
     "InputTextMessageContent",
     "InviteLinkImporter",
     "KeyboardButton",
+    "List",
     "Location",
     "LoginUrl",
     "MenuButton",
@@ -178,6 +180,7 @@ __all__ = [
     "Message",
     "MessageEntity",
     "MessageReactions",
+    "Object",
     "Photo",
     "Poll",
     "PollOption",

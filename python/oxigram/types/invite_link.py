@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from ..utils import timestamp_to_datetime
+from .object import Object
 from .user import User
 
 if TYPE_CHECKING:
@@ -21,7 +22,7 @@ def _date(value: int | datetime | None) -> datetime | None:
     return timestamp_to_datetime(value) if isinstance(value, int) else value
 
 
-class ChatInviteLink:
+class ChatInviteLink(Object):
     """An invite link of a chat; ``is_primary`` marks the chat's permanent
     one."""
 
@@ -59,7 +60,7 @@ class ChatInviteLink:
         return f"ChatInviteLink(invite_link={self.invite_link!r})"
 
 
-class ChatJoiner:
+class ChatJoiner(Object):
     """A user who joined a chat by an invite link, or (``pending``) asked to."""
 
     def __init__(
@@ -82,7 +83,7 @@ class ChatJoiner:
         return f"ChatJoiner(user={self.user!r}, pending={self.pending!r})"
 
 
-class ChatAdminWithInviteLinks:
+class ChatAdminWithInviteLinks(Object):
     """An administrator and how many invite links they made."""
 
     def __init__(
@@ -101,7 +102,7 @@ class ChatAdminWithInviteLinks:
         return f"ChatAdminWithInviteLinks(admin={self.admin!r})"
 
 
-class InviteLinkImporter:
+class InviteLinkImporter(Object):
     """A user who joined by an invite link, and when."""
 
     def __init__(self, *, date: int | datetime | None = None, user: User | None = None) -> None:
@@ -112,7 +113,7 @@ class InviteLinkImporter:
         return f"InviteLinkImporter(user={self.user!r})"
 
 
-class ChatJoinRequest:
+class ChatJoinRequest(Object):
     """A user's request to join a chat the bot administers; approve or
     decline it with the bound methods."""
 

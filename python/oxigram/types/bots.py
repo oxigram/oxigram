@@ -6,12 +6,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from .inline_keyboard import WebAppInfo
+from .object import Object
 
 if TYPE_CHECKING:
     from .user import User
 
 
-class BotCommand:
+class BotCommand(Object):
     """A command in the bot's menu: ``/command`` and what it does."""
 
     def __init__(self, command: str, description: str) -> None:
@@ -33,7 +34,7 @@ class BotCommand:
     __hash__ = None  # type: ignore[assignment]
 
 
-class BotCommandScope:
+class BotCommandScope(Object):
     """Where a command list applies; ``type`` names the scope."""
 
     def __init__(self, type: str) -> None:
@@ -112,7 +113,7 @@ class BotCommandScopeChatMember(BotCommandScope):
         }
 
 
-class MenuButton:
+class MenuButton(Object):
     """The button next to the message box in a bot's chat; ``type`` names
     the kind."""
 
@@ -163,7 +164,7 @@ class MenuButtonWebApp(MenuButton):
         return f"MenuButtonWebApp(text={self.text!r}, url={self.web_app.url!r})"
 
 
-class GameHighScore:
+class GameHighScore(Object):
     """One row of a game's high score table."""
 
     def __init__(self, *, user: User, score: int, position: int | None = None) -> None:
@@ -175,7 +176,7 @@ class GameHighScore:
         return f"GameHighScore(user={self.user!r}, score={self.score!r})"
 
 
-class SentWebAppMessage:
+class SentWebAppMessage(Object):
     """The message a web app answer sent."""
 
     def __init__(self, *, inline_message_id: str | None = None) -> None:

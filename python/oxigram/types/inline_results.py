@@ -19,6 +19,8 @@ import json
 import uuid
 from typing import TYPE_CHECKING, Any
 
+from .object import Object
+
 if TYPE_CHECKING:
     from ..client import Client
     from ..enums import ParseMode
@@ -39,7 +41,7 @@ async def _markup(client: Client, reply_markup: InlineKeyboardMarkup | None) -> 
     return json.loads(markup) if markup else None
 
 
-class InputMessageContent:
+class InputMessageContent(Object):
     """What an inline result sends instead of its own media."""
 
     async def _write(
@@ -78,7 +80,7 @@ class InputTextMessageContent(InputMessageContent):
         }
 
 
-class InlineQueryResult:
+class InlineQueryResult(Object):
     """The base of every inline result: its Bot API ``type``, an ``id``
     (random when not given), and optionally the content it sends instead of
     its own and an inline keyboard."""

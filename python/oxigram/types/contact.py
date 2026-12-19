@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from ._from_dict import FromDict
+from .object import Object
 
 
 class Contact(FromDict):
@@ -63,7 +64,7 @@ class Contact(FromDict):
 __all__ = ["Contact"]
 
 
-class InputPhoneContact:
+class InputPhoneContact(Object):
     """A phone contact for :meth:`Client.import_contacts`. Like Pyrogram's,
     constructing one gives the raw ``InputPhoneContact`` it describes."""
 

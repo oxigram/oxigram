@@ -7,9 +7,10 @@ from collections.abc import Sequence
 from typing import Any, Union
 
 from .inline_keyboard import InlineKeyboardMarkup, WebAppInfo
+from .object import Object
 
 
-class KeyboardButton:
+class KeyboardButton(Object):
     """One button of a reply keyboard; pressing it sends its text, or the
     user's contact or location when asked to."""
 
@@ -48,7 +49,7 @@ class KeyboardButton:
         return f"KeyboardButton(text={self.text!r})"
 
 
-class ReplyKeyboardMarkup:
+class ReplyKeyboardMarkup(Object):
     """A custom keyboard replacing the user's; rows hold
     :class:`KeyboardButton` objects or plain strings."""
 
@@ -97,7 +98,7 @@ class ReplyKeyboardMarkup:
         }
 
 
-class ReplyKeyboardRemove:
+class ReplyKeyboardRemove(Object):
     """Removes the custom keyboard a previous message set."""
 
     def __init__(self, selective: bool | None = None) -> None:
@@ -111,7 +112,7 @@ class ReplyKeyboardRemove:
         return {"type": "remove", "selective": bool(self.selective)}
 
 
-class ForceReply:
+class ForceReply(Object):
     """Shows the reply interface, as if the user tapped "Reply"."""
 
     def __init__(self, selective: bool | None = None, placeholder: str | None = None) -> None:

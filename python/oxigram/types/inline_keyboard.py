@@ -6,19 +6,21 @@ import base64
 from collections.abc import Sequence
 from typing import Any
 
+from .object import Object
 
-class WebAppInfo:
+
+class WebAppInfo(Object):
     """A Web App a button opens."""
 
     def __init__(self, url: str) -> None:
         self.url = url
 
 
-class CallbackGame:
+class CallbackGame(Object):
     """Placeholder marking a button that launches the message's game."""
 
 
-class LoginUrl:
+class LoginUrl(Object):
     """A login-URL button's target. Oxigram cannot send these: they need
     the bot as an input user, which the button JSON does not carry."""
 
@@ -37,7 +39,7 @@ class LoginUrl:
         self.button_id = button_id
 
 
-class InlineKeyboardButton:
+class InlineKeyboardButton(Object):
     """One button of an inline keyboard; exactly one of the optional fields
     says what pressing it does."""
 
@@ -110,7 +112,7 @@ class InlineKeyboardButton:
         return f"InlineKeyboardButton(text={self.text!r})"
 
 
-class InlineKeyboardMarkup:
+class InlineKeyboardMarkup(Object):
     """An inline keyboard attached to a message: rows of
     :class:`InlineKeyboardButton`."""
 

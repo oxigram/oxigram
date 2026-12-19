@@ -6,19 +6,20 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from ..utils import timestamp_to_datetime
+from .object import Object
 
 if TYPE_CHECKING:
     from .user import User
 
 
-class VideoChatStarted:
+class VideoChatStarted(Object):
     """A video chat started in the chat."""
 
     def __repr__(self) -> str:
         return "VideoChatStarted()"
 
 
-class VideoChatEnded:
+class VideoChatEnded(Object):
     """A video chat ended, after ``duration`` seconds."""
 
     def __init__(self, *, duration: int) -> None:
@@ -28,7 +29,7 @@ class VideoChatEnded:
         return f"VideoChatEnded(duration={self.duration!r})"
 
 
-class VideoChatScheduled:
+class VideoChatScheduled(Object):
     """A video chat was scheduled to start at ``start_date``."""
 
     def __init__(self, *, start_date: datetime | None) -> None:
@@ -38,7 +39,7 @@ class VideoChatScheduled:
         return f"VideoChatScheduled(start_date={self.start_date!r})"
 
 
-class VideoChatMembersInvited:
+class VideoChatMembersInvited(Object):
     """Users were invited to the chat's video chat."""
 
     def __init__(self, *, users: list[User]) -> None:
@@ -48,7 +49,7 @@ class VideoChatMembersInvited:
         return f"VideoChatMembersInvited(users={self.users!r})"
 
 
-class WebAppData:
+class WebAppData(Object):
     """Data a Web App sent the bot, and the keyboard button that opened it."""
 
     def __init__(self, *, data: str, button_text: str) -> None:
@@ -59,7 +60,7 @@ class WebAppData:
         return f"WebAppData(button_text={self.button_text!r})"
 
 
-class Reaction:
+class Reaction(Object):
     """A reaction: an ``emoji`` or a premium ``custom_emoji_id``; on a
     message, also how many sent it and, when the account did, in which
     order (``chosen_order``)."""
@@ -81,7 +82,7 @@ class Reaction:
         return f"Reaction(emoji={self.emoji!r}, count={self.count!r})"
 
 
-class MessageReactions:
+class MessageReactions(Object):
     """The reactions a message got."""
 
     def __init__(self, *, reactions: list[Reaction] | None = None) -> None:
@@ -94,7 +95,7 @@ class MessageReactions:
         return cls(reactions=[Reaction(**item) for item in data.get("reactions") or []])
 
 
-class ChatReactions:
+class ChatReactions(Object):
     """The reactions a chat allows: all of them (and maybe custom emoji),
     or a list."""
 
@@ -121,7 +122,7 @@ class ChatReactions:
         )
 
 
-class StrippedThumbnail:
+class StrippedThumbnail(Object):
     """A tiny inline preview of a photo (Telegram's stripped JPEG bytes)."""
 
     def __init__(self, *, data: bytes) -> None:
