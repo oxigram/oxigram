@@ -11,7 +11,7 @@ import os
 
 import pytest
 from conftest import NativeRecorder
-from oxigram import Client, enums, raw, srp, types
+from oxigram import Client, enums, errors, raw, srp, types
 
 
 def _client(**replies) -> tuple[Client, NativeRecorder]:
@@ -64,10 +64,22 @@ def test_sign_in_bot_on_a_signed_in_session_returns_the_current_bot():
     assert run(app.sign_in_bot("1:AA")).id == 5
 
 
-# A 2048-bit odd modulus: the SRP identity holds for any modulus, so the
-# check needs no real safe prime.
-P = (1 << 2047) + 1234567
+# Telegram's own group (the core skips the primality test for this p); any
+# other group must pass a 2048-bit safe-prime test.
+P = int(
+    "c71caeb9c6b1c9048e6c522f70f13f73980d40238e3e21c14934d037563d930f"
+    "48198a0aa7c14058229493d22530f4dbfa336f6e0ac925139543aed44cce7c37"
+    "20fd51f69458705ac68cd4fe6b6b13abdc9746512969328454f18faf8c595f64"
+    "2477fe96bb2a941d5bcd1d4ac8cc49880708fa9b378e3c4f3a9060bee67cf9a4"
+    "a4a695811051907e162753b56b0f6b410dba74d8a84b2a14b3144e0ef1284754"
+    "fd17ed950d5965b4b9dd46582db1178d169c6bc465b0d6ff9ca3928fef5b9ae4"
+    "e418fc15e83ebea0f87fa9ff5eed70050ded2849f47bf959d956850ce929851f"
+    "0d8115f635b105ee2e4e15d04b2454bf6f4fadf034b10403119cd8e3b92fcc5b",
+    16,
+)
 G = 3
+# A g_b inside the spec's safe range.
+G_B = pow(G, 1 << 2000, P).to_bytes(256, "big")
 
 
 def _algo():
@@ -113,6 +125,35 @@ def test_the_srp_proof_matches_the_servers_key():
     assert expected != srp.check_password(reply, "wrong").M1
 
 
+def _password_reply(algo=None, g_b=G_B):
+    return raw.types.account.Password(
+        has_password=True,
+        current_algo=algo or _algo(),
+        srp_B=g_b,
+        srp_id=1,
+        new_algo=_algo(),
+        new_secure_algo=raw.types.SecurePasswordKdfAlgoUnknown(),
+        secure_random=b"",
+    )
+
+
+def test_an_unsafe_group_or_g_b_proves_nothing():
+    # not a safe prime
+    bad_p = _algo()
+    bad_p.p = ((1 << 2047) + 1234567).to_bytes(256, "big")
+    # g = 2 needs p = 7 (mod 8); Telegram's p is 3
+    bad_g = _algo()
+    bad_g.g = 2
+    for reply in (_password_reply(bad_p), _password_reply(bad_g)):
+        with pytest.raises(errors.OxigramError, match="not a safe group"):
+            srp.check_password(reply, "pw")
+    with pytest.raises(errors.OxigramError, match="not a safe group"):
+        srp.new_password_settings(bad_p, "pw")
+    for g_b in ((5).to_bytes(256, "big"), P.to_bytes(256, "big")):
+        with pytest.raises(errors.OxigramError, match="g_b is out of range"):
+            srp.check_password(_password_reply(g_b=g_b), "pw")
+
+
 def test_the_password_hash_follows_the_spec():
     def sh(data, salt):
         return hashlib.sha256(salt + data + salt).digest()
@@ -130,7 +171,7 @@ class _Account:
         self.reply = raw.types.account.Password(
             has_password=has_password,
             current_algo=_algo() if has_password else None,
-            srp_B=(5).to_bytes(256, "big") if has_password else None,
+            srp_B=G_B if has_password else None,
             srp_id=1 if has_password else None,
             new_algo=_algo(),
             new_secure_algo=raw.types.SecurePasswordKdfAlgoUnknown(),

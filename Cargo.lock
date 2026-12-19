@@ -1462,14 +1462,20 @@ dependencies = [
 name = "oxigram-core"
 version = "0.1.0"
 dependencies = [
+ "getrandom 0.4.4",
  "grammers-client",
+ "grammers-crypto",
  "grammers-session",
  "grammers-tl-parser",
  "grammers-tl-types",
+ "hmac",
  "mime_guess",
+ "num-bigint",
+ "pbkdf2",
  "pyo3",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
 ]
 

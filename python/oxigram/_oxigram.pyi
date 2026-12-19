@@ -1,7 +1,7 @@
 from _typeshed import SupportsGetItem
 from typing import Any, Final, SupportsFloat, SupportsIndex, final
 
-__all__ = ["CORE_VERSION", "LAYER", "SCHEMA_VERSION", "OxigramError", "PyClient", "build_session", "parse_command", "tl_schema"]
+__all__ = ["CORE_VERSION", "LAYER", "SCHEMA_VERSION", "OxigramError", "PyClient", "build_session", "parse_command", "srp_check_password", "srp_new_password", "srp_password_hash", "tl_schema"]
 
 CORE_VERSION: Final[str]
 
@@ -951,6 +951,25 @@ def parse_command(text: str, prefixes: SupportsGetItem[int, str], commands: Supp
     Parse a command out of `text` as `filters.command` does, trying
     `prefixes` and `commands` in order. Returns `(command, args)`, with the
     command as registered rather than as typed, or `None` if nothing matches.
+    """
+
+def srp_check_password(password: str, salt1: bytes, salt2: bytes, g: SupportsIndex, p: bytes, g_b: bytes) -> tuple[bytes, bytes]:
+    """
+    The SRP proof `(A, M1)` of knowing `password`, against the server's
+    `p`, `g` and `g_b` (an `account.Password`'s `srp_B`).
+    """
+
+def srp_new_password(password: str, salt1: bytes, salt2: bytes, g: SupportsIndex, p: bytes) -> tuple[bytes, bytes]:
+    """
+    A new password's settings: `salt1` extended with 32 fresh random bytes
+    (as the spec asks) and the verifier `g^x mod p` the password is stored
+    as, after checking the server's `p` and `g`.
+    """
+
+def srp_password_hash(password: str, salt1: bytes, salt2: bytes) -> bytes:
+    """
+    The spec's `PH2(password, salt1, salt2)`: salted SHA-256 rounds around
+    100 000 PBKDF2-HMAC-SHA512 iterations.
     """
 
 def tl_schema() -> str:

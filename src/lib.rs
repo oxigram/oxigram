@@ -6,6 +6,7 @@ mod convert;
 mod file_id;
 mod migration;
 mod runtime;
+mod srp;
 
 use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
@@ -56,6 +57,9 @@ mod _oxigram {
 
     #[pymodule_export]
     use super::command::parse_command;
+
+    #[pymodule_export]
+    use super::srp::{srp_check_password, srp_new_password, srp_password_hash};
 
     #[pymodule_export]
     const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");

@@ -14,6 +14,14 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 # `proxy`: SOCKS5 proxies (Client(proxy=...))
 grammers-client = { version = "0.12", features = ["proxy"] }
+# two-step verification (src/srp.rs): grammers' SRP proof and group check,
+# plus the hashing and randomness around them (the versions grammers uses)
+getrandom = "0.4"
+grammers-crypto = "0.12"
+hmac = "0.13"
+num-bigint = "0.5"
+pbkdf2 = "0.13"
+sha2 = "0.11"
 grammers-session = "0.12"
 grammers-tl-parser = "2"
 grammers-tl-types = "0.12"
@@ -38,3 +46,13 @@ tokio = { version = "1", features = ["fs", "macros", "rt-multi-thread", "sync", 
 [profile.release]
 lto = "thin"
 strip = "symbols"
+
+# The 2FA hash (100 000 PBKDF2 rounds) takes over 2 s unoptimized; optimizing
+# these crates brings a dev build down to about 0.5 s (the generic glue still
+# compiles into this crate, at opt-level 0), and the safe-prime test with it.
+[profile.dev.package]
+sha2 = { opt-level = 3 }
+hmac = { opt-level = 3 }
+pbkdf2 = { opt-level = 3 }
+num-bigint = { opt-level = 3 }
+glass_pumpkin = { opt-level = 3 }
