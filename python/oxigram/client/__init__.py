@@ -132,6 +132,7 @@ from .methods.restrict_chat_member import restrict_chat_member
 from .methods.retract_vote import retract_vote
 from .methods.revoke_chat_invite_link import revoke_chat_invite_link
 from .methods.run import _run_idle, run
+from .methods.save_file import save_file
 from .methods.search_global import search_global
 from .methods.search_global_count import search_global_count
 from .methods.search_messages import search_messages
@@ -320,6 +321,7 @@ class Client(ClientBase):
 
     resolve_peer = resolve_peer
     invoke = invoke
+    save_file = save_file
 
     # -- chat administration ------------------------------------------------------
 

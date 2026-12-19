@@ -424,6 +424,11 @@ class PyClient:
         Restrict a member. `permissions_json` is a pyrogram `ChatPermissions`
         object (true == allowed).
         """
+    async def save_file(self, /, media: Any, file_name: str |None = None) -> bytes:
+        """
+        Upload a local path or bytes and return the serialized raw
+        `InputFile` (constructor id first) that raw requests take.
+        """
     async def search_global(self, /, query: str = ..., filter: str = ..., offset_date: int = 0, offset_chat_id: int |None = None, offset_id: int = 0, limit: int = 100) -> str:
         """
         One page of a search across every chat as `{"count", "messages"}`

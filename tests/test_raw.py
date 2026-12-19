@@ -196,3 +196,23 @@ def test_the_self_flag_is_named_is_self():
     assert parsed.first_name == "Me"
     with pytest.raises(TypeError):
         types.User(id=5, self=True)
+
+
+def test_save_file_returns_the_raw_input_file(tmp_path):
+    import asyncio
+
+    from conftest import NativeRecorder
+    from oxigram import Client
+
+    uploaded = types.InputFile(id=7, parts=1, name="a.txt", md5_checksum="")
+    app = Client("t_save", api_id=1, api_hash="h", workers=1)
+    native = NativeRecorder({"save_file": uploaded.write()})
+    object.__setattr__(app, "_client", native)
+    path = tmp_path / "a.txt"
+    path.write_text("x")
+
+    saved = asyncio.run(app.save_file(str(path)))
+    assert isinstance(saved, types.InputFile)
+    assert (saved.id, saved.name) == (7, "a.txt")
+    assert native.last("save_file").args == {"media": str(path), "file_name": None}
+    assert asyncio.run(app.save_file(None)) is None

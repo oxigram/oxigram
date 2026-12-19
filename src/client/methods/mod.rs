@@ -81,6 +81,7 @@ mod resend_code;
 mod resolve_peer;
 mod resolve_username;
 mod restrict_chat_member;
+mod save_file;
 mod search_global;
 mod search_messages;
 mod send_animation;
