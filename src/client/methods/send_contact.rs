@@ -1,17 +1,8 @@
-//! `PyClient::send_contact` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Send a phone contact — `messages.sendMedia` with an
-    /// `inputMediaContact`, Pyrogram's exact mapping (a missing last name
-    /// or vcard becomes the empty string the wire wants). Returns the sent
-    /// message JSON (schema `message`), the contact media included.
-    ///
-    /// Same raw-wire policy as `send_message`: the send itself is a raw
-    /// `messages.sendMedia`, so the reply envelope's peer lists are
-    /// ingested and the message JSON is built from what the wire echoed.
+    /// Send a phone contact. Returns the sent message JSON.
     #[allow(clippy::too_many_arguments)]
     #[pyo3(signature = (chat_id, phone_number, first_name, last_name = None, vcard = None, disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None, reply_markup_json = None))]
     async fn send_contact(
@@ -33,13 +24,10 @@ impl PyClient {
             let media = tl::enums::InputMedia::Contact(tl::types::InputMediaContact {
                 phone_number,
                 first_name,
-                // Pyrogram's send_contact: `last_name or ""`, `vcard or ""`.
                 last_name: last_name.unwrap_or_default(),
                 vcard: vcard.unwrap_or_default(),
             });
 
-            // A contact sends an empty message — no caption path; the
-            // echo carries the contact.
             send_media_and_echo(
                 &ctx,
                 chat_id,

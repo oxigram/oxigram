@@ -1,14 +1,10 @@
-//! `PyClient::get_dialogs_count` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// The number of dialogs the account has — Pyrogram's
-    /// `get_dialogs_count` figure: a one-dialog `messages.getDialogs`
-    /// window (`messages.dialogs` carries no count, so the page length is
-    /// all it says), or `messages.getPinnedDialogs`'s dialog list length
-    /// when `pinned_only` is set.
+    /// The number of dialogs (only pinned ones with `pinned_only`). A
+    /// `messages.dialogs` reply has no count field, so its page length is
+    /// used (as Pyrogram does).
     #[pyo3(signature = (pinned_only = false))]
     async fn get_dialogs_count(&self, pinned_only: bool) -> PyResult<usize> {
         self.run(move |ctx| async move {
@@ -39,8 +35,7 @@ impl PyClient {
             let (count, users, chats) = match res {
                 tl::enums::messages::Dialogs::Dialogs(r) => (r.dialogs.len(), r.users, r.chats),
                 tl::enums::messages::Dialogs::Slice(r) => (r.count as usize, r.users, r.chats),
-                // hash-addressed requests only; the Python layer never
-                // sends one — the count it carries is all there is to say.
+                // Only answers hashed requests; handled for completeness.
                 tl::enums::messages::Dialogs::NotModified(r) => {
                     (r.count as usize, Vec::new(), Vec::new())
                 }

@@ -1,15 +1,9 @@
-//! `PyClient::edit_message_reply_markup` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
     /// Edit only the reply markup of a message; returns the edited message
-    /// JSON (schema `message`).
-    ///
-    /// A bare raw `messages.editMessage` — text, caption and media all
-    /// unset, exactly Pyrogram's call — so the server swaps nothing but
-    /// the keyboard.
+    /// JSON.
     #[pyo3(signature = (chat_id, message_id, reply_markup_json = None))]
     async fn edit_message_reply_markup(
         &self,
@@ -28,8 +22,7 @@ impl PyClient {
                     invert_media: false,
                     peer: peer_ref.into(),
                     id: message_id,
-                    // No message, no media: the caption and the media stay
-                    // exactly as they are.
+                    // Unset message and media leave both untouched.
                     message: None,
                     media: None,
                     reply_markup,
@@ -42,8 +35,6 @@ impl PyClient {
                 .await
                 .map_err(|e| invocation_payload(&e))?;
 
-            // The reply's peer lists ride along with the edited message;
-            // ingest them so nothing the wire returned is lost.
             ctx.ingest_updates(&updates).await;
             Ok(edited_message_json(&updates, chat_id, message_id, "").to_string())
         })

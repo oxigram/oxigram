@@ -1,5 +1,4 @@
-//! The download tiers: a packed `file_id` becomes the raw
-//! `InputFileLocation` grammers' streaming iterator downloads from.
+//! Turning a `file_id` into the `InputFileLocation` grammers downloads from.
 
 use grammers_client::media::Downloadable;
 use grammers_tl_types as tl;
@@ -7,9 +6,7 @@ use serde_json::Value;
 
 use crate::file_id::unpack_download_file_id;
 
-/// A file_id's download location as a grammers `Downloadable` — the stateless
-/// way `download_media(file_id)` reaches the bytes, exactly the detour
-/// Pyrogram's downloader takes through `FileId.decode`.
+/// A decoded file_id's location as a grammers `Downloadable`.
 pub(crate) struct FileIdDownloadable(tl::enums::InputFileLocation);
 
 impl Downloadable for FileIdDownloadable {
@@ -41,8 +38,7 @@ pub(crate) fn download_location(file_id: &str) -> Result<FileIdDownloadable, Val
     Ok(FileIdDownloadable(location))
 }
 
-/// The `DownloadOutcome` of `download_media`: a path written to disk, or
-/// the bytes themselves.
+/// What `download_media` produced: the path written to, or the bytes.
 pub(crate) enum DownloadOutcome {
     Path(String),
     Bytes(Vec<u8>),

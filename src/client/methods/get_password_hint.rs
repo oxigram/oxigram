@@ -1,5 +1,3 @@
-//! `PyClient::get_password_hint` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]

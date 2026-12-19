@@ -1,11 +1,6 @@
-//! The execution context every native call runs in: `Ctx` bundles the
-//! client and the shared caches a spawned task needs, and `PyClient::run`
-//! spawns the call onto the shared runtime and maps both failure channels
-//! (task panic, JSON error payload) onto `OxigramError`.
-//!
-//! Because the caches are shared (`Arc`), a task writes them directly —
-//! every peer a reply carries lands in both maps before the call returns,
-//! and nothing has to be threaded back out of the task.
+//! `Ctx`, what a spawned native call works with, and `PyClient::run`, which
+//! spawns the call and maps task panics and error payloads onto
+//! `OxigramError`.
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -26,14 +21,11 @@ pub(crate) type RefCache = Arc<Mutex<HashMap<i64, PeerRef>>>;
 /// marked chat id -> full peer object (names included).
 pub(crate) type PeerCache = Arc<Mutex<HashMap<i64, Peer>>>;
 
-/// What a spawned native call works with: the client, its sqlite session
-/// and the two peer caches. Cheap to clone (handles and `Arc`s only); the
-/// peer resolution and ingestion methods live in `peers`.
+/// The client, its session and the shared peer caches. Cheap to clone; the
+/// peer resolution and caching methods live in `peers`.
 #[derive(Clone)]
 pub(crate) struct Ctx {
     pub(crate) client: Client,
-    /// The sqlite session behind the pool — raw invocations need it to
-    /// persist peers the wire returns and to resolve mention-name entities.
     pub(crate) session: Arc<SqliteSession>,
     pub(super) peers: RefCache,
     pub(super) peers_full: PeerCache,
@@ -49,10 +41,8 @@ impl PyClient {
         }
     }
 
-    /// Run a native call on the shared runtime: `f` builds the future from
-    /// a fresh `Ctx`, the future is spawned (so awaiting it never blocks a
-    /// thread and holds no GIL), and a task panic or an error payload
-    /// surfaces as `OxigramError`.
+    /// Spawn the future `f` builds from a fresh `Ctx` onto the shared
+    /// runtime and await it; a panic or error payload becomes `OxigramError`.
     pub(crate) async fn run<T, F, Fut>(&self, f: F) -> PyResult<T>
     where
         F: FnOnce(Ctx) -> Fut,

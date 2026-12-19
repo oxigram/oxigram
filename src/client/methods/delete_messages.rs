@@ -1,5 +1,3 @@
-//! `PyClient::delete_messages` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
@@ -17,9 +15,7 @@ impl PyClient {
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
 
-            // The wire returns `affectedMessages` (a pts pair); the number
-            // of messages actually deleted is the pts_count, exactly what
-            // grammers reports back.
+            // The number deleted is the `pts_count` of `affectedMessages`.
             let affected = if peer_ref.id.kind() == PeerKind::Channel {
                 ctx.client
                     .invoke(&tl::functions::channels::DeleteMessages {

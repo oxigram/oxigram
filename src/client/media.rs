@@ -431,8 +431,7 @@ pub(crate) fn input_document_media(
     })
 }
 
-/// The stateless re-send of a packed file_id, checked against the type
-/// `kind` accepts.
+/// Re-send a packed file_id, checked against the type `kind` accepts.
 pub(crate) fn file_id_media(
     file_id: &str,
     kind: MediaKind,
@@ -473,8 +472,8 @@ pub(crate) fn external_media(
     }
 }
 
-/// Pyrogram's edit and album flow: hand `input` to `messages.uploadMedia`
-/// and reference the photo or document the wire echoes back.
+/// Upload `input` with `messages.uploadMedia` and reference the photo or
+/// document it returns (needed for edits and albums).
 pub(crate) async fn reupload_reference(
     client: &Client,
     peer: &tl::enums::InputPeer,
@@ -524,8 +523,8 @@ pub(crate) async fn reupload_reference(
     }
 }
 
-/// Send a media through the raw `messages.sendMedia` and build the message
-/// JSON from the echo.
+/// Send media with `messages.sendMedia` and build the message JSON from the
+/// echo.
 pub(crate) async fn send_media_and_echo(
     ctx: &Ctx,
     chat_id: i64,
@@ -535,9 +534,6 @@ pub(crate) async fn send_media_and_echo(
     options: SendOptions,
     reply_markup: Option<tl::enums::ReplyMarkup>,
 ) -> CoreResult<Value> {
-    // A never-seen peer is resolved as a full object once: that yields the
-    // ref to send with *and* caches the chat metadata the short-sent patch
-    // below may need.
     let peer_ref = ctx.peer_ref(chat_id).await?;
 
     let entities = resolve_mention_entities(&ctx.session, caption.entities).await;

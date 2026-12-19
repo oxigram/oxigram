@@ -1,15 +1,9 @@
-//! `PyClient::promote_chat_member` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
     /// Promote or demote a member. `privileges_json` is a pyrogram
     /// `ChatPrivileges` object (all false == demote).
-    ///
-    /// Raw `channels.editAdmin` / `messages.editChatAdmin` via
-    /// `edit_admin_raw` — same wire calls as grammers' builder, with the
-    /// reply's peers kept.
     #[pyo3(signature = (chat_id, user_id, privileges_json))]
     async fn promote_chat_member(
         &self,

@@ -1,16 +1,8 @@
-//! `PyClient::get_chat_member` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
     /// One chat member as `chat_member` JSON (status, user, privileges).
-    ///
-    /// Raw `channels.getParticipant` (supergroups/channels) /
-    /// `messages.getFullChat` (basic groups) — `getFullChat` is the same
-    /// request grammers' `get_permissions` makes for groups, but the
-    /// participants and the user objects the wire returns are kept instead
-    /// of being reduced to a permissions summary.
     #[pyo3(signature = (chat_id, user_id))]
     async fn get_chat_member(&self, chat_id: i64, user_id: i64) -> PyResult<String> {
         self.run(move |ctx| async move {
@@ -47,8 +39,7 @@ impl PyClient {
                     let tl::enums::ChatParticipants::Participants(participants) =
                         chat_full.participants
                     else {
-                        // No participant list: only the self member can be
-                        // known, and this member is only it if it is us.
+                        // The participant list is forbidden to us.
                         return Err(rpc_payload_name(400, "USER_NOT_PARTICIPANT", None));
                     };
                     let participant = participants

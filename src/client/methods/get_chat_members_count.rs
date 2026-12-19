@@ -1,21 +1,15 @@
-//! `PyClient::get_chat_members_count` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
     /// Number of members in a chat.
-    ///
-    /// Raw `channels.getParticipants` (the count comes with the response
-    /// regardless of the page size) / `messages.getFullChat` for basic
-    /// groups — the same figures grammers' `iter_participants().total()`
-    /// reports, fetched with a one-item page instead of two hundred.
     async fn get_chat_members_count(&self, chat_id: i64) -> PyResult<usize> {
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
 
             match peer_ref.id.kind() {
                 PeerKind::Channel => {
+                    // The reply carries the total whatever the page size.
                     let res = ctx
                         .client
                         .invoke(&tl::functions::channels::GetParticipants {

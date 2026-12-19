@@ -1,7 +1,5 @@
-//! Pure translation functions: grammers types → schema JSON.
-//!
-//! Everything here is side-effect free and independent of the client state, so
-//! the schema can be unit-tested and golden-filed without a Telegram connection.
+//! Pure translation from grammers/TL types to schema JSON, unit-testable
+//! without a Telegram connection.
 
 use grammers_client::message::Message;
 use grammers_client::peer::{Peer, User};
@@ -19,13 +17,10 @@ use crate::file_id::{
 
 pub(crate) const SCHEMA_VERSION: i32 = 1;
 
-/// The schema values of `Message.media`: Pyrogram's `MessageMediaType`
-/// values, one per parsed kind.
+// `Message.media` values (Pyrogram's `MessageMediaType`). Live locations
+// (`messageMediaGeoLive`) are left unparsed, as in Pyrogram.
 pub(crate) const MEDIA_KIND_PHOTO: &str = "photo";
 const MEDIA_KIND_WEB_PAGE: &str = "web_page";
-
-/// The schema values of `Message.media` for the document media tier —
-/// Pyrogram's `MessageMediaType` values, one per parsed kind.
 pub(crate) const MEDIA_KIND_VIDEO: &str = "video";
 pub(crate) const MEDIA_KIND_VOICE: &str = "voice";
 pub(crate) const MEDIA_KIND_AUDIO: &str = "audio";
@@ -33,26 +28,18 @@ pub(crate) const MEDIA_KIND_ANIMATION: &str = "animation";
 pub(crate) const MEDIA_KIND_DOCUMENT: &str = "document";
 pub(crate) const MEDIA_KIND_STICKER: &str = "sticker";
 pub(crate) const MEDIA_KIND_VIDEO_NOTE: &str = "video_note";
-
-/// The schema value of `Message.media` for polls — Pyrogram's
-/// `MessageMediaType.POLL` (`"poll"`).
 pub(crate) const MEDIA_KIND_POLL: &str = "poll";
-
-/// The schema values of `Message.media` for the geo/contact tier —
-/// Pyrogram's `MessageMediaType` values (the live sibling `GeoLive` stays
-/// unparsed, exactly like Pyrogram's `Message._parse`, which has no branch
-/// for it).
 pub(crate) const MEDIA_KIND_LOCATION: &str = "location";
 pub(crate) const MEDIA_KIND_VENUE: &str = "venue";
 pub(crate) const MEDIA_KIND_CONTACT: &str = "contact";
 pub(crate) const MEDIA_KIND_DICE: &str = "dice";
 pub(crate) const MEDIA_KIND_GAME: &str = "game";
 
-/// The schema values of `Poll.type` — Pyrogram's `PollType`.
+// `Poll.type` values (Pyrogram's `PollType`).
 const POLL_TYPE_QUIZ: &str = "quiz";
 const POLL_TYPE_REGULAR: &str = "regular";
 
-/// Pyrogram `ChatMemberStatus` values.
+// Pyrogram's `ChatMemberStatus` values.
 const MEMBER_STATUS_OWNER: &str = "owner";
 const MEMBER_STATUS_ADMIN: &str = "administrator";
 const MEMBER_STATUS_MEMBER: &str = "member";
@@ -67,9 +54,8 @@ fn versioned(mut v: Value) -> Value {
     v
 }
 
-/// Materialize a schema `Value` tree as Python objects — the direct-dict hot
-/// path of `next_update`: the same schema v1 envelopes
-/// the JSON strings carry, crossed as dicts instead of serialize-then-parse.
+/// Convert a schema `Value` tree to Python objects (used by `next_update`
+/// to skip a JSON round trip).
 pub(crate) fn value_to_pyobject(py: Python<'_>, value: &Value) -> PyResult<Py<PyAny>> {
     use pyo3::conversion::IntoPyObjectExt;
 
@@ -109,8 +95,7 @@ pub(crate) fn user_json(user: &User) -> Value {
         "last_name": user.last_name(),
         "username": user.username(),
         "language_code": user.lang_code(),
-        // Pyrogram contract: `dc_id` is the datacenter of the profile photo,
-        // so it is only known when the user actually has one.
+        // Pyrogram's `dc_id` is the profile photo's DC: unknown without one.
         "dc_id": user.photo().map(|photo| photo.dc_id),
     }))
 }
@@ -152,8 +137,7 @@ pub(crate) fn peer_json(peer: &Peer) -> Value {
     }))
 }
 
-/// A message's raw TL media fields, split into the parts the per-kind
-/// builders read.
+/// A document and the attributes the per-kind builders read.
 struct DocumentParts<'a> {
     doc: &'a tl::types::Document,
     video: Option<&'a tl::types::DocumentAttributeVideo>,
@@ -182,10 +166,8 @@ fn document_parts(doc: &tl::types::Document) -> DocumentParts<'_> {
     parts
 }
 
-/// A document's `thumbs` the way Pyrogram's `Thumbnail._parse` builds them:
-/// every plain size (no sorting or dropping — that is photo-only), each with
-/// its own packed `file_id` in the thumbnail format (type THUMBNAIL, the size
-/// letter riding inside).
+/// A document's `thumbs` as Pyrogram's `Thumbnail._parse` builds them:
+/// every plain size, unsorted, each with its own THUMBNAIL `file_id`.
 fn document_thumbs_json(parts: &DocumentParts<'_>) -> Value {
     let Some(thumbs) = &parts.doc.thumbs else {
         return Value::Null;
@@ -219,8 +201,7 @@ fn document_thumbs_json(parts: &DocumentParts<'_>) -> Value {
     }
 }
 
-/// The shared document identity fields (Pyrogram's document-derived types
-/// all start with these).
+/// The fields every document-derived type shares.
 fn document_common_json(
     parts: &DocumentParts<'_>,
     file_type: i32,
@@ -245,13 +226,10 @@ fn document_common_json(
     std::mem::take(map)
 }
 
-/// A `messageMediaDocument` as its schema media tier — Pyrogram's exact
-/// classification (`Message._parse`'s attribute dispatch, in its order):
-/// an `Animated` attribute wins over everything (a GIF is an Animation even
-/// with Video attributes riding along), then Sticker, then Video (round
-/// video becomes a VideoNote), then Audio (voice notes are audio with
-/// `voice=true`), and a plain Document otherwise. `None` when the media
-/// carries no document object at all.
+/// A `messageMediaDocument` as `(media kind, object)`, classified in
+/// Pyrogram's order: `Animated` attribute (even alongside a Video one),
+/// Sticker, Video (round: VideoNote), Audio (voice: Voice), else Document.
+/// `None` when the media carries no document.
 fn document_media_json(media: &tl::types::MessageMediaDocument) -> Option<(&'static str, Value)> {
     let tl::enums::Document::Document(doc) = media.document.as_ref()? else {
         return None;
@@ -266,9 +244,8 @@ fn document_media_json(media: &tl::types::MessageMediaDocument) -> Option<(&'sta
     let (kind, value) = if animated {
         (MEDIA_KIND_ANIMATION, animation_json(&parts))
     } else if let Some(sticker) = parts.sticker {
-        // Sticker dimensions: the ImageSize attribute, else the Video one
-        // (video stickers), else Telegram's 512 px; animated/video by
-        // Telegram's mime conventions.
+        // Dimensions: the ImageSize attribute, else the Video one (video
+        // stickers), else 512 px.
         let (w, h) = doc
             .attributes
             .iter()
@@ -294,7 +271,6 @@ fn document_media_json(media: &tl::types::MessageMediaDocument) -> Option<(&'sta
         (MEDIA_KIND_STICKER, Value::Object(map))
     } else if let Some(video) = parts.video {
         if video.round_message {
-            // VideoNote: `length` is the square side.
             let mut map = document_common_json(&parts, FILE_TYPE_VIDEO_NOTE);
             map.insert("duration".into(), json!(video.duration as i64));
             map.insert("length".into(), json!(video.w));
@@ -312,12 +288,11 @@ fn document_media_json(media: &tl::types::MessageMediaDocument) -> Option<(&'sta
         }
     } else if let Some(audio) = parts.audio {
         if audio.voice {
-            // Voice: no filename attribute in Pyrogram's Voice type.
             let mut map = document_common_json(&parts, FILE_TYPE_VOICE);
             map.insert("duration".into(), json!(audio.duration));
             map.insert(
                 "waveform".into(),
-                // URL-safe base64; the Python layer decodes it to bytes
+                // The Python layer decodes this back to bytes.
                 json!(audio.waveform.as_deref().map(b64_urlsafe_encode)),
             );
             (MEDIA_KIND_VOICE, Value::Object(map))
@@ -371,9 +346,8 @@ fn web_page_json(page: &tl::types::WebPage) -> Value {
     }))
 }
 
-/// Pyrogram's text/caption routing: a media message's body is its caption,
-/// except for link previews, which leave the message a text. Empty bodies
-/// are `None`.
+/// Route a message body to `text` or `caption`: media messages other than
+/// link previews have a caption. Empty bodies are `None`.
 fn text_and_caption(media: &Value, raw_text: &str) -> (Option<String>, Option<String>) {
     let body = (!raw_text.is_empty()).then(|| raw_text.to_string());
     match media {
@@ -383,11 +357,9 @@ fn text_and_caption(media: &Value, raw_text: &str) -> (Option<String>, Option<St
     }
 }
 
-/// The media fields of a schema `message` — the `media` kind flag, the
-/// per-kind media object (`photo`, `video`, `audio`, …) and
-/// `has_media_spoiler` — mirroring the fields Pyrogram's `Message._parse`
-/// sets. The `media` value is the kind string for parsed tiers and `true`
-/// for other media (Pyrogram's unknown-media flag).
+/// The media fields of a schema `message`: `media`, one null-or-object field
+/// per kind, and `has_media_spoiler`. `media` is the kind string, `false`
+/// for no (or unsupported) media, or `true` for a document without an object.
 fn media_object_fields(media: Option<&tl::enums::MessageMedia>) -> serde_json::Map<String, Value> {
     let mut fields = serde_json::Map::new();
     for kind in [
@@ -411,8 +383,6 @@ fn media_object_fields(media: Option<&tl::enums::MessageMedia>) -> serde_json::M
     }
 
     let (media_kind, media_value, spoiler): (Value, Value, bool) = match media {
-        // No media at all — `messageMediaEmpty` included, like Pyrogram
-        // (the text stays a text).
         None | Some(tl::enums::MessageMedia::Empty) => (json!(false), Value::Null, false),
         Some(tl::enums::MessageMedia::Photo(p)) => (
             json!(MEDIA_KIND_PHOTO),
@@ -441,20 +411,16 @@ fn media_object_fields(media: Option<&tl::enums::MessageMedia>) -> serde_json::M
         }
         Some(tl::enums::MessageMedia::Document(d)) => match document_media_json(d) {
             Some((kind, value)) => (json!(kind), value, d.spoiler),
-            // The document object itself is empty — the message is still
-            // document media, Pyrogram just has no typed object for it.
             None => (json!(true), Value::Null, d.spoiler),
         },
-        // A link preview is media that keeps the message a text, like
-        // Pyrogram; a still-pending preview is no media at all.
+        // A pending link preview counts as no media.
         Some(tl::enums::MessageMedia::WebPage(w)) => match &w.webpage {
             tl::enums::WebPage::Page(page) => {
                 (json!(MEDIA_KIND_WEB_PAGE), web_page_json(page), false)
             }
             _ => (json!(false), Value::Null, false),
         },
-        // Media Pyrogram has no type for: its `media` is `None` and the
-        // message stays a text.
+        // Media Pyrogram has no type for.
         Some(_) => (json!(false), Value::Null, false),
     };
 
@@ -506,9 +472,8 @@ fn reply_markup_json(markup: Option<&tl::enums::ReplyMarkup>) -> Value {
     })
 }
 
-/// One keyboard button: its text plus the field that says what it does,
-/// named like Pyrogram's `InlineKeyboardButton` / `KeyboardButton`.
-/// Callback data that is not UTF-8 travels as `callback_data_b64`.
+/// One keyboard button with Pyrogram's field names. Callback data that is
+/// not UTF-8 travels as `callback_data_b64`.
 fn keyboard_button_json(button: &tl::enums::KeyboardButton) -> Value {
     use tl::enums::KeyboardButton as B;
     match button {
@@ -618,20 +583,17 @@ pub(crate) fn entities_value(entities: Option<&[tl::enums::MessageEntity]>) -> V
         Value::Array(list)
     }
 }
-/// A raw TL photo as the schema `Photo` Pyrogram's `Photo._parse` builds: the
-/// packed `file_id` / `file_unique_id` (the Bot API / TDLib wire format, see
-/// `file_id.rs`), the largest size's dimensions, and every thumbnail with
-/// its own re-usable `file_id`. `None` when no size carries dimensions —
-/// Pyrogram has no `Photo` for that either. Shared by the message-photo
-/// tier and the game tier (a game's photo is the same raw photo shape).
+
+/// A raw TL photo as schema `photo`, as Pyrogram's `Photo._parse` builds it:
+/// the largest size's dimensions and `file_id`, plus thumbnails. `None` when
+/// no size has dimensions. Used for message photos and game covers.
 fn photo_json_from_photo(photo: &tl::types::Photo, ttl_seconds: Option<i32>) -> Option<Value> {
     let size_char = |r#type: &str| r#type.chars().next().unwrap_or('x');
 
-    // Pyrogram's `main` size: the real sizes (progressive ones count at
-    // their biggest part), sorted by size; the largest wins. Stripped and
-    // path sizes carry no dimensions and never qualify.
+    // The main size is the largest; progressive sizes count at their
+    // biggest part, stripped and path sizes have no dimensions.
     let mut candidates: Vec<(char, i32, i32, i32)> = Vec::new();
-    // Pyrogram's thumbnails (`Thumbnail._parse`): plain sizes only.
+    // Only plain sizes become thumbnails.
     let mut plain_sizes: Vec<(char, i32, i32, i32)> = Vec::new();
     for size in &photo.sizes {
         match size {
@@ -664,9 +626,7 @@ fn photo_json_from_photo(photo: &tl::types::Photo, ttl_seconds: Option<i32>) -> 
         )
     };
 
-    // Pyrogram's `Photo.thumbs`: every plain size but the largest, each with
-    // its own packed file_id (the size rides inside it). A photo with only
-    // progressive sizes has none.
+    // Every plain size but the largest, each with its own file_id.
     let thumbs: Vec<Value> = plain_sizes
         .split_last()
         .map_or(&[][..], |(_, rest)| rest)
@@ -695,10 +655,7 @@ fn photo_json_from_photo(photo: &tl::types::Photo, ttl_seconds: Option<i32>) -> 
     })))
 }
 
-/// A `messageMediaPhoto` as schema `photo` — the shared photo builder over
-/// the message media's photo (the ttl rides the media, not the photo).
-/// `None` when the photo object itself is empty — the message is still photo
-/// media, Pyrogram just has no `Photo` for it either.
+/// A `messageMediaPhoto` as schema `photo`; `None` when the photo is empty.
 fn photo_media_json(media: &tl::types::MessageMediaPhoto) -> Option<Value> {
     let tl::enums::Photo::Photo(photo) = media.photo.as_ref()? else {
         return None;
@@ -706,10 +663,7 @@ fn photo_media_json(media: &tl::types::MessageMediaPhoto) -> Option<Value> {
     photo_json_from_photo(photo, media.ttl_seconds)
 }
 
-/// A `messageMediaGeo` as schema `location` — Pyrogram's `Location._parse`
-/// fields: the plain coordinates, or `None` when the geo point is empty
-/// (the message is still location media, Pyrogram's parse returns `None`
-/// there too).
+/// A geo point as schema `location`; null when the point is empty.
 fn location_media_json(geo: &tl::enums::GeoPoint) -> Value {
     match geo {
         tl::enums::GeoPoint::Point(point) => versioned(json!({
@@ -720,10 +674,8 @@ fn location_media_json(geo: &tl::enums::GeoPoint) -> Value {
     }
 }
 
-/// A `messageMediaVenue` as schema `venue` — exactly the fields Pyrogram's
-/// `Venue._parse` sets: the nested `Location` (empty when the point is),
-/// and the foursquare identifiers the way Pyrogram collapses them (an
-/// empty `venue_id` becomes `None`; `venue_type` rides verbatim).
+/// A `messageMediaVenue` as schema `venue`. An empty `venue_id` becomes
+/// null (`venue_type` is kept as-is, like Pyrogram).
 fn venue_media_json(media: &tl::types::MessageMediaVenue) -> Value {
     versioned(json!({
         "location": location_media_json(&media.geo),
@@ -734,9 +686,8 @@ fn venue_media_json(media: &tl::types::MessageMediaVenue) -> Value {
     }))
 }
 
-/// A `messageMediaContact` as schema `contact` — exactly the fields
-/// Pyrogram's `Contact._parse` sets (the empty string and the zero user id
-/// both collapse to `None`).
+/// A `messageMediaContact` as schema `contact`; empty strings and a zero
+/// user id become null.
 fn contact_media_json(media: &tl::types::MessageMediaContact) -> Value {
     versioned(json!({
         "phone_number": media.phone_number,
@@ -747,8 +698,7 @@ fn contact_media_json(media: &tl::types::MessageMediaContact) -> Value {
     }))
 }
 
-/// A `messageMediaDice` as schema `dice` — the emoticon and its rolled
-/// value, Pyrogram's `Dice._parse` fields.
+/// A `messageMediaDice` as schema `dice`.
 fn dice_media_json(media: &tl::types::MessageMediaDice) -> Value {
     versioned(json!({
         "emoji": media.emoticon,
@@ -756,10 +706,8 @@ fn dice_media_json(media: &tl::types::MessageMediaDice) -> Value {
     }))
 }
 
-/// A `messageMediaGame` as schema `game` — exactly the fields Pyrogram's
-/// `Game._parse` sets: the game's identity and texts, its cover photo as
-/// the same `Photo` the message-photo tier builds, and its animation
-/// document as an `Animation` when the game carries one.
+/// A `messageMediaGame` as schema `game`, with its cover `photo` and
+/// optional `animation`.
 fn game_media_json(media: &tl::types::MessageMediaGame) -> Value {
     let tl::enums::Game::Game(game) = &media.game;
     let photo = match &game.photo {
@@ -780,11 +728,8 @@ fn game_media_json(media: &tl::types::MessageMediaGame) -> Value {
     }))
 }
 
-/// A `messageMediaPoll` as schema `poll` — exactly the fields Pyrogram's
-/// `Poll._parse` sets. The layer-227 shapes are flattened to Pyrogram's:
-/// the question and the answer texts are `TextWithEntities` here but plain
-/// strings in Pyrogram (whose `Poll` type has no entity fields for them),
-/// and the vote state rides in the media's `PollResults`.
+/// A `messageMediaPoll` as schema `poll`. Question and answer texts are
+/// flattened to plain strings (Pyrogram's `Poll` has no entities for them).
 fn poll_media_json(media: &tl::types::MessageMediaPoll) -> Value {
     let tl::enums::Poll::Poll(poll) = &media.poll;
     let question = match &poll.question {
@@ -792,8 +737,7 @@ fn poll_media_json(media: &tl::types::MessageMediaPoll) -> Value {
     };
     let tl::enums::PollResults::Results(results) = &media.results;
 
-    // The per-option vote state, aligned by index exactly like Pyrogram's
-    // `results[i]`; options without a reported result count zero votes.
+    // Results align with answers by index; a missing one means zero votes.
     let empty = Vec::new();
     let option_results = results.results.as_deref().unwrap_or(&empty);
 
@@ -801,8 +745,7 @@ fn poll_media_json(media: &tl::types::MessageMediaPoll) -> Value {
     let mut chosen_option_id = Value::Null;
     let mut correct_option_id = Value::Null;
     for (i, raw_answer) in poll.answers.iter().enumerate() {
-        // A received poll only carries concrete answers — `InputPollAnswer`
-        // is a send-side shape and never rides inside `messageMediaPoll`.
+        // `InputPollAnswer` is send-only and never received.
         let tl::enums::PollAnswer::Answer(answer) = raw_answer else {
             continue;
         };
@@ -828,7 +771,6 @@ fn poll_media_json(media: &tl::types::MessageMediaPoll) -> Value {
     }
 
     versioned(json!({
-        // Pyrogram strings the id — the Bot API's shape.
         "id": poll.id.to_string(),
         "question": question,
         "options": options,
@@ -846,13 +788,13 @@ fn poll_media_json(media: &tl::types::MessageMediaPoll) -> Value {
     }))
 }
 
-/// A grammers `Message` as schema `message`: the raw builder, with the chat
-/// and sender taken from grammers' peer map (which the raw message lacks).
+/// A grammers `Message` as schema `message`, with chat and sender from
+/// grammers' peer map.
 fn message_json(message: &Message) -> Value {
     let mut value = raw_message_json(&message.raw, &[], &[]);
     let (from_user, sender_chat) = match message.sender() {
         Some(Peer::User(user)) => (user_json(user), Value::Null),
-        // Channel/group senders (anonymous admins, channel posts) map to `sender_chat`.
+        // Anonymous admins and channel posts.
         Some(peer @ (Peer::Group(_) | Peer::Channel(_))) => (Value::Null, peer_json(peer)),
         None => (Value::Null, Value::Null),
     };
@@ -914,7 +856,7 @@ fn callback_query_json(query: &CallbackQuery) -> Value {
             &u.game_short_name,
             u.data.as_deref(),
         ),
-        // grammers builds callback queries from the two updates above only
+        // grammers only builds callback queries from the two above.
         _ => return Value::Null,
     };
 
@@ -928,8 +870,7 @@ fn callback_query_json(query: &CallbackQuery) -> Value {
         "game_short_name": game_short_name,
         "data": Value::Null,
     });
-    // Pyrogram decodes the data when it is UTF-8 and keeps the bytes
-    // otherwise; bytes travel as URL-safe base64.
+    // Non-UTF-8 data travels as base64 (`data_b64`); Pyrogram keeps it as bytes.
     if let Some(data) = data {
         match std::str::from_utf8(data) {
             Ok(text) => value["data"] = json!(text),
@@ -971,12 +912,10 @@ fn inline_query_json(query: &InlineQuery) -> Value {
     }))
 }
 
-/// A raw TL user as schema `user` (used when only the raw object is at hand,
-/// e.g. inside participant listings).
+/// A raw TL user as schema `user`.
 fn raw_user_json(user: &tl::enums::User) -> Value {
     match user {
         tl::enums::User::User(u) => {
-            // Same avatar → dc_id contract as `user_json`.
             let dc_id = u.photo.as_ref().and_then(|photo| match photo {
                 tl::enums::UserProfilePhoto::Photo(photo) => Some(photo.dc_id),
                 tl::enums::UserProfilePhoto::Empty => None,
@@ -1025,15 +964,15 @@ fn admin_rights_json(rights: &tl::enums::ChatAdminRights) -> Value {
     })
 }
 
-/// Banned rights as schema `banned_rights`, in Pyrogram's `ChatPermissions`
-/// sense: the wire's flags say what is denied, `true` here means allowed.
+/// Banned rights as schema `banned_rights` (Pyrogram's `ChatPermissions`):
+/// the wire flags deny, these allow.
 fn banned_rights_json(rights: &tl::enums::ChatBannedRights) -> Value {
     let tl::enums::ChatBannedRights::Rights(rights) = rights;
     json!({
         "until_date": rights.until_date,
         "can_send_messages": !rights.send_messages,
         "can_send_media_messages": !rights.send_media,
-        // Allowed when any of the four kinds is (Pyrogram's `any`).
+        // Allowed if any of the four kinds is, as in Pyrogram.
         "can_send_other_messages": !(rights.send_stickers
             && rights.send_gifs
             && rights.send_games
@@ -1066,8 +1005,7 @@ fn marked_channel_id(id: i64) -> i64 {
     PeerId::channel_unchecked(id).bot_api_dialog_id_unchecked()
 }
 
-/// A `chat` schema dict with null metadata (fallback when the envelope does
-/// not carry the peer's full object).
+/// A schema `chat` with only id and type, for peers the reply did not include.
 pub(crate) fn chat_json_stub(id: i64, chat_type: &str) -> Value {
     versioned(json!({
         "id": id,
@@ -1079,8 +1017,7 @@ pub(crate) fn chat_json_stub(id: i64, chat_type: &str) -> Value {
     }))
 }
 
-/// A raw TL user as schema `chat` — the user's side of a private
-/// conversation (same shape as `peer_json`'s `Peer::User` arm).
+/// A raw TL user as schema `chat` (a private conversation).
 fn raw_user_chat_json(user: &tl::enums::User) -> Value {
     let (id, is_bot, username, first_name, last_name) = match user {
         tl::enums::User::User(u) => (
@@ -1102,8 +1039,7 @@ fn raw_user_chat_json(user: &tl::enums::User) -> Value {
     }))
 }
 
-/// A raw TL chat (basic group, channel, supergroup) as schema `chat` (same
-/// shape as `peer_json`'s group/channel arms).
+/// A raw TL chat (basic group, channel, supergroup) as schema `chat`.
 fn raw_chat_json(chat: &tl::enums::Chat) -> Value {
     let (id, chat_type, title, username): (i64, &str, Option<String>, Option<String>) = match chat {
         tl::enums::Chat::Chat(c) => (marked_chat_id(c.id), "group", Some(c.title.clone()), None),
@@ -1134,8 +1070,8 @@ fn raw_chat_json(chat: &tl::enums::Chat) -> Value {
     }))
 }
 
-/// The conversation a raw message belongs to, looked up in the envelope's
-/// user/chat lists (marked id + type; a stub when the peer is missing).
+/// A raw message's chat, looked up in the reply's user/chat lists (a stub
+/// when missing).
 fn raw_peer_chat_json(
     peer: &tl::enums::Peer,
     users: &[tl::enums::User],
@@ -1154,9 +1090,8 @@ fn raw_peer_chat_json(
     }
 }
 
-/// A raw message sender as the (`from_user`, `sender_chat`) pair — same
-/// routing rule as `message_json`: user senders go to `from_user`, group and
-/// channel senders (anonymous admins, channel posts) go to `sender_chat`.
+/// A raw message sender as `(from_user, sender_chat)`: users go to the
+/// first, groups and channels (anonymous admins, channel posts) the second.
 fn raw_sender_json(
     from_id: Option<&tl::enums::Peer>,
     users: &[tl::enums::User],
@@ -1185,9 +1120,7 @@ fn raw_sender_json(
     }
 }
 
-/// The message / user / chat lists of a `messages.getMessages` /
-/// `channels.getMessages` reply — the `messages.Messages` envelope the
-/// `get_messages` id lookups answer with. Pure form, unit-testable.
+/// The message, user and chat lists of a `messages.Messages` reply.
 pub(crate) fn messages_envelope_parts(
     res: &tl::enums::messages::Messages,
 ) -> (
@@ -1199,15 +1132,13 @@ pub(crate) fn messages_envelope_parts(
         tl::enums::messages::Messages::Messages(m) => (&m.messages, &m.users, &m.chats),
         tl::enums::messages::Messages::Slice(m) => (&m.messages, &m.users, &m.chats),
         tl::enums::messages::Messages::ChannelMessages(m) => (&m.messages, &m.users, &m.chats),
-        // Only hash-addressed requests can answer "not modified"; id
-        // lookups never do. Treat it as no messages.
+        // Only answers hashed requests; treated as no messages.
         tl::enums::messages::Messages::NotModified(_) => (&[], &[], &[]),
     }
 }
 
-/// A raw TL message as schema `message`, its peers looked up in the
-/// envelope's user/chat lists. Every message dict the core emits is built
-/// here.
+/// A raw TL message as schema `message`, its peers looked up in the reply's
+/// user/chat lists.
 pub(crate) fn raw_message_json(
     message: &tl::enums::Message,
     users: &[tl::enums::User],
@@ -1249,8 +1180,7 @@ pub(crate) fn raw_message_json(
             map.extend(service_action_fields(m, users));
             (map, "", None, None, None)
         }
-        // Pyrogram's `Message.empty`: the id is valid but the message is gone
-        // (deleted); everything else is unknown.
+        // A deleted message: Pyrogram's `Message.empty`.
         tl::enums::Message::Empty(m) => {
             let value = json!({
                 "id": m.id,
@@ -1285,16 +1215,16 @@ pub(crate) fn raw_message_json(
     versioned(Value::Object(map))
 }
 
-/// A user the envelope's list carries, or one known by its id alone (live
-/// updates do not expose their envelope's users).
+/// A user from the reply's list, or a stub with just the id (live updates
+/// do not expose their users).
 fn user_or_stub(users: &[tl::enums::User], user_id: i64) -> Value {
     find_user(users, user_id)
         .map(raw_user_json)
         .unwrap_or_else(|| versioned(json!({"id": user_id})))
 }
 
-/// What a regular message carries besides its body: Pyrogram's forward,
-/// via-bot, grouping, edit, view and signature fields.
+/// A regular message's forward, via-bot, grouping, edit, view and signature
+/// fields.
 fn message_extra_fields(
     m: &tl::types::Message,
     users: &[tl::enums::User],
@@ -1345,8 +1275,8 @@ fn message_extra_fields(
     map
 }
 
-/// A service message's action as Pyrogram's `service` kind plus the field
-/// that kind fills; actions Pyrogram has no kind for leave `service` null.
+/// A service message's `service` kind and the field it fills; actions
+/// Pyrogram has no kind for leave `service` null.
 fn service_action_fields(
     m: &tl::types::MessageService,
     users: &[tl::enums::User],
@@ -1451,8 +1381,8 @@ fn common_message_fields(
     map
 }
 
-/// A message with only its identity, text and direction set: the stand-in
-/// the send/edit replies build when the wire echoes less than a message.
+/// A message with only id, chat, text and direction set, for send/edit
+/// replies that do not echo a full message.
 pub(crate) fn bare_message(id: i32, chat_id: i64, text: &str, out: bool) -> tl::types::Message {
     tl::types::Message {
         out,
@@ -1522,9 +1452,7 @@ fn peer_from_marked(chat_id: i64) -> tl::enums::Peer {
     }
 }
 
-/// A raw `Peer`'s marked (Bot API) id — Pyrogram's `utils.get_peer_id`
-/// shape (users plain, groups negative, channels `-100`-prefixed), the key
-/// the dialog list pairs dialogs with their top messages by.
+/// A raw `Peer`'s marked (Bot API) id.
 fn raw_peer_marked_id(peer: &tl::enums::Peer) -> i64 {
     match peer {
         tl::enums::Peer::User(p) => marked_user_id(p.user_id),
@@ -1533,8 +1461,7 @@ fn raw_peer_marked_id(peer: &tl::enums::Peer) -> i64 {
     }
 }
 
-/// A raw message's peer, the None of `messageEmpty` (exactly the entries
-/// Pyrogram's `get_dialogs` skips when keying top messages).
+/// A raw message's peer; `None` for `messageEmpty`.
 fn message_peer_id(message: &tl::enums::Message) -> Option<&tl::enums::Peer> {
     match message {
         tl::enums::Message::Message(m) => Some(&m.peer_id),
@@ -1543,11 +1470,8 @@ fn message_peer_id(message: &tl::enums::Message) -> Option<&tl::enums::Peer> {
     }
 }
 
-/// A raw TL dialog as schema `dialog` — Pyrogram's `Dialog._parse`
-/// mapping: the conversation from the reply's peer lists (`Chat._parse_dialog`),
-/// the top message looked up by the dialog's peer (marked id, `messageEmpty`
-/// skipped → `null`, like Pyrogram's `messages.get(...)` miss) and the
-/// unread/pinned counters riding the dialog itself.
+/// A raw TL dialog as schema `dialog`, its chat and top message looked up in
+/// the reply's lists (`top_message` is null when not found).
 pub(crate) fn dialog_json(
     dialog: &tl::types::Dialog,
     messages: &[tl::enums::Message],
@@ -1572,13 +1496,9 @@ pub(crate) fn dialog_json(
     }))
 }
 
-/// The edited message echoed by a `messages.editMessage` reply — Pyrogram's
-/// return value for `edit_message_text`.
-///
-/// The envelope (`updateEditMessage` / `updateEditChannelMessage`) carries
-/// the edited message together with its peers. If Telegram does not echo it
-/// (never observed), a message built from the call arguments keeps the
-/// return contract.
+/// The edited message echoed by a `messages.editMessage` reply. Should the
+/// reply not include it (not seen in practice), a message is built from the
+/// call arguments so the method still returns one.
 pub(crate) fn edited_message_json(
     updates: &tl::enums::Updates,
     chat_id: i64,
@@ -1605,12 +1525,12 @@ pub(crate) fn edited_message_json(
         return raw_message_json(edited, users, chats);
     }
 
-    // Not echoed (never observed): what the call itself knows.
+    // Fallback: not echoed.
     let message = bare_message(message_id, chat_id, text, true);
     raw_message_json(&tl::enums::Message::Message(message), &[], &[])
 }
 
-/// The update list and peer lists of a full `Updates` envelope (none for the
+/// The update, user and chat lists of an `Updates` reply (none for the
 /// short forms).
 fn updates_parts(
     updates: &tl::enums::Updates,
@@ -1626,8 +1546,7 @@ fn updates_parts(
     }
 }
 
-/// The message a new-message update carries; other updates riding along
-/// (`updateReadHistory`, …) carry none.
+/// The message of a new-message update.
 fn new_message(update: &tl::enums::Update) -> Option<&tl::enums::Message> {
     match update {
         tl::enums::Update::NewMessage(u) => Some(&u.message),
@@ -1637,25 +1556,19 @@ fn new_message(update: &tl::enums::Update) -> Option<&tl::enums::Message> {
     }
 }
 
-/// The first new message of an `Updates` reply as schema `message`: the
-/// service message an action such as a pin produces, if any.
+/// The first new message of an `Updates` reply as schema `message`, such as
+/// the service message a pin produces.
 pub(crate) fn first_new_message_json(updates: &tl::enums::Updates) -> Option<Value> {
     let (list, users, chats) = updates_parts(updates);
     let message = list?.iter().find_map(new_message)?;
     Some(raw_message_json(message, users, chats))
 }
 
-/// The message echoed by a `messages.sendMessage` / `messages.sendMedia`
-/// reply — the send-path mirror of `edited_message_json` and Pyrogram's
-/// return value for `send_message` / the media send methods.
-///
-/// The envelope (`updateNewMessage` / `updateNewChannelMessage`, and
-/// `updateNewScheduledMessage` for scheduled sends) carries the sent message
-/// together with its peers; when several messages are echoed, the one bound
-/// to our `random_id` (via `updateMessageId`) is picked. If Telegram does
-/// not echo the message (never observed), a message built from the call
-/// arguments keeps the return contract — with `media_kind` picking the
-/// media kind and caption routing for media sends (`None` = a text send).
+/// The sent message echoed by a `messages.sendMessage`/`sendMedia` reply;
+/// with several echoed, the one `updateMessageId` binds to `random_id`.
+/// Should the reply not include it (not seen in practice), a message is
+/// built from the call arguments; `media_kind` is the sent media's kind
+/// (`None` for text).
 pub(crate) fn sent_message_json(
     updates: &tl::enums::Updates,
     chat_id: i64,
@@ -1675,8 +1588,6 @@ pub(crate) fn sent_message_json(
         let message = match candidates.len() {
             1 => candidates.first().copied(),
             0 => None,
-            // Several messages echoed: bind ours through the `updateMessageId`
-            // the wire pairs with our `random_id`.
             _ => list
                 .iter()
                 .find_map(|update| match update {
@@ -1690,8 +1601,7 @@ pub(crate) fn sent_message_json(
         }
     }
 
-    // Fallback (never observed): the id may at least be known from the
-    // `updateMessageId` pair; everything else comes from the call arguments.
+    // Fallback: not echoed. `updateMessageId` may still give the id.
     let message_id = list
         .and_then(|list| {
             list.iter().find_map(|update| match update {
@@ -1705,7 +1615,6 @@ pub(crate) fn sent_message_json(
     let mut value = raw_message_json(&tl::enums::Message::Message(message), &[], &[]);
     value["reply_to_message_id"] = json!(reply_to_message_id);
     if let Some(kind) = media_kind {
-        // The call itself knows which kind of media this was.
         let (text, caption) = text_and_caption(&json!(kind), text);
         value["media"] = json!(kind);
         value["text"] = json!(text);
@@ -1715,10 +1624,8 @@ pub(crate) fn sent_message_json(
 }
 
 /// The `updateShortSentMessage` echo of a private-chat send as schema
-/// `message`. The wire carries the id, date, media, entities and `out` flag
-/// of what was sent but no peer list and no `from_id` — the caller patches
-/// the chat in from its caches (grammers leaves the sender unset on its
-/// short-sent messages too).
+/// `message`. It carries no peers: `chat` is left null for the caller to
+/// fill, and the sender stays unset.
 fn short_sent_message_json(
     short: &tl::types::UpdateShortSentMessage,
     chat_id: i64,
@@ -1731,7 +1638,6 @@ fn short_sent_message_json(
     message.entities = short.entities.clone();
     let mut value = raw_message_json(&tl::enums::Message::Message(message), &[], &[]);
     value["reply_to_message_id"] = json!(reply_to_message_id);
-    // No peer list rides the short echo: the caller fills the chat.
     value["chat"] = Value::Null;
     value
 }
@@ -1881,8 +1787,7 @@ mod tests {
         })
     }
 
-    /// Pyrogram's `dc_id` contract: the datacenter of the profile photo, so
-    /// `null` for users without one.
+    /// `dc_id` is the profile photo's DC, `null` without a photo.
     #[test]
     fn raw_user_dc_id_comes_from_the_avatar() {
         assert_eq!(
@@ -2066,8 +1971,7 @@ mod tests {
         })
     }
 
-    /// Pyrogram's private-chat shape: the user's side of the conversation
-    /// with the marked id and `private`/`bot` typing.
+    /// A user chat is typed `private` or `bot`.
     #[test]
     fn raw_user_chat_json_marks_the_id_and_types_the_user() {
         let value = raw_user_chat_json(&raw_user(None));
@@ -2087,8 +1991,8 @@ mod tests {
         );
     }
 
-    /// Basic groups keep `group`, channels split `channel`/`supergroup` by
-    /// the megagroup flag — with Pyrogram's marked ids.
+    /// Basic groups are `group`; channels are `channel` or `supergroup` by
+    /// the megagroup flag. Ids are marked.
     #[test]
     fn raw_chat_json_types_groups_channels_and_supergroups() {
         assert_eq!(
@@ -2108,9 +2012,8 @@ mod tests {
         );
     }
 
-    /// The edit reply carries the edited message plus its peers: the schema
-    /// message must come out with marked ids, the chat typed from the
-    /// envelope's chat list and the sender as `from_user`.
+    /// The edited message comes out with marked ids, the chat typed from the
+    /// reply's chat list and the sender as `from_user`.
     #[test]
     fn edited_message_json_extracts_the_edited_message() {
         let users = vec![raw_user(None)];
@@ -2184,8 +2087,7 @@ mod tests {
         assert_eq!(group.pointer("/chat/id"), Some(&json!(-7)));
     }
 
-    /// A reply that does not echo the message (never observed) still keeps
-    /// the return contract with what the call itself knows.
+    /// A reply without the edited message falls back to the call arguments.
     #[test]
     fn edited_message_json_falls_back_to_the_call_arguments() {
         let value = edited_message_json(&tl::enums::Updates::TooLong, -100123, 9, "v3");
@@ -2196,7 +2098,7 @@ mod tests {
         assert_eq!(value.pointer("/chat/type"), Some(&json!("group")));
     }
 
-    /// The text/caption contract of `message_json`, applied to raw messages.
+    /// Text vs caption routing.
     #[test]
     fn raw_message_json_keeps_the_text_caption_contract() {
         let mut media = tl_message(
@@ -2210,7 +2112,7 @@ mod tests {
             unreachable!()
         };
         m.media = Some(tl::enums::MessageMedia::Empty);
-        // messageMediaEmpty is no media: the text stays a text.
+        // messageMediaEmpty is no media.
         assert_eq!(
             raw_message_json(&media, &[], &[]).pointer("/text"),
             Some(&json!("a photo"))
@@ -2229,7 +2131,7 @@ mod tests {
         assert_eq!(with_media.pointer("/caption"), Some(&json!("a photo")));
         assert_eq!(with_media.pointer("/media"), Some(&json!("dice")));
 
-        // Media Pyrogram has no type for is no media: the text stays a text.
+        // Media Pyrogram has no type for counts as none.
         let tl::enums::Message::Message(m) = &mut media else {
             unreachable!()
         };
@@ -2250,8 +2152,8 @@ mod tests {
         })
     }
 
-    /// A link preview leaves the message a text (`filters.text` matches)
-    /// and rides along as `web_page`; a pending preview is no media.
+    /// A link preview keeps the message a text (so `filters.text` matches)
+    /// and fills `web_page`; a pending preview is no media.
     #[test]
     fn link_previews_keep_the_message_a_text() {
         let mut message = tl_message(
@@ -2320,10 +2222,7 @@ mod tests {
         assert_eq!(value.pointer("/web_page"), Some(&Value::Null));
     }
 
-    /// A message's inline keyboard rides along as the rows dialect the
-    /// Python layer serializes keyboards into — callback and url buttons
-    /// only, the kinds with a Pyrogram-dialect type; no markup stays
-    /// `None`, and so does any other markup family.
+    /// A message's inline keyboard is converted; no markup stays `None`.
     #[test]
     fn raw_message_json_carries_the_inline_keyboard() {
         let mut message = tl_message(
@@ -2380,9 +2279,7 @@ mod tests {
         );
     }
 
-    /// A deleted message answers the id lookups as `messageEmpty`: the id
-    /// with Pyrogram's `empty` flag and nothing else (what a vanished
-    /// reply-to surfaces as).
+    /// A deleted message (`messageEmpty`) is just its id and `empty`.
     #[test]
     fn raw_message_json_marks_deleted_messages_empty() {
         let value = raw_message_json(
@@ -2399,9 +2296,7 @@ mod tests {
         assert_eq!(value.pointer("/chat"), Some(&Value::Null));
     }
 
-    /// The `messages.getMessages` / `channels.getMessages` envelope: every
-    /// variant that can answer an id lookup carries the messages plus the
-    /// peer lists the converter needs to type them.
+    /// Every `messages.Messages` variant yields its message and peer lists.
     #[test]
     fn messages_envelope_parts_extracts_the_lists() {
         let message = tl_message(
@@ -2421,8 +2316,7 @@ mod tests {
         assert_eq!(messages.len(), 1);
         assert_eq!(users.len(), 1);
         assert!(chats.is_empty());
-        // the messages convert with the envelope's peers, like every
-        // other raw path
+        // The messages convert with the reply's peers.
         let value = raw_message_json(&messages[0], users, chats);
         assert_eq!(value.pointer("/id"), Some(&json!(5)));
         assert_eq!(value.pointer("/chat/id"), Some(&json!(42)));
@@ -2487,9 +2381,8 @@ mod tests {
         })
     }
 
-    /// Group sends echo the full `Updates` with users/chats: the schema
-    /// message must come out with the chat typed from the envelope's chat
-    /// list and the sender as `from_user`, like the edit path.
+    /// Group sends echo a full `Updates`: the chat is typed from its chat
+    /// list and the sender is `from_user`.
     #[test]
     fn sent_message_json_extracts_the_sent_message() {
         let message = tl_message(
@@ -2521,8 +2414,8 @@ mod tests {
         assert_eq!(value.pointer("/from_user/id"), Some(&json!(42)));
     }
 
-    /// When several messages are echoed at once, the one bound to our
-    /// `random_id` through `updateMessageId` is the one returned.
+    /// With several messages echoed, the one `updateMessageId` binds to our
+    /// `random_id` is returned.
     #[test]
     fn sent_message_json_binds_ours_by_random_id() {
         let message = |id: i32, text: &str| {
@@ -2552,9 +2445,8 @@ mod tests {
         assert_eq!(value.pointer("/text"), Some(&json!("second")));
     }
 
-    /// Private sends reply with `updateShortSentMessage`: the wire fields
-    /// (id, date, out, media) with the input's text and reply, and the chat
-    /// left for the caller to patch (the echo carries no peer list).
+    /// `updateShortSentMessage`: wire id, date, out and media, the input's
+    /// text and reply, and a null chat for the caller to fill.
     #[test]
     fn short_sent_message_json_builds_the_wire_fields() {
         let short = tl::types::UpdateShortSentMessage {
@@ -2576,8 +2468,7 @@ mod tests {
         assert_eq!(value.pointer("/media"), Some(&json!(false)));
         assert_eq!(value.pointer("/chat"), Some(&Value::Null));
 
-        // media echo routes the text to `caption`, like every other media
-        // message.
+        // With media, the text is the caption.
         let media = tl::types::UpdateShortSentMessage {
             out: true,
             id: 13,
@@ -2598,8 +2489,7 @@ mod tests {
         assert_eq!(value.pointer("/media"), Some(&json!("dice")));
     }
 
-    /// `sent_message_json` also routes the short echo through the envelope
-    /// it arrives in.
+    /// `sent_message_json` handles the short echo too.
     #[test]
     fn sent_message_json_routes_the_short_sent_echo() {
         let value = sent_message_json(
@@ -2623,8 +2513,7 @@ mod tests {
         assert_eq!(value.pointer("/chat"), Some(&Value::Null));
     }
 
-    /// A reply that does not echo the message (never observed) still keeps
-    /// the return contract with what the call itself knows.
+    /// A reply without the sent message falls back to the call arguments.
     #[test]
     fn sent_message_json_falls_back_to_the_call_arguments() {
         let value = sent_message_json(&tl::enums::Updates::TooLong, -100123, "v3", None, 7, None);
@@ -2635,10 +2524,9 @@ mod tests {
         assert_eq!(value.pointer("/chat/type"), Some(&json!("group")));
     }
 
-    // -- photo media tier ----------------------------------------------------
+    // -- photos ---------------------------------------------------------------
 
-    /// A raw TL photo (sizes in wire order, mixed kinds) with the file ids a
-    /// Pyrogram `Photo` would expose.
+    /// A raw TL photo with sizes of mixed kinds, in wire order.
     fn tl_photo_media() -> tl::types::MessageMediaPhoto {
         tl::types::MessageMediaPhoto {
             spoiler: false,
@@ -2684,10 +2572,8 @@ mod tests {
         }
     }
 
-    /// The schema photo mirrors Pyrogram's `Photo`: the largest size's
-    /// dimensions, the packed `file_id` bound to that size, and one thumbnail
-    /// per *plain* size below it (progressive ones never become thumbs),
-    /// each with its own packed `file_id`.
+    /// The largest size gives the photo's dimensions and `file_id`; each
+    /// smaller plain (not progressive) size becomes a thumbnail.
     #[test]
     fn photo_media_json_builds_the_pyrogram_photo() {
         let value = photo_media_json(&tl_photo_media()).expect("photo present");
@@ -2696,7 +2582,7 @@ mod tests {
         assert_eq!(value.pointer("/file_size"), Some(&json!(8400)));
         assert_eq!(value.pointer("/date"), Some(&json!(60)));
 
-        // The golden packer (file_id.rs) pins these exact strings.
+        // Pinned by the golden vectors in file_id.rs.
         assert_eq!(
             value.pointer("/file_id").and_then(Value::as_str),
             Some("AgACAgIAAwlyZWZlcmVuY2UAApU8RqXYlOlIH9NntbpWXpcACAEAAwIAA3gABx4E")
@@ -2744,7 +2630,7 @@ mod tests {
     }
 
     /// A photo message keeps the `photo` media kind even when the photo
-    /// object is empty — Pyrogram sets `Message.media` first.
+    /// object is empty, as in Pyrogram.
     #[test]
     fn photo_media_json_handles_empty_photos() {
         let empty = tl::types::MessageMediaPhoto {
@@ -2775,7 +2661,7 @@ mod tests {
         assert_eq!(value.pointer("/text"), Some(&Value::Null));
     }
 
-    // -- poll media tier ------------------------------------------------------
+    // -- polls ----------------------------------------------------------------
 
     /// A raw `messageMediaPoll` with three numbered answers.
     fn tl_poll_media(quiz: bool) -> tl::types::MessageMediaPoll {
@@ -2838,9 +2724,8 @@ mod tests {
         }
     }
 
-    /// The schema poll mirrors Pyrogram's `Poll._parse` for the fresh send
-    /// echo: the id stringed, the anonymous flag inverted into
-    /// `public_voters`, no votes reported yet.
+    /// A freshly sent poll: string id, `is_anonymous` from `public_voters`,
+    /// no votes yet.
     #[test]
     fn poll_media_json_builds_the_pyrogram_poll() {
         let value = poll_media_json(&tl_poll_media(false));
@@ -2879,8 +2764,7 @@ mod tests {
         assert_eq!(value.pointer("/explanation_entities"), Some(&Value::Null));
     }
 
-    /// The vote state rides in the media's `PollResults`: per-option counts
-    /// aligned by index, the chosen and the correct answer both reported
+    /// `PollResults` gives per-option counts, the chosen and correct answers
     /// as 0-based ids, and the quiz explanation with its entities.
     #[test]
     fn poll_media_json_reports_votes_and_the_quiz_fields() {
@@ -2925,8 +2809,7 @@ mod tests {
         );
     }
 
-    /// A poll message follows the media contract: the kind is `poll`, the
-    /// object sits in `poll`, and the empty wire text stays no caption.
+    /// A poll message: kind `poll`, object in `poll`, no caption.
     #[test]
     fn raw_message_json_routes_poll_media() {
         let mut message = tl_message(
@@ -2954,7 +2837,7 @@ mod tests {
         assert_eq!(value.pointer("/photo"), Some(&Value::Null));
     }
 
-    // -- document media tier --------------------------------------------------
+    // -- documents ------------------------------------------------------------
 
     /// A raw TL document with the given attributes.
     fn tl_document(attributes: Vec<tl::enums::DocumentAttribute>) -> tl::enums::MessageMedia {
@@ -2998,8 +2881,7 @@ mod tests {
     }
 
     /// Videos classify by their Video attribute (round video becomes a
-    /// VideoNote), with the packed VIDEO file_id Pyrogram's `Video` would
-    /// expose and the wire's dimensions/duration.
+    /// VideoNote) and get a VIDEO file_id.
     #[test]
     fn document_media_json_classifies_videos() {
         let media = tl_document(vec![
@@ -3033,8 +2915,7 @@ mod tests {
         );
         assert_eq!(value.pointer("/video/file_name"), Some(&json!("clip.mp4")));
         assert_eq!(value.pointer("/video/file_size"), Some(&json!(4200)));
-        // The golden packer pins this exact string (verified against real
-        // Pyrogram 2.0.106's `FileId.encode`).
+        // Verified against Pyrogram 2.0.106's `FileId.encode`.
         assert_eq!(
             value.pointer("/video/file_id").and_then(Value::as_str),
             Some("BAACAgIAAwlyZWZlcmVuY2UAApU8RqXYlOlIH9NntbpWXpceBA")
@@ -3057,8 +2938,8 @@ mod tests {
         assert_eq!(value.pointer("/video_note/length"), Some(&json!(1280)));
     }
 
-    /// An `Animated` attribute wins over the Video one (Pyrogram's GIF
-    /// rule): the object is an Animation with the video's dimensions.
+    /// An `Animated` attribute wins over the Video one: the object is an
+    /// Animation with the video's dimensions.
     #[test]
     fn document_media_json_classifies_animations() {
         let media = tl_document(vec![
@@ -3121,8 +3002,7 @@ mod tests {
         assert_eq!(value.pointer("/emoji"), Some(&json!("🙂")));
     }
 
-    /// Audio attributes split voice notes from audio files, exactly
-    /// Pyrogram's pair of types.
+    /// The Audio attribute's `voice` flag splits voice notes from audio.
     #[test]
     fn document_media_json_classifies_audio_and_voice() {
         let audio = tl_document(vec![
@@ -3179,8 +3059,8 @@ mod tests {
         );
     }
 
-    /// A document with no recognizable attribute is a plain Document, and
-    /// every unclassified media stays Pyrogram's unknown-media flag.
+    /// A document with no recognized attribute is a plain Document; media
+    /// Pyrogram has no type for counts as none.
     #[test]
     fn document_media_json_classifies_plain_documents() {
         let media = tl_document(vec![tl::enums::DocumentAttribute::Filename(
@@ -3211,7 +3091,7 @@ mod tests {
             Some(&json!("video/mp4"))
         );
 
-        // Unknown media: no media at all, like Pyrogram.
+        // Unknown media: no media.
         let mut message = tl_message(
             5,
             "a thing",
@@ -3258,8 +3138,7 @@ mod tests {
         assert_eq!(entities_value(None), Value::Null);
     }
 
-    /// The send echo of a photo: the caption lands in `caption`, `media`
-    /// is the photo kind and the photo object is built from the wire.
+    /// A photo send echo: the text is the caption and `photo` is filled.
     #[test]
     fn raw_message_json_parses_photo_media() {
         let mut message = tl_message(
@@ -3284,8 +3163,7 @@ mod tests {
         );
     }
 
-    /// The private-chat short echo of a photo send carries the media photo:
-    /// same routing as every other photo message.
+    /// The short echo of a private photo send carries the photo.
     #[test]
     fn short_sent_message_json_parses_photo_media() {
         let short = tl::types::UpdateShortSentMessage {
@@ -3305,8 +3183,7 @@ mod tests {
         assert_eq!(value.pointer("/photo/file_size"), Some(&json!(8400)));
     }
 
-    /// The never-observed no-echo fallback of a photo send keeps the photo
-    /// media kind and the caption routing.
+    /// The no-echo fallback of a photo send keeps the media kind and caption.
     #[test]
     fn sent_message_json_photo_fallback_keeps_the_return_contract() {
         let value = sent_message_json(
@@ -3324,11 +3201,8 @@ mod tests {
         assert_eq!(value.pointer("/photo"), Some(&Value::Null));
     }
 
-    /// The geo/contact tier routes exactly like Pyrogram's `Message._parse`:
-    /// a location carries its coordinates (an empty geo point keeps the kind
-    /// but no object), a venue nests the location, a contact collapses the
-    /// empty optionals, and a dice carries the emoticon and its value. The
-    /// wire text becomes the caption of every one of them.
+    /// Location (an empty point keeps the kind but no object), venue,
+    /// contact and dice messages; the text becomes the caption.
     #[test]
     fn geo_contact_dice_media_route_like_pyrogram() {
         let point = tl::enums::GeoPoint::Point(tl::types::GeoPoint {
@@ -3472,10 +3346,8 @@ mod tests {
         assert_eq!(value.pointer("/location"), Some(&Value::Null));
     }
 
-    /// A `messageMediaGame` as schema `game` — Pyrogram's `Game._parse`
-    /// fields: the identity and texts, the cover photo as the same `Photo`
-    /// the message-photo tier builds, and the game's MP4 as an `Animation`
-    /// when the game carries one.
+    /// A game message: identity and texts, the cover `photo`, and the
+    /// optional `animation`.
     #[test]
     fn game_media_json_builds_the_pyrogram_game() {
         let photo = match tl_photo_media().photo {
@@ -3528,8 +3400,7 @@ mod tests {
         assert_eq!(value.pointer("/game/title"), Some(&json!("The Game")));
         assert_eq!(value.pointer("/game/short_name"), Some(&json!("mygame")));
         assert_eq!(value.pointer("/game/description"), Some(&json!("play it")));
-        // the cover photo: the same packed file_id the message-photo tier
-        // builds over the same raw photo
+        // The cover photo packs like a message photo.
         assert_eq!(
             value.pointer("/game/photo/file_id").and_then(Value::as_str),
             Some("AgACAgIAAwlyZWZlcmVuY2UAApU8RqXYlOlIH9NntbpWXpcACAEAAwIAA3gABx4E")
@@ -3606,10 +3477,8 @@ mod tests {
         }
     }
 
-    /// Pyrogram's `Dialog._parse` mapping: the conversation from the
-    /// reply's peer lists (typed, marked id) paired with its top message
-    /// — keyed by the dialog's peer, `messageEmpty` skipped — and the
-    /// unread counters riding the dialog itself.
+    /// A dialog pairs its typed chat with its top message, matched by peer
+    /// (`messageEmpty` skipped), plus the dialog's own counters.
     #[test]
     fn dialog_json_pairs_the_top_message_by_peer() {
         let peer = tl::enums::Peer::Channel(tl::types::PeerChannel { channel_id: 7 });
@@ -3651,9 +3520,8 @@ mod tests {
         assert_eq!(value.pointer("/is_pinned"), Some(&json!(false)));
     }
 
-    /// A dialog whose top message the envelope does not carry — `messageEmpty`
-    /// only, or no message at all — parses with a `null` top message, like
-    /// Pyrogram's `messages.get(...)` miss.
+    /// A dialog whose top message the reply lacks (or has only as
+    /// `messageEmpty`) gets a `null` top message.
     #[test]
     fn dialog_json_top_message_is_null_when_the_envelope_lacks_it() {
         let peer = tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 });
@@ -3768,8 +3636,8 @@ mod tests {
         );
     }
 
-    /// Forward headers, via-bot and grouping fields reach the schema, users
-    /// from the envelope when it has them and by id otherwise.
+    /// Forward, via-bot and grouping fields; users from the reply when
+    /// present, stubs by id otherwise.
     #[test]
     fn raw_message_json_carries_forward_and_via_fields() {
         let mut message = tl_message(

@@ -1,14 +1,9 @@
-//! `PyClient::restrict_chat_member` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
     /// Restrict a member. `permissions_json` is a pyrogram `ChatPermissions`
     /// object (true == allowed).
-    ///
-    /// Raw `channels.editBanned` via `edit_banned_raw` — the flags grammers'
-    /// builder sets, inverted the same way ("not allowed" == banned flag on).
     #[pyo3(signature = (chat_id, user_id, permissions_json, until_date = None))]
     async fn restrict_chat_member(
         &self,

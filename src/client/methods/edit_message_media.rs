@@ -2,15 +2,12 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Replace a message's media (Pyrogram's `edit_message_media`); returns
-    /// the edited message JSON (schema `message`).
+    /// Replace a message's media; returns the edited message JSON.
     ///
-    /// `media` is a local path, raw bytes, an HTTP(S) URL or a `file_id`,
-    /// resolved in Pyrogram's order; `media_json` is the `InputMedia*`
-    /// descriptor (kind, dimensions, duration, `has_spoiler`,
-    /// performer/title, `file_name`). A `caption` of `None` keeps the
-    /// original caption; `""` clears it. Local files and bytes go up
-    /// through `messages.uploadMedia` and the edit references the echoed id.
+    /// `media` is a local path, raw bytes, an HTTP(S) URL or a `file_id`;
+    /// `media_json` is the `InputMedia*` descriptor (kind, dimensions,
+    /// duration, `has_spoiler`, performer/title, `file_name`). A `caption`
+    /// of `None` keeps the original caption; `""` clears it.
     #[pyo3(signature = (chat_id, message_id, media, media_json, thumb = None, caption = None, entities_json = None, reply_markup_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn edit_message_media(
@@ -50,8 +47,6 @@ impl PyClient {
                 MediaInput::FileId(file_id) => file_id_media(&file_id, kind, false, None)?,
             };
 
-            // `None` keeps the original caption: the wire's way of
-            // leaving the message field unset.
             let (message, entities) = match caption {
                 Some(caption) => (
                     Some(caption),

@@ -1,10 +1,6 @@
-//! `PyClient::send_chat_action` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
-/// A `ChatAction` name (Pyrogram's `action.name.lower()`) as the wire's
-/// `SendMessageAction`, Pyrogram's exact mapping — the upload/history
-/// actions carry a progress of 0, every other variant takes no argument.
+/// A lowercased `ChatAction` name as the wire's `SendMessageAction`.
 fn chat_action(name: &str) -> Option<tl::enums::SendMessageAction> {
     use tl::enums::SendMessageAction as Action;
     use tl::types as ty;
@@ -48,10 +44,8 @@ fn chat_action(name: &str) -> Option<tl::enums::SendMessageAction> {
 
 #[pymethods]
 impl PyClient {
-    /// Tell the other party something is happening on our side —
-    /// `messages.setTyping` with the `SendMessageAction` a `ChatAction`
-    /// names, Pyrogram's exact mapping (upload/history actions carry
-    /// `progress=0`). Returns `True` on success, Pyrogram's contract.
+    /// Broadcast a chat action ("typing", "upload_photo", ...) named by a
+    /// `ChatAction`. Returns `True` on success.
     async fn send_chat_action(&self, chat_id: i64, action: String) -> PyResult<bool> {
         let action_name = action.to_lowercase();
         let wire_action = chat_action(&action_name)

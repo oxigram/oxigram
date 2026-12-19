@@ -1,14 +1,10 @@
-//! Peer resolution and ingestion: marked (Bot API) chat ids
-//! become full `Peer`s / `PeerRef`s over the raw wire, and every peer list
-//! a reply carries is persisted to the session (access hashes) and cached
-//! in both `Ctx` maps (refs and full objects) — the `methods/*` senders
-//! resolve through here.
+//! Peer resolution and caching: marked (Bot API) chat ids become `Peer`s
+//! and `PeerRef`s, and the peers a reply carries are saved to the session
+//! and both `Ctx` caches.
 
 use grammers_client::message::Message;
 use grammers_client::peer::{Peer, User};
 use grammers_session::types::{PeerId, PeerInfo, PeerKind, PeerRef};
-// `SqliteSession`'s `cache_peer` — the same call grammers' high-level
-// methods make against the session.
 use grammers_session::Session as _;
 use grammers_tl_types as tl;
 use serde_json::{json, Value};
@@ -17,8 +13,8 @@ use crate::client::bridge::{err_payload, invocation_payload, peer_id_invalid, Co
 use crate::client::context::Ctx;
 
 impl Ctx {
-    /// The ref of a marked chat id: the cache first, then a raw-wire
-    /// resolution (whose ingest caches the peer for next time).
+    /// The ref of a marked chat id: from the cache, else resolved (and
+    /// cached) over the wire.
     pub(crate) async fn peer_ref(&self, chat_id: i64) -> CoreResult<PeerRef> {
         if let Some(peer_ref) = self.cached_ref(chat_id) {
             return Ok(peer_ref);
@@ -39,11 +35,8 @@ impl Ctx {
         self.peers_full.lock().unwrap().get(&chat_id).cloned()
     }
 
-    /// Fetch the full peer a ref points at over the raw wire — the kind
-    /// picks the request (`users.getUsers` / `messages.getChats` /
-    /// `channels.getChannels`), and every peer the response carries is
-    /// ingested on the way. `None` means the response did not include the
-    /// peer.
+    /// Fetch the full peer a ref points at, caching every peer in the
+    /// reply. `None` if the reply does not include it.
     pub(crate) async fn resolve_peer_raw(&self, peer_ref: PeerRef) -> CoreResult<Option<Peer>> {
         let client = &self.client;
         let (users, chats) = match peer_ref.id.kind() {
@@ -93,16 +86,12 @@ impl Ctx {
         let peer_id = PeerId::from_bot_api_dialog_id(chat_id)
             .ok_or_else(|| err_payload("config", format!("invalid chat id: {chat_id}")))?;
 
-        // The response carrying no such peer (never seen, deleted account,
-        // …) — which Telegram surfaces as a 400 PEER_ID_INVALID.
         self.resolve_peer_raw(peer_id.to_ambient_ref())
             .await?
             .ok_or_else(peer_id_invalid)
     }
 
-    /// Ingest a raw response's peer lists, wrapped into full `Peer`
-    /// objects (metadata included) like grammers' `build_peer_map` does
-    /// before handing them to its methods; the wrapped peers come back.
+    /// Cache a reply's user and chat lists and return them as `Peer`s.
     pub(crate) async fn ingest_wire(
         &self,
         users: Vec<tl::enums::User>,
@@ -121,15 +110,10 @@ impl Ctx {
         peers
     }
 
-    /// Ingest response peers exactly like grammers' `build_peer_map` with
-    /// `auto_cache_peers` on: every peer carrying an access hash is
-    /// persisted into the session (so later sends — and sends after a
-    /// restart — can resolve it), while the full object feeds the metadata
-    /// cache and its ref the marked-id ref map the send paths read.
+    /// Cache peers in both `Ctx` maps, and persist those with an access
+    /// hash to the session so they still resolve after a restart.
     pub(crate) async fn ingest_peers(&self, peers: &[Peer]) {
         for peer in peers {
-            // Same gate as `build_peer_map`: only peers carrying an access
-            // hash are worth a session write (basic groups never have one).
             let info = PeerInfo::from(peer);
             if info.auth().is_some() {
                 let _ = self.session.cache_peer(&info).await;
@@ -143,17 +127,13 @@ impl Ctx {
         }
     }
 
-    /// Ingest every peer that rode along a raw `Updates` reply (send, edit,
-    /// ban, promote, pin…) — the part of the response grammers' convenience
-    /// builders drop on the floor.
+    /// Cache the peers of an `Updates` reply.
     pub(crate) async fn ingest_updates(&self, updates: &tl::enums::Updates) {
         let (users, chats) = updates_peer_lists(updates);
         self.ingest_wire(users, chats).await;
     }
 
-    /// Cache the peers a received message carries (its chat and its
-    /// sender), full objects and refs alike: private-chat replies stay
-    /// self-contained (short-sent replies carry no peer list of their own).
+    /// Cache a received message's chat and sender, objects and refs.
     pub(crate) async fn remember_message_peers(&self, message: &Message) {
         for peer in [message.peer(), message.sender()].into_iter().flatten() {
             self.cache_full_peer(peer);
@@ -167,10 +147,7 @@ impl Ctx {
         }
     }
 
-    /// Remember a full peer (names included) under its marked id: the
-    /// short-sent private-send patch reads this instead of re-resolving,
-    /// and every resolution path inserts here so a peer is never fetched
-    /// twice.
+    /// Remember a full peer under its marked id.
     fn cache_full_peer(&self, peer: &Peer) {
         if let Some(id) = peer.id().bot_api_dialog_id() {
             self.peers_full.lock().unwrap().insert(id, peer.clone());
@@ -178,8 +155,7 @@ impl Ctx {
     }
 }
 
-/// The `PeerRef` of a just-resolved peer (error handling shared by the
-/// resolution paths).
+/// The `PeerRef` of a just-resolved peer.
 async fn peer_to_ref(peer: &Peer, chat_id: i64) -> CoreResult<PeerRef> {
     peer.to_ref()
         .await
@@ -194,11 +170,8 @@ async fn peer_to_ref(peer: &Peer, chat_id: i64) -> CoreResult<PeerRef> {
         })
 }
 
-/// The `resolve_peer` JSON payload: a `PeerRef` described as the fields of
-/// the `InputPeer` variant it converts to — the peer kind, its bare id
-/// and its access hash (`null` where the InputPeer has none). Pure form,
-/// unit-testable; `PeerSelf` only appears for the self-user sentinel,
-/// which marked ids never are.
+/// The `resolve_peer` payload: the kind, bare id and access hash (`null`
+/// for basic groups) of the `InputPeer` a `PeerRef` converts to.
 pub(crate) fn input_peer_json(peer_ref: PeerRef) -> Result<Value, Value> {
     match tl::enums::InputPeer::from(peer_ref) {
         tl::enums::InputPeer::User(peer) => Ok(json!({
@@ -212,9 +185,7 @@ pub(crate) fn input_peer_json(peer_ref: PeerRef) -> Result<Value, Value> {
             "v": 1, "type": "channel",
             "id": peer.channel_id, "access_hash": peer.access_hash,
         })),
-        // The self-user sentinel never comes from a marked id (the Python
-        // layer maps "me"/"self" to InputPeerSelf before calling into the
-        // core); kept for completeness.
+        // Marked ids never produce this; the Python layer handles "me".
         tl::enums::InputPeer::PeerSelf => Ok(json!({
             "v": 1, "type": "self", "id": null, "access_hash": null,
         })),
@@ -238,11 +209,7 @@ mod tests {
     use super::*;
     use grammers_session::types::PeerAuth;
 
-    /// The `resolve_peer` payload: marked ids of every peer kind describe
-    /// the `InputPeer` they convert to — the bare id in the Bot API /
-    /// Pyrogram dialect (users positive, basic groups negated,
-    /// supergroups/channels -100-prefixed) unwrapped to the bare ids the
-    /// InputPeer constructors take.
+    /// Marked ids of every peer kind unwrap to the bare ids `InputPeer`s take.
     #[test]
     fn input_peer_json_describes_every_peer_kind() {
         // user: marked id is the bare id
@@ -280,8 +247,7 @@ mod tests {
         );
     }
 
-    /// The self-user sentinel — `PeerId::self_user()` — describes itself,
-    /// and only that: the Python layer needs to map it to `InputPeerSelf`.
+    /// `PeerId::self_user()` is reported as "self".
     #[test]
     fn input_peer_json_describes_the_self_sentinel() {
         let value = input_peer_json(PeerId::self_user().to_ambient_ref()).unwrap();

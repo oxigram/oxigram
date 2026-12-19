@@ -1,7 +1,4 @@
-//! Chat administration over the raw wire: the rights
-//! builders the ban/restrict/promote methods apply — same calls as
-//! grammers' builders, but with every `Updates` reply's peers ingested
-//! instead of dropped.
+//! Ban/restrict/promote requests shared by the chat-administration methods.
 
 use grammers_session::types::{PeerKind, PeerRef};
 use grammers_tl_types as tl;
@@ -9,8 +6,8 @@ use grammers_tl_types as tl;
 use crate::client::bridge::{invocation_payload, peer_id_invalid, rpc_payload_name, CoreResult};
 use crate::client::context::Ctx;
 
-/// Banned rights with everything allowed — the base grammers' builder starts
-/// from (taking a permission away means setting its flag to `true`).
+/// Banned rights with everything allowed; a flag set to `true` takes that
+/// permission away.
 pub(crate) fn all_allowed_banned_rights() -> tl::types::ChatBannedRights {
     tl::types::ChatBannedRights {
         view_messages: false,
@@ -39,11 +36,8 @@ pub(crate) fn all_allowed_banned_rights() -> tl::types::ChatBannedRights {
     }
 }
 
-/// Apply banned rights over the raw wire — `channels.editBanned` for
-/// supergroups/channels, `messages.deleteChatUser` (a kick) for basic
-/// groups with a full ban, the same calls grammers' `set_banned_rights`
-/// builder makes — but with the `Updates` reply's peers ingested instead
-/// of dropped on the floor.
+/// Apply banned rights: `channels.editBanned` for supergroups/channels; for
+/// basic groups only a full ban is possible, as `messages.deleteChatUser`.
 pub(crate) async fn edit_banned_raw(
     ctx: &Ctx,
     chat_ref: PeerRef,
@@ -78,8 +72,6 @@ pub(crate) async fn edit_banned_raw(
                 ctx.ingest_updates(&updates).await;
                 Ok(())
             } else {
-                // Basic groups only support banning, exactly like grammers'
-                // builder reports.
                 Err(rpc_payload_name(400, "CHAT_INVALID", None))
             }
         }
@@ -87,10 +79,8 @@ pub(crate) async fn edit_banned_raw(
     }
 }
 
-/// Promote/demote over the raw wire — `channels.editAdmin` for
-/// supergroups/channels, `messages.editChatAdmin` for basic groups — with
-/// the `Updates` reply's peers ingested. `rank` is grammers' empty-badge
-/// default.
+/// Promote or demote: `channels.editAdmin` for supergroups/channels (with an
+/// empty rank), `messages.editChatAdmin` for basic groups.
 pub(crate) async fn edit_admin_raw(
     ctx: &Ctx,
     chat_ref: PeerRef,
@@ -113,8 +103,7 @@ pub(crate) async fn edit_admin_raw(
             Ok(())
         }
         PeerKind::Chat => {
-            // Same promotion test as grammers' builder: any right granted
-            // makes the member an admin.
+            // Basic groups have no granular rights: any right makes an admin.
             let promote = rights.anonymous
                 || rights.change_info
                 || rights.post_messages
@@ -134,8 +123,6 @@ pub(crate) async fn edit_admin_raw(
                 })
                 .await
                 .map_err(|e| invocation_payload(&e))?;
-            // `messages.editChatAdmin` returns a bare `Bool` — no peer lists
-            // ride along.
             Ok(())
         }
         PeerKind::User => Err(peer_id_invalid()),

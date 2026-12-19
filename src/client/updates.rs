@@ -1,5 +1,5 @@
-//! The update stream machinery: the `StreamGuard` that
-//! keeps `next_update` cancellation-safe and the stream-slot helpers.
+//! The update stream slot and the `StreamGuard` that keeps `next_update`
+//! cancellation-safe.
 
 use std::sync::{Arc, Mutex};
 
@@ -9,10 +9,8 @@ use pyo3::prelude::*;
 use crate::client::bridge::config_err;
 use crate::client::PyClient;
 
-/// Holds the update stream while a `next_update` future runs, and returns
-/// it to its slot on *every* exit — normal completion, `stop()`'s cancel
-/// oneshot, or the spawned task being dropped (a Python-side cancellation
-/// of the await; the stream must never be lost with it).
+/// Holds the update stream while `next_update` runs and puts it back in its
+/// slot on drop, so a cancelled call cannot lose it.
 pub(crate) struct StreamGuard {
     pub(crate) slot: Arc<Mutex<Option<UpdateStream>>>,
     pub(crate) stream: Option<UpdateStream>,

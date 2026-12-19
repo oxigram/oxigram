@@ -1,5 +1,3 @@
-//! `PyClient::answer_inline_query` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]

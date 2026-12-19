@@ -10,10 +10,9 @@ struct GroupItem {
     entities: Vec<tl::enums::MessageEntity>,
 }
 
-/// Resolve one album member to the media the group references. Files,
-/// bytes and URLs all round-trip through `messages.uploadMedia` (the flow
-/// that makes albums); file ids re-send statelessly, with no spoiler, as
-/// in Pyrogram.
+/// Resolve one album member to sendable media. Albums need server-side
+/// media, so files, bytes and URLs go through `messages.uploadMedia` first;
+/// file ids are sent as-is, without a spoiler.
 async fn group_item_media(
     client: &Client,
     peer: &tl::enums::InputPeer,
@@ -33,19 +32,11 @@ async fn group_item_media(
 
 #[pymethods]
 impl PyClient {
-    /// Send an album (Pyrogram's `send_media_group`) through the raw
-    /// `messages.sendMultiMedia`, each member carrying its own caption and
-    /// entities.
-    ///
-    /// `items` holds one `(media, thumb, meta_json)` tuple per member;
-    /// `meta_json` is the `InputMedia*` descriptor (`kind` of
+    /// Send an album. `items` holds one `(media, thumb, meta_json)` tuple
+    /// per member; `meta_json` is the `InputMedia*` descriptor (`kind` of
     /// photo/video/audio/document, `has_spoiler`, dimensions/duration,
-    /// `supports_streaming`, performer/title, `file_name`, and the parsed
-    /// `caption` + `entities_json`).
-    ///
-    /// Returns the sent messages as a JSON list (schema `message`, in send
-    /// order). Telegram judges member count and lengths; invalid groups
-    /// come back as the mapped RPC errors.
+    /// `supports_streaming`, performer/title, `file_name`, `caption`,
+    /// `entities_json`). Returns the sent messages as a JSON list, in order.
     #[pyo3(signature = (chat_id, items, disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None))]
     async fn send_media_group(
         &self,
@@ -60,7 +51,7 @@ impl PyClient {
         for (media, thumb, meta_json) in items {
             let meta: Value = serde_json::from_str(&meta_json)
                 .map_err(|e| config_err(format!("invalid media descriptor: {e}")))?;
-            // An animation is no valid album member in Pyrogram either.
+            // Animations cannot be album members.
             let kind = MediaKind::from_input_media(&meta)
                 .filter(|kind| !matches!(kind, MediaKind::Animation))
                 .ok_or_else(|| {
@@ -154,8 +145,7 @@ impl PyClient {
     }
 }
 
-/// The new messages of a send echo, in the order the wire lists them — the
-/// other updates riding along are not album members.
+/// The new messages of a send echo, in wire order.
 fn sent_group_messages(updates: &[tl::enums::Update]) -> Vec<tl::enums::Message> {
     updates
         .iter()

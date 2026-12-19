@@ -1,5 +1,3 @@
-//! `PyClient::download_chunk` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]

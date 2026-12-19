@@ -1,15 +1,9 @@
-//! `PyClient::send_message` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Send a text message with the entity list the Python layer parsed;
-    /// `reply_markup_json` is the serialized inline keyboard, if any.
-    ///
-    /// Goes straight to the raw `messages.sendMessage` so the whole reply
-    /// envelope is kept: the peer lists are ingested and the message JSON
-    /// is built from what the wire echoed.
+    /// Send a text message with the entities the Python layer parsed.
+    /// Returns the sent message JSON.
     #[pyo3(signature = (chat_id, text, disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None, link_preview = true, reply_markup_json = None, entities_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_message(
@@ -28,9 +22,6 @@ impl PyClient {
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
 
         self.run(move |ctx| async move {
-            // A never-seen peer is resolved as a full object once: that
-            // yields the ref to send with *and* caches the chat metadata the
-            // short-sent patch below may need — no second fetch.
             let peer_ref = ctx.peer_ref(chat_id).await?;
 
             let entities = resolve_mention_entities(&ctx.session, entities).await;
@@ -65,9 +56,6 @@ impl PyClient {
                 .await
                 .map_err(|e| invocation_payload(&e))?;
 
-            // Everything the reply carried: peers ingested, message built
-            // from the echo (short-sent private sends carry no peer list —
-            // the patch below fills the chat from the full-peer caches).
             ctx.ingest_updates(&updates).await;
             let mut message_value = sent_message_json(
                 &updates,
@@ -77,6 +65,7 @@ impl PyClient {
                 random_id,
                 None,
             );
+            // Short-sent replies carry no peers; fill the chat from the cache.
             patch_short_sent_chat(&ctx, chat_id, &mut message_value).await;
             Ok(message_value.to_string())
         })

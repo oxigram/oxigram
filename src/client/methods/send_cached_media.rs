@@ -2,11 +2,9 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Send any media stored on Telegram's servers by `file_id`, whatever
-    /// its type (Pyrogram's `send_cached_media`): photo ids re-send as
-    /// `inputMediaPhoto`, document ids as `inputMediaDocument`; thumbnail
-    /// and chat-photo ids are refused as download-only. Returns the sent
-    /// message JSON (schema `message`).
+    /// Send media already on Telegram's servers by `file_id`, whatever its
+    /// type; thumbnail and chat-photo ids are refused as download-only.
+    /// Returns the sent message JSON.
     #[allow(clippy::too_many_arguments)]
     #[pyo3(signature = (chat_id, file_id, caption = "", entities_json = None, disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None, reply_markup_json = None))]
     async fn send_cached_media(

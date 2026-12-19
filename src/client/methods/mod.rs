@@ -1,11 +1,6 @@
-//! One file per `#[pymethods]` method of `PyClient`.
-//!
-//! pyo3 collects every `#[pymethods]` impl block (via `inventory`), so
-//! methods may live in as many files as the crate likes; each file here
-//! holds exactly one method — its doc comment, `#[pyo3]` signature
-//! attributes and body — in its own impl block. The shared import surface
-//! lives in this `mod.rs` (every method file starts with `use super::*;`),
-//! so each file stays a thin, method-only leaf.
+//! One file per `#[pymethods]` method of `PyClient`, each in its own impl
+//! block (pyo3's `multiple-pymethods` collects them). Method files share
+//! the imports below through `use super::*;`.
 
 mod answer_callback_query;
 mod answer_inline_query;
@@ -88,8 +83,7 @@ use tokio::sync::oneshot;
 use crate::client::admin::{all_allowed_banned_rights, edit_admin_raw, edit_banned_raw};
 use crate::client::auth::{complete_user_login, sent_code_type};
 use crate::client::bridge::{
-    config_err, config_err_raw, err_payload, invocation_payload, peer_id_invalid, rpc_payload_name,
-    to_py_err,
+    config_err, err_payload, invocation_payload, peer_id_invalid, rpc_payload_name, to_py_err,
 };
 use crate::client::downloads::{download_location, DownloadOutcome};
 use crate::client::markup::reply_markup_from_json;

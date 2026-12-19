@@ -1,9 +1,6 @@
-//! Pyrogram-faithful command parsing as a native hot path.
-//!
-//! This module reimplements `filters.command`'s text analysis — the quoting
-//! tokenizer, `@bot` suffixing, prefix stripping and case handling — without
-//! regular expressions. The semantics it reproduces (and the quirks it keeps)
-//! come from Pyrogram 2.0.106:
+//! `filters.command`'s text analysis (prefixes, `@bot` suffix, case
+//! handling, quoting tokenizer) without regular expressions, matching
+//! Pyrogram 2.0.106 quirks included:
 //!
 //! * a command matches when the text starts with a prefix, then one of the
 //!   commands, then optionally `@username` (the `@` is optional), then
@@ -144,17 +141,9 @@ fn match_suffix(rest: &str, at_sign: bool, username: &str, ignore_case: bool) ->
     Some(consumed)
 }
 
-/// Parse a Pyrogram command out of `text`.
-///
-/// Mirrors `filters.command` exactly: `prefixes` and `commands` are tried in
-/// the given order; a command matches when the text starts with the prefix,
-/// then the command, then the bot `username` — with or without its `@`, or
-/// nothing — followed by whitespace or the end of the text. Arguments are
-/// then split honoring Pyrogram's quoting rules (quoted runs, escaped quotes
-/// and `\"` / `\'` unescaping).
-///
-/// Returns `(command, args)` on a match — the *registered* command as
-/// iterated, not as typed — or `None` when nothing matches.
+/// Parse a command out of `text` as `filters.command` does, trying
+/// `prefixes` and `commands` in order. Returns `(command, args)`, with the
+/// command as registered rather than as typed, or `None` if nothing matches.
 #[pyfunction]
 pub fn parse_command(
     text: &str,
@@ -224,8 +213,7 @@ fn parse_command_inner(
 mod tests {
     use super::*;
 
-    /// The same corpus pytest cross-checks from Python
-    /// (`tests/test_native_parse.py`) — one source of truth.
+    /// Shared with `tests/test_native_parse.py`.
     const CORPUS: &str = include_str!("../tests/parse_command.jsonl");
 
     #[test]

@@ -52,7 +52,7 @@ impl PyClient {
             )
             .await?;
 
-        // Pyrogram's `unsave`: drop the GIF from the chat's saved ones.
+        // `unsave`: remove the GIF from the account's saved GIFs.
         if unsave {
             let value: Value = serde_json::from_str(&message)
                 .map_err(|e| config_err(format!("internal: bad echo: {e}")))?;
@@ -62,7 +62,7 @@ impl PyClient {
                 else {
                     return Ok(message);
                 };
-                // Best effort, like Pyrogram: the send already succeeded.
+                // Best effort: the send already succeeded.
                 let _ = self
                     .run(move |ctx| async move {
                         ctx.client

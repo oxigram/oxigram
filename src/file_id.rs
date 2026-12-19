@@ -1,21 +1,16 @@
-//! The Bot API `file_id` wire format — the packing Pyrogram 2.0.106 produces
-//! and TDLib's file manager defines (`td/telegram/files/FileLocation.hpp`,
-//! `FileManager.cpp`): a binary record of the file's identity, run-length
-//! encoded over zero bytes, then URL-safe base64 without padding.
-//!
-//! Pure byte arithmetic, no client state — pinned by golden vectors computed
-//! from the spec (see the tests).
+//! The Bot API `file_id` format as Pyrogram 2.0.106 packs it (defined by
+//! TDLib's `td/telegram/files/FileLocation.hpp`): a binary record of the
+//! file's identity, zero-run-length encoded, then URL-safe base64 without
+//! padding. Pinned by golden vectors in the tests.
 
 use serde_json::Value;
 
 use crate::client::bridge::err_payload;
 
-// Pyrogram's `FileType` values, shared with TDLib's `FileType`.
+// Pyrogram's (and TDLib's) `FileType` values. See `is_photo_file_type` for
+// which use the photo layout; the rest share the document layout.
 pub(crate) const FILE_TYPE_PHOTO: i32 = 2;
-
-// The document family — every non-photo file id uses the same packed layout,
-// distinguished only by this type byte (Pyrogram's `DOCUMENT_TYPES`).
-pub(crate) const FILE_TYPE_THUMBNAIL: i32 = 0; // also Pyrogram's packed type for thumbnail file ids
+pub(crate) const FILE_TYPE_THUMBNAIL: i32 = 0;
 pub(crate) const FILE_TYPE_VOICE: i32 = 3;
 pub(crate) const FILE_TYPE_VIDEO: i32 = 4;
 pub(crate) const FILE_TYPE_DOCUMENT: i32 = 5;
@@ -27,7 +22,7 @@ const FILE_TYPE_CHAT_PHOTO: i32 = 1;
 const FILE_TYPE_ENCRYPTED_THUMBNAIL: i32 = 11;
 const FILE_TYPE_WALLPAPER: i32 = 12;
 
-// Pyrogram's `FileType` names, for its exact type-mismatch error text.
+// Pyrogram's `FileType` names, for its type-mismatch error text.
 fn file_type_name(file_type: i32) -> Option<&'static str> {
     Some(match file_type {
         FILE_TYPE_THUMBNAIL => "THUMBNAIL",
@@ -73,8 +68,7 @@ const FILE_REFERENCE_FLAG: i32 = 1 << 25;
 // Pyrogram's `ThumbnailSource` values.
 const THUMBNAIL_SOURCE_THUMBNAIL: i32 = 1;
 
-// Pyrogram file_id v4: `[sub_version, 4]` trailing bytes (30 is Pyrogram
-// 2.0.106's MINOR; TDLib bumps its own sub-version over time).
+// The `[minor, major]` version trailer; 30 is Pyrogram 2.0.106's minor.
 const FILE_ID_MINOR: u8 = 30;
 const FILE_ID_MAJOR: u8 = 4;
 
@@ -228,12 +222,7 @@ fn tl_read_bytes(data: &[u8], offset: &mut usize) -> Option<Vec<u8>> {
 // ---------------------------------------------------------------------------
 // file_id (photos)
 
-/// A photo `file_id` exactly the way Pyrogram 2.0.106 packs one
-/// (`Photo._parse` → `FileId` with `thumbnail_source = Thumbnail` and zero
-/// volume/local ids, since Telegram dropped the legacy photo location): the
-/// file type + reference flag, the photo's DC, its reference, its id and
-/// access hash, then the photo-size source triple, the `[30, 4]` version —
-/// RLE over zeros, URL-safe base64, no padding.
+/// A message photo's `file_id`, as Pyrogram's `Photo._parse` packs it.
 pub fn pack_photo_file_id(
     id: i64,
     access_hash: i64,
@@ -252,12 +241,10 @@ pub fn pack_photo_file_id(
     )
 }
 
-/// The photo-family packing shared by message photos (`file_type` PHOTO) and
-/// the thumbnails of both photos and documents (Pyrogram's `Thumbnail._parse`
-/// packs those with `file_type`/`thumbnail_file_type` THUMBNAIL): the file
-/// type + reference flag, the DC, the reference, the id and access hash,
-/// then the zero `volume_id`, the `Thumbnail` source triple and the
-/// `[30, 4]` version — RLE over zeros, URL-safe base64, no padding.
+/// The photo-layout packing, shared by message photos (type PHOTO) and
+/// photo/document thumbnails (type THUMBNAIL, as `Thumbnail._parse` packs
+/// them): type + reference flag, DC, reference, id, access hash, a zero
+/// `volume_id`, the `Thumbnail` source triple, and the version trailer.
 pub fn pack_thumbnail_file_id(
     file_type: i32,
     thumbnail_file_type: i32,
@@ -295,9 +282,8 @@ pub fn pack_thumbnail_file_id(
 // ---------------------------------------------------------------------------
 // file_unique_id
 
-/// A photo `file_unique_id` the way Pyrogram packs it
-/// (`FileUniqueId(file_unique_type = Document, media_id)`) — the document
-/// unique type byte pair plus the photo id, RLE + URL-safe base64.
+/// A `file_unique_id` with the document unique type, as Pyrogram packs it
+/// for photos too.
 pub fn pack_document_unique_id(id: i64) -> String {
     let mut buf: Vec<u8> = Vec::with_capacity(12);
     buf.extend_from_slice(&FILE_UNIQUE_TYPE_DOCUMENT.to_le_bytes());
@@ -308,11 +294,9 @@ pub fn pack_document_unique_id(id: i64) -> String {
 // ---------------------------------------------------------------------------
 // file_id (documents)
 
-/// A document-family `file_id` exactly the way Pyrogram 2.0.106 packs one
-/// (`Video`/`Audio`/`Voice`/`Animation`/`VideoNote`/`Sticker`/`Document`
-/// `._parse` → `FileId` with a document `file_type`): the file type +
-/// reference flag, the DC, the reference, the id and access hash, then the
-/// `[30, 4]` version trailer — RLE over zeros, URL-safe base64, no padding.
+/// A document-layout `file_id` (video, audio, voice, animation, video note,
+/// sticker, document): type + reference flag, DC, reference, id, access
+/// hash, and the version trailer.
 ///
 /// Bug-compat: Pyrogram's `FileId.encode` writes the version trailer through
 /// its `elif file_type in DOCUMENT_TYPES` branch, which is only taken when
@@ -342,10 +326,7 @@ pub fn pack_document_file_id(
     }
     buf.extend_from_slice(&id.to_le_bytes());
     buf.extend_from_slice(&access_hash.to_le_bytes());
-    // The document-family trailing version bytes (see the doc comment for
-    // the empty-reference quirk: Pyrogram writes `struct.pack("<ii", minor,
-    // major)` — two ints — inside its document branch, then the usual
-    // `[minor, major]` byte pair).
+    // The empty-reference quirk (see the doc comment).
     if file_reference.is_empty() {
         buf.extend_from_slice(&(FILE_ID_MINOR as i32).to_le_bytes());
         buf.extend_from_slice(&(FILE_ID_MAJOR as i32).to_le_bytes());
@@ -358,8 +339,7 @@ pub fn pack_document_file_id(
 // ---------------------------------------------------------------------------
 // decode (send-by-file_id)
 
-/// The `Err` payload shape Pyrogram produces for a file id that does not
-/// decode at all (`get_input_media_from_file_id`'s ValueError).
+/// Pyrogram's error for a value that does not decode as a file id.
 fn undecodable_file_id(file_id: &str) -> Value {
     err_payload(
         "invalid_file_id",
@@ -370,10 +350,9 @@ fn undecodable_file_id(file_id: &str) -> Value {
     )
 }
 
-/// The `(id, access_hash, file_reference)` of a file_id, checked against the
-/// one type the calling send method accepts (`send_video(file_id)`-style
-/// re-sends), with Pyrogram's type-mismatch error text (`Expected VIDEO, got
-/// DOCUMENT file id instead`).
+/// The `(id, access_hash, file_reference)` of a file_id of the expected
+/// type; any other type fails with Pyrogram's "Expected X, got Y file id
+/// instead".
 pub fn unpack_file_id_of_type(
     file_id: &str,
     expected_file_type: i32,
@@ -404,11 +383,10 @@ struct RawFileId {
     location_offset: usize,
 }
 
-/// Decode the common prefix of any file_id: type + flags, DC, optional
-/// reference, then the `(id, access_hash)` pair. Document ids end there
-/// (trailing bytes — version trailers, possibly doubled — are ignored,
-/// exactly like Pyrogram's decoder); photo ids continue with their location
-/// fields, read separately by [`unpack_photo_location`].
+/// Decode the prefix every file_id shares: type + flags, DC, optional
+/// reference, id and access hash. Trailing bytes after a document id are
+/// ignored, as Pyrogram does; photo location fields are read by
+/// [`unpack_photo_location`].
 fn unpack_raw_file_id(file_id: &str) -> Result<RawFileId, Value> {
     let invalid = || undecodable_file_id(file_id);
 
@@ -468,10 +446,8 @@ fn unpack_raw_file_id(file_id: &str) -> Result<RawFileId, Value> {
     })
 }
 
-/// The `thumb_size` a photo-family file_id carries (the size letter riding
-/// inside its thumbnail-source triple). Only `ThumbnailSource::THUMBNAIL`
-/// ids — the only kind this core packs, and the only kind Bot API photo
-/// ids use — are accepted.
+/// The size letter (`thumb_size`) in a photo-layout file_id. Only the
+/// `THUMBNAIL` thumbnail source, which Bot API photo ids use, is accepted.
 fn unpack_photo_location(file_id: &str, decoded: &RawFileId) -> Result<String, Value> {
     let invalid = || undecodable_file_id(file_id);
     let body = &decoded.body;
@@ -487,7 +463,6 @@ fn unpack_photo_location(file_id: &str, decoded: &RawFileId) -> Result<String, V
             .try_into()
             .expect("checked length"),
     );
-    // Pyrogram's `ThumbnailSource::THUMBNAIL` (1).
     if source != THUMBNAIL_SOURCE_THUMBNAIL {
         return Err(invalid());
     }
@@ -499,10 +474,8 @@ fn unpack_photo_location(file_id: &str, decoded: &RawFileId) -> Result<String, V
     Ok((size as u8 as char).to_string())
 }
 
-/// The `file_id` payload of `send_cached_media` — Pyrogram's
-/// `get_input_media_from_file_id(file_id)` with no expected type: the
-/// decoded identity fields plus which of the two re-send families (photo or
-/// document) the id belongs to.
+/// A file_id decoded for `send_cached_media`: its identity and whether it
+/// re-sends as a photo or a document.
 #[derive(Debug)]
 pub struct SendableFileId {
     pub file_type: i32,
@@ -512,17 +485,11 @@ pub struct SendableFileId {
     pub file_reference: Vec<u8>,
 }
 
-/// Decode any re-sendable `file_id` for the generic cached-media send:
-/// photo-family ids answer an `InputPhoto`, document-family ids an
-/// `InputDocument` (Pyrogram's `PHOTO_TYPES` / `DOCUMENT_TYPES` split —
-/// every type is one or the other). The download-only kinds — thumbnails
-/// and chat photos — and undecodable values are refused with Pyrogram's
-/// exact error payloads.
+/// Decode a file_id of any re-sendable type. Thumbnails and chat photos are
+/// download-only and refused, with Pyrogram's error text.
 pub fn unpack_sendable_file_id(file_id: &str) -> Result<SendableFileId, Value> {
     let decoded = unpack_raw_file_id(file_id)?;
 
-    // Pyrogram's `FileType.THUMBNAIL` / `FileType.CHAT_PHOTO`: "This file id
-    // can only be used for download".
     if matches!(
         decoded.file_type,
         FILE_TYPE_THUMBNAIL | FILE_TYPE_CHAT_PHOTO
@@ -543,11 +510,8 @@ pub fn unpack_sendable_file_id(file_id: &str) -> Result<SendableFileId, Value> {
     })
 }
 
-/// A parsed file_id's full download identity — everything
-/// `upload.getFile` needs to locate the bytes: the type (to pick the input
-/// location kind), the `(id, access_hash, file_reference)` triple, and the
-/// `thumb_size` (the size letter a photo id carries; documents use the
-/// empty string, which MTProto reads as "the file itself").
+/// What `upload.getFile` needs to locate a file_id's bytes. `thumb_size` is
+/// empty for documents, meaning the file itself.
 pub struct DownloadFileId {
     pub file_type: i32,
     pub id: i64,
@@ -556,11 +520,8 @@ pub struct DownloadFileId {
     pub thumb_size: String,
 }
 
-/// Decode any photo- or document-family file_id into its download identity
-/// (Pyrogram's `Client.download_media` takes the same detour through
-/// `FileId.decode`). Ids that are only usable as download handles but never
-/// re-sendable (thumbnails, chat photos) decode fine here — downloads are
-/// exactly what they are for.
+/// Decode any file_id into its download location, thumbnails and chat
+/// photos included.
 pub fn unpack_download_file_id(file_id: &str) -> Result<DownloadFileId, Value> {
     let decoded = unpack_raw_file_id(file_id)?;
 
@@ -583,9 +544,8 @@ pub fn unpack_download_file_id(file_id: &str) -> Result<DownloadFileId, Value> {
 mod tests {
     use super::*;
 
-    /// Golden vectors computed from the TDLib/Pyrogram spec by an independent
-    /// implementation (see the repo history): they pin the byte layout, the
-    /// zero-RLE, the padding and the base64 alphabet.
+    /// Golden vectors from an independent implementation of the spec: they
+    /// pin the byte layout, the zero-RLE, the padding and the alphabet.
     #[test]
     fn pack_photo_file_id_matches_the_golden_vectors() {
         // file_reference = bytes(range(32)) — zero runs exercise the RLE.
@@ -745,7 +705,7 @@ mod tests {
     }
 
     /// Document ids round-trip through the packer, and the strict per-method
-    /// type check reproduces Pyrogram's exact mismatch error.
+    /// type check reproduces Pyrogram's mismatch error.
     #[test]
     fn unpack_document_round_trips_and_type_checks() {
         let packed = pack_document_file_id(FILE_TYPE_VIDEO, 42, -43, 4, b"ref\x00");
@@ -754,7 +714,7 @@ mod tests {
             Ok((42, -43, b"ref\x00".to_vec()))
         );
 
-        // A video id offered to send_document: Pyrogram's exact error.
+        // A video id offered to send_document.
         let err = unpack_file_id_of_type(&packed, FILE_TYPE_DOCUMENT).unwrap_err();
         assert_eq!(
             err.get("message").and_then(|m| m.as_str()),
@@ -795,11 +755,8 @@ mod tests {
         assert!(unpack_download_file_id("!!!!").is_err());
     }
 
-    /// The generic cached-media decoder splits the families the way
-    /// Pyrogram's `get_input_media_from_file_id` does: photo ids answer the
-    /// photo family, document ids the document family — whatever their
-    /// concrete type — and the download-only kinds are refused with
-    /// Pyrogram's exact message.
+    /// The cached-media decoder splits photo and document ids whatever their
+    /// concrete type, and refuses the download-only kinds.
     #[test]
     fn unpack_sendable_file_id_splits_the_families() {
         let photo = pack_photo_file_id(11, -12, 2, b"ref", "w");

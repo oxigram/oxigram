@@ -2,10 +2,8 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Send a round video note: the `round_message` video attribute with
-    /// `length` as both dimensions, an optional thumb, and no filename
-    /// attribute. URLs are rejected, as in Pyrogram. Returns the sent
-    /// message JSON (schema `message`).
+    /// Send a round video note, `length` pixels square. URLs are rejected.
+    /// Returns the sent message JSON.
     #[allow(clippy::too_many_arguments)]
     #[pyo3(signature = (chat_id, video_note, duration = 0, length = 1, thumb = None, file_name = None, disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None, reply_markup_json = None))]
     async fn send_video_note(
@@ -22,7 +20,6 @@ impl PyClient {
         reply_to_message_id: Option<i32>,
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
-        // Pyrogram's send_video_note takes no caption.
         self.send_media_message(
             chat_id,
             MediaKind::VideoNote,

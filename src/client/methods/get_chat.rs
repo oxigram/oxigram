@@ -1,10 +1,6 @@
-//! `PyClient::get_chat` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
-/// The photo's DC — Pyrogram's `dc_id` contract: only a chat that has a
-/// photo has one (where Telegram stores the current photo, an
-/// approximation of the chat's own DC).
+/// Pyrogram's `dc_id`: the DC of the chat photo, `None` without a photo.
 fn photo_dc(peer: &Peer) -> Option<i32> {
     match peer {
         Peer::User(user) => user.photo().map(|photo| photo.dc_id),
@@ -13,8 +9,8 @@ fn photo_dc(peer: &Peer) -> Option<i32> {
     }
 }
 
-/// Pyrogram's invite link: an exported link counts; the
-/// public-join-requests placeholder is left unset.
+/// The exported invite link; the public-join-requests placeholder counts as
+/// none.
 fn invite_link_of(invite: &Option<tl::enums::ExportedChatInvite>) -> Option<&str> {
     match invite {
         Some(tl::enums::ExportedChatInvite::ChatInviteExported(exported)) => Some(&exported.link),
@@ -22,11 +18,8 @@ fn invite_link_of(invite: &Option<tl::enums::ExportedChatInvite>) -> Option<&str
     }
 }
 
-/// The `get_chat` payload: `peer_json`'s chat object with the full-chat
-/// fields folded in (Pyrogram's `Chat._parse_full` mapping). Every field
-/// is present regardless of peer kind — unset ones as `null`, exactly the
-/// unset attributes of Pyrogram's Chat — so the payload shape never
-/// varies.
+/// Fold the full-chat fields into `peer_json`'s chat object. Callers pass
+/// every field for every peer kind (`null` when unset) so the shape is fixed.
 fn with_full_chat_fields(mut chat: Value, fields: Vec<(&'static str, Value)>) -> Value {
     let Value::Object(map) = &mut chat else {
         unreachable!("peer_json builds an object");
@@ -39,25 +32,16 @@ fn with_full_chat_fields(mut chat: Value, fields: Vec<(&'static str, Value)>) ->
 
 #[pymethods]
 impl PyClient {
-    /// Up-to-date chat information as `chat` JSON — the `peer_json` base
-    /// fields plus the full-chat ones of Pyrogram's `get_chat`: `bio` for
-    /// users; `description`, `members_count`, `invite_link`,
-    /// `has_protected_content`, `sticker_set_name`, `can_set_sticker_set`
-    /// and `linked_chat` for groups/channels; and `pinned_message_id` (the
-    /// Python layer fetches the message itself, exactly Pyrogram's second
-    /// `get_messages` call).
-    ///
-    /// Raw `users.getFullUser` / `messages.getFullChat` /
-    /// `channels.getFullChannel` — the same per-peer-kind dispatch
-    /// Pyrogram's `get_chat` makes — with the reply's peer lists ingested
-    /// (session + metadata caches) and the chat object kept from the wire
-    /// instead of being reconstructed, like every other method here.
+    /// Full chat information as `chat` JSON: the `peer_json` fields plus
+    /// `dc_id`, `bio` (users), `description`, `members_count`,
+    /// `invite_link`, `has_protected_content`, `sticker_set_name`,
+    /// `can_set_sticker_set`, `linked_chat` (groups/channels) and
+    /// `pinned_message_id` (the Python layer fetches that message).
     async fn get_chat(&self, chat_id: i64) -> PyResult<String> {
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
 
             match peer_ref.id.kind() {
-                // users.getFullUser — the bio rides the full user.
                 PeerKind::User => {
                     let res = ctx
                         .client
@@ -95,7 +79,6 @@ impl PyClient {
                     );
                     Ok(chat.to_string())
                 }
-                // messages.getFullChat — basic groups.
                 PeerKind::Chat => {
                     let res = ctx
                         .client
@@ -118,17 +101,13 @@ impl PyClient {
                     let tl::enums::ChatFull::Full(full_chat) = full.full_chat else {
                         return Err(err_payload("other", "unexpected ChatFull response"));
                     };
-                    // The raw chat object carries what the full one
-                    // lacks: the noforwards flag and the participant
-                    // count the member count falls back to.
+                    // The raw chat object carries the noforwards flag and
+                    // the fallback participant count.
                     let raw = full.chats.iter().find(|chat| chat.id() == full_chat.id);
                     let has_protected_content = raw.and_then(|chat| match chat {
                         tl::enums::Chat::Chat(chat) => Some(chat.noforwards),
                         _ => None,
                     });
-                    // Pyrogram's member count: the participant list's
-                    // length when the full chat carries one, the raw
-                    // chat's figure otherwise.
                     let members_count: Option<i64> = match &full_chat.participants {
                         tl::enums::ChatParticipants::Participants(participants) => {
                             Some(participants.participants.len() as i64)
@@ -162,8 +141,6 @@ impl PyClient {
                     );
                     Ok(chat.to_string())
                 }
-                // channels.getFullChannel — supergroups and broadcast
-                // channels (both are `channel*` constructors).
                 PeerKind::Channel => {
                     let res = ctx
                         .client
@@ -200,9 +177,7 @@ impl PyClient {
                         .stickerset
                         .as_ref()
                         .map(|tl::enums::StickerSet::Set(set)| set.short_name.clone());
-                    // The linked discussion group / linked channel, as
-                    // a plain chat (no full metadata) — Pyrogram's
-                    // `Chat._parse_channel_chat` of the raw object.
+                    // The linked discussion group or channel, as a plain chat.
                     let linked_chat = full_chat.linked_chat_id.and_then(|linked_id| {
                         peers
                             .iter()

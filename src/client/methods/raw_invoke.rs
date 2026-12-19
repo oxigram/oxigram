@@ -1,20 +1,17 @@
-//! `PyClient::raw_invoke` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// The raw-TL escape hatch: invoke a pre-serialized request
-    /// (constructor id + params, exactly the bytes `pyrogram.raw` objects
-    /// write) on the session's home DC and return the response's
-    /// constructor id and body. No retry policy, no schema — whatever the
-    /// wire says, verbatim.
+    /// Invoke a serialized raw TL request (constructor id + params, as
+    /// `pyrogram.raw` objects write it) on the home DC; returns the
+    /// response's constructor id and body bytes.
     #[pyo3(signature = (request))]
     async fn raw_invoke(&self, request: Vec<u8>) -> PyResult<(u32, Vec<u8>)> {
         let handle = self.handle.clone();
         self.run(move |ctx| async move {
             if request.len() < 4 {
-                return Err(config_err_raw(
+                return Err(err_payload(
+                    "config",
                     "raw request must start with its constructor id",
                 ));
             }

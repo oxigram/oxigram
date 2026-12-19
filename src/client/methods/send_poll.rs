@@ -1,28 +1,12 @@
-//! `PyClient::send_poll` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Send a native poll — `messages.sendMedia` with an `inputMediaPoll`,
-    /// the Pyrogram-compatible argument mapping (Pyrogram's senders pass
-    /// the flags verbatim; Telegram itself rejects bad option counts and
-    /// lengths, which surfaces as the mapped RPC error).
-    ///
-    /// - `options_json` is the JSON list of answer texts (`["Yes", "No"]`),
-    ///   the wire's `Vector<PollAnswer>` (each text a layer-227
-    ///   `TextWithEntities`, plain strings in Pyrogram's layer).
-    /// - `is_anonymous` inverts into `public_voters`, exactly Pyrogram's
-    ///   `public_voters=not is_anonymous`.
-    /// - `correct_option_id` is the 0-based option index — layer 227 takes
-    ///   it as `Vector<int>` (Pyrogram's layer sent the option bytes).
-    /// - `solution`/`solution_entities_json` carry the quiz explanation,
-    ///   `open_period` maps to the wire's `close_period`, and a `close_date`
-    ///   is a unix timestamp.
-    ///
-    /// Returns the sent message JSON (schema `message`), poll media
-    /// included — via the shared media send core, so the echo's peer lists
-    /// are ingested and the message is built from what the wire echoed.
+    /// Send a poll. `options_json` is the JSON list of answer texts;
+    /// `correct_option_id` is a 0-based option index; `solution` and
+    /// `solution_entities_json` are the quiz explanation; `close_date` is a
+    /// unix timestamp. Option counts and lengths are left to Telegram to
+    /// validate. Returns the sent message JSON.
     #[pyo3(signature = (chat_id, question, options_json, is_anonymous = true, quiz = false, allows_multiple_answers = false, correct_option_id = None, solution = None, solution_entities_json = None, open_period = None, close_date = None, is_closed = false, disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None, reply_markup_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_poll(
@@ -45,16 +29,10 @@ impl PyClient {
         reply_to_message_id: Option<i32>,
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
-        // The answer texts, classified while the GIL is held. No client-side
-        // count/length checks — Pyrogram passes the options through and
-        // Telegram rejects the invalid ones (`POLL_OPTIONS_INVALID` and
-        // friends), which surface through the mapped error hierarchy.
         let options: Vec<String> = serde_json::from_str(&options_json)
             .map_err(|e| config_err(format!("invalid poll options: {e}")))?;
-        // The explanation's entity list, when the Python layer's parser
-        // produced one (the `explanation` argument's parse).
         let solution_entities = entities_from_json(solution_entities_json.as_deref())?;
-        // No entities without a solution — the wire ties both to one flag.
+        // The wire ties the entities to the solution's flag.
         let solution_entities = solution.as_ref().map(|_| solution_entities);
 
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
@@ -62,10 +40,7 @@ impl PyClient {
         let solution = solution.clone();
 
         self.run(move |ctx| async move {
-            // The poll itself, Pyrogram's exact field mapping — the id
-            // a random i64 like Pyrogram's `rnd_id()`, the answers
-            // numbered `bytes([i])`, the anonymous flag inverted into
-            // `public_voters`, the new layer-227 flags all off.
+            // Answers are numbered `bytes([i])`, as Pyrogram does.
             let poll = tl::types::Poll {
                 id: generate_random_id(),
                 closed: is_closed,
@@ -115,8 +90,6 @@ impl PyClient {
                 solution_media: None,
             }));
 
-            // A poll sends an empty message — no caption path, no
-            // entities; the echo carries the poll.
             send_media_and_echo(
                 &ctx,
                 chat_id,

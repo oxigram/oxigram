@@ -1,15 +1,10 @@
-//! `PyClient::get_chat_history_count` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// The number of messages a chat holds — Pyrogram's
-    /// `get_chat_history_count` figure: a one-message `messages.getHistory`
-    /// window. Private chats and basic groups answer `messages.messages`
-    /// (no count field — the wire limitation Pyrogram documents: the page
-    /// length is all the server says there), supergroups and channels
-    /// answer `channelMessages` with the real total.
+    /// The number of messages in a chat, read off a one-message
+    /// `messages.getHistory` page. A `messages.messages` reply has no count
+    /// field, so its page length is used (as Pyrogram does).
     async fn get_chat_history_count(&self, chat_id: i64) -> PyResult<usize> {
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
@@ -35,8 +30,7 @@ impl PyClient {
                 tl::enums::messages::Messages::ChannelMessages(m) => {
                     (m.count as usize, m.users, m.chats)
                 }
-                // hash-addressed requests only; the Python layer never
-                // sends one — the count it carries is all there is to say.
+                // Only answers hashed requests; handled for completeness.
                 tl::enums::messages::Messages::NotModified(m) => {
                     (m.count as usize, Vec::new(), Vec::new())
                 }

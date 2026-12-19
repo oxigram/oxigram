@@ -1,14 +1,9 @@
-//! `PyClient::check_password` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Answer the 2FA password — grammers' `check_password` on a token
-    /// built from a fresh raw `account.getPassword` (its SRP math is the
-    /// one piece of 2FA worth keeping under one roof; the reply's user
-    /// rides `complete_login` inside). A wrong password raises
-    /// `PASSWORD_HASH_INVALID`, matching Pyrogram's `BadRequest`.
+    /// Answer the 2FA password challenge; returns the signed-in user (JSON).
+    /// A wrong password raises `PASSWORD_HASH_INVALID`.
     async fn check_password(&self, password: String) -> PyResult<String> {
         self.run(move |ctx| async move {
             let info = ctx

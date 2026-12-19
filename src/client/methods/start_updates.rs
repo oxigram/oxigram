@@ -1,15 +1,8 @@
-//! `PyClient::start_updates` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
     /// Begin pumping updates. `catch_up` also processes updates received while offline.
-    ///
-    /// Kept on grammers' `UpdateStream`: it is the update machinery itself
-    /// (gap resolution, ordering, pts state) and it ingests every update's
-    /// peer lists into the session on the way — nothing it receives is
-    /// dropped before `next_update` sees it.
     async fn start_updates(&self, catch_up: bool) -> PyResult<()> {
         let updates_rx = self
             .updates_rx

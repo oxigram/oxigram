@@ -1,17 +1,8 @@
-//! `PyClient::send_venue` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Send a venue — `messages.sendMedia` with an `inputMediaVenue`,
-    /// Pyrogram's exact mapping (`provider` empty, the foursquare id/type
-    /// riding the wire's `venue_id`/`venue_type`). Returns the sent message
-    /// JSON (schema `message`), the venue media included.
-    ///
-    /// Same raw-wire policy as `send_message`: the send itself is a raw
-    /// `messages.sendMedia`, so the reply envelope's peer lists are
-    /// ingested and the message JSON is built from what the wire echoed.
+    /// Send a venue. Returns the sent message JSON.
     #[allow(clippy::too_many_arguments)]
     #[pyo3(signature = (chat_id, latitude, longitude, title, address, foursquare_id = "", foursquare_type = "", disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None, reply_markup_json = None))]
     async fn send_venue(
@@ -42,14 +33,11 @@ impl PyClient {
                 }),
                 title,
                 address,
-                // Pyrogram's send_venue hardcodes the empty provider.
                 provider: String::new(),
                 venue_id: foursquare_id,
                 venue_type: foursquare_type,
             });
 
-            // A venue sends an empty message — no caption path; the echo
-            // carries the venue.
             send_media_and_echo(
                 &ctx,
                 chat_id,

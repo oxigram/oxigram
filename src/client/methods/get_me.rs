@@ -1,13 +1,8 @@
-//! `PyClient::get_me` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
     /// User JSON for the logged-in account.
-    ///
-    /// Raw `users.getUsers` with `inputUserSelf` — the same request
-    /// grammers' `get_me` makes — with the full wire user kept.
     async fn get_me(&self) -> PyResult<String> {
         self.run(|ctx| async move {
             let users = ctx
@@ -23,8 +18,7 @@ impl PyClient {
                 .ok_or_else(|| err_payload("other", "users.getUsers returned no self user"))?;
             let user = User::from_raw(&ctx.client, raw);
 
-            // The self peer makes sends to "me" (Saved Messages)
-            // self-contained too.
+            // Cache the self peer so "me" (Saved Messages) resolves locally.
             ctx.ingest_peers(&[Peer::User(user.clone())]).await;
             Ok(user_json(&user).to_string())
         })

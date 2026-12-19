@@ -1,17 +1,8 @@
-//! `PyClient::send_location` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Send a point on the map — `messages.sendMedia` with an
-    /// `inputMediaGeoPoint`, Pyrogram's exact mapping (a bare
-    /// `inputGeoPoint`, no accuracy radius). Returns the sent message JSON
-    /// (schema `message`), the location media included.
-    ///
-    /// Same raw-wire policy as `send_message`: the send itself is a raw
-    /// `messages.sendMedia`, so the reply envelope's peer lists are
-    /// ingested and the message JSON is built from what the wire echoed.
+    /// Send a point on the map. Returns the sent message JSON.
     #[pyo3(signature = (chat_id, latitude, longitude, disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None, reply_markup_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_location(
@@ -36,8 +27,6 @@ impl PyClient {
                 }),
             });
 
-            // A location sends an empty message — no caption path; the
-            // echo carries the location.
             send_media_and_echo(
                 &ctx,
                 chat_id,

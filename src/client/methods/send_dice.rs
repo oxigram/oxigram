@@ -1,17 +1,9 @@
-//! `PyClient::send_dice` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Send an animated dice — `messages.sendMedia` with an `inputMediaDice`
-    /// carrying the emoji (🎲 default, the six Telegram supports). The
-    /// value is Telegram's to roll; the echo carries it. Returns the sent
-    /// message JSON (schema `message`), the dice media included.
-    ///
-    /// Same raw-wire policy as `send_message`: the send itself is a raw
-    /// `messages.sendMedia`, so the reply envelope's peer lists are
-    /// ingested and the message JSON is built from what the wire echoed.
+    /// Send an animated dice with the given emoji; Telegram rolls the value.
+    /// Returns the sent message JSON, value included.
     #[pyo3(signature = (chat_id, emoji = "🎲", disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None, reply_markup_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_dice(
@@ -29,8 +21,6 @@ impl PyClient {
         self.run(move |ctx| async move {
             let media = tl::enums::InputMedia::Dice(tl::types::InputMediaDice { emoticon: emoji });
 
-            // A dice sends an empty message — no caption path; the echo
-            // carries the rolled value.
             send_media_and_echo(
                 &ctx,
                 chat_id,

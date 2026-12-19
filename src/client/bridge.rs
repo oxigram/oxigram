@@ -99,12 +99,6 @@ pub(crate) fn rpc_payload_name(code: i32, name: &str, value: Option<Value>) -> V
     payload
 }
 
-/// Map a raw error name/value pair onto the JSON error payload the Python
-/// layer raises as `RPCError` (`config_err` for the raw-invoke path).
-pub(crate) fn config_err_raw(message: impl Into<String>) -> Value {
-    err_payload("config", message)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

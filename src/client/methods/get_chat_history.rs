@@ -1,18 +1,10 @@
-//! `PyClient::get_chat_history` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
     /// One page of a chat's history as a JSON array of `message`, newest
-    /// first — the window `messages.getHistory` serves. The generator that
-    /// pages through a whole history (advancing `offset_id` to each
-    /// page's last message) lives in the Python layer, exactly Pyrogram's
-    /// `get_chat_history`.
-    ///
-    /// `offset` is the wire's `add_offset` (negative values become useful
-    /// once `offset_id`/`offset_date` pick a starting point) and
-    /// `offset_date` a unix timestamp.
+    /// first; the Python layer does the paging. `offset` is the wire's
+    /// `add_offset`, `offset_date` a unix timestamp.
     #[pyo3(signature = (chat_id, limit = 100, offset = 0, offset_id = 0, offset_date = 0))]
     async fn get_chat_history(
         &self,

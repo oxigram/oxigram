@@ -2,9 +2,8 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Send a photo: a local path, raw bytes (uploaded under `file_name`),
-    /// an HTTP(S) URL or a photo `file_id`, resolved in Pyrogram's order.
-    /// Returns the sent message JSON (schema `message`).
+    /// Send a photo from a local path, raw bytes (uploaded as `file_name`),
+    /// an HTTP(S) URL or a photo `file_id`. Returns the sent message JSON.
     #[pyo3(signature = (chat_id, photo, file_name = None, caption = "", has_spoiler = false, ttl_seconds = None, disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None, reply_markup_json = None, entities_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_photo(

@@ -1,5 +1,3 @@
-//! `PyClient::stop` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
@@ -15,10 +13,9 @@ impl PyClient {
             None => false,
         };
 
-        // Sync the update state before quitting the pool: the persisted
-        // state is what a restart's catch-up replays from. A cancelled
-        // `next_update` hands the stream back when its task winds down, so
-        // wait for it (bounded) instead of finding the slot empty.
+        // Persist the update state (a restart's catch-up starts from it). A
+        // cancelled `next_update` returns the stream as its task winds
+        // down, so wait for it, up to two seconds.
         let slot = Arc::clone(&self.stream);
         self.run(move |_| async move {
             let mut stream = slot.lock().unwrap().take();

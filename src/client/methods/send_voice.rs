@@ -18,7 +18,6 @@ impl PyClient {
         reply_to_message_id: Option<i32>,
         reply_markup_json: Option<String>,
     ) -> PyResult<String> {
-        // Pyrogram's send_voice takes no thumb.
         self.send_media_message(
             chat_id,
             MediaKind::Voice,

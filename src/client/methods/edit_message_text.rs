@@ -1,15 +1,8 @@
-//! `PyClient::edit_message_text` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Edit the text of an existing message; returns the edited message JSON
-    /// (schema `message`).
-    ///
-    /// Goes straight to the raw `messages.editMessage` so the reply, which
-    /// carries the edited message, is not discarded (grammers' convenience
-    /// method returns nothing).
+    /// Edit the text of an existing message; returns the edited message JSON.
     #[pyo3(signature = (chat_id, message_id, text, link_preview = true, reply_markup_json = None, entities_json = None))]
     async fn edit_message_text(
         &self,
@@ -47,8 +40,6 @@ impl PyClient {
                 .await
                 .map_err(|e| invocation_payload(&e))?;
 
-            // The reply's peer lists ride along with the edited message;
-            // ingest them so nothing the wire returned is lost.
             ctx.ingest_updates(&updates).await;
 
             Ok(edited_message_json(&updates, chat_id, message_id, &text).to_string())

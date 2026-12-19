@@ -1,30 +1,18 @@
-//! `PyClient` — the PyO3 surface of the oxigram core.
+//! `PyClient`, the Python-facing Telegram client.
 //!
-//! Threading contract (the coroutine bridge):
-//! * every RPC method is an `async fn` — pyo3 wraps it into a native
-//!   coroutine, and awaiting it never blocks a thread: the method spawns
-//!   its future onto the shared tokio runtime (`Handle::spawn`) and awaits
-//!   the `JoinHandle`, so in-flight calls cost no executor threads and
-//!   the GIL is free between polls;
-//! * results cross the boundary as JSON text, primitives, or (for the
-//!   update hot path) dicts built straight from the schema tree — never
-//!   Python objects shaped below the schema;
-//! * errors surface as `OxigramError` carrying a JSON payload which the
-//!   Python layer maps onto the Pyrogram error hierarchy
-//!   (`oxigram/errors.py`).
+//! * Every RPC method is an `async fn`: pyo3 turns it into a coroutine
+//!   that spawns the work onto the shared tokio runtime and awaits the
+//!   `JoinHandle`, so no thread blocks and the GIL is free between polls.
+//! * Results cross as JSON text or primitives; `next_update` returns dicts.
+//! * Errors are `OxigramError` with a JSON payload (see `bridge`).
 //!
-//! Layout: `methods/` holds one file per `#[pymethods]` method; the
-//! sibling modules hold the shared machinery each group of methods is
-//! built on (`context` the per-call `Ctx` and the `run` spawner, `bridge`
-//! payloads, `peers` resolution/ingestion, `messaging`
-//! send-path helpers, `media` uploads, `admin` rights, `auth` login
-//! completion, `updates` stream machinery, `downloads` file locations).
+//! `methods/` holds one file per `#[pymethods]` method; the sibling modules
+//! are the helpers they share.
 
 mod admin;
 mod auth;
 mod context;
-// the boundary payloads other core modules (`file_id`, `migration`) raise
-// through too
+// Also used by `file_id` and `migration`.
 pub(crate) mod bridge;
 mod downloads;
 mod markup;
@@ -46,33 +34,24 @@ use tokio::sync::{mpsc, oneshot};
 
 use crate::client::context::{PeerCache, RefCache};
 
-// ---------------------------------------------------------------------------
-// PyClient
-
 #[pyclass]
 pub struct PyClient {
     api_id: i32,
     api_hash: String,
     client: Client,
-    /// The sqlite session behind the pool — raw invocations need it to
-    /// persist peers the wire returns (`cache_peer`) and to resolve
-    /// mention-name entities, the two side-jobs grammers' high-level
-    /// methods used to do for us.
+    /// The sqlite session behind the pool; also used directly to cache
+    /// peers from replies and to resolve mention-name entities.
     session: Arc<SqliteSession>,
     handle: SenderPoolFatHandle,
     /// marked chat id -> peer ref (access hash), filled from updates and sends.
     peers: RefCache,
-    /// marked chat id -> full peer object (names included), filled from
-    /// updates and resolutions. Private-chat sends reply with
-    /// `updateShortSentMessage`, which carries no peer list, so the returned
-    /// message's chat is filled from here — without it every private send
-    /// would cost an extra resolve round trip.
+    /// marked chat id -> full peer object (names included). Fills the chat
+    /// of `updateShortSentMessage` replies, which carry no peers.
     peers_full: PeerCache,
     /// update receiver from the sender pool, consumed by `start_updates`.
     updates_rx: Mutex<Option<mpsc::UnboundedReceiver<UpdatesLike>>>,
-    /// the grammers update stream once pumping has started. Shared with the
-    /// spawned `next_update` tasks, which return it through a `StreamGuard`
-    /// on every exit path.
+    /// the update stream once started; `next_update` borrows it through a
+    /// `StreamGuard`.
     stream: Arc<Mutex<Option<UpdateStream>>>,
     /// per-call cancellation sender while `next_update` is in flight.
     cancel_slot: Mutex<Option<oneshot::Sender<()>>>,

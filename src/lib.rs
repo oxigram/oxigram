@@ -11,13 +11,12 @@ use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
 use serde_json::{json, Value};
 
-// Base exception for everything raised by the core. The message is always a
-// JSON payload (`{"kind", "message", "code", "name", "value"}`) which the
-// Python layer maps onto the Pyrogram-compatible error hierarchy.
+// Base exception for everything raised by the core; its message is a JSON
+// payload (see `client::bridge`) that the Python layer maps onto Pyrogram's
+// error hierarchy.
 //
-// Defined as a `#[pyclass]` extending `PyException` (rather than via
-// `create_exception!`) so that `experimental-inspect` generates a fragment for
-// it and the generated `_oxigram.pyi` keeps `class OxigramError(Exception)`.
+// A `#[pyclass]` rather than `create_exception!` so that stub generation
+// emits `class OxigramError(Exception)`.
 #[pyclass(module = "_oxigram", extends = PyException)]
 struct OxigramError {
     /// JSON payload; `str(e)` (what the Python layer parses) returns it.
@@ -69,14 +68,9 @@ mod _oxigram {
     #[pymodule_export]
     const LAYER: i32 = grammers_tl_types::LAYER;
 
-    /// The whole bundled TL schema (grammers' `tl/api.tl`, layer `LAYER`) as
-    /// one JSON document — the raw-TL escape hatch's backbone. The
-    /// Python layer builds its `raw` types from it: every constructor with
-    /// its id, namespace, parameters (types and flag slots) and
-    /// type-of/constructor-of category, exactly what serializing and
-    /// deserializing raw objects needs.
-    ///
-    /// The parse happens once and is cached for the process lifetime.
+    /// The bundled TL schema (API and MTProto, layer `LAYER`) as JSON: every
+    /// constructor with its id, namespace, parameters and category. The
+    /// Python layer builds its `raw` types from it. Parsed once per process.
     #[pyfunction]
     fn tl_schema() -> &'static str {
         static SCHEMA: OnceLock<String> = OnceLock::new();

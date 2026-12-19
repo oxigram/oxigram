@@ -1,15 +1,10 @@
-//! `PyClient::download_media` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Download the media a file_id points at (Pyrogram's
-    /// `download_media` surface): with `file_path` the bytes are streamed
-    /// to that file (grammers' concurrent writer for big files) and the
-    /// path is returned as a `str`; without it the bytes come back as
-    /// `bytes` (Pyrogram's `in_memory=True`). Chunked/streaming downloads
-    /// go through `download_chunk`.
+    /// Download the media a file_id points at. With `file_path` the file is
+    /// written there and the path returned; without it the bytes are
+    /// returned (Pyrogram's `in_memory=True`).
     #[pyo3(signature = (file_id, file_path = None))]
     async fn download_media(
         &self,

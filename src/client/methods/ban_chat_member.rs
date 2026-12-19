@@ -1,14 +1,8 @@
-//! `PyClient::ban_chat_member` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
     /// Ban (and kick) a member. `until_date` is a unix timestamp, if any.
-    ///
-    /// Raw `channels.editBanned` / `messages.deleteChatUser` via
-    /// `edit_banned_raw` — same wire calls as grammers' builder, with the
-    /// reply's peers kept.
     #[pyo3(signature = (chat_id, user_id, until_date = None))]
     async fn ban_chat_member(
         &self,

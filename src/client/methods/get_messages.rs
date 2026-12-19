@@ -1,21 +1,9 @@
-//! `PyClient::get_messages` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Fetch messages by id as a JSON array of `message`: `message_ids`
-    /// fetches the messages themselves, `reply_to_message_ids` the
-    /// messages those ids reply to (Pyrogram's `get_messages` contract —
-    /// the `replies` chaining lives in the Python layer, like Pyrogram's).
-    ///
-    /// Raw `messages.getMessages` / `channels.getMessages` — the same
-    /// split by peer kind Pyrogram makes: private chats and basic groups
-    /// share the account's global id sequence, so `messages.getMessages`
-    /// needs no peer, while supergroups and channels number their
-    /// messages per channel and take the `InputChannel`. The reply's peer
-    /// lists are ingested (session + metadata caches) and every message
-    /// is built from the raw wire (`messages.Messages` envelope).
+    /// Fetch messages as a JSON array of `message`: those in `message_ids`,
+    /// or else the messages that `reply_to_message_ids` reply to.
     #[pyo3(signature = (chat_id, message_ids = None, reply_to_message_ids = None))]
     async fn get_messages(
         &self,
@@ -24,9 +12,8 @@ impl PyClient {
         reply_to_message_ids: Option<Vec<i32>>,
     ) -> PyResult<String> {
         self.run(move |ctx| async move {
-            // Pyrogram contract: message ids win when both forms are
-            // given; an empty list is no list. Validated before the
-            // peer resolution so a bad call fails without a wire trip.
+            // An empty list counts as none. Checked before resolving the
+            // peer so a bad call costs no round trip.
             let message_ids = message_ids.filter(|ids| !ids.is_empty());
             let reply_to_message_ids = reply_to_message_ids.filter(|ids| !ids.is_empty());
             let (ids, reply_lookup) = match (message_ids, reply_to_message_ids) {
@@ -52,6 +39,7 @@ impl PyClient {
 
             let peer_ref = ctx.peer_ref(chat_id).await?;
 
+            // Only channels number messages per chat; other ids are global.
             let res = match peer_ref.id.kind() {
                 PeerKind::Channel => ctx
                     .client

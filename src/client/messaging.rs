@@ -1,13 +1,11 @@
-//! Send-path helpers shared by every `messages.*` send/edit: random ids, reply references, the entity-list bridge,
-//! mention-name entity fix-ups and the short-sent private-send chat patch.
+//! Helpers shared by the send and edit methods: random ids, reply
+//! references, entities, and the short-sent chat patch.
 
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use grammers_session::storages::SqliteSession;
 use grammers_session::types::PeerId;
-// `SqliteSession`'s `peer` — the same call grammers' high-level methods
-// make against the session.
 use grammers_session::Session as _;
 use grammers_tl_types as tl;
 use pyo3::prelude::*;
@@ -38,11 +36,9 @@ pub(crate) struct Caption {
     pub entities: Vec<tl::enums::MessageEntity>,
 }
 
-/// Generate a "random" id for a message send, the same way grammers does:
-/// a nanosecond timestamp seeds an atomic counter, which then increments.
+/// A unique id for a send, as grammers makes them: a nanosecond timestamp
+/// seeds an atomic counter that then increments.
 pub(crate) fn generate_random_id() -> i64 {
-    // This atomic isn't for anything critical, just to generate unique IDs
-    // without locks; Telegram only needs ids unique within this session.
     static LAST_ID: AtomicI64 = AtomicI64::new(0);
 
     while LAST_ID.load(Ordering::SeqCst) == 0 {
@@ -62,8 +58,7 @@ pub(crate) fn generate_random_id() -> i64 {
     LAST_ID.fetch_add(1, Ordering::SeqCst)
 }
 
-/// A plain reply (to a message id), the same shape grammers' `InputMessage`
-/// replies serialize to.
+/// A plain reply to a message id.
 pub(crate) fn input_reply_to(reply_to_msg_id: i32) -> tl::enums::InputReplyTo {
     tl::enums::InputReplyTo::Message(tl::types::InputReplyToMessage {
         reply_to_msg_id,
@@ -78,13 +73,9 @@ pub(crate) fn input_reply_to(reply_to_msg_id: i32) -> tl::enums::InputReplyTo {
     })
 }
 
-/// Private-chat sends — text and media alike — reply with
-/// `updateShortSentMessage`, which carries no peer list. Bots edit and reply
-/// through the returned message's chat, so fill it from the full-peer cache
-/// (the user a private reply goes to has typically just been seen in the very
-/// update that triggered it; resolutions feed the cache too). Only a
-/// never-seen peer pays one resolve; group sends echo the full `Updates`
-/// with users/chats and are unaffected.
+/// Private-chat sends reply with `updateShortSentMessage`, which carries no
+/// peers, so the echoed message has no chat. Fill it from the full-peer
+/// cache, resolving the peer only if it was never seen.
 pub(crate) async fn patch_short_sent_chat(ctx: &Ctx, chat_id: i64, message_value: &mut Value) {
     if !message_value["chat"].is_null() {
         return;
@@ -92,8 +83,6 @@ pub(crate) async fn patch_short_sent_chat(ctx: &Ctx, chat_id: i64, message_value
     let chat = match ctx.cached_peer(chat_id) {
         Some(peer) => peer_json(&peer),
         None => match ctx.resolve_peer_obj(chat_id).await {
-            // The resolve's ingest already cached the full peer; nothing
-            // more to keep.
             Ok(peer) => peer_json(&peer),
             Err(_) => chat_json_stub(chat_id, "private"),
         },
@@ -101,9 +90,8 @@ pub(crate) async fn patch_short_sent_chat(ctx: &Ctx, chat_id: i64, message_value
     message_value["chat"] = chat;
 }
 
-/// The entity list the Python layer produced (its parse-mode parser, or the
-/// caller's `entities=`), as raw TL entities. The core never parses text
-/// itself: no list means plain text.
+/// The entity list the Python layer produced (parsed text or the caller's
+/// `entities=`) as TL entities; no list means plain text.
 pub(crate) fn entities_from_json(
     entities_json: Option<&str>,
 ) -> PyResult<Vec<tl::enums::MessageEntity>> {
@@ -221,10 +209,8 @@ pub(crate) fn entities_from_json(
     Ok(entities)
 }
 
-/// Fix up mention-name entities the same way grammers' high-level
-/// send/edit does (`parse_mention_entities`): the parsers can only emit a
-/// bare user id, but the wire wants the session's access hash bound to it.
-/// `None` means "no entities at all" — the wire's way of saying plain text.
+/// Bind the session's access hash to mention-name entities, which the
+/// parser emits with a bare user id. Returns `None` for no entities.
 pub(crate) async fn resolve_mention_entities(
     session: &SqliteSession,
     entities: Vec<tl::enums::MessageEntity>,

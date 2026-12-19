@@ -1,5 +1,3 @@
-//! `PyClient::get_chat_members` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
@@ -38,8 +36,6 @@ impl PyClient {
                 else {
                     return Err(err_payload("other", "unexpected participants response"));
                 };
-                // The response does carry the users; members come out
-                // with their `user` filled.
                 let total = participants.participants.len();
                 let members: Vec<Value> = participants
                     .participants

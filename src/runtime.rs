@@ -1,10 +1,5 @@
-//! Process-wide tokio runtime owned by the native module.
-//!
-//! One multi-threaded runtime is created lazily on the first client and shared
-//! by every client afterwards. The `SenderPoolRunner` of each client is spawned
-//! onto this runtime, and every Python-originated blocking call drives its
-//! future through `Runtime::block_on` from the calling (executor) thread while
-//! the GIL is detached (see `client.rs`).
+//! The process-wide multi-threaded tokio runtime, created on first use and
+//! shared by every client: their sender pools and RPC calls run on it.
 
 use std::sync::OnceLock;
 use tokio::runtime::Runtime;

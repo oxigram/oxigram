@@ -1,12 +1,9 @@
-//! `PyClient::send_reaction` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Send (or, with an empty `emoji`, retract) a reaction on a message —
-    /// `messages.sendReaction` with a single emoji reaction, Pyrogram's
-    /// exact mapping. Returns `True` on success, Pyrogram's contract.
+    /// Send an emoji reaction to a message, or retract ours with an empty
+    /// `emoji`. Returns `True` on success.
     #[pyo3(signature = (chat_id, message_id, emoji = "", big = false))]
     async fn send_reaction(
         &self,
@@ -19,8 +16,6 @@ impl PyClient {
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
 
-            // Pyrogram's contract: an empty emoji retracts the reaction (no
-            // reaction vector on the wire).
             let reaction = (!emoji.is_empty()).then(|| {
                 vec![tl::enums::Reaction::Emoji(tl::types::ReactionEmoji {
                     emoticon: emoji,
@@ -39,8 +34,6 @@ impl PyClient {
                 .await
                 .map_err(|e| invocation_payload(&e))?;
 
-            // The reply carries the peer lists the reaction update rides on
-            // — ingest them so nothing the wire returned is lost.
             ctx.ingest_updates(&updates).await;
             Ok(true)
         })

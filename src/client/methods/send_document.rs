@@ -2,10 +2,8 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Send a document (a file, sent as-is). `document` follows
-    /// Pyrogram's four input kinds; `force_document` stops Telegram from
-    /// re-rendering it as something else (photos sent as documents).
-    /// Returns the sent message JSON (schema `message`).
+    /// Send a file as a document. `force_document` keeps Telegram from
+    /// rendering it as another media kind. Returns the sent message JSON.
     #[pyo3(signature = (chat_id, document, thumb = None, file_name = None, caption = "", entities_json = None, force_document = false, disable_notification = false, schedule_date = None, protect_content = false, reply_to_message_id = None, reply_markup_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_document(

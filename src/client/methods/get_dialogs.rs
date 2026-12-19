@@ -1,18 +1,10 @@
-//! `PyClient::get_dialogs` — one file per pymethod (see `mod.rs`).
-
 use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// One page of the account's dialog list as a JSON array of `dialog`,
-    /// newest first — the window `messages.getDialogs` serves. The
-    /// generator that pages through the whole list (advancing the offsets
-    /// to the last dialog's top message) lives in the Python layer,
-    /// exactly Pyrogram's `get_dialogs`.
-    ///
-    /// `offset_peer_id` is the marked chat id of the peer the window
-    /// starts at; `None` is the wire's `inputPeerEmpty` (the very
-    /// beginning of the list).
+    /// One page of the dialog list as a JSON array of `dialog`, newest
+    /// first; the Python layer does the paging. `offset_peer_id` is the
+    /// marked id of the peer the page starts at (`None`: the beginning).
     #[pyo3(signature = (offset_date = 0, offset_id = 0, offset_peer_id = None, limit = 100))]
     async fn get_dialogs(
         &self,
@@ -24,7 +16,6 @@ impl PyClient {
         self.run(move |ctx| async move {
             let offset_peer = match offset_peer_id {
                 Some(id) => ctx.peer_ref(id).await?.into(),
-                // the very beginning of the dialog list
                 None => tl::enums::InputPeer::Empty,
             };
 
@@ -47,15 +38,13 @@ impl PyClient {
                     (r.dialogs, r.messages, r.users, r.chats)
                 }
                 tl::enums::messages::Dialogs::Slice(r) => (r.dialogs, r.messages, r.users, r.chats),
-                // hash-addressed requests only; the Python layer never
-                // sends one — treat it as an empty page.
+                // Only answers hashed requests; treated as an empty page.
                 tl::enums::messages::Dialogs::NotModified(_) => {
                     (Vec::new(), Vec::new(), Vec::new(), Vec::new())
                 }
             };
             ctx.ingest_wire(users.clone(), chats.clone()).await;
-            // `dialogFolder`s are folder headers, not conversations —
-            // exactly the entries Pyrogram's parser skips.
+            // `dialogFolder`s are folder headers, not conversations.
             let dialogs: Vec<Value> = dialogs
                 .iter()
                 .filter_map(|dialog| match dialog {
