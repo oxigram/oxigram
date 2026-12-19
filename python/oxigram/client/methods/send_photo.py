@@ -78,7 +78,7 @@ async def send_photo(
             message_thread_id,
             reply_parameters,
             message_effect_id=message_effect_id,
-            show_caption_above_media=show_caption_above_media,
+            invert_media=show_caption_above_media,
         ),
         await self._reply_markup_json(reply_markup),
         entities_json,

@@ -73,9 +73,7 @@ async def send_media_group(
             reply_parameters,
             message_effect_id=message_effect_id,
             # one flag for the whole album
-            show_caption_above_media=any(
-                getattr(item, "show_caption_above_media", None) for item in media
-            ),
+            invert_media=any(getattr(item, "show_caption_above_media", None) for item in media),
         ),
     )
     return [await Message._parse(self, message) for message in json.loads(payload)]

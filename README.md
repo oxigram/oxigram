@@ -109,6 +109,9 @@ what the shims show instead):
 - **Message effects**: every send method takes `message_effect_id` (the
   animation played over the message, in private chats), and received
   messages carry `Message.effect_id`.
+- **Link previews**: `link_preview_options` (`LinkPreviewOptions`: no
+  preview, another URL, small or large media, above the text) on
+  `send_message` and the text edits, and `Message.link_preview_options`.
 - **Captions above media**: `show_caption_above_media` on `send_photo`,
   `send_video`, `send_animation`, `send_cached_media`, the `InputMedia`
   descriptors (albums and `edit_message_media`) and the caption edits;

@@ -11,6 +11,7 @@ from .update import Update
 if TYPE_CHECKING:
     from ..client import Client
     from .inline_keyboard import InlineKeyboardMarkup
+    from .link_preview import LinkPreviewOptions
     from .message_entity import MessageEntity
     from .reply_keyboard import ReplyMarkup
 
@@ -139,6 +140,8 @@ class CallbackQuery(Update):
         disable_web_page_preview: bool | None = None,
         reply_markup: ReplyMarkup | None = None,
         entities: list[MessageEntity] | None = None,
+        *,
+        link_preview_options: LinkPreviewOptions | None = None,
     ) -> Message | bool:
         """Edit the text of the message that carried the pressed button.
 
@@ -152,6 +155,7 @@ class CallbackQuery(Update):
                 parse_mode=parse_mode,
                 disable_web_page_preview=disable_web_page_preview,
                 reply_markup=cast("InlineKeyboardMarkup | None", reply_markup),
+                link_preview_options=link_preview_options,
             )
         message = self.message
         if message.chat is None or message.chat.id is None or message.id is None:
@@ -164,6 +168,7 @@ class CallbackQuery(Update):
             entities=entities,
             disable_web_page_preview=disable_web_page_preview,
             reply_markup=reply_markup,
+            link_preview_options=link_preview_options,
         )
 
     async def edit_message_caption(

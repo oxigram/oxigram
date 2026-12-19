@@ -198,12 +198,14 @@ class PyClient:
         Rename, re-icon, close, reopen, hide or unhide a forum topic; the
         fields left `None` stay as they are.
         """
-    async def edit_inline_message(self, /, inline_message_id: str, text: str | None = None, entities_json: str | None = None, link_preview: bool = True, media: Any | None = None, media_json: str | None = None, thumb: Any | None = None, reply_markup_json: str | None = None, invert_media: bool = False) -> bool:
+    async def edit_inline_message(self, /, inline_message_id: str, text: str | None = None, entities_json: str | None = None, link_preview: bool = True, media: Any | None = None, media_json: str | None = None, thumb: Any | None = None, reply_markup_json: str | None = None, invert_media: bool = False, web_page_json: str | None = None) -> bool:
         """
         Edit a message sent through inline mode, on the DC its id names:
         its text (or caption) with `entities_json`, its media (as in
         `edit_message_media`), and its inline keyboard; `invert_media` shows
-        a caption above the media. Returns whether Telegram applied the edit.
+        a caption above the media (or the link preview above the text), and
+        `web_page_json` picks a text's link preview (see [`web_page_media`]).
+        Returns whether Telegram applied the edit.
         """
     async def edit_message_media(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, media: Any, media_json: str, thumb: Any | None = None, caption: str | None = None, entities_json: str | None = None, reply_markup_json: str | None = None) -> str:
         """
@@ -220,10 +222,12 @@ class PyClient:
         Edit only the reply markup of a message; returns the edited message
         JSON.
         """
-    async def edit_message_text(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, text: str, link_preview: bool = True, reply_markup_json: str | None = None, entities_json: str | None = None, invert_media: bool = False) -> str:
+    async def edit_message_text(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, text: str, link_preview: bool = True, reply_markup_json: str | None = None, entities_json: str | None = None, invert_media: bool = False, web_page_json: str | None = None) -> str:
         """
         Edit the text (or caption) of an existing message; `invert_media`
-        shows a caption above the media. Returns the edited message JSON.
+        shows a caption above the media (or the link preview above the
+        text), and `web_page_json` picks the link preview (see
+        [`web_page_media`]). Returns the edited message JSON.
         """
     async def edit_story(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, media: Any | None = None, thumb: Any | None = None, meta_json: str | None = None, caption: str | None = None, entities_json: str | None = None, privacy_json: str | None = None, areas_json: str | None = None, music_file_id: str | None = None) -> str | None:
         """
@@ -681,9 +685,10 @@ class PyClient:
         `supports_streaming`, performer/title, `file_name`, `caption`,
         `entities_json`). Returns the sent messages as a JSON list, in order.
         """
-    async def send_message(self, /, chat_id: SupportsIndex, text: str, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, link_preview: bool = True, reply_markup_json: str | None = None, entities_json: str | None = None) -> str:
+    async def send_message(self, /, chat_id: SupportsIndex, text: str, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, link_preview: bool = True, reply_markup_json: str | None = None, entities_json: str | None = None, web_page_json: str | None = None) -> str:
         """
-        Send a text message with the entities the Python layer parsed.
+        Send a text message with the entities the Python layer parsed;
+        `web_page_json` picks its link preview (see [`web_page_media`]).
         Returns the sent message JSON.
         """
     async def send_photo(self, /, chat_id: SupportsIndex, photo: Any, file_name: str | None = None, caption: str = "", has_spoiler: bool = False, ttl_seconds: SupportsIndex | None = None, disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, send_options: str | None = None, reply_markup_json: str | None = None, entities_json: str | None = None, progress: Any | None = None) -> str:

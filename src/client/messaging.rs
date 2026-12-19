@@ -152,6 +152,31 @@ impl ReplyTo {
     }
 }
 
+/// The link preview a text send or edit asks for (the `web_page` JSON:
+/// `url`, `prefer_large_media`, `prefer_small_media`), as the web page
+/// media that makes Telegram build it. `None` leaves the preview to
+/// Telegram.
+pub(crate) fn web_page_media(json: Option<&str>) -> PyResult<Option<tl::enums::InputMedia>> {
+    let Some(text) = json else {
+        return Ok(None);
+    };
+    let value: Value =
+        serde_json::from_str(text).map_err(|e| config_err(format!("invalid web_page: {e}")))?;
+    let url = value["url"]
+        .as_str()
+        .ok_or_else(|| config_err("a link preview needs a url"))?;
+    let flag = |key: &str| value[key].as_bool().unwrap_or(false);
+    Ok(Some(tl::enums::InputMedia::WebPage(
+        tl::types::InputMediaWebPage {
+            force_large_media: flag("prefer_large_media"),
+            force_small_media: flag("prefer_small_media"),
+            // send the text even if no preview can be built
+            optional: true,
+            url: url.to_string(),
+        },
+    )))
+}
+
 /// The text a media send carries: the caption and the entity list the
 /// Python layer parsed for it.
 #[derive(Default)]
@@ -485,6 +510,21 @@ mod tests {
         assert_eq!(options.effect, Some(5_104_841_245_755_180_586));
         assert!(options.noforwards);
         assert!(SendOptions::new(false, None, false, Some("{")).is_err());
+    }
+
+    #[test]
+    fn a_picked_link_preview_is_an_optional_web_page() {
+        assert!(web_page_media(None).unwrap().is_none());
+        let media = web_page_media(Some(
+            r#"{"url": "https://a.example", "prefer_large_media": true}"#,
+        ))
+        .unwrap();
+        let Some(tl::enums::InputMedia::WebPage(page)) = media else {
+            panic!("not a web page: {media:?}");
+        };
+        assert_eq!(page.url, "https://a.example");
+        assert!(page.force_large_media && !page.force_small_media && page.optional);
+        assert!(web_page_media(Some("{}")).is_err());
     }
 
     fn reply(json: &str) -> Option<ReplyTo> {

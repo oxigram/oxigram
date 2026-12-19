@@ -43,7 +43,7 @@ pub(crate) const SCHEMA_VERSION: i32 = 1;
 // `Message.media` values (Pyrogram's `MessageMediaType`). Live locations
 // (`messageMediaGeoLive`) are left unparsed, as in Pyrogram.
 pub(crate) const MEDIA_KIND_PHOTO: &str = "photo";
-const MEDIA_KIND_WEB_PAGE: &str = "web_page";
+pub(crate) const MEDIA_KIND_WEB_PAGE: &str = "web_page";
 pub(crate) const MEDIA_KIND_VIDEO: &str = "video";
 pub(crate) const MEDIA_KIND_VOICE: &str = "voice";
 pub(crate) const MEDIA_KIND_AUDIO: &str = "audio";
@@ -417,6 +417,24 @@ fn web_page_json(page: &tl::types::WebPage) -> Value {
         }
     }
     value
+}
+
+/// How a message's link preview was built, as schema
+/// `link_preview_options` (the Bot API's `LinkPreviewOptions`).
+fn link_preview_options_json(media: &tl::types::MessageMediaWebPage, invert_media: bool) -> Value {
+    let url = match &media.webpage {
+        tl::enums::WebPage::Page(page) => Some(page.url.clone()),
+        tl::enums::WebPage::Pending(page) => page.url.clone(),
+        tl::enums::WebPage::Empty(page) => page.url.clone(),
+        tl::enums::WebPage::NotModified(_) => None,
+    };
+    json!({
+        "is_disabled": false,
+        "url": url,
+        "prefer_small_media": media.force_small_media,
+        "prefer_large_media": media.force_large_media,
+        "show_above_text": invert_media,
+    })
 }
 
 /// Route a message body to `text` or `caption`: media messages other than
@@ -1561,6 +1579,15 @@ fn message_extra_fields(
         json!(m.invert_media && !matches!(m.media, Some(tl::enums::MessageMedia::WebPage(_)))),
     );
     set(
+        "link_preview_options",
+        match &m.media {
+            Some(tl::enums::MessageMedia::WebPage(w)) => {
+                link_preview_options_json(w, m.invert_media)
+            }
+            _ => Value::Null,
+        },
+    );
+    set(
         "reactions",
         m.reactions
             .as_ref()
@@ -2233,9 +2260,18 @@ mod tests {
             },
         ));
         let raw = tl::enums::Message::Message(message);
+        let value = raw_message_json(&raw, &[], &[]);
+        assert_eq!(value["show_caption_above_media"], false);
+        // the flag places the preview instead
         assert_eq!(
-            raw_message_json(&raw, &[], &[])["show_caption_above_media"],
-            false
+            value["link_preview_options"],
+            json!({
+                "is_disabled": false,
+                "url": null,
+                "prefer_small_media": false,
+                "prefer_large_media": false,
+                "show_above_text": true,
+            })
         );
     }
 

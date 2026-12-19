@@ -11,7 +11,7 @@ from ...types.reply_keyboard import ReplyMarkup
 from ...utils import datetime_to_timestamp
 
 if TYPE_CHECKING:
-    from ...types import ReplyParameters
+    from ...types import LinkPreviewOptions, ReplyParameters
     from .. import Client
 
 
@@ -31,6 +31,7 @@ async def send_message(
     message_thread_id: int | None = None,
     reply_parameters: ReplyParameters | None = None,
     message_effect_id: int | None = None,
+    link_preview_options: LinkPreviewOptions | None = None,
 ) -> Message:
     """Send a text message. Returns the sent Message.
 
@@ -39,6 +40,9 @@ async def send_message(
     ``MARKDOWN`` is strict Markdown, and ``entities`` overrides both.
     """
     message, entities_json = await self._parse_text_entities(text, parse_mode, entities)
+    link_preview, above_text, web_page_json = self._link_preview(
+        message, entities_json, disable_web_page_preview, link_preview_options
+    )
     return await self._send(
         self._require_client().send_message,
         chat_id,
@@ -51,8 +55,10 @@ async def send_message(
             message_thread_id,
             reply_parameters,
             message_effect_id=message_effect_id,
+            invert_media=above_text,
         ),
-        not disable_web_page_preview,
+        link_preview,
         await self._reply_markup_json(reply_markup),
         entities_json,
+        web_page_json,
     )

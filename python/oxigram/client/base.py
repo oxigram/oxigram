@@ -34,6 +34,7 @@ from ..types import (
     Chat,
     ForceReply,
     InlineKeyboardMarkup,
+    LinkPreviewOptions,
     Message,
     MessageEntity,
     Poll,
@@ -55,6 +56,9 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 _T = TypeVar("_T")
+
+# A link in a text, for link preview sizes picked without a URL.
+_URL = re.compile(r"https?://[^\s]+", re.IGNORECASE)
 
 
 WORKERS: int = min(32, (os.cpu_count() or 1) + 4)
@@ -316,19 +320,19 @@ class ClientBase:
         reply_parameters: ReplyParameters | None = None,
         *,
         message_effect_id: int | None = None,
-        show_caption_above_media: bool | None = None,
+        invert_media: bool | None = None,
     ) -> str | None:
         """A send's options as the core's ``send_options`` JSON (``None``
         for a plain send): ``reply_to``, the reply target, ``effect_id``,
         the message effect, and ``invert_media``, a caption shown above
-        the media."""
+        the media (or a link preview above the text)."""
         options: dict[str, Any] = {}
         reply = await self._reply_to(reply_to_message_id, message_thread_id, reply_parameters)
         if reply is not None:
             options["reply_to"] = reply
         if message_effect_id:
             options["effect_id"] = int(message_effect_id)
-        if show_caption_above_media:
+        if invert_media:
             options["invert_media"] = True
         return json.dumps(options) if options else None
 
@@ -363,6 +367,44 @@ class ClientBase:
         if reply["message_id"] is None and reply["message_thread_id"] is None:
             return None
         return reply
+
+    @staticmethod
+    def _link_preview(
+        text: str,
+        entities_json: str | None,
+        disable_web_page_preview: bool | None,
+        link_preview_options: LinkPreviewOptions | None,
+    ) -> tuple[bool, bool, str | None]:
+        """A text send's or edit's link preview: whether to build one,
+        whether it goes above the text, and the core's ``web_page`` JSON
+        when the caller picked its URL or size. Sizes without a URL apply
+        to the text's first link."""
+        if link_preview_options is None:
+            return not disable_web_page_preview, False, None
+        if disable_web_page_preview is not None:
+            raise ValueError("pass disable_web_page_preview or link_preview_options, not both")
+        options = link_preview_options
+        if options.is_disabled:
+            return False, False, None
+        url = options.url
+        if url is None and (options.prefer_small_media or options.prefer_large_media):
+            links = [
+                entity["url"]
+                for entity in json.loads(entities_json or "[]")
+                if entity.get("type") == "text_link"
+            ]
+            found = _URL.search(text)
+            url = links[0] if links else found.group(0) if found else None
+        web_page = None
+        if url is not None:
+            web_page = json.dumps(
+                {
+                    "url": url,
+                    "prefer_small_media": bool(options.prefer_small_media),
+                    "prefer_large_media": bool(options.prefer_large_media),
+                }
+            )
+        return True, bool(options.show_above_text), web_page
 
     async def _resolve_chat_id(self, chat_id: int | str) -> int:
         """A chat argument as its marked id. Strings are cleaned like

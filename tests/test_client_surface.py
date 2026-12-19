@@ -736,6 +736,7 @@ def test_edit_message_caption_delegates_to_the_text_path():
             "reply_markup_json",
             "entities_json",
             "invert_media",
+            "web_page_json",
         }
         assert (call["chat_id"], call["message_id"]) == (111, 5)
         assert call["invert_media"] is False

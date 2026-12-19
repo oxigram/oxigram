@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from ...enums import ParseMode
-    from ...types import InlineKeyboardMarkup
+    from ...types import InlineKeyboardMarkup, LinkPreviewOptions
     from .. import Client
 
 
@@ -19,17 +19,22 @@ async def edit_inline_text(
     reply_markup: InlineKeyboardMarkup | None = None,
     *,
     show_caption_above_media: bool | None = None,
+    link_preview_options: LinkPreviewOptions | None = None,
 ) -> bool:
     """Edit the text of a message sent through inline mode (bots only).
     ``show_caption_above_media`` applies when the text is a caption (see
     :meth:`edit_inline_caption`)."""
     message, entities_json = await self._parse_text_entities(text, parse_mode, None)
+    link_preview, above_text, web_page_json = self._link_preview(
+        message, entities_json, disable_web_page_preview, link_preview_options
+    )
     return await self._call(
         self._require_client().edit_inline_message,
         inline_message_id,
         message,
         entities_json,
-        not disable_web_page_preview,
+        link_preview,
         reply_markup_json=await self._reply_markup_json(reply_markup),
-        invert_media=bool(show_caption_above_media),
+        invert_media=bool(show_caption_above_media) or above_text,
+        web_page_json=web_page_json,
     )

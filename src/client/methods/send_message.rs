@@ -2,9 +2,10 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Send a text message with the entities the Python layer parsed.
+    /// Send a text message with the entities the Python layer parsed;
+    /// `web_page_json` picks its link preview (see [`web_page_media`]).
     /// Returns the sent message JSON.
-    #[pyo3(signature = (chat_id, text, disable_notification = false, schedule_date = None, protect_content = false, send_options = None, link_preview = true, reply_markup_json = None, entities_json = None))]
+    #[pyo3(signature = (chat_id, text, disable_notification = false, schedule_date = None, protect_content = false, send_options = None, link_preview = true, reply_markup_json = None, entities_json = None, web_page_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_message(
         &self,
@@ -17,6 +18,7 @@ impl PyClient {
         link_preview: bool,
         reply_markup_json: Option<String>,
         entities_json: Option<String>,
+        web_page_json: Option<String>,
     ) -> PyResult<String> {
         let options = SendOptions::new(
             disable_notification,
@@ -26,8 +28,24 @@ impl PyClient {
         )?;
         let entities = entities_from_json(entities_json.as_deref())?;
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
+        let web_page = web_page_media(web_page_json.as_deref())?;
 
         self.run(move |ctx| async move {
+            // A chosen preview is the message's media.
+            if let Some(media) = web_page {
+                let caption = Caption { text, entities };
+                return send_media_and_echo(
+                    &ctx,
+                    chat_id,
+                    media,
+                    MEDIA_KIND_WEB_PAGE,
+                    caption,
+                    options,
+                    reply_markup,
+                )
+                .await
+                .map(|message| message.to_string());
+            }
             let peer_ref = ctx.peer_ref(chat_id).await?;
 
             let entities = resolve_mention_entities(&ctx.session, entities).await;
@@ -51,7 +69,7 @@ impl PyClient {
                     send_as: None,
                     noforwards: options.noforwards,
                     update_stickersets_order: false,
-                    invert_media: false,
+                    invert_media: options.invert_media,
                     quick_reply_shortcut: None,
                     effect: options.effect,
                     allow_paid_floodskip: false,

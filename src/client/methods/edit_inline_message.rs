@@ -5,8 +5,10 @@ impl PyClient {
     /// Edit a message sent through inline mode, on the DC its id names:
     /// its text (or caption) with `entities_json`, its media (as in
     /// `edit_message_media`), and its inline keyboard; `invert_media` shows
-    /// a caption above the media. Returns whether Telegram applied the edit.
-    #[pyo3(signature = (inline_message_id, text = None, entities_json = None, link_preview = true, media = None, media_json = None, thumb = None, reply_markup_json = None, invert_media = false))]
+    /// a caption above the media (or the link preview above the text), and
+    /// `web_page_json` picks a text's link preview (see [`web_page_media`]).
+    /// Returns whether Telegram applied the edit.
+    #[pyo3(signature = (inline_message_id, text = None, entities_json = None, link_preview = true, media = None, media_json = None, thumb = None, reply_markup_json = None, invert_media = false, web_page_json = None))]
     #[allow(clippy::too_many_arguments)]
     async fn edit_inline_message(
         &self,
@@ -19,12 +21,14 @@ impl PyClient {
         thumb: Option<Py<PyAny>>,
         reply_markup_json: Option<String>,
         mut invert_media: bool,
+        web_page_json: Option<String>,
     ) -> PyResult<bool> {
         let id = unpack_inline_message_id(&inline_message_id).ok_or_else(|| {
             config_err(format!("invalid inline_message_id {inline_message_id:?}"))
         })?;
         let entities = entities_from_json(entities_json.as_deref())?;
         let reply_markup = reply_markup_from_json(reply_markup_json.as_deref())?;
+        let web_page = web_page_media(web_page_json.as_deref())?;
         let media = match (media, media_json) {
             (Some(media), Some(media_json)) => {
                 let meta: Value = serde_json::from_str(&media_json)
@@ -67,7 +71,7 @@ impl PyClient {
                         MediaInput::FileId(file_id) => file_id_media(&file_id, kind, false, None)?,
                     })
                 }
-                None => None,
+                None => web_page,
             };
             let entities = match text {
                 Some(_) => resolve_mention_entities(&ctx.session, entities).await,

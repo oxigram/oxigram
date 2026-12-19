@@ -26,6 +26,7 @@ from .forum_topic import (
 )
 from .game import Game
 from .inline_keyboard import InlineKeyboardMarkup
+from .link_preview import LinkPreviewOptions
 from .location import Location
 from .media import MEDIA_KIND_TYPES
 from .message_entity import MessageEntity
@@ -147,6 +148,7 @@ class Message(Update):
         self.story: Story | None = None
         self.effect_id: int | None = None
         self.show_caption_above_media: bool | None = None
+        self.link_preview_options: LinkPreviewOptions | None = None
         self.forum_topic_created: ForumTopicCreated | None = None
         self.forum_topic_edited: ForumTopicEdited | None = None
         self.forum_topic_closed: ForumTopicClosed | None = None
@@ -241,6 +243,7 @@ class Message(Update):
         self.quote = TextQuote._from_dict(data.get("quote"))
         self.effect_id = data.get("effect_id")
         self.show_caption_above_media = bool(data.get("show_caption_above_media"))
+        self.link_preview_options = LinkPreviewOptions._from_dict(data.get("link_preview_options"))
         for key, service_cls in TOPIC_SERVICE_TYPES.items():
             value = data.get(key)
             setattr(self, key, service_cls(**value) if value is not None else None)
@@ -896,6 +899,8 @@ class Message(Update):
         entities: list[MessageEntity] | None = None,
         disable_web_page_preview: bool | None = None,
         reply_markup: ReplyMarkup | None = None,
+        *,
+        link_preview_options: LinkPreviewOptions | None = None,
     ) -> Message:
         """Edit this message's text. (Alias: ``edit``.)
 
@@ -909,6 +914,7 @@ class Message(Update):
             entities=entities,
             disable_web_page_preview=disable_web_page_preview,
             reply_markup=reply_markup,
+            link_preview_options=link_preview_options,
         )
 
     edit = edit_text

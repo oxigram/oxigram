@@ -213,7 +213,7 @@ use crate::client::media::{
 };
 use crate::client::messaging::{
     entities_from_json, generate_random_id, messages_filter, patch_short_sent_chat,
-    resolve_mention_entities, Caption, SendOptions,
+    resolve_mention_entities, web_page_media, Caption, SendOptions,
 };
 use crate::client::peers::{input_peer_json, updates_peer_lists};
 use crate::client::stories::{music_from_file_id, reaction_from_json, Areas, Privacy, StoryMedia};
@@ -230,6 +230,7 @@ use crate::convert::{
     stories_views_json, story_album_json, story_albums_json, story_reactions_page_json,
     story_views_page_json, unpack_inline_message_id, update_json, updates_edited_message_json,
     updates_poll_json, updates_stealth_mode_json, updates_story_json, user_json, value_to_pyobject,
+    MEDIA_KIND_WEB_PAGE,
 };
 use crate::file_id::{
     unpack_file_id_of_type, unpack_sendable_file_id, FILE_TYPE_ANIMATION, FILE_TYPE_PHOTO,

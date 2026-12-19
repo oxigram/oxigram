@@ -78,6 +78,7 @@ from .invite_link import (
     ChatJoinRequest,
     InviteLinkImporter,
 )
+from .link_preview import LinkPreviewOptions
 from .location import Location
 from .media import (
     Animation,
@@ -215,6 +216,7 @@ __all__ = [
     "InputTextMessageContent",
     "InviteLinkImporter",
     "KeyboardButton",
+    "LinkPreviewOptions",
     "List",
     "Location",
     "LocationAddress",

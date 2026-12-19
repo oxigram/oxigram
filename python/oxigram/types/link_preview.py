@@ -1,0 +1,48 @@
+"""Link previews past Pyrogram 2.0.106: `LinkPreviewOptions`."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from .object import Object
+
+
+class LinkPreviewOptions(Object):
+    """How a text message's link preview is built (the
+    ``link_preview_options`` of `send_message` and the text edits, and
+    ``Message.link_preview_options`` on received messages).
+
+    Parameters:
+        is_disabled: Send no link preview.
+        url: The URL to preview, instead of the first one in the text.
+        prefer_small_media: Shrink the preview's media, if it can be.
+        prefer_large_media: Enlarge the preview's media, if it can be.
+        show_above_text: Show the preview above the text.
+    """
+
+    def __init__(
+        self,
+        *,
+        is_disabled: bool | None = None,
+        url: str | None = None,
+        prefer_small_media: bool | None = None,
+        prefer_large_media: bool | None = None,
+        show_above_text: bool | None = None,
+    ) -> None:
+        self.is_disabled = is_disabled
+        self.url = url
+        self.prefer_small_media = prefer_small_media
+        self.prefer_large_media = prefer_large_media
+        self.show_above_text = show_above_text
+
+    @classmethod
+    def _from_dict(cls, data: dict[str, Any] | None) -> LinkPreviewOptions | None:
+        if not data:
+            return None
+        return cls(
+            is_disabled=data.get("is_disabled"),
+            url=data.get("url"),
+            prefer_small_media=data.get("prefer_small_media"),
+            prefer_large_media=data.get("prefer_large_media"),
+            show_above_text=data.get("show_above_text"),
+        )
