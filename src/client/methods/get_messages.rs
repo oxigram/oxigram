@@ -69,10 +69,10 @@ impl PyClient {
             };
 
             let (messages, users, chats) = messages_envelope_parts(&res);
-            ctx.ingest_wire(users.clone(), chats.clone()).await;
+            ctx.ingest_wire(users.to_vec(), chats.to_vec()).await;
             let messages: Vec<Value> = messages
                 .iter()
-                .map(|message| raw_message_json(message, &users, &chats))
+                .map(|message| raw_message_json(message, users, chats))
                 .collect();
             Ok(Value::Array(messages).to_string())
         })

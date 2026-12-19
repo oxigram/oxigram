@@ -66,6 +66,8 @@ impl PyClient {
             })
             .await?;
 
-        Ok(value.map(|v| Python::attach(|py| value_to_pyobject(py, &v))))
+        value
+            .map(|v| Python::attach(|py| value_to_pyobject(py, &v)))
+            .transpose()
     }
 }

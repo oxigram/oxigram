@@ -17,48 +17,48 @@ use crate::file_id::{
     FILE_TYPE_STICKER, FILE_TYPE_THUMBNAIL, FILE_TYPE_VIDEO, FILE_TYPE_VIDEO_NOTE, FILE_TYPE_VOICE,
 };
 
-pub const SCHEMA_VERSION: i32 = 1;
+pub(crate) const SCHEMA_VERSION: i32 = 1;
 
 /// The schema values of `Message.media`: Pyrogram's `MessageMediaType`
 /// values, one per parsed kind.
-pub const MEDIA_KIND_PHOTO: &str = "photo";
-pub const MEDIA_KIND_WEB_PAGE: &str = "web_page";
+pub(crate) const MEDIA_KIND_PHOTO: &str = "photo";
+const MEDIA_KIND_WEB_PAGE: &str = "web_page";
 
 /// The schema values of `Message.media` for the document media tier —
 /// Pyrogram's `MessageMediaType` values, one per parsed kind.
-pub const MEDIA_KIND_VIDEO: &str = "video";
-pub const MEDIA_KIND_VOICE: &str = "voice";
-pub const MEDIA_KIND_AUDIO: &str = "audio";
-pub const MEDIA_KIND_ANIMATION: &str = "animation";
-pub const MEDIA_KIND_DOCUMENT: &str = "document";
-pub const MEDIA_KIND_STICKER: &str = "sticker";
-pub const MEDIA_KIND_VIDEO_NOTE: &str = "video_note";
+pub(crate) const MEDIA_KIND_VIDEO: &str = "video";
+pub(crate) const MEDIA_KIND_VOICE: &str = "voice";
+pub(crate) const MEDIA_KIND_AUDIO: &str = "audio";
+pub(crate) const MEDIA_KIND_ANIMATION: &str = "animation";
+pub(crate) const MEDIA_KIND_DOCUMENT: &str = "document";
+pub(crate) const MEDIA_KIND_STICKER: &str = "sticker";
+pub(crate) const MEDIA_KIND_VIDEO_NOTE: &str = "video_note";
 
 /// The schema value of `Message.media` for polls — Pyrogram's
 /// `MessageMediaType.POLL` (`"poll"`).
-pub const MEDIA_KIND_POLL: &str = "poll";
+pub(crate) const MEDIA_KIND_POLL: &str = "poll";
 
 /// The schema values of `Message.media` for the geo/contact tier —
 /// Pyrogram's `MessageMediaType` values (the live sibling `GeoLive` stays
 /// unparsed, exactly like Pyrogram's `Message._parse`, which has no branch
 /// for it).
-pub const MEDIA_KIND_LOCATION: &str = "location";
-pub const MEDIA_KIND_VENUE: &str = "venue";
-pub const MEDIA_KIND_CONTACT: &str = "contact";
-pub const MEDIA_KIND_DICE: &str = "dice";
-pub const MEDIA_KIND_GAME: &str = "game";
+pub(crate) const MEDIA_KIND_LOCATION: &str = "location";
+pub(crate) const MEDIA_KIND_VENUE: &str = "venue";
+pub(crate) const MEDIA_KIND_CONTACT: &str = "contact";
+pub(crate) const MEDIA_KIND_DICE: &str = "dice";
+pub(crate) const MEDIA_KIND_GAME: &str = "game";
 
 /// The schema values of `Poll.type` — Pyrogram's `PollType`.
-pub const POLL_TYPE_QUIZ: &str = "quiz";
-pub const POLL_TYPE_REGULAR: &str = "regular";
+const POLL_TYPE_QUIZ: &str = "quiz";
+const POLL_TYPE_REGULAR: &str = "regular";
 
 /// Pyrogram `ChatMemberStatus` values.
-pub const MEMBER_STATUS_OWNER: &str = "owner";
-pub const MEMBER_STATUS_ADMIN: &str = "administrator";
-pub const MEMBER_STATUS_MEMBER: &str = "member";
-pub const MEMBER_STATUS_RESTRICTED: &str = "restricted";
-pub const MEMBER_STATUS_LEFT: &str = "left";
-pub const MEMBER_STATUS_BANNED: &str = "banned";
+const MEMBER_STATUS_OWNER: &str = "owner";
+const MEMBER_STATUS_ADMIN: &str = "administrator";
+const MEMBER_STATUS_MEMBER: &str = "member";
+const MEMBER_STATUS_RESTRICTED: &str = "restricted";
+const MEMBER_STATUS_LEFT: &str = "left";
+const MEMBER_STATUS_BANNED: &str = "banned";
 
 fn versioned(mut v: Value) -> Value {
     if let Value::Object(map) = &mut v {
@@ -70,53 +70,37 @@ fn versioned(mut v: Value) -> Value {
 /// Materialize a schema `Value` tree as Python objects — the direct-dict hot
 /// path of `next_update`: the same schema v1 envelopes
 /// the JSON strings carry, crossed as dicts instead of serialize-then-parse.
-pub fn value_to_pyobject(py: Python<'_>, value: &Value) -> Py<PyAny> {
-    use pyo3::conversion::IntoPyObject;
+pub(crate) fn value_to_pyobject(py: Python<'_>, value: &Value) -> PyResult<Py<PyAny>> {
+    use pyo3::conversion::IntoPyObjectExt;
 
     match value {
-        Value::Null => py.None().into_pyobject(py).unwrap().into_any().unbind(),
-        Value::Bool(b) => pyo3::types::PyBool::new(py, *b)
-            .to_owned()
-            .into_any()
-            .unbind(),
-        Value::Number(number) => {
-            if let Some(int) = number.as_i64() {
-                int.into_pyobject(py).unwrap().into_any().unbind()
-            } else if let Some(uint) = number.as_u64() {
-                uint.into_pyobject(py).unwrap().into_any().unbind()
-            } else {
-                number
-                    .as_f64()
-                    .unwrap_or_default()
-                    .into_pyobject(py)
-                    .unwrap()
-                    .into_any()
-                    .unbind()
-            }
-        }
-        Value::String(text) => text.into_pyobject(py).unwrap().into_any().unbind(),
+        Value::Null => Ok(py.None()),
+        Value::Bool(b) => b.into_py_any(py),
+        Value::Number(number) => match (number.as_i64(), number.as_u64()) {
+            (Some(int), _) => int.into_py_any(py),
+            (_, Some(uint)) => uint.into_py_any(py),
+            _ => number.as_f64().unwrap_or_default().into_py_any(py),
+        },
+        Value::String(text) => text.into_py_any(py),
         Value::Array(items) => {
-            let entries: Vec<Py<PyAny>> = items
+            let entries = items
                 .iter()
                 .map(|item| value_to_pyobject(py, item))
-                .collect();
-            pyo3::types::PyList::new(py, entries)
-                .unwrap()
-                .into_any()
-                .unbind()
+                .collect::<PyResult<Vec<_>>>()?;
+            pyo3::types::PyList::new(py, entries)?.into_py_any(py)
         }
         Value::Object(map) => {
             let dict = pyo3::types::PyDict::new(py);
             for (key, item) in map {
-                dict.set_item(key, value_to_pyobject(py, item)).unwrap();
+                dict.set_item(key, value_to_pyobject(py, item)?)?;
             }
-            dict.into_any().unbind()
+            dict.into_py_any(py)
         }
     }
 }
 
 /// A `Peer::User` as schema `user`.
-pub fn user_json(user: &User) -> Value {
+pub(crate) fn user_json(user: &User) -> Value {
     versioned(json!({
         "id": user.id().bot_api_dialog_id().unwrap_or(0),
         "is_bot": user.is_bot(),
@@ -132,7 +116,7 @@ pub fn user_json(user: &User) -> Value {
 }
 
 /// Any `Peer` as schema `chat` (pyrogram `ChatType` values).
-pub fn peer_json(peer: &Peer) -> Value {
+pub(crate) fn peer_json(peer: &Peer) -> Value {
     let chat_type = match peer {
         Peer::User(user) => {
             if user.is_bot() {
@@ -268,9 +252,7 @@ fn document_common_json(
 /// video becomes a VideoNote), then Audio (voice notes are audio with
 /// `voice=true`), and a plain Document otherwise. `None` when the media
 /// carries no document object at all.
-pub fn document_media_json(
-    media: &tl::types::MessageMediaDocument,
-) -> Option<(&'static str, Value)> {
+fn document_media_json(media: &tl::types::MessageMediaDocument) -> Option<(&'static str, Value)> {
     let tl::enums::Document::Document(doc) = media.document.as_ref()? else {
         return None;
     };
@@ -335,7 +317,8 @@ pub fn document_media_json(
             map.insert("duration".into(), json!(audio.duration));
             map.insert(
                 "waveform".into(),
-                json!(audio.waveform.as_ref().map(|w| b64_waveform(w))),
+                // URL-safe base64; the Python layer decodes it to bytes
+                json!(audio.waveform.as_deref().map(b64_urlsafe_encode)),
             );
             (MEDIA_KIND_VOICE, Value::Object(map))
         } else {
@@ -367,12 +350,6 @@ fn animation_json(parts: &DocumentParts<'_>) -> Value {
     map.insert("height".into(), json!(h));
     map.insert("thumbs".into(), document_thumbs_json(parts));
     Value::Object(map)
-}
-
-/// A voice waveform, URL-safe base64 without padding (the Python layer
-/// decodes it back into Pyrogram's raw `bytes` attribute).
-fn b64_waveform(waveform: &[u8]) -> String {
-    b64_urlsafe_encode(waveform)
 }
 
 /// A link preview as schema `web_page`: Pyrogram's `WebPage` scalars.
@@ -411,9 +388,7 @@ fn text_and_caption(media: &Value, raw_text: &str) -> (Option<String>, Option<St
 /// `has_media_spoiler` — mirroring the fields Pyrogram's `Message._parse`
 /// sets. The `media` value is the kind string for parsed tiers and `true`
 /// for other media (Pyrogram's unknown-media flag).
-pub fn media_object_fields(
-    media: Option<&tl::enums::MessageMedia>,
-) -> serde_json::Map<String, Value> {
+fn media_object_fields(media: Option<&tl::enums::MessageMedia>) -> serde_json::Map<String, Value> {
     let mut fields = serde_json::Map::new();
     for kind in [
         MEDIA_KIND_PHOTO,
@@ -441,10 +416,7 @@ pub fn media_object_fields(
         None | Some(tl::enums::MessageMedia::Empty) => (json!(false), Value::Null, false),
         Some(tl::enums::MessageMedia::Photo(p)) => (
             json!(MEDIA_KIND_PHOTO),
-            p.photo
-                .as_ref()
-                .and_then(|_| photo_media_json(p))
-                .unwrap_or(Value::Null),
+            photo_media_json(p).unwrap_or(Value::Null),
             p.spoiler,
         ),
         Some(tl::enums::MessageMedia::Poll(p)) => {
@@ -590,7 +562,7 @@ fn keyboard_button_text(button: &tl::enums::KeyboardButton) -> &str {
 
 /// A raw TL entity list as schema `entities` (Pyrogram's
 /// `MessageEntityType` values), or `None` when the message has none.
-pub fn entities_value(entities: Option<&[tl::enums::MessageEntity]>) -> Value {
+pub(crate) fn entities_value(entities: Option<&[tl::enums::MessageEntity]>) -> Value {
     let Some(entities) = entities else {
         return Value::Null;
     };
@@ -652,7 +624,7 @@ pub fn entities_value(entities: Option<&[tl::enums::MessageEntity]>) -> Value {
 /// its own re-usable `file_id`. `None` when no size carries dimensions —
 /// Pyrogram has no `Photo` for that either. Shared by the message-photo
 /// tier and the game tier (a game's photo is the same raw photo shape).
-pub fn photo_json_from_photo(photo: &tl::types::Photo, ttl_seconds: Option<i32>) -> Option<Value> {
+fn photo_json_from_photo(photo: &tl::types::Photo, ttl_seconds: Option<i32>) -> Option<Value> {
     let size_char = |r#type: &str| r#type.chars().next().unwrap_or('x');
 
     // Pyrogram's `main` size: the real sizes (progressive ones count at
@@ -727,7 +699,7 @@ pub fn photo_json_from_photo(photo: &tl::types::Photo, ttl_seconds: Option<i32>)
 /// the message media's photo (the ttl rides the media, not the photo).
 /// `None` when the photo object itself is empty — the message is still photo
 /// media, Pyrogram just has no `Photo` for it either.
-pub fn photo_media_json(media: &tl::types::MessageMediaPhoto) -> Option<Value> {
+fn photo_media_json(media: &tl::types::MessageMediaPhoto) -> Option<Value> {
     let tl::enums::Photo::Photo(photo) = media.photo.as_ref()? else {
         return None;
     };
@@ -738,7 +710,7 @@ pub fn photo_media_json(media: &tl::types::MessageMediaPhoto) -> Option<Value> {
 /// fields: the plain coordinates, or `None` when the geo point is empty
 /// (the message is still location media, Pyrogram's parse returns `None`
 /// there too).
-pub fn location_media_json(geo: &tl::enums::GeoPoint) -> Value {
+fn location_media_json(geo: &tl::enums::GeoPoint) -> Value {
     match geo {
         tl::enums::GeoPoint::Point(point) => versioned(json!({
             "longitude": point.long,
@@ -752,7 +724,7 @@ pub fn location_media_json(geo: &tl::enums::GeoPoint) -> Value {
 /// `Venue._parse` sets: the nested `Location` (empty when the point is),
 /// and the foursquare identifiers the way Pyrogram collapses them (an
 /// empty `venue_id` becomes `None`; `venue_type` rides verbatim).
-pub fn venue_media_json(media: &tl::types::MessageMediaVenue) -> Value {
+fn venue_media_json(media: &tl::types::MessageMediaVenue) -> Value {
     versioned(json!({
         "location": location_media_json(&media.geo),
         "title": media.title,
@@ -765,7 +737,7 @@ pub fn venue_media_json(media: &tl::types::MessageMediaVenue) -> Value {
 /// A `messageMediaContact` as schema `contact` — exactly the fields
 /// Pyrogram's `Contact._parse` sets (the empty string and the zero user id
 /// both collapse to `None`).
-pub fn contact_media_json(media: &tl::types::MessageMediaContact) -> Value {
+fn contact_media_json(media: &tl::types::MessageMediaContact) -> Value {
     versioned(json!({
         "phone_number": media.phone_number,
         "first_name": media.first_name,
@@ -777,7 +749,7 @@ pub fn contact_media_json(media: &tl::types::MessageMediaContact) -> Value {
 
 /// A `messageMediaDice` as schema `dice` — the emoticon and its rolled
 /// value, Pyrogram's `Dice._parse` fields.
-pub fn dice_media_json(media: &tl::types::MessageMediaDice) -> Value {
+fn dice_media_json(media: &tl::types::MessageMediaDice) -> Value {
     versioned(json!({
         "emoji": media.emoticon,
         "value": media.value,
@@ -788,7 +760,7 @@ pub fn dice_media_json(media: &tl::types::MessageMediaDice) -> Value {
 /// `Game._parse` sets: the game's identity and texts, its cover photo as
 /// the same `Photo` the message-photo tier builds, and its animation
 /// document as an `Animation` when the game carries one.
-pub fn game_media_json(media: &tl::types::MessageMediaGame) -> Value {
+fn game_media_json(media: &tl::types::MessageMediaGame) -> Value {
     let tl::enums::Game::Game(game) = &media.game;
     let photo = match &game.photo {
         tl::enums::Photo::Photo(photo) => photo_json_from_photo(photo, None),
@@ -813,7 +785,7 @@ pub fn game_media_json(media: &tl::types::MessageMediaGame) -> Value {
 /// the question and the answer texts are `TextWithEntities` here but plain
 /// strings in Pyrogram (whose `Poll` type has no entity fields for them),
 /// and the vote state rides in the media's `PollResults`.
-pub fn poll_media_json(media: &tl::types::MessageMediaPoll) -> Value {
+fn poll_media_json(media: &tl::types::MessageMediaPoll) -> Value {
     let tl::enums::Poll::Poll(poll) = &media.poll;
     let question = match &poll.question {
         tl::enums::TextWithEntities::Entities(text) => text.text.clone(),
@@ -876,7 +848,7 @@ pub fn poll_media_json(media: &tl::types::MessageMediaPoll) -> Value {
 
 /// A grammers `Message` as schema `message`: the raw builder, with the chat
 /// and sender taken from grammers' peer map (which the raw message lacks).
-pub fn message_json(message: &Message) -> Value {
+fn message_json(message: &Message) -> Value {
     let mut value = raw_message_json(&message.raw, &[], &[]);
     let (from_user, sender_chat) = match message.sender() {
         Some(Peer::User(user)) => (user_json(user), Value::Null),
@@ -894,7 +866,7 @@ pub fn message_json(message: &Message) -> Value {
 
 /// An `Update` as an envelope: `new_message` / `edited_message` / `callback_query`
 /// / `inline_query` / `raw`.
-pub fn update_json(update: &Update) -> Value {
+pub(crate) fn update_json(update: &Update) -> Value {
     match update {
         Update::NewMessage(message) => {
             versioned(json!({"type": "new_message", "message": message_json(message)}))
@@ -912,13 +884,12 @@ pub fn update_json(update: &Update) -> Value {
         })),
         Update::MessageDeleted(_) => versioned(json!({"type": "raw", "name": "message_deleted"})),
         Update::InlineSend(_) => versioned(json!({"type": "raw", "name": "inline_send"})),
-        Update::Raw(_) => versioned(json!({"type": "raw", "name": "raw"})),
         _ => versioned(json!({"type": "raw", "name": "raw"})),
     }
 }
 
 /// A `CallbackQuery` update as schema `callback_query`.
-pub fn callback_query_json(query: &CallbackQuery) -> Value {
+fn callback_query_json(query: &CallbackQuery) -> Value {
     let from_user = match query.sender() {
         Some(Peer::User(user)) => Some(user_json(user)),
         _ => None,
@@ -989,7 +960,7 @@ fn pack_inline_message_id(id: &tl::enums::InputBotInlineMessageId) -> String {
 }
 
 /// An `InlineQuery` update as schema `inline_query`.
-pub fn inline_query_json(query: &InlineQuery) -> Value {
+fn inline_query_json(query: &InlineQuery) -> Value {
     let from_user = query.sender().map(user_json);
 
     versioned(json!({
@@ -1002,7 +973,7 @@ pub fn inline_query_json(query: &InlineQuery) -> Value {
 
 /// A raw TL user as schema `user` (used when only the raw object is at hand,
 /// e.g. inside participant listings).
-pub fn raw_user_json(user: &tl::enums::User) -> Value {
+fn raw_user_json(user: &tl::enums::User) -> Value {
     match user {
         tl::enums::User::User(u) => {
             // Same avatar → dc_id contract as `user_json`.
@@ -1037,7 +1008,7 @@ pub fn raw_user_json(user: &tl::enums::User) -> Value {
 }
 
 /// Admin rights as schema `privileges` (pyrogram `ChatPrivileges`).
-pub fn admin_rights_json(rights: &tl::enums::ChatAdminRights) -> Value {
+fn admin_rights_json(rights: &tl::enums::ChatAdminRights) -> Value {
     let tl::enums::ChatAdminRights::Rights(rights) = rights;
     json!({
         "can_manage_chat": rights.other,
@@ -1056,7 +1027,7 @@ pub fn admin_rights_json(rights: &tl::enums::ChatAdminRights) -> Value {
 
 /// Banned rights as schema `banned_rights`, in Pyrogram's `ChatPermissions`
 /// sense: the wire's flags say what is denied, `true` here means allowed.
-pub fn banned_rights_json(rights: &tl::enums::ChatBannedRights) -> Value {
+fn banned_rights_json(rights: &tl::enums::ChatBannedRights) -> Value {
     let tl::enums::ChatBannedRights::Rights(rights) = rights;
     json!({
         "until_date": rights.until_date,
@@ -1073,12 +1044,6 @@ pub fn banned_rights_json(rights: &tl::enums::ChatBannedRights) -> Value {
         "can_invite_users": !rights.invite_users,
         "can_pin_messages": !rights.pin_messages,
     })
-}
-
-fn user_by_id(users: &[tl::enums::User], user_id: i64) -> Value {
-    find_user(users, user_id)
-        .map(raw_user_json)
-        .unwrap_or(Value::Null)
 }
 
 fn find_user(users: &[tl::enums::User], user_id: i64) -> Option<&tl::enums::User> {
@@ -1103,7 +1068,7 @@ fn marked_channel_id(id: i64) -> i64 {
 
 /// A `chat` schema dict with null metadata (fallback when the envelope does
 /// not carry the peer's full object).
-pub fn chat_json_stub(id: i64, chat_type: &str) -> Value {
+pub(crate) fn chat_json_stub(id: i64, chat_type: &str) -> Value {
     versioned(json!({
         "id": id,
         "type": chat_type,
@@ -1116,7 +1081,7 @@ pub fn chat_json_stub(id: i64, chat_type: &str) -> Value {
 
 /// A raw TL user as schema `chat` — the user's side of a private
 /// conversation (same shape as `peer_json`'s `Peer::User` arm).
-pub fn raw_user_chat_json(user: &tl::enums::User) -> Value {
+fn raw_user_chat_json(user: &tl::enums::User) -> Value {
     let (id, is_bot, username, first_name, last_name) = match user {
         tl::enums::User::User(u) => (
             marked_user_id(u.id),
@@ -1139,7 +1104,7 @@ pub fn raw_user_chat_json(user: &tl::enums::User) -> Value {
 
 /// A raw TL chat (basic group, channel, supergroup) as schema `chat` (same
 /// shape as `peer_json`'s group/channel arms).
-pub fn raw_chat_json(chat: &tl::enums::Chat) -> Value {
+fn raw_chat_json(chat: &tl::enums::Chat) -> Value {
     let (id, chat_type, title, username): (i64, &str, Option<String>, Option<String>) = match chat {
         tl::enums::Chat::Chat(c) => (marked_chat_id(c.id), "group", Some(c.title.clone()), None),
         tl::enums::Chat::Forbidden(c) => {
@@ -1223,33 +1188,27 @@ fn raw_sender_json(
 /// The message / user / chat lists of a `messages.getMessages` /
 /// `channels.getMessages` reply — the `messages.Messages` envelope the
 /// `get_messages` id lookups answer with. Pure form, unit-testable.
-pub fn messages_envelope_parts(
+pub(crate) fn messages_envelope_parts(
     res: &tl::enums::messages::Messages,
 ) -> (
-    Vec<tl::enums::Message>,
-    Vec<tl::enums::User>,
-    Vec<tl::enums::Chat>,
+    &[tl::enums::Message],
+    &[tl::enums::User],
+    &[tl::enums::Chat],
 ) {
     match res {
-        tl::enums::messages::Messages::Messages(m) => {
-            (m.messages.clone(), m.users.clone(), m.chats.clone())
-        }
-        tl::enums::messages::Messages::Slice(m) => {
-            (m.messages.clone(), m.users.clone(), m.chats.clone())
-        }
-        tl::enums::messages::Messages::ChannelMessages(m) => {
-            (m.messages.clone(), m.users.clone(), m.chats.clone())
-        }
-        // Only hash-addressed requests can answer "not modified" — id
-        // lookups never do; treat it as no messages.
-        tl::enums::messages::Messages::NotModified(_) => (Vec::new(), Vec::new(), Vec::new()),
+        tl::enums::messages::Messages::Messages(m) => (&m.messages, &m.users, &m.chats),
+        tl::enums::messages::Messages::Slice(m) => (&m.messages, &m.users, &m.chats),
+        tl::enums::messages::Messages::ChannelMessages(m) => (&m.messages, &m.users, &m.chats),
+        // Only hash-addressed requests can answer "not modified"; id
+        // lookups never do. Treat it as no messages.
+        tl::enums::messages::Messages::NotModified(_) => (&[], &[], &[]),
     }
 }
 
 /// A raw TL message as schema `message`, its peers looked up in the
 /// envelope's user/chat lists. Every message dict the core emits is built
 /// here.
-pub fn raw_message_json(
+pub(crate) fn raw_message_json(
     message: &tl::enums::Message,
     users: &[tl::enums::User],
     chats: &[tl::enums::Chat],
@@ -1589,7 +1548,7 @@ fn message_peer_id(message: &tl::enums::Message) -> Option<&tl::enums::Peer> {
 /// the top message looked up by the dialog's peer (marked id, `messageEmpty`
 /// skipped → `null`, like Pyrogram's `messages.get(...)` miss) and the
 /// unread/pinned counters riding the dialog itself.
-pub fn dialog_json(
+pub(crate) fn dialog_json(
     dialog: &tl::types::Dialog,
     messages: &[tl::enums::Message],
     users: &[tl::enums::User],
@@ -1620,7 +1579,7 @@ pub fn dialog_json(
 /// the edited message together with its peers. If Telegram does not echo it
 /// (never observed), a message built from the call arguments keeps the
 /// return contract.
-pub fn edited_message_json(
+pub(crate) fn edited_message_json(
     updates: &tl::enums::Updates,
     chat_id: i64,
     message_id: i32,
@@ -1680,7 +1639,7 @@ fn new_message(update: &tl::enums::Update) -> Option<&tl::enums::Message> {
 
 /// The first new message of an `Updates` reply as schema `message`: the
 /// service message an action such as a pin produces, if any.
-pub fn first_new_message_json(updates: &tl::enums::Updates) -> Option<Value> {
+pub(crate) fn first_new_message_json(updates: &tl::enums::Updates) -> Option<Value> {
     let (list, users, chats) = updates_parts(updates);
     let message = list?.iter().find_map(new_message)?;
     Some(raw_message_json(message, users, chats))
@@ -1697,7 +1656,7 @@ pub fn first_new_message_json(updates: &tl::enums::Updates) -> Option<Value> {
 /// not echo the message (never observed), a message built from the call
 /// arguments keeps the return contract — with `media_kind` picking the
 /// media kind and caption routing for media sends (`None` = a text send).
-pub fn sent_message_json(
+pub(crate) fn sent_message_json(
     updates: &tl::enums::Updates,
     chat_id: i64,
     text: &str,
@@ -1760,7 +1719,7 @@ pub fn sent_message_json(
 /// of what was sent but no peer list and no `from_id` — the caller patches
 /// the chat in from its caches (grammers leaves the sender unset on its
 /// short-sent messages too).
-pub fn short_sent_message_json(
+fn short_sent_message_json(
     short: &tl::types::UpdateShortSentMessage,
     chat_id: i64,
     text: &str,
@@ -1778,7 +1737,7 @@ pub fn short_sent_message_json(
 }
 
 /// A raw channel participant (supergroup/channel) as schema `chat_member`.
-pub fn channel_member_json(
+pub(crate) fn channel_member_json(
     participant: &tl::enums::ChannelParticipant,
     users: &[tl::enums::User],
 ) -> Value {
@@ -1828,14 +1787,14 @@ pub fn channel_member_json(
 
     versioned(json!({
         "status": status,
-        "user": user_by_id(users, user_id),
+        "user": find_user(users, user_id).map_or(Value::Null, raw_user_json),
         "privileges": privileges,
         "banned_rights": banned_rights,
     }))
 }
 
 /// A raw basic-group participant as schema `chat_member`.
-pub fn chat_member_json(
+pub(crate) fn chat_member_json(
     participant: &tl::enums::ChatParticipant,
     users: &[tl::enums::User],
 ) -> Value {
@@ -1847,7 +1806,7 @@ pub fn chat_member_json(
 
     versioned(json!({
         "status": status,
-        "user": user_by_id(users, user_id),
+        "user": find_user(users, user_id).map_or(Value::Null, raw_user_json),
         "privileges": Value::Null,
         "banned_rights": Value::Null,
     }))
@@ -2464,7 +2423,7 @@ mod tests {
         assert!(chats.is_empty());
         // the messages convert with the envelope's peers, like every
         // other raw path
-        let value = raw_message_json(&messages[0], &users, &chats);
+        let value = raw_message_json(&messages[0], users, chats);
         assert_eq!(value.pointer("/id"), Some(&json!(5)));
         assert_eq!(value.pointer("/chat/id"), Some(&json!(42)));
 
@@ -2926,9 +2885,7 @@ mod tests {
     #[test]
     fn poll_media_json_reports_votes_and_the_quiz_fields() {
         let mut media = tl_poll_media(true);
-        let tl::enums::PollResults::Results(results) = &mut media.results else {
-            unreachable!()
-        };
+        let tl::enums::PollResults::Results(results) = &mut media.results;
         results.results = Some(vec![
             tl::enums::PollAnswerVoters::Voters(tl::types::PollAnswerVoters {
                 chosen: false,
