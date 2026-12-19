@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from ..enums import ChatType
+from ..enums import ChatMembersFilter, ChatType
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -93,11 +93,12 @@ class Chat:
 
     def get_members(
         self,
+        query: str = "",
         limit: int = 0,
-        filter: str | None = None,
+        filter: ChatMembersFilter = ChatMembersFilter.SEARCH,
     ) -> AsyncIterator[ChatMember]:
-        """Iterate over the members of this chat, like Pyrogram's bound method."""
-        return self._bound_client().iter_chat_members(self._bound_id(), limit, filter)
+        """Iterate over the members of this chat; see :meth:`Client.get_chat_members`."""
+        return self._bound_client().get_chat_members(self._bound_id(), query, limit, filter)
 
     async def get_members_count(self) -> int:
         """The number of members in this chat."""

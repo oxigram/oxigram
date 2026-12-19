@@ -44,7 +44,6 @@ from .methods.get_messages import get_messages
 from .methods.get_password_hint import get_password_hint
 from .methods.get_users import get_users
 from .methods.invoke import invoke
-from .methods.iter_chat_members import iter_chat_members
 from .methods.load_plugins import load_plugins
 from .methods.log_out import log_out
 from .methods.pin_chat_message import pin_chat_message
@@ -169,7 +168,6 @@ class Client(ClientBase):
     get_chat_member = get_chat_member
     get_chat_members_count = get_chat_members_count
     get_chat_members = get_chat_members
-    iter_chat_members = iter_chat_members
     ban_chat_member = ban_chat_member
     unban_chat_member = unban_chat_member
     restrict_chat_member = restrict_chat_member

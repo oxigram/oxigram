@@ -5,12 +5,15 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// One page of chat members as `{total, members}` JSON. `filter` is a
-    /// pyrogram `ChatMembersFilter` value.
-    #[pyo3(signature = (chat_id, filter = None, offset = 0, limit = 200))]
+    /// `ChatMembersFilter` value; `query` narrows the search, banned and
+    /// restricted filters. Basic groups have no server-side filtering:
+    /// they list every member, paged here.
+    #[pyo3(signature = (chat_id, query = String::new(), filter = String::from("search"), offset = 0, limit = 200))]
     async fn get_chat_members(
         &self,
         chat_id: i64,
-        filter: Option<String>,
+        query: String,
+        filter: String,
         offset: i32,
         limit: i32,
     ) -> PyResult<String> {
@@ -28,8 +31,6 @@ impl PyClient {
                 };
 
                 if peer_ref.id.kind() != PeerKind::Channel {
-                    // Basic groups have no server-side member filtering: report
-                    // every participant and let the caller filter by status.
                     let res = client
                         .invoke(&tl::functions::messages::GetFullChat {
                             chat_id: peer_ref.into(),
@@ -53,26 +54,45 @@ impl PyClient {
                     };
                     // The response does carry the users; members come out
                     // with their `user` filled.
+                    let total = participants.participants.len();
                     let members: Vec<Value> = participants
                         .participants
                         .iter()
+                        .skip(offset.max(0) as usize)
+                        .take(limit.max(0) as usize)
                         .map(|p| chat_member_json(p, &full.users))
                         .collect();
-                    return Ok((json!({"total": members.len(), "members": members}), refs));
+                    return Ok((json!({"total": total, "members": members}), refs));
                 }
 
-                let filter = filter.unwrap_or_else(|| "recent".to_string());
+                use tl::enums::ChannelParticipantsFilter as F;
                 let tl_filter = match filter.as_str() {
-                    "administrators" => {
-                        tl::enums::ChannelParticipantsFilter::ChannelParticipantsAdmins
+                    "search" => {
+                        F::ChannelParticipantsSearch(tl::types::ChannelParticipantsSearch {
+                            q: query,
+                        })
                     }
-                    "banned" | "restricted" => {
-                        tl::enums::ChannelParticipantsFilter::ChannelParticipantsBanned(
-                            tl::types::ChannelParticipantsBanned { q: String::new() },
-                        )
+                    // Telegram's "kicked" list holds the banned members, its
+                    // "banned" list the restricted ones.
+                    "banned" => {
+                        F::ChannelParticipantsKicked(tl::types::ChannelParticipantsKicked {
+                            q: query,
+                        })
                     }
-                    "bots" => tl::enums::ChannelParticipantsFilter::ChannelParticipantsBots,
-                    _ => tl::enums::ChannelParticipantsFilter::ChannelParticipantsRecent,
+                    "restricted" => {
+                        F::ChannelParticipantsBanned(tl::types::ChannelParticipantsBanned {
+                            q: query,
+                        })
+                    }
+                    "administrators" => F::ChannelParticipantsAdmins,
+                    "bots" => F::ChannelParticipantsBots,
+                    "recent" => F::ChannelParticipantsRecent,
+                    other => {
+                        return Err(err_payload(
+                            "config",
+                            format!("unknown chat members filter {other:?}"),
+                        ))
+                    }
                 };
 
                 let res = client

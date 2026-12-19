@@ -159,10 +159,12 @@ class PyClient:
         participants and the user objects the wire returns are kept instead
         of being reduced to a permissions summary.
         """
-    async def get_chat_members(self, /, chat_id: int, filter: str |None = None, offset: int = 0, limit: int = 200) -> str:
+    async def get_chat_members(self, /, chat_id: int, query: str = ..., filter: str = ..., offset: int = 0, limit: int = 200) -> str:
         """
         One page of chat members as `{total, members}` JSON. `filter` is a
-        pyrogram `ChatMembersFilter` value.
+        `ChatMembersFilter` value; `query` narrows the search, banned and
+        restricted filters. Basic groups have no server-side filtering:
+        they list every member, paged here.
         """
     async def get_chat_members_count(self, /, chat_id: int) -> int:
         """

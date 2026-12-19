@@ -974,3 +974,31 @@ def test_unpin_chat_message_defaults_to_the_latest_pin():
     app, native = _client()
     assert asyncio.run(app.unpin_chat_message(111)) is True
     assert native.last("unpin_chat_message").args == {"chat_id": 111, "message_id": 0}
+
+
+def test_get_chat_members_pages_through_the_core():
+    from oxigram.enums import ChatMembersFilter
+
+    app, native = _client()
+    roster = [{"status": "member", "user": {"id": i, "first_name": f"u{i}"}} for i in range(450)]
+
+    def page(params):
+        start = params["offset"]
+        return json.dumps({"total": 450, "members": roster[start : start + params["limit"]]})
+
+    native.replies["get_chat_members"] = page
+
+    async def collect(**kwargs):
+        return [m async for m in app.get_chat_members(-100123, **kwargs)]
+
+    everyone = asyncio.run(collect())
+    assert [m.user.id for m in everyone] == list(range(450))
+    # like Pyrogram, paging ends on an empty page
+    assert [call["offset"] for call in native.calls] == [0, 200, 400, 450]
+    assert native.calls[0]["filter"] == "search"
+
+    native.calls.clear()
+    some = asyncio.run(collect(query="bob", limit=250, filter=ChatMembersFilter.BANNED))
+    assert len(some) == 250
+    assert [(c["offset"], c["limit"]) for c in native.calls] == [(0, 200), (200, 50)]
+    assert {(c["query"], c["filter"]) for c in native.calls} == {("bob", "banned")}
