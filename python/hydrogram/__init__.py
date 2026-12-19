@@ -20,7 +20,7 @@ from oxigram import (
     idle,
 )
 
-from . import enums, errors, filters, handlers, raw, sync, types, utils
+from . import emoji, enums, errors, filters, handlers, raw, sync, types, utils
 
 __all__ = [
     "Client",
@@ -29,6 +29,7 @@ __all__ = [
     "StopTransmission",
     "__version__",
     "compose",
+    "emoji",
     "enums",
     "errors",
     "filters",

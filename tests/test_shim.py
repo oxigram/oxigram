@@ -160,3 +160,22 @@ def test_utils_and_sync_modules(shim):
     assert utils.btoi(b"\x01\x00") == 256
     assert getattr(sync.idle, "__oxigram_sync__", False)
     assert importlib.import_module(shim).utils is utils
+
+
+@pytest.mark.parametrize("shim", ["pyrogram", "hydrogram"])
+def test_emoji_constants(shim):
+    import importlib
+
+    emoji = importlib.import_module(f"{shim}.emoji")
+    assert emoji.THUMBS_UP == "\U0001f44d"
+    assert emoji.THUMBS_UP_MEDIUM_SKIN_TONE == "\U0001f44d\U0001f3fd"
+    assert emoji.RED_HEART == "\u2764\ufe0f"
+    assert emoji.KEYCAP_DIGIT_ONE == "1\ufe0f\u20e3"
+    assert emoji.FIRST_PLACE_MEDAL == "\U0001f947"
+    assert emoji.MAN_S_SHOE == "\U0001f45e"
+    assert emoji.FLAG_ANTIGUA_ANDAMP_BARBUDA == emoji.FLAG_ANTIGUA_AND_BARBUDA
+    assert emoji.FLAG_TURKEY == emoji.FLAG_TURKIYE
+    assert emoji.HASH_SIGN == "#\ufe0f"
+    assert emoji.LIGHT_SKIN_TONE == "\U0001f3fb"
+    assert emoji.ZERO_WIDTH_JOINER == "\u200d"
+    assert importlib.import_module(shim).emoji is emoji

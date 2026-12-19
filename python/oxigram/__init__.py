@@ -3,7 +3,7 @@
 __version__ = "0.1.0"
 __pyrogram_compat__ = "2.0.106"
 
-from . import enums, errors, filters, handlers, raw, types
+from . import emoji, enums, errors, filters, handlers, raw, types
 from .client import Client
 from .client import compose as _compose
 from .client import idle as _idle
@@ -25,6 +25,7 @@ __all__ = [
     "StopTransmission",
     "__version__",
     "compose",
+    "emoji",
     "enums",
     "errors",
     "filters",
