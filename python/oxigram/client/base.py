@@ -99,6 +99,7 @@ _KNOWN_KWARGS = {
 _IGNORED_KWARGS = _KNOWN_KWARGS - {
     # SOCKS5 only; other schemes warn when connecting
     "proxy",
+    "test_mode",
     "session_string",
     "in_memory",
     "app_version",
@@ -196,6 +197,7 @@ class ClientBase:
         self.lang_code: str = (kwargs.get("lang_code") or self.LANG_CODE).lower()
         self.ipv6: bool = bool(kwargs.get("ipv6"))
         self.proxy: dict[str, Any] | None = kwargs.get("proxy")
+        self.test_mode: bool = bool(kwargs.get("test_mode"))
         threshold = kwargs.get("sleep_threshold")
         self.sleep_threshold: int = self.SLEEP_THRESHOLD if threshold is None else threshold
         self.session_string: str | None = kwargs.get("session_string")

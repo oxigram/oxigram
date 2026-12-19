@@ -59,6 +59,7 @@ async def connect(self: Client) -> bool:
         ipv6=self.ipv6,
         sleep_threshold=max(0, int(self.sleep_threshold)),
         proxy_url=_proxy_url(self.proxy),
+        test_mode=self.test_mode,
     )
     return bool(await self._call(self._require_client().is_authorized))
 

@@ -262,7 +262,7 @@ working user account (interactive login works too). Pyrogram does not store
 | `CallbackQuery.message` falls back to a stub (chat and id) when the message cannot be fetched | Pyrogram drops the update instead |
 | Pyrogram's internal modules (`session`, `storage`, `crypto`, `file_id`, `parser`, `mime_types`) do not exist | MTProto, sessions and file ids live in the native core; the public surface (`Client`, `types`, `enums`, `filters`, `handlers`, `raw`, `errors`, `utils`, `emoji`, `sync`) is complete |
 | `on_disconnect` fires once, when the client stops | grammers reconnects dropped connections itself, so there is no disconnect to report |
-| `proxy` takes SOCKS5 proxies only; other schemes are ignored with a warning. `test_mode` and `takeout` are accepted and ignored, with a warning | grammers speaks SOCKS5 only; test DCs and takeout sessions are not wired up |
+| `proxy` takes SOCKS5 proxies only; other schemes are ignored with a warning. `takeout` is accepted and ignored, with a warning | grammers speaks SOCKS5 only; takeout sessions are not wired up |
 | command names with regex metacharacters match literally | Pyrogram splices them into a regex (and raises on invalid ones) |
 | MIME types of uploads are guessed by the `mime_guess` crate, and `guess_mime_type`/`guess_extension` use Python's `mimetypes` without Pyrogram's extra table | same results for common extensions; rare ones can differ |
 | session files are `{name}.oxigram.session` (grammers' sqlite format) | convert Pyrogram sessions with `python -m oxigram.convert` |

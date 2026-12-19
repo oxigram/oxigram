@@ -144,6 +144,7 @@ def test_connection_settings_reach_the_core(native, tmp_path):
         "ipv6": True,
         "sleep_threshold": 30,
         "proxy_url": None,
+        "test_mode": False,
     }
 
     defaults = make_client(tmp_path)
@@ -168,6 +169,13 @@ def test_socks5_proxies_reach_the_core(native, tmp_path):
     app = Client("t_life2", api_id=1, api_hash="h", workdir=str(tmp_path), proxy=ipv6)
     app.connect()
     assert native.params["proxy_url"] == "socks5://[::1]:9050"
+
+
+def test_test_mode_reaches_the_core(native, tmp_path):
+    app = Client("t_life", api_id=1, api_hash="h", workdir=str(tmp_path), test_mode=True)
+    assert app.test_mode is True
+    app.connect()
+    assert native.params["test_mode"] is True
 
 
 def test_other_proxy_schemes_are_ignored_as_before(native, tmp_path, caplog):

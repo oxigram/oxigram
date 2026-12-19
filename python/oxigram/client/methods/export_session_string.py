@@ -28,7 +28,7 @@ async def export_session_string(self: Client) -> str:
         session_string.SessionString(
             dc_id=dc_id,
             api_id=self.api_id,
-            test_mode=False,
+            test_mode=self.test_mode,
             auth_key=auth_key,
             user_id=me.id,
             is_bot=bool(me.is_bot),
