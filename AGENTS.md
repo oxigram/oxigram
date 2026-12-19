@@ -32,7 +32,9 @@ feat: add Client.send_sticker
 fix(shims): correct the hydrogram error re-exports
 ```
 
-Types in use: `feat`, `fix`, `docs`, `refactor`, `test` (plus `chore`/`build` for tooling).
+Types in use: `feat`, `fix`, `docs`, `refactor`, `test` (plus `chore`/`build`/`ci` for tooling).
+
+These messages are the changelog: git-cliff (`cliff.toml`) turns `feat`, `fix`, `perf`, `refactor`, `docs` and `revert` commits into `CHANGELOG.md` and the release notes, and skips the rest. Write the summary for a user reading the changelog. Don't edit `CHANGELOG.md` by hand: `scripts/release.py` regenerates it (see `RELEASING.md`). The version lives only in `Cargo.toml`.
 
 ## Verification gates
 

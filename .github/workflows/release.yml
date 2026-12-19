@@ -1,0 +1,206 @@
+# Pushing a `v*` tag builds every wheel and the sdist, tests the wheels,
+# publishes them to PyPI and opens a GitHub release whose notes are the tag's
+# changelog section. Running it by hand (workflow_dispatch) builds and tests
+# everything but publishes nothing: a dry run. See RELEASING.md.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # Every CPython the project supports (requires-python, the classifiers);
+  # named explicitly on Linux, where the manylinux images also carry PyPy and
+  # free-threaded builds.
+  INTERPRETERS: python3.9 python3.10 python3.11 python3.12 python3.13 python3.14
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: version
+        name: The tag matches Cargo.toml
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # a SemVer pre-release (0.2.0-rc.1) is a PEP 440 one too (0.2.0rc1)
+          if [[ "$version" == *-* ]]; then prerelease=true; else prerelease=false; fi
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match Cargo.toml's version $version"
+            exit 1
+          fi
+
+  changelog:
+    runs-on: ubuntu-latest
+    outputs:
+      notes: ${{ steps.cliff.outputs.content }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - id: cliff
+        uses: orhun/git-cliff-action@v4
+        with:
+          config: cliff.toml
+          # this tag's section only; on a dry run, what the next one would hold
+          args: ${{ github.ref_type == 'tag' && '--current' || '--unreleased' }} --strip all
+        env:
+          OUTPUT: release-notes.md
+
+  linux:
+    needs: verify
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-latest, target: x86_64, manylinux: auto, test: true }
+          - { runner: ubuntu-24.04-arm, target: aarch64, manylinux: auto, test: true }
+          - { runner: ubuntu-latest, target: x86_64, manylinux: musllinux_1_2, test: false }
+          - { runner: ubuntu-24.04-arm, target: aarch64, manylinux: musllinux_1_2, test: false }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: PyO3/maturin-action@v1
+        with:
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux }}
+          args: --release --locked --out dist -i ${{ env.INTERPRETERS }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: wheels-linux-${{ matrix.target }}-${{ matrix.manylinux }}
+          path: dist
+      - if: matrix.test
+        uses: astral-sh/setup-uv@v7
+      - if: matrix.test
+        name: Test the oldest and newest wheels
+        shell: bash
+        run: scripts/test_wheels.sh dist 3.9 3.14
+
+  macos:
+    needs: verify
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15-intel, target: x86_64 }
+          - { runner: macos-latest, target: aarch64 }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: |
+            3.9
+            3.10
+            3.11
+            3.12
+            3.13
+            3.14
+      - uses: PyO3/maturin-action@v1
+        with:
+          target: ${{ matrix.target }}
+          # setup-python installed exactly the supported CPythons
+          args: --release --locked --out dist --find-interpreter
+      - uses: actions/upload-artifact@v6
+        with:
+          name: wheels-macos-${{ matrix.target }}
+          path: dist
+      - uses: astral-sh/setup-uv@v7
+      - name: Test the oldest and newest wheels
+        shell: bash
+        run: scripts/test_wheels.sh dist 3.9 3.14
+
+  windows:
+    needs: verify
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: |
+            3.9
+            3.10
+            3.11
+            3.12
+            3.13
+            3.14
+      - uses: PyO3/maturin-action@v1
+        with:
+          target: x64
+          args: --release --locked --out dist --find-interpreter
+      - uses: actions/upload-artifact@v6
+        with:
+          name: wheels-windows-x64
+          path: dist
+      - uses: astral-sh/setup-uv@v7
+      - name: Test the oldest and newest wheels
+        shell: bash
+        run: scripts/test_wheels.sh dist 3.9 3.14
+
+  sdist:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: PyO3/maturin-action@v1
+        with:
+          command: sdist
+          args: --out dist
+      - uses: actions/upload-artifact@v6
+        with:
+          name: wheels-sdist
+          path: dist
+
+  pypi:
+    if: github.ref_type == 'tag'
+    needs: [verify, changelog, linux, macos, windows, sdist]
+    runs-on: ubuntu-latest
+    # Trusted publishing: PyPI accepts this job's OIDC token, so no API token
+    # is stored. Add required reviewers to the environment to gate uploads.
+    environment:
+      name: pypi
+      url: https://pypi.org/project/oxigram/${{ needs.verify.outputs.version }}/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: wheels-*
+          path: dist
+          merge-multiple: true
+      # uploads PEP 740 attestations along with the files
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  github-release:
+    needs: [verify, changelog, pypi]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: wheels-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/*
+      - uses: softprops/action-gh-release@v3
+        with:
+          name: ${{ github.ref_name }}
+          body: ${{ needs.changelog.outputs.notes }}
+          prerelease: ${{ needs.verify.outputs.prerelease == 'true' }}
+          files: dist/*
