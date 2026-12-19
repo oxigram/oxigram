@@ -53,12 +53,12 @@ pub const POLL_TYPE_QUIZ: &str = "quiz";
 pub const POLL_TYPE_REGULAR: &str = "regular";
 
 /// Pyrogram `ChatMemberStatus` values.
-pub const MEMBER_STATUS_CREATOR: &str = "creator";
+pub const MEMBER_STATUS_OWNER: &str = "owner";
 pub const MEMBER_STATUS_ADMIN: &str = "administrator";
 pub const MEMBER_STATUS_MEMBER: &str = "member";
 pub const MEMBER_STATUS_RESTRICTED: &str = "restricted";
 pub const MEMBER_STATUS_LEFT: &str = "left";
-pub const MEMBER_STATUS_BANNED: &str = "kicked";
+pub const MEMBER_STATUS_BANNED: &str = "banned";
 
 fn versioned(mut v: Value) -> Value {
     if let Value::Object(map) = &mut v {
@@ -1579,7 +1579,7 @@ pub fn channel_member_json(
     let (user_id, status, privileges, banned_rights) = match participant {
         tl::enums::ChannelParticipant::Creator(p) => (
             p.user_id,
-            MEMBER_STATUS_CREATOR,
+            MEMBER_STATUS_OWNER,
             admin_rights_json(&p.admin_rights),
             Value::Null,
         ),
@@ -1634,7 +1634,7 @@ pub fn chat_member_json(
     users: &[tl::enums::User],
 ) -> Value {
     let (user_id, status) = match participant {
-        tl::enums::ChatParticipant::Creator(p) => (p.user_id, MEMBER_STATUS_CREATOR),
+        tl::enums::ChatParticipant::Creator(p) => (p.user_id, MEMBER_STATUS_OWNER),
         tl::enums::ChatParticipant::Admin(p) => (p.user_id, MEMBER_STATUS_ADMIN),
         tl::enums::ChatParticipant::Participant(p) => (p.user_id, MEMBER_STATUS_MEMBER),
     };

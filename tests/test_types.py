@@ -512,3 +512,14 @@ def test_reply_poll_quote_defaults():
     assert client.calls[-1]["question"] == "Q?"
     assert client.calls[-1]["options"] == ["Yes", "No"]
     assert client.calls[-1]["is_anonymous"] is False
+
+
+def test_chat_member_status_uses_pyrogram_values():
+    from oxigram.enums import ChatMemberStatus
+    from oxigram.types import ChatMember
+
+    assert ChatMemberStatus("owner") is ChatMemberStatus.OWNER
+    assert ChatMemberStatus.BANNED.value == "banned"
+    assert ChatMember._from_dict({"status": "owner", "user": {"id": 1}}).status is (
+        ChatMemberStatus.OWNER
+    )

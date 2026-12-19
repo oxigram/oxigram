@@ -38,14 +38,14 @@ class ChatType(AutoName):
 
 
 class ChatMemberStatus(AutoName):
-    """The member's status in a chat (``value``s are Telegram's raw strings)."""
+    """The member's status in a chat."""
 
-    OWNER = "creator"
-    ADMINISTRATOR = "administrator"
-    MEMBER = "member"
-    RESTRICTED = "restricted"
-    LEFT = "left"
-    BANNED = "kicked"
+    OWNER = auto()
+    ADMINISTRATOR = auto()
+    MEMBER = auto()
+    RESTRICTED = auto()
+    LEFT = auto()
+    BANNED = auto()
 
 
 class ChatMembersFilter(AutoName):
