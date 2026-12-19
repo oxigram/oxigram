@@ -38,6 +38,7 @@ mod get_bot_default_privileges;
 mod get_chat;
 mod get_chat_admin_invite_links;
 mod get_chat_admins_with_invite_links;
+mod get_chat_event_log;
 mod get_chat_history;
 mod get_chat_history_count;
 mod get_chat_invite_importers;
@@ -179,13 +180,13 @@ use crate::client::peers::{input_peer_json, updates_peer_lists};
 use crate::client::updates::{peer_map_lists, StreamGuard};
 use crate::client::PyClient;
 use crate::convert::{
-    admin_rights_json, admin_with_invites_json, channel_member_json, chat_joiner_json,
-    chat_member_json, custom_emoji_sticker_json, dialog_json, edited_message_json,
-    emoji_status_json, exported_invite_json, first_new_message_json, invite_link_json,
-    messages_envelope_parts, messages_page_json, new_messages_json, pack_inline_message_id,
-    peer_json, photo_json_from_photo, raw_message_json, raw_user_json, sent_message_json,
-    unpack_inline_message_id, update_json, updates_edited_message_json, updates_poll_json,
-    user_json, value_to_pyobject,
+    admin_rights_json, admin_with_invites_json, channel_member_json, chat_event_json,
+    chat_joiner_json, chat_member_json, custom_emoji_sticker_json, dialog_json,
+    edited_message_json, emoji_status_json, exported_invite_json, first_new_message_json,
+    invite_link_json, messages_envelope_parts, messages_page_json, new_messages_json,
+    pack_inline_message_id, peer_json, photo_json_from_photo, raw_message_json, raw_user_json,
+    sent_message_json, unpack_inline_message_id, update_json, updates_edited_message_json,
+    updates_poll_json, user_json, value_to_pyobject,
 };
 use crate::file_id::{
     unpack_file_id_of_type, unpack_sendable_file_id, FILE_TYPE_ANIMATION, FILE_TYPE_PHOTO,

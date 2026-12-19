@@ -262,3 +262,62 @@ def test_chat_bound_methods_delegate_with_the_chat_id(
     chat._bind(Recorder())  # type: ignore[arg-type]
     assert run(getattr(chat, bound)(*args, **kwargs)) == "ok"
     assert calls == [(method, expected_args, expected_kwargs)]
+
+
+def test_chat_event_log_pages_below_the_last_event_and_parses_actions():
+    from oxigram import enums, types
+
+    user = {"v": 1, "id": 7, "first_name": "Ann"}
+    pages = iter(
+        [
+            [
+                {
+                    "id": 30,
+                    "date": 3,
+                    "user": user,
+                    "action": "title_changed",
+                    "old_title": "a",
+                    "new_title": "b",
+                },
+                {
+                    "id": 20,
+                    "date": 2,
+                    "user": user,
+                    "action": "member_permissions_changed",
+                    "old_member_permissions": {"status": "member", "user": user},
+                    "new_member_permissions": {"status": "banned", "user": user},
+                },
+            ],
+            [
+                {
+                    "id": 10,
+                    "date": 1,
+                    "user": user,
+                    "action": "unknown",
+                    "raw_action": "channelAdminLogEventActionToggleForum",
+                }
+            ],
+            [],
+        ]
+    )
+    app, native = _client(get_chat_event_log=lambda _: json.dumps(next(pages)))
+    filters = types.ChatEventFilter(new_restrictions=True, pinned_messages=True)
+
+    async def collect():
+        return [e async for e in app.get_chat_event_log(-1001, filters=filters, user_ids=[7])]
+
+    title, ban, unknown = run(collect())
+    assert isinstance(title, types.ChatEvent)
+    assert title.action == enums.ChatEventAction.TITLE_CHANGED
+    assert (title.old_title, title.new_title) == ("a", "b")
+    assert title.user.first_name == "Ann"
+    assert title.deleted_message is None
+    assert ban.new_member_permissions.status == enums.ChatMemberStatus.BANNED
+    assert unknown.action == "ChatEventAction.UNKNOWN-types.ChannelAdminLogEventActionToggleForum"
+
+    calls = [c for c in native.calls if c.name == "get_chat_event_log"]
+    assert [c["offset_id"] for c in calls] == [0, 20, 10]
+    sent = json.loads(calls[0]["filter_json"])
+    assert sent["ban"] and sent["unkick"] and sent["pinned"]
+    assert not sent["join"]
+    assert calls[0]["user_ids"] == [7]

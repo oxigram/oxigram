@@ -15,10 +15,12 @@ use crate::file_id::{
     FILE_TYPE_STICKER, FILE_TYPE_THUMBNAIL, FILE_TYPE_VIDEO, FILE_TYPE_VIDEO_NOTE, FILE_TYPE_VOICE,
 };
 
+mod admin_log;
 mod invites;
 mod profile;
 mod updates;
 
+pub(crate) use admin_log::chat_event_json;
 pub(crate) use profile::emoji_status_json;
 use updates::user_status_fields;
 
@@ -1037,7 +1039,7 @@ pub(crate) fn admin_rights_json(rights: &tl::enums::ChatAdminRights) -> Value {
 
 /// Banned rights as schema `banned_rights` (Pyrogram's `ChatPermissions`):
 /// the wire flags deny, these allow.
-fn banned_rights_json(rights: &tl::enums::ChatBannedRights) -> Value {
+pub(crate) fn banned_rights_json(rights: &tl::enums::ChatBannedRights) -> Value {
     let tl::enums::ChatBannedRights::Rights(rights) = rights;
     json!({
         "until_date": rights.until_date,

@@ -17,6 +17,7 @@ from .bots import (
 )
 from .callback import CallbackQuery
 from .chat import Chat, ChatPermissions, ChatPrivileges
+from .chat_event import ChatEvent, ChatEventFilter
 from .chat_member import ChatMember, ChatMemberUpdated
 from .contact import Contact, InputPhoneContact
 from .dialog import Dialog
@@ -105,6 +106,8 @@ __all__ = [
     "CallbackQuery",
     "Chat",
     "ChatAdminWithInviteLinks",
+    "ChatEvent",
+    "ChatEventFilter",
     "ChatInviteLink",
     "ChatJoinRequest",
     "ChatJoiner",

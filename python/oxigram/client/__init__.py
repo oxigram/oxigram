@@ -78,6 +78,7 @@ from .methods.get_chat import get_chat
 from .methods.get_chat_admin_invite_links import get_chat_admin_invite_links
 from .methods.get_chat_admin_invite_links_count import get_chat_admin_invite_links_count
 from .methods.get_chat_admins_with_invite_links import get_chat_admins_with_invite_links
+from .methods.get_chat_event_log import get_chat_event_log
 from .methods.get_chat_history import get_chat_history
 from .methods.get_chat_history_count import get_chat_history_count
 from .methods.get_chat_invite_link import get_chat_invite_link
@@ -363,6 +364,7 @@ class Client(ClientBase):
     get_send_as_chats = get_send_as_chats
     get_nearby_chats = get_nearby_chats
     set_chat_photo = set_chat_photo
+    get_chat_event_log = get_chat_event_log
 
     # -- invite links ------------------------------------------------------------
 

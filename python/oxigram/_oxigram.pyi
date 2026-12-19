@@ -211,6 +211,13 @@ class PyClient:
         The admins of a chat who made invite links, with their link counts,
         as a JSON array of `chat_admin_with_invite_links`.
         """
+    async def get_chat_event_log(self, /, chat_id: int, query: str = ..., offset_id: int = 0, limit: int = 100, filter_json: str |None = None, user_ids: Sequence[int] |None = None) -> str:
+        """
+        One page of a supergroup's or channel's admin log as a JSON array of
+        `chat_event`, newest first, below event `offset_id` (0: from the
+        newest). `filter_json` is a `ChatEventFilter`'s event kinds, and
+        `user_ids` the admins whose actions to list.
+        """
     async def get_chat_history(self, /, chat_id: int, limit: int = 100, offset: int = 0, offset_id: int = 0, offset_date: int = 0) -> str:
         """
         One page of a chat's history as a JSON array of `message`, newest
