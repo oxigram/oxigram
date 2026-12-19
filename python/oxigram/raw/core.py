@@ -45,6 +45,11 @@ def _index() -> dict[str, Any]:
         by_full: dict[str, dict[str, Any]] = {}
         by_type: dict[str, list[dict[str, Any]]] = {}
         for constructor in document["constructors"]:
+            for param in constructor["params"]:
+                # TL's `self` flag (user.self) would shadow the method
+                # receiver; Pyrogram names it `is_self`.
+                if param["name"] == "self":
+                    param["name"] = "is_self"
             by_id[constructor["id"]] = constructor
             by_full[constructor["full"]] = constructor
             by_type.setdefault(constructor["ty"], []).append(constructor)

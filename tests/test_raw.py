@@ -184,3 +184,15 @@ def test_bare_vectors_round_trip():
     assert 0x1CB5C415 not in struct.unpack(f"<{len(data) // 4}I", data)
     parsed = read_object(rule.ID, data[4:])
     assert parsed.ips[0].port == 443
+
+
+def test_the_self_flag_is_named_is_self():
+    """`user.self` would clash with the receiver: it is `is_self`, as in
+    Pyrogram, both ways over the wire."""
+    me = types.User(id=5, is_self=True, first_name="Me")
+    data = me.write()
+    parsed = read_object(int.from_bytes(data[:4], "little"), data[4:])
+    assert parsed.is_self is True
+    assert parsed.first_name == "Me"
+    with pytest.raises(TypeError):
+        types.User(id=5, self=True)
