@@ -10,6 +10,7 @@ description = "Pyrogram-compatible Telegram MTProto client library, powered by g
 readme = "README.md"
 license = "MIT OR Apache-2.0"
 license-files = ["LICENSE-APACHE", "LICENSE-MIT", "NOTICE.md"]
+authors = [{ name = "Amano LLC", email = "contact@amanoteam.com" }]
 requires-python = ">=3.9"
 dependencies = []
 classifiers = [
