@@ -9,7 +9,8 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 
-# session files hold auth keys: oxigram's and Pyrogram's (`*.session`)
+# session files hold auth keys
 *.session
+# written by real Pyrogram 2.0.106 (see tests/test_session_file.py)
+!tests/pyrogram.session
 *.session-journal
-*.oxigram.session*

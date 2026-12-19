@@ -86,22 +86,18 @@ had:
 - The raw API is the exception: `pyrogram.raw` exposes the schema layer
   oxigram is built on (layer 233), not Pyrogram's layer 158.
 
-### Converting session files
+### Session files
 
-Bot and user sessions carry over without logging in again:
+oxigram reads and writes Pyrogram's own session files: `{name}.session` in
+`workdir`, in Pyrogram 2.0.106's sqlite layout. An existing bot or user
+session works as is, without logging in again, and Pyrogram can still open
+the file afterwards.
 
-```sh
-python -m oxigram.convert mybot.session                     # → mybot.oxigram.session
-python -m oxigram.convert --inspect mybot.oxigram.session   # check any session
-```
-
-- The auth key, home DC, logged-in account and the whole peer cache carry
-  over, so `send_message` by chat id keeps working.
-- A converted **user** session is a working user account (interactive login
-  works too).
-- The source file is only ever opened read-only.
-- Pyrogram does not store `api_hash`: pass it and `api_id` to `Client(...)`
-  as usual.
+- Session strings and `in_memory=True` keep the session in memory, as in
+  Pyrogram.
+- oxigram adds two tables of its own (`oxigram_update_state`,
+  `oxigram_channel_state`) so that a restart catches up on missed updates.
+  Pyrogram ignores them.
 
 ## Features
 
@@ -112,8 +108,9 @@ python -m oxigram.convert --inspect mybot.oxigram.session   # check any session
     `check_password` / `sign_up`, password recovery, `log_out`), cloud
     passwords, and Pyrogram's login errors (`SessionPasswordNeeded`,
     `PhoneCodeInvalid`, …).
-  - sqlite sessions (`{name}.oxigram.session`), Pyrogram session strings
-    (`session_string=`, `export_session_string`) and `in_memory` sessions.
+  - Pyrogram's sqlite session files (`{name}.session`), session strings
+    (`session_string=`, `export_session_string`, including test-mode ones)
+    and `in_memory` sessions.
 - **Messages**
   - `send_message`, `edit_message_text/caption/media/reply_markup`,
     `delete_messages`, `get_messages` (with reply chains),
@@ -284,7 +281,6 @@ show what Pyrogram would (see [The shims are frozen](#the-shims-are-frozen)).
 | `takeout` is accepted and ignored, with a warning | takeout sessions are not wired up |
 | Command names with regex metacharacters match literally | Pyrogram splices them into a regex (and raises on invalid ones) |
 | Upload MIME types are guessed by the `mime_guess` crate; `guess_mime_type`/`guess_extension` use Python's `mimetypes` without Pyrogram's extra table | Same results for common extensions; rare ones can differ |
-| Session files are `{name}.oxigram.session` (grammers' sqlite format) | Convert Pyrogram sessions with `python -m oxigram.convert` |
 | `.html` of crossing entities (`<b>ab<i>c</b>d</i>`) is written tag by tag | Pyrogram's output for them is mangled; Telegram does not send crossing entities |
 
 ## Development

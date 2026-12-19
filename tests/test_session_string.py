@@ -1,6 +1,6 @@
-"""Pyrogram session strings: every layout reads, and a string imported
-into a session exports back unchanged (through the real native core, no
-network)."""
+"""Pyrogram session strings: every layout reads, and a string a client
+starts from stays in memory and exports back unchanged (through the real
+native core, no network)."""
 
 from __future__ import annotations
 
@@ -10,8 +10,7 @@ import os
 import struct
 
 import pytest
-from oxigram import Client, bridge, session_string, types
-from oxigram.client.methods.connect import _import_session_string
+from oxigram import Client, session_string
 
 
 def test_current_and_old_layouts_unpack():
@@ -30,28 +29,41 @@ def test_current_and_old_layouts_unpack():
         session_string.unpack("!!!")
 
 
-def test_a_session_string_round_trips_through_a_session_file(tmp_path):
+@pytest.mark.parametrize("test_mode", [False, True])
+def test_a_session_string_stays_in_memory_and_round_trips(tmp_path, test_mode):
+    """As Pyrogram's MemoryStorage: no file is written, the client starts
+    signed in, and the string exports back as given (test mode too)."""
     key = os.urandom(256)
-    original = session_string.pack(session_string.SessionString(2, 12345, False, key, 777, True))
-    path = tmp_path / "s.oxigram.session"
-    _import_session_string(bridge.load_native(), original, path)
-    assert path.exists()
+    original = session_string.pack(
+        session_string.SessionString(2, 12345, test_mode, key, 777, True)
+    )
+    app = Client("s", api_id=12345, api_hash="h", workdir=str(tmp_path), session_string=original)
 
-    app = Client("s", api_id=12345, api_hash="h", workdir=str(tmp_path))
-    native = bridge.load_native().PyClient(12345, "h", str(path))
-    object.__setattr__(app, "_client", native)
-    app.me = types.User(id=777, is_bot=True)
-    try:
-        assert native.export_auth_key() == (2, key)
-        assert app.export_session_string() == original
-    finally:
-        asyncio.run(native.stop(False))
+    async def main():
+        assert await app.connect() is True
+        try:
+            assert await app.export_session_string() == original
+        finally:
+            await app.disconnect()
+
+    asyncio.run(main())
+    assert list(tmp_path.iterdir()) == []
 
 
-def test_test_mode_strings_are_refused(tmp_path):
-    text = session_string.pack(session_string.SessionString(2, 1, True, bytes(256), 1, False))
-    with pytest.raises(ValueError, match="test-mode"):
-        _import_session_string(bridge.load_native(), text, tmp_path / "t.session")
+def test_an_old_session_string_exports_with_the_client_api_id(tmp_path):
+    key = os.urandom(256)
+    old = base64.urlsafe_b64encode(struct.pack(">B?256sQ?", 4, False, key, 777, False))
+    app = Client("s", api_id=12345, api_hash="h", session_string=old.decode().rstrip("="))
+
+    async def main():
+        await app.connect()
+        try:
+            exported = session_string.unpack(await app.export_session_string())
+        finally:
+            await app.disconnect()
+        assert exported == session_string.SessionString(4, 12345, False, key, 777, False)
+
+    asyncio.run(main())
 
 
 def test_session_string_and_in_memory_are_accepted_without_warnings(caplog):

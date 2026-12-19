@@ -35,8 +35,10 @@ impl PyClient {
         })
         .await?;
 
-        // Ask the pool runner to finish; the session (sqlite) is already persisted.
+        // Ask the pool runner to finish; the session file is already
+        // written but for its save date, which Pyrogram stamps on stop.
         if !updates_only {
+            let _ = self.session.save();
             self.handle.quit();
         }
         Ok(())

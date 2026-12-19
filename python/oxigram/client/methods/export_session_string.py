@@ -19,18 +19,7 @@ async def export_session_string(self: Client) -> str:
         ConnectionError: the client is not connected.
         ValueError: the session is not signed in.
     """
-    exported = self._require_client().export_auth_key()
-    me = self.me or await self.get_me()
-    if exported is None or me.id is None:
+    exported = self._require_client().export_session()
+    if exported is None:
         raise ValueError("the session is not signed in")
-    dc_id, auth_key = exported
-    return session_string.pack(
-        session_string.SessionString(
-            dc_id=dc_id,
-            api_id=self.api_id,
-            test_mode=self.test_mode,
-            auth_key=auth_key,
-            user_id=me.id,
-            is_bot=bool(me.is_bot),
-        )
-    )
+    return session_string.pack(session_string.SessionString(*exported))

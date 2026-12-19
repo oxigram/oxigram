@@ -1,7 +1,7 @@
 from _typeshed import SupportsGetItem
 from typing import Any, Final, SupportsFloat, SupportsIndex, final
 
-__all__ = ["CORE_VERSION", "LAYER", "SCHEMA_VERSION", "OxigramError", "PyClient", "build_session", "parse_command", "srp_check_password", "srp_new_password", "srp_password_hash", "tl_schema"]
+__all__ = ["CORE_VERSION", "LAYER", "SCHEMA_VERSION", "OxigramError", "PyClient", "parse_command", "srp_check_password", "srp_new_password", "srp_password_hash", "tl_schema"]
 
 CORE_VERSION: Final[str]
 
@@ -25,10 +25,11 @@ class OxigramError(Exception):
 
 @final
 class PyClient:
-    def __new__(cls, /, api_id: SupportsIndex, api_hash: str, session_path: str, device_model: str | None = None, system_version: str | None = None, app_version: str | None = None, lang_code: str | None = None, ipv6: bool = False, sleep_threshold: SupportsIndex = 10, proxy_url: str | None = None, test_mode: bool = False) -> PyClient:
+    def __new__(cls, /, api_id: SupportsIndex, api_hash: str, session_path: str | None, device_model: str | None = None, system_version: str | None = None, app_version: str | None = None, lang_code: str | None = None, ipv6: bool = False, sleep_threshold: SupportsIndex = 10, proxy_url: str | None = None, test_mode: bool = False, session_string: "tuple[int, int | None, bool, bytes, int, bool] | None" = None) -> PyClient:
         """
-        Open the session file, start the connection pool and connect to
-        Telegram. The device and app fields are what `initConnection`
+        Open the Pyrogram session file at `session_path` (or an in-memory
+        session when it is `None`, filled from `session_string` if given),
+        start the connection pool and connect to Telegram. The device and app fields are what `initConnection`
         reports (grammers' defaults when left out); requests sleep through
         flood waits of up to `sleep_threshold` seconds, then raise.
         `proxy_url` (`socks5://[user:password@]host:port`) routes every
@@ -239,15 +240,16 @@ class PyClient:
         left `None` stays; `areas` replaces the clickable areas and
         `music_file_id` the audio. Returns the story as schema `story`.
         """
-    def export_auth_key(self, /) -> tuple[int, bytes] | None:
-        """
-        The home DC and its permanent auth key, for exporting the session;
-        `None` before the session has a key.
-        """
     async def export_chat_invite_link(self, /, chat_id: SupportsIndex) -> str:
         """
         Replace a chat's primary invite link with a new one, revoking the
         old; returns the new link.
+        """
+    def export_session(self, /) -> tuple[int, int | None, bool, bytes, int, bool] | None:
+        """
+        The session's `sessions` row, for `export_session_string`: DC id,
+        API id, test-mode flag, auth key, user id and bot flag, or `None`
+        before an account signs in.
         """
     async def export_story_link(self, /, chat_id: SupportsIndex, story_id: SupportsIndex) -> str:
         """
@@ -530,7 +532,8 @@ class PyClient:
         """
     async def is_authorized(self, /) -> bool:
         """
-        True if the session has a signed-in account.
+        True if the session has a signed-in account, as its `sessions` row
+        records (what Pyrogram's `connect` returns; no request is made).
         """
     async def join_chat(self, /, chat_id: SupportsIndex | None = None, invite_hash: str | None = None) -> Any:
         """
@@ -938,20 +941,6 @@ class PyClient:
         what is left `None` stays. Returns the album as schema
         `story_album`.
         """
-
-def build_session(target: str, home_dc_id: SupportsIndex, auth_key: "bytes", account: "dict[str, Any] | None", peers: "list[dict[str, Any]]") -> Any:
-    """
-    Build an oxigram (grammers `SqliteSession`) from Pyrogram session data.
-
-    Arguments:
-    * `target`     – path of the session file to create (must not exist)
-    * `home_dc_id` – Telegram datacenter the auth key belongs to
-    * `auth_key`   – 256-byte permanent MTProto auth key
-    * `account`    – the logged-in account (see [`AccountArg`])
-    * `peers`      – the cached peers (see [`PeerArg`])
-
-    Returns a summary dict.
-    """
 
 def parse_command(text: str, prefixes: SupportsGetItem[int, str], commands: SupportsGetItem[int, str], username: str, case_sensitive: bool) -> tuple[str, list[str]] | None:
     """

@@ -4,7 +4,7 @@
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use grammers_session::storages::SqliteSession;
+use crate::session::PyrogramSession;
 use grammers_session::types::PeerId;
 use grammers_session::Session as _;
 use grammers_tl_types as tl;
@@ -425,7 +425,7 @@ fn is_date_time_format(format: &str) -> bool {
 /// Bind the session's access hash to mention-name entities, which the
 /// parser emits with a bare user id. Returns `None` for no entities.
 pub(crate) async fn resolve_mention_entities(
-    session: &SqliteSession,
+    session: &PyrogramSession,
     entities: Vec<tl::enums::MessageEntity>,
 ) -> Option<Vec<tl::enums::MessageEntity>> {
     if entities.is_empty() {

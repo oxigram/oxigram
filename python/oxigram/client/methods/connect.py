@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import tempfile
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
@@ -22,8 +20,9 @@ async def connect(self: Client) -> bool:
     session is already signed in; :meth:`start` also signs in and starts
     handling updates.
 
-    A ``session_string`` given to the constructor fills a new session file;
-    with ``in_memory`` the session file is temporary.
+    The session is Pyrogram's ``{name}.session`` sqlite file in ``workdir``,
+    which Pyrogram can open too; a ``session_string`` or ``in_memory`` keeps
+    it in memory instead.
 
     Raises:
         ConnectionError: the client is already connected.
@@ -36,21 +35,16 @@ async def connect(self: Client) -> bool:
 
     self.loop = asyncio.get_running_loop()
     native = bridge.load_native()
-    if self.in_memory:
-        # A session that lives as long as the client: a file in a private
-        # temporary directory, removed on disconnect.
-        self._memory_dir = tempfile.TemporaryDirectory(prefix="oxigram-")
-        directory = Path(self._memory_dir.name)
-    else:
-        directory = self.workdir
-        directory.mkdir(parents=True, exist_ok=True)
-    session_path = directory / f"{self.name}.oxigram.session"
-    if self.session_string and not session_path.exists():
-        _import_session_string(native, self.session_string, session_path)
+    # As in Pyrogram: a session string or ``in_memory`` keeps the session in
+    # memory; otherwise it is the ``{name}.session`` file in ``workdir``.
+    session_path: str | None = None
+    if not (self.session_string or self.in_memory):
+        self.workdir.mkdir(parents=True, exist_ok=True)
+        session_path = str(self.workdir / f"{self.name}.session")
     self._client = native.PyClient(
         self.api_id,
         self.api_hash,
-        str(session_path),
+        session_path,
         device_model=self.device_model,
         system_version=self.system_version,
         app_version=self.app_version,
@@ -59,6 +53,7 @@ async def connect(self: Client) -> bool:
         sleep_threshold=max(0, int(self.sleep_threshold)),
         proxy_url=_proxy_url(self.proxy),
         test_mode=self.test_mode,
+        session_string=_session_string_fields(self.session_string),
     )
     return bool(await self._call(self._require_client().is_authorized))
 
@@ -87,10 +82,7 @@ def _proxy_url(proxy: dict[str, Any] | None) -> str | None:
     return f"socks5://{credentials}{host}:{int(port)}"
 
 
-def _import_session_string(native: Any, text: str, session_path: Path) -> None:
-    """Write the session a Pyrogram session string holds to ``session_path``."""
-    session = session_string.unpack(text)
-    if session.test_mode:
-        raise ValueError("test-mode session strings are not supported")
-    me = {"id": session.user_id, "is_bot": session.is_bot, "access_hash": None}
-    native.build_session(str(session_path), session.dc_id, session.auth_key, me, [])
+def _session_string_fields(text: str | None) -> session_string.SessionString | None:
+    """The fields of a Pyrogram session string (a tuple, as the core takes
+    them)."""
+    return session_string.unpack(text) if text else None

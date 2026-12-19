@@ -49,7 +49,7 @@ def test_the_split_lifecycle(native, tmp_path):
         assert await app.connect() is True
         assert app.is_connected and not app.is_initialized
         (core,) = native.clients
-        assert core.session_path.endswith("t_life.oxigram.session")
+        assert core.session_path.endswith("t_life.session")
         with pytest.raises(ConnectionError):
             await app.connect()
 
@@ -144,6 +144,7 @@ def test_connection_settings_reach_the_core(native, tmp_path):
         "sleep_threshold": 30,
         "proxy_url": None,
         "test_mode": False,
+        "session_string": None,
     }
 
     defaults = make_client(tmp_path)

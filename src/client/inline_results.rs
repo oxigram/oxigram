@@ -2,7 +2,7 @@
 //! `oxigram/types/inline_results.py`): the result, the web documents it
 //! shows and the message picking it sends.
 
-use grammers_session::storages::SqliteSession;
+use crate::session::PyrogramSession;
 use grammers_tl_types as tl;
 use pyo3::prelude::*;
 use serde::Deserialize;
@@ -184,7 +184,7 @@ impl ResultSpec {
     /// The wire result, its message's mentions resolved against `session`.
     pub(crate) async fn resolve(
         self,
-        session: &SqliteSession,
+        session: &PyrogramSession,
     ) -> CoreResult<tl::enums::InputBotInlineResult> {
         let entities = resolve_mention_entities(session, self.entities).await;
         self.result.into_tl(entities, self.reply_markup)

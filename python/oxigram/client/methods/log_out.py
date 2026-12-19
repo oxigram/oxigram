@@ -11,11 +11,13 @@ if TYPE_CHECKING:
 
 
 async def log_out(self: Client) -> bool:
-    """Log out of the account and remove the session file."""
+    """Log out of the account and remove the session file (an in-memory
+    session just ends)."""
     await self._call(self._require_client().sign_out)
     if self.is_started:
         with contextlib.suppress(ConnectionError):
             await self.stop()
-    with contextlib.suppress(OSError):
-        os.remove(str(self.workdir / f"{self.name}.oxigram.session"))
+    if not (self.session_string or self.in_memory):
+        with contextlib.suppress(OSError):
+            os.remove(str(self.workdir / f"{self.name}.session"))
     return True

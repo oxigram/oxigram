@@ -31,9 +31,9 @@ mod updates;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
+use crate::session::PyrogramSession;
 use grammers_client::client::{Client, UpdateStream};
 use grammers_client::sender::SenderPoolFatHandle;
-use grammers_session::storages::SqliteSession;
 use grammers_session::updates::UpdatesLike;
 use pyo3::prelude::*;
 use tokio::sync::{mpsc, oneshot};
@@ -45,9 +45,9 @@ pub struct PyClient {
     api_id: i32,
     api_hash: String,
     client: Client,
-    /// The sqlite session behind the pool; also used directly to cache
+    /// The Pyrogram session file behind the pool; also used directly to cache
     /// peers from replies and to resolve mention-name entities.
-    session: Arc<SqliteSession>,
+    session: Arc<PyrogramSession>,
     handle: SenderPoolFatHandle,
     /// marked chat id -> peer ref (access hash), filled from updates and sends.
     peers: RefCache,

@@ -126,7 +126,7 @@ fn avatar_photo(dc_id: i32) -> tl::enums::UserProfilePhoto {
     })
 }
 
-pub(super) fn raw_user(photo: Option<tl::enums::UserProfilePhoto>) -> tl::enums::User {
+pub(crate) fn raw_user(photo: Option<tl::enums::UserProfilePhoto>) -> tl::enums::User {
     tl::enums::User::User(tl::types::User {
         is_self: false,
         contact: false,
@@ -233,7 +233,7 @@ fn raw_user_dc_id_comes_from_the_avatar() {
     );
 }
 
-fn tl_group(id: i64, title: &str) -> tl::enums::Chat {
+pub(crate) fn tl_group(id: i64, title: &str) -> tl::enums::Chat {
     tl::enums::Chat::Chat(tl::types::Chat {
         creator: false,
         left: false,
@@ -253,7 +253,7 @@ fn tl_group(id: i64, title: &str) -> tl::enums::Chat {
     })
 }
 
-fn tl_channel(id: i64, title: &str, megagroup: bool) -> tl::enums::Chat {
+pub(crate) fn tl_channel(id: i64, title: &str, megagroup: bool) -> tl::enums::Chat {
     tl::enums::Chat::Channel(tl::types::Channel {
         creator: false,
         left: false,

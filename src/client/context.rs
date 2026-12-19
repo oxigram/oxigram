@@ -6,9 +6,9 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::sync::{Arc, Mutex};
 
+use crate::session::PyrogramSession;
 use grammers_client::client::Client;
 use grammers_client::peer::Peer;
-use grammers_session::storages::SqliteSession;
 use grammers_session::types::PeerRef;
 use pyo3::prelude::*;
 
@@ -26,7 +26,7 @@ pub(crate) type PeerCache = Arc<Mutex<HashMap<i64, Peer>>>;
 #[derive(Clone)]
 pub(crate) struct Ctx {
     pub(crate) client: Client,
-    pub(crate) session: Arc<SqliteSession>,
+    pub(crate) session: Arc<PyrogramSession>,
     pub(super) peers: RefCache,
     pub(super) peers_full: PeerCache,
 }

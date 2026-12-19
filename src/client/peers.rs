@@ -97,6 +97,7 @@ impl Ctx {
         users: Vec<tl::enums::User>,
         chats: Vec<tl::enums::Chat>,
     ) -> Vec<Peer> {
+        let _ = self.session.record_peers(&users, &chats);
         let peers: Vec<Peer> = users
             .into_iter()
             .map(|user| Peer::User(User::from_raw(&self.client, user)))
@@ -148,7 +149,7 @@ impl Ctx {
     }
 
     /// Cache the peers an update arrived with, objects and refs, in memory
-    /// (grammers already saved them to the session).
+    /// (`next_update` records them in the session).
     pub(crate) async fn remember_peers(&self, peers: &[Peer]) {
         for peer in peers {
             self.cache_full_peer(peer);

@@ -19,7 +19,7 @@ mod reactions;
 mod shared_peers;
 mod stories;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod updates;
 
 pub(crate) use chats::*;

@@ -17,7 +17,6 @@ import os
 import platform
 import re
 import signal
-import tempfile
 from collections.abc import Awaitable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
@@ -204,7 +203,6 @@ class ClientBase:
         self.sleep_threshold: int = self.SLEEP_THRESHOLD if threshold is None else threshold
         self.session_string: str | None = kwargs.get("session_string")
         self.in_memory: bool = bool(kwargs.get("in_memory"))
-        self._memory_dir: tempfile.TemporaryDirectory[str] | None = None
 
         self.executor: ThreadPoolExecutor = ThreadPoolExecutor(
             self.workers, thread_name_prefix="Handler"

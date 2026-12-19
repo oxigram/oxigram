@@ -4,8 +4,8 @@ mod client;
 mod command;
 mod convert;
 mod file_id;
-mod migration;
 mod runtime;
+mod session;
 mod srp;
 
 use pyo3::exceptions::PyException;
@@ -51,9 +51,6 @@ mod _oxigram {
 
     #[pymodule_export]
     use super::client::PyClient;
-
-    #[pymodule_export]
-    use super::migration::build_session;
 
     #[pymodule_export]
     use super::command::parse_command;
