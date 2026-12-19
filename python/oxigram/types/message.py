@@ -22,6 +22,15 @@ from .message_entity import MessageEntity
 from .photo import Photo
 from .poll import Poll
 from .reply_keyboard import ReplyKeyboardMarkup, ReplyMarkup, reply_markup_from_dict
+from .service import (
+    MessageReactions,
+    VideoChatEnded,
+    VideoChatMembersInvited,
+    VideoChatScheduled,
+    VideoChatStarted,
+    WebAppData,
+    video_chat_scheduled,
+)
 from .update import Update
 from .user import User
 from .venue import Venue
@@ -134,9 +143,13 @@ class Message(Update):
         self.pinned_message: Message | None = None
         self._pinned_message_id: int | None = None
         self.game_high_score: int | None = None
-        self.video_chat_started: bool | None = None
-        self.video_chat_ended: bool | None = None
-        self.video_chat_members_invited: Any | None = None
+        self.video_chat_started: VideoChatStarted | None = None
+        self.video_chat_ended: VideoChatEnded | None = None
+        self.video_chat_scheduled: VideoChatScheduled | None = None
+        self.video_chat_members_invited: VideoChatMembersInvited | None = None
+        self.web_app_data: WebAppData | None = None
+        self.reactions: MessageReactions | None = None
+        self.reply_to_top_message_id: int | None = None
         self.media_group_id: str | None = None
         self.scheduled: bool | None = None
         self.from_scheduled: bool | None = None
@@ -194,6 +207,28 @@ class Message(Update):
         self.migrate_to_chat_id = data.get("migrate_to_chat_id")
         self.migrate_from_chat_id = data.get("migrate_from_chat_id")
         self.game_high_score = data.get("game_high_score")
+        self.video_chat_started = (
+            VideoChatStarted() if data.get("video_chat_started") is not None else None
+        )
+        ended = data.get("video_chat_ended")
+        self.video_chat_ended = VideoChatEnded(**ended) if ended else None
+        self.video_chat_scheduled = video_chat_scheduled(data.get("video_chat_scheduled"))
+        invited = data.get("video_chat_members_invited")
+        self.video_chat_members_invited = (
+            VideoChatMembersInvited(
+                users=[
+                    user
+                    for member in invited.get("users") or []
+                    if (user := User._parse(client, member)) is not None
+                ]
+            )
+            if invited
+            else None
+        )
+        web_app_data = data.get("web_app_data")
+        self.web_app_data = WebAppData(**web_app_data) if web_app_data else None
+        self.reactions = MessageReactions._from_dict(data.get("reactions"))
+        self.reply_to_top_message_id = data.get("reply_to_top_message_id")
         self._pinned_message_id = data.get("pinned_message_id")
         # `media` is a `MessageMediaType`; `True` marks a document the core
         # could not type (an empty document object).

@@ -75,6 +75,7 @@ impl PyClient {
                             ("can_set_sticker_set", Value::Null),
                             ("linked_chat", Value::Null),
                             ("pinned_message_id", json!(full_user.pinned_msg_id)),
+                            ("available_reactions", Value::Null),
                         ],
                     );
                     Ok(chat.to_string())
@@ -137,6 +138,13 @@ impl PyClient {
                             ("can_set_sticker_set", Value::Null),
                             ("linked_chat", Value::Null),
                             ("pinned_message_id", json!(full_chat.pinned_msg_id)),
+                            (
+                                "available_reactions",
+                                full_chat
+                                    .available_reactions
+                                    .as_ref()
+                                    .map_or(Value::Null, chat_reactions_json),
+                            ),
                         ],
                     );
                     Ok(chat.to_string())
@@ -203,6 +211,13 @@ impl PyClient {
                             ("can_set_sticker_set", json!(full_chat.can_set_stickers)),
                             ("linked_chat", json!(linked_chat)),
                             ("pinned_message_id", json!(full_chat.pinned_msg_id)),
+                            (
+                                "available_reactions",
+                                full_chat
+                                    .available_reactions
+                                    .as_ref()
+                                    .map_or(Value::Null, chat_reactions_json),
+                            ),
                         ],
                     );
                     Ok(chat.to_string())

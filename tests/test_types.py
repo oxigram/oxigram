@@ -704,3 +704,47 @@ def test_pyrogram_enums_added_for_search_status_and_event_log():
     assert enums.NextCodeType("fragment_sms") is enums.NextCodeType.FRAGMENT_SMS
     assert enums.ChatEventAction.UNKNOWN.value == "unknown"
     assert len(enums.ChatEventAction) == 25
+
+
+def test_service_payloads_reactions_and_thread_ids():
+    from oxigram.types import (
+        Chat,
+        ChatReactions,
+        Message,
+        MessageReactions,
+        VideoChatEnded,
+        VideoChatMembersInvited,
+        VideoChatScheduled,
+        VideoChatStarted,
+        WebAppData,
+    )
+
+    def message(**fields):
+        return Message._from_dict(None, {"id": 1, "chat": {"id": -5, "type": "group"}, **fields})
+
+    assert isinstance(message(video_chat_started={}).video_chat_started, VideoChatStarted)
+    ended = message(video_chat_ended={"duration": 30}).video_chat_ended
+    assert isinstance(ended, VideoChatEnded) and ended.duration == 30
+    scheduled = message(video_chat_scheduled={"start_date": 100}).video_chat_scheduled
+    assert isinstance(scheduled, VideoChatScheduled)
+    assert scheduled.start_date.timestamp() == 100
+    invited = message(video_chat_members_invited={"users": [{"id": 5}]}).video_chat_members_invited
+    assert isinstance(invited, VideoChatMembersInvited)
+    assert invited.users[0].id == 5
+    data = message(web_app_data={"data": "d", "button_text": "b"}).web_app_data
+    assert isinstance(data, WebAppData) and data.data == "d"
+    assert message().video_chat_started is None
+
+    reacted = message(
+        reactions={"reactions": [{"emoji": "👍", "count": 3, "chosen_order": 0}]},
+        reply_to_top_message_id=9,
+    )
+    assert isinstance(reacted.reactions, MessageReactions)
+    assert reacted.reactions.reactions[0].count == 3
+    assert reacted.reply_to_top_message_id == 9
+
+    chat = Chat._from_dict(
+        {"id": -5, "type": "group", "available_reactions": {"all_are_enabled": True}}
+    )
+    assert isinstance(chat.available_reactions, ChatReactions)
+    assert chat.available_reactions.all_are_enabled is True

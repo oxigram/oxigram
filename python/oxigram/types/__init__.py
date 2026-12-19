@@ -85,6 +85,17 @@ from .poll import Poll, PollOption
 from .profile import ChatPhoto, EmojiStatus, Restriction
 from .reply_keyboard import ForceReply, KeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove
 from .sent_code import SentCode, TermsOfService
+from .service import (
+    ChatReactions,
+    MessageReactions,
+    Reaction,
+    StrippedThumbnail,
+    VideoChatEnded,
+    VideoChatMembersInvited,
+    VideoChatScheduled,
+    VideoChatStarted,
+    WebAppData,
+)
 from .update import Update
 from .user import User
 from .venue import Venue
@@ -116,6 +127,7 @@ __all__ = [
     "ChatPermissions",
     "ChatPhoto",
     "ChatPrivileges",
+    "ChatReactions",
     "ChosenInlineResult",
     "Contact",
     "Dialog",
@@ -165,23 +177,31 @@ __all__ = [
     "MenuButtonWebApp",
     "Message",
     "MessageEntity",
+    "MessageReactions",
     "Photo",
     "Poll",
     "PollOption",
+    "Reaction",
     "ReplyKeyboardMarkup",
     "ReplyKeyboardRemove",
     "Restriction",
     "SentCode",
     "SentWebAppMessage",
     "Sticker",
+    "StrippedThumbnail",
     "TermsOfService",
     "Thumbnail",
     "Update",
     "User",
     "Venue",
     "Video",
+    "VideoChatEnded",
+    "VideoChatMembersInvited",
+    "VideoChatScheduled",
+    "VideoChatStarted",
     "VideoNote",
     "Voice",
+    "WebAppData",
     "WebAppInfo",
     "WebPage",
 ]

@@ -6,6 +6,7 @@ from ..enums import ChatMembersFilter, ChatType
 from ._from_dict import FromDict
 from .profile import ChatPhoto
 from .profile import restrictions as _restrictions
+from .service import ChatReactions
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Iterable
@@ -92,7 +93,11 @@ class Chat(FromDict):
             if isinstance(permissions, dict)
             else permissions
         )
-        self.available_reactions = available_reactions
+        self.available_reactions: ChatReactions | None = (
+            ChatReactions._from_dict(available_reactions)
+            if isinstance(available_reactions, dict)
+            else available_reactions
+        )
         self.send_as_chat = send_as_chat
         self._client: Client | None = None
 

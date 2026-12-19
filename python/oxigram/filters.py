@@ -230,8 +230,9 @@ async def inline_keyboard_filter(_, __, m: Message) -> bool:
 inline_keyboard = create(inline_keyboard_filter)
 
 # -- service-message filters ---------------------------------------------------
-# `supergroup_chat_created`, the `video_chat_*` ones and `scheduled` never
-# match: oxigram does not fill those Message fields.
+# `supergroup_chat_created` never matches, as in Pyrogram (a supergroup's
+# creation is `channel_chat_created`); neither does `scheduled`, which
+# oxigram does not fill.
 new_chat_members = _bool_filter("new_chat_members")
 left_chat_member = _bool_filter("left_chat_member")
 new_chat_title = _bool_filter("new_chat_title")

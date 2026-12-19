@@ -18,10 +18,12 @@ use crate::file_id::{
 mod admin_log;
 mod invites;
 mod profile;
+mod reactions;
 mod updates;
 
 pub(crate) use admin_log::chat_event_json;
 pub(crate) use profile::emoji_status_json;
+pub(crate) use reactions::chat_reactions_json;
 use updates::user_status_fields;
 
 pub(crate) use invites::{
@@ -1383,6 +1385,19 @@ fn message_extra_fields(
     set("views", json!(m.views));
     set("forwards", json!(m.forwards));
     set(
+        "reactions",
+        m.reactions
+            .as_ref()
+            .map_or(Value::Null, reactions::message_reactions_json),
+    );
+    set(
+        "reply_to_top_message_id",
+        json!(match &m.reply_to {
+            Some(tl::enums::MessageReplyHeader::Header(h)) => h.reply_to_top_id,
+            _ => None,
+        }),
+    );
+    set(
         "via_bot",
         m.via_bot_id
             .map_or(Value::Null, |id| user_or_stub(users, id)),
@@ -1477,6 +1492,29 @@ fn service_action_fields(
             }),
         ),
         A::GameScore(a) => ("game_high_score", "game_high_score", json!(a.score)),
+        A::GroupCall(a) => match a.duration {
+            Some(duration) => (
+                "video_chat_ended",
+                "video_chat_ended",
+                json!({"duration": duration}),
+            ),
+            None => ("video_chat_started", "video_chat_started", json!({})),
+        },
+        A::GroupCallScheduled(a) => (
+            "video_chat_scheduled",
+            "video_chat_scheduled",
+            json!({"start_date": a.schedule_date}),
+        ),
+        A::InviteToGroupCall(a) => (
+            "video_chat_members_invited",
+            "video_chat_members_invited",
+            json!({"users": a.users.iter().map(|&id| user_or_stub(users, id)).collect::<Vec<_>>()}),
+        ),
+        A::WebViewDataSentMe(a) => (
+            "web_app_data",
+            "web_app_data",
+            json!({"data": a.data, "button_text": a.text}),
+        ),
         _ => return serde_json::Map::new(),
     };
     let mut map = serde_json::Map::new();
