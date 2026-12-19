@@ -107,3 +107,26 @@ def test_in_memory_writes_no_file(tmp_path):
     )
     assert authorized is False
     assert list(tmp_path.iterdir()) == []
+
+
+def test_chat_ids_resolve_from_the_session_file(tmp_path):
+    """As Pyrogram's `resolve_peer` reads its storage: a restarted client
+    knows the access hashes it saved, without asking Telegram."""
+    from oxigram import raw
+
+    shutil.copy(FIXTURE, tmp_path / "bot.session")
+    app = Client("bot", api_id=12345, api_hash="h", workdir=str(tmp_path))
+
+    async def resolve():
+        return [await app.resolve_peer(peer) for peer in (42, -55, -1000000001234)]
+
+    _, peers = _run(app, resolve)
+
+    assert [type(peer) for peer in peers] == [
+        raw.types.InputPeerUser,
+        raw.types.InputPeerChat,
+        raw.types.InputPeerChannel,
+    ]
+    assert (peers[0].user_id, peers[0].access_hash) == (42, 4242)
+    assert peers[1].chat_id == 55
+    assert (peers[2].channel_id, peers[2].access_hash) == (1234, 1234)

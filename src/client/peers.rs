@@ -13,11 +13,18 @@ use crate::client::bridge::{err_payload, invocation_payload, peer_id_invalid, Co
 use crate::client::context::Ctx;
 
 impl Ctx {
-    /// The ref of a marked chat id: from the cache, else resolved (and
-    /// cached) over the wire.
+    /// The ref of a marked chat id: from the cache, else from the session
+    /// file (as Pyrogram's `resolve_peer` reads its storage), else resolved
+    /// (and cached) over the wire.
     pub(crate) async fn peer_ref(&self, chat_id: i64) -> CoreResult<PeerRef> {
         if let Some(peer_ref) = self.cached_ref(chat_id) {
             return Ok(peer_ref);
+        }
+        if let Some(peer_id) = PeerId::from_bot_api_dialog_id(chat_id) {
+            if let Ok(Some(peer_ref)) = self.session.peer_ref(peer_id).await {
+                self.peers.lock().unwrap().insert(chat_id, peer_ref);
+                return Ok(peer_ref);
+            }
         }
         let peer = self.resolve_peer_obj(chat_id).await?;
         let peer_ref = peer_to_ref(&peer, chat_id).await?;
