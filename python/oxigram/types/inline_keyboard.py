@@ -21,8 +21,9 @@ class CallbackGame(Object):
 
 
 class LoginUrl(Object):
-    """A login-URL button's target. Oxigram cannot send these: they need
-    the bot as an input user, which the button JSON does not carry."""
+    """A login-URL button's target: Telegram logs the user in to ``url`` as
+    the bot ``bot_username`` (the client's own bot by default).
+    ``button_id`` is set on buttons of received messages."""
 
     def __init__(
         self,
@@ -37,6 +38,25 @@ class LoginUrl(Object):
         self.bot_username = bot_username
         self.request_write_access = request_write_access
         self.button_id = button_id
+
+    @classmethod
+    def _from_dict(cls, data: dict[str, Any]) -> LoginUrl:
+        return cls(
+            url=data.get("url", ""),
+            forward_text=data.get("forward_text"),
+            button_id=data.get("button_id"),
+        )
+
+    def _to_native(self) -> dict[str, Any]:
+        """The login fields the core needs; the client adds the bot's id."""
+        login: dict[str, Any] = {"url": self.url}
+        if self.forward_text is not None:
+            login["forward_text"] = self.forward_text
+        if self.request_write_access:
+            login["request_write_access"] = True
+        if self.bot_username:
+            login["bot_username"] = self.bot_username
+        return login
 
 
 class InlineKeyboardButton(Object):
@@ -80,11 +100,13 @@ class InlineKeyboardButton(Object):
             switch_inline_query=data.get("switch_inline_query"),
             switch_inline_query_current_chat=data.get("switch_inline_query_current_chat"),
             callback_game=CallbackGame() if data.get("callback_game") else None,
+            login_url=LoginUrl._from_dict(data["login_url"]) if "login_url" in data else None,
         )
 
     def _to_native(self) -> dict[str, Any]:
-        """The button as the core's markup JSON. ``user_id`` buttons still
-        need their access hash, which the client adds."""
+        """The button as the core's markup JSON. ``user_id`` and
+        ``login_url`` buttons still need their user's access hash, which
+        the client adds."""
         button: dict[str, Any] = {"text": self.text}
         if isinstance(self.callback_data, bytes):
             button["callback_data_b64"] = _b64encode(self.callback_data)
@@ -92,6 +114,8 @@ class InlineKeyboardButton(Object):
             button["callback_data"] = self.callback_data
         elif self.url is not None:
             button["url"] = self.url
+        elif self.login_url is not None:
+            button["login_url"] = self.login_url._to_native()
         elif self.user_id is not None:
             button["user_id"] = self.user_id
         elif self.switch_inline_query is not None:
@@ -102,8 +126,6 @@ class InlineKeyboardButton(Object):
             button["callback_game"] = True
         elif self.web_app is not None:
             button["web_app_url"] = self.web_app.url
-        elif self.login_url is not None:
-            raise NotImplementedError("login_url buttons are not supported by oxigram yet")
         else:
             raise ValueError(f"inline button {self.text!r} does nothing: give it an action")
         return button

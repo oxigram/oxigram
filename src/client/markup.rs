@@ -112,6 +112,9 @@ fn inline_button(button: &Value, text: String) -> PyResult<tl::enums::KeyboardBu
             },
         ));
     }
+    if let Some(login) = button.get("login_url") {
+        return login_url_button(login, text);
+    }
     if let Some(user_id) = button.get("user_id").and_then(Value::as_i64) {
         let access_hash = button
             .get("access_hash")
@@ -161,6 +164,42 @@ fn inline_button(button: &Value, text: String) -> PyResult<tl::enums::KeyboardBu
     Err(config_err(format!("unsupported inline button {button}")))
 }
 
+/// A login-URL button: `{"url", "forward_text", "request_write_access",
+/// "bot_id", "bot_access_hash"}`. Without `bot_id` the bot to log in with
+/// is the account itself.
+fn login_url_button(login: &Value, text: String) -> PyResult<tl::enums::KeyboardButton> {
+    let url = login
+        .get("url")
+        .and_then(Value::as_str)
+        .ok_or_else(|| config_err("a login_url button needs its url"))?;
+    let bot = match login.get("bot_id").and_then(Value::as_i64) {
+        Some(user_id) => tl::enums::InputUser::User(tl::types::InputUser {
+            user_id,
+            access_hash: login
+                .get("bot_access_hash")
+                .and_then(Value::as_i64)
+                .unwrap_or(0),
+        }),
+        None => tl::enums::InputUser::UserSelf,
+    };
+    Ok(tl::enums::KeyboardButton::InputKeyboardButtonUrlAuth(
+        tl::types::InputKeyboardButtonUrlAuth {
+            request_write_access: login
+                .get("request_write_access")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+            style: None,
+            text,
+            fwd_text: login
+                .get("forward_text")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            url: url.to_string(),
+            bot,
+        },
+    ))
+}
+
 fn callback_button(text: String, data: Vec<u8>) -> tl::enums::KeyboardButton {
     tl::enums::KeyboardButton::Callback(tl::types::KeyboardButtonCallback {
         requires_password: false,
@@ -206,7 +245,10 @@ mod tests {
             {"text": "d", "user_id": 42, "access_hash": 7},
             {"text": "e", "switch_inline_query_current_chat": "q"},
             {"text": "f", "callback_game": true},
-            {"text": "g", "web_app_url": "https://app"}
+            {"text": "g", "web_app_url": "https://app"},
+            {"text": "h", "login_url": {"url": "https://l", "forward_text": "fw",
+                "request_write_access": true, "bot_id": 9, "bot_access_hash": 3}},
+            {"text": "i", "login_url": {"url": "https://l"}}
         ]]}"#;
         let Some(tl::enums::ReplyMarkup::ReplyInlineMarkup(markup)) =
             reply_markup_from_json(Some(json)).unwrap()
@@ -214,7 +256,7 @@ mod tests {
             panic!("not an inline markup");
         };
         let tl::enums::KeyboardButtonRow::Row(row) = &markup.rows[0];
-        assert_eq!(row.buttons.len(), 7);
+        assert_eq!(row.buttons.len(), 9);
         assert!(matches!(
             &row.buttons[1],
             tl::enums::KeyboardButton::Callback(b) if b.data == [0xff, 0x00]
@@ -222,6 +264,19 @@ mod tests {
         assert!(matches!(
             &row.buttons[4],
             tl::enums::KeyboardButton::SwitchInline(b) if b.same_peer
+        ));
+        assert!(matches!(
+            &row.buttons[7],
+            tl::enums::KeyboardButton::InputKeyboardButtonUrlAuth(b)
+                if b.request_write_access
+                    && b.fwd_text.as_deref() == Some("fw")
+                    && matches!(&b.bot, tl::enums::InputUser::User(u) if u.user_id == 9 && u.access_hash == 3)
+        ));
+        assert!(matches!(
+            &row.buttons[8],
+            tl::enums::KeyboardButton::InputKeyboardButtonUrlAuth(b)
+                if !b.request_write_access && b.fwd_text.is_none()
+                    && matches!(b.bot, tl::enums::InputUser::UserSelf)
         ));
     }
 

@@ -275,8 +275,9 @@ class ClientBase:
         return parsed["message"], None
 
     async def _reply_markup_json(self, reply_markup: ReplyMarkup | None) -> str | None:
-        """The markup as the core's JSON; ``user_id`` buttons get the user's
-        access hash, which the core needs and cannot look up itself."""
+        """The markup as the core's JSON; ``user_id`` and ``login_url``
+        buttons get their user's access hash, which the core needs and
+        cannot look up itself."""
         if reply_markup is None:
             return None
         if not isinstance(
@@ -290,6 +291,12 @@ class ClientBase:
                 if "user_id" in button:
                     peer = await cast("Client", self).resolve_peer(button["user_id"])
                     button["access_hash"] = getattr(peer, "access_hash", 0)
+                login = button.get("login_url")
+                if login is not None and "bot_username" in login:
+                    bot = await cast("Client", self).resolve_peer(login.pop("bot_username"))
+                    if hasattr(bot, "user_id"):  # else the account itself ("me")
+                        login["bot_id"] = bot.user_id
+                        login["bot_access_hash"] = bot.access_hash
         return json.dumps(native)
 
     async def _resolve_chat_id(self, chat_id: int | str) -> int:

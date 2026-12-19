@@ -42,9 +42,9 @@ top of it, including the parse-mode parser and the dispatcher, is Python.
   aborts them).
 - **Other content**: locations, venues, contacts, dice, games, polls
   (regular and quiz), reactions and chat actions.
-- **Keyboards**: inline keyboards (callback, URL, user, switch-inline, game
-  and web-app buttons) and reply keyboards, `ReplyKeyboardRemove`,
-  `ForceReply`.
+- **Keyboards**: inline keyboards (callback, URL, login-URL, user,
+  switch-inline, game and web-app buttons) and reply keyboards,
+  `ReplyKeyboardRemove`, `ForceReply`.
 - **History and dialogs**: `get_chat_history` / `get_dialogs` generators and
   their counts (user accounts only, as in Telegram).
 - **Chats**: `get_chat`, members and their rights, creating, joining,
@@ -155,7 +155,6 @@ working user account (interactive login works too). Pyrogram does not store
 |---|---|
 | `CallbackQuery.message` falls back to a stub (chat and id) when the message cannot be fetched | Pyrogram drops the update instead |
 | Pyrogram's internal modules (`session`, `storage`, `crypto`, `file_id`, `parser`, `mime_types`) do not exist | MTProto, sessions and file ids live in the native core; the public surface (`Client`, `types`, `enums`, `filters`, `handlers`, `raw`, `errors`, `utils`, `emoji`, `sync`) is complete |
-| `login_url` buttons raise `NotImplementedError` | they need the bot as an input user |
 | `on_disconnect` fires once, when the client stops | grammers reconnects dropped connections itself, so there is no disconnect to report |
 | `proxy`, `test_mode` and `takeout` are accepted and ignored, with a warning | proxies need grammers' `proxy` feature (extra dependencies); test DCs and takeout sessions are not wired up |
 | command names with regex metacharacters match literally | Pyrogram splices them into a regex (and raises on invalid ones) |

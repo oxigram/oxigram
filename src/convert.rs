@@ -527,7 +527,10 @@ fn keyboard_button_json(button: &tl::enums::KeyboardButton) -> Value {
             }),
         },
         B::Url(b) => json!({"text": b.text, "url": b.url}),
-        B::UrlAuth(b) => json!({"text": b.text, "url": b.url}),
+        B::UrlAuth(b) => json!({
+            "text": b.text,
+            "login_url": {"url": b.url, "forward_text": b.fwd_text, "button_id": b.button_id},
+        }),
         B::UserProfile(b) => json!({"text": b.text, "user_id": b.user_id}),
         B::SwitchInline(b) if b.same_peer => {
             json!({"text": b.text, "switch_inline_query_current_chat": b.query})
@@ -2050,6 +2053,22 @@ pub(crate) fn chat_member_json(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn login_url_buttons_keep_their_login_fields() {
+        let button = tl::enums::KeyboardButton::UrlAuth(tl::types::KeyboardButtonUrlAuth {
+            style: None,
+            text: "log in".into(),
+            fwd_text: Some("fw".into()),
+            url: "https://l".into(),
+            button_id: 7,
+        });
+        assert_eq!(
+            keyboard_button_json(&button),
+            json!({"text": "log in",
+                   "login_url": {"url": "https://l", "forward_text": "fw", "button_id": 7}})
+        );
+    }
 
     #[test]
     fn referenced_users_resolve_from_the_lists_given() {

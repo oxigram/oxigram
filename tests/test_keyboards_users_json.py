@@ -88,6 +88,61 @@ def test_user_buttons_carry_the_resolved_access_hash():
     assert native["rows"] == [[{"text": "me", "user_id": 42, "access_hash": 77}]]
 
 
+def test_login_url_buttons_name_their_bot():
+    from oxigram import raw
+    from oxigram.types import LoginUrl
+
+    app = make_client()
+
+    async def resolve_peer(peer_id):
+        assert peer_id == "@loginbot"
+        return raw.types.InputPeerUser(user_id=9, access_hash=3)
+
+    app.resolve_peer = resolve_peer
+    markup = InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton("self", login_url=LoginUrl("https://l")),
+                InlineKeyboardButton(
+                    "other",
+                    login_url=LoginUrl(
+                        "https://l",
+                        forward_text="fw",
+                        bot_username="@loginbot",
+                        request_write_access=True,
+                    ),
+                ),
+            ]
+        ]
+    )
+    native = json.loads(asyncio.run(app._reply_markup_json(markup)))
+    assert native["rows"] == [
+        [
+            # no bot: the core logs in with the account itself
+            {"text": "self", "login_url": {"url": "https://l"}},
+            {
+                "text": "other",
+                "login_url": {
+                    "url": "https://l",
+                    "forward_text": "fw",
+                    "request_write_access": True,
+                    "bot_id": 9,
+                    "bot_access_hash": 3,
+                },
+            },
+        ]
+    ]
+
+
+def test_received_login_url_buttons_parse():
+    button = InlineKeyboardButton._from_dict(
+        {"text": "log in", "login_url": {"url": "https://l", "forward_text": "fw", "button_id": 7}}
+    )
+    assert button.url is None
+    assert (button.login_url.url, button.login_url.forward_text) == ("https://l", "fw")
+    assert button.login_url.button_id == 7
+
+
 def test_reply_keyboards_serialize_and_parse_back():
     from oxigram.types import ForceReply, KeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove
     from oxigram.types.reply_keyboard import reply_markup_from_dict
