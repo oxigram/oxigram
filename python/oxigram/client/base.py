@@ -15,6 +15,7 @@ import getpass
 import json
 import logging
 import os
+import platform
 import re
 import signal
 import tempfile
@@ -56,6 +57,13 @@ _T = TypeVar("_T")
 
 WORKERS: int = min(32, (os.cpu_count() or 1) + 4)
 
+
+def _oxigram_version() -> str:
+    from .. import __version__
+
+    return __version__
+
+
 # Pyrogram's constructor kwargs; the ones oxigram does not implement are
 # accepted and ignored with a warning so existing bots keep running.
 _KNOWN_KWARGS = {
@@ -85,6 +93,14 @@ _KNOWN_KWARGS = {
 _IGNORED_KWARGS = _KNOWN_KWARGS - {
     "session_string",
     "in_memory",
+    "app_version",
+    "device_model",
+    "system_version",
+    "lang_code",
+    "ipv6",
+    "sleep_threshold",
+    # uploads and downloads are paced by the native core
+    "max_concurrent_transmissions",
     "bot_token",
     "phone_number",
     "phone_code",
@@ -121,6 +137,15 @@ class Cache:
 class ClientBase:
     """The state and plumbing shared by every `Client` method."""
 
+    # What `initConnection` reports by default (Telegram lists it among the
+    # account's sessions), as Pyrogram computes it, naming oxigram.
+    APP_VERSION = f"Oxigram {_oxigram_version()}"
+    DEVICE_MODEL = f"{platform.python_implementation()} {platform.python_version()}"
+    SYSTEM_VERSION = f"{platform.system()} {platform.release()}"
+    LANG_CODE = "en"
+    # Flood waits up to this many seconds are slept through, then raised.
+    SLEEP_THRESHOLD = 10
+
     # t.me/+hash and t.me/joinchat/hash invite links; group 1 is the hash.
     INVITE_LINK_RE = re.compile(
         r"^(?:https?://)?(?:www\.)?(?:t(?:elegram)?\.(?:org|me|dog)/(?:joinchat/|\+))([\w-]+)$"
@@ -154,6 +179,13 @@ class ClientBase:
         self.parse_mode: ParseMode | None = kwargs.get("parse_mode") or ParseMode.DEFAULT
         self.no_updates: bool = bool(kwargs.get("no_updates"))
         self.plugins: dict | None = kwargs.get("plugins")
+        self.app_version: str = kwargs.get("app_version") or self.APP_VERSION
+        self.device_model: str = kwargs.get("device_model") or self.DEVICE_MODEL
+        self.system_version: str = kwargs.get("system_version") or self.SYSTEM_VERSION
+        self.lang_code: str = (kwargs.get("lang_code") or self.LANG_CODE).lower()
+        self.ipv6: bool = bool(kwargs.get("ipv6"))
+        threshold = kwargs.get("sleep_threshold")
+        self.sleep_threshold: int = self.SLEEP_THRESHOLD if threshold is None else threshold
         self.session_string: str | None = kwargs.get("session_string")
         self.in_memory: bool = bool(kwargs.get("in_memory"))
         self._memory_dir: tempfile.TemporaryDirectory[str] | None = None

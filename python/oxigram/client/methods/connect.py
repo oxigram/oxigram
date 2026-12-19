@@ -44,7 +44,17 @@ async def connect(self: Client) -> bool:
     session_path = directory / f"{self.name}.oxigram.session"
     if self.session_string and not session_path.exists():
         _import_session_string(native, self.session_string, session_path)
-    self._client = native.PyClient(self.api_id, self.api_hash, str(session_path))
+    self._client = native.PyClient(
+        self.api_id,
+        self.api_hash,
+        str(session_path),
+        device_model=self.device_model,
+        system_version=self.system_version,
+        app_version=self.app_version,
+        lang_code=self.lang_code,
+        ipv6=self.ipv6,
+        sleep_threshold=max(0, int(self.sleep_threshold)),
+    )
     return bool(await self._call(self._require_client().is_authorized))
 
 

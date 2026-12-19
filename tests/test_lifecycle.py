@@ -18,7 +18,8 @@ class _Native:
         self.clients = []
         self.authorized = authorized
 
-    def PyClient(self, api_id, api_hash, session_path):
+    def PyClient(self, api_id, api_hash, session_path, **params):
+        self.params = params
         recorder = NativeRecorder(
             {
                 "is_authorized": self.authorized,
@@ -120,3 +121,31 @@ def test_stop_transmission_aborts_a_download(tmp_path):
     assert seen == [524288]
     with pytest.raises(StopTransmission):
         app.stop_transmission()
+
+
+def test_connection_settings_reach_the_core(native, tmp_path):
+    app = Client(
+        "t_life",
+        api_id=1,
+        api_hash="h",
+        workdir=str(tmp_path),
+        device_model="Bot Box",
+        app_version="1.2",
+        lang_code="PT",
+        ipv6=True,
+        sleep_threshold=30,
+    )
+    asyncio.run(app.connect())
+    assert native.params == {
+        "device_model": "Bot Box",
+        "system_version": Client.SYSTEM_VERSION,
+        "app_version": "1.2",
+        "lang_code": "pt",
+        "ipv6": True,
+        "sleep_threshold": 30,
+    }
+
+    defaults = make_client(tmp_path)
+    asyncio.run(defaults.connect())
+    assert native.params["app_version"].startswith("Oxigram ")
+    assert native.params["sleep_threshold"] == 10

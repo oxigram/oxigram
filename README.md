@@ -156,7 +156,8 @@ working user account (interactive login works too). Pyrogram does not store
 | `login_url` buttons raise `NotImplementedError` | they need the bot as an input user |
 | `on_disconnect` fires once, when the client stops | grammers reconnects dropped connections itself, so there is no disconnect to report |
 | no sync `with app:` (use `async with` / `run()`) | Pyrogram wraps every method for sync use; oxigram does not |
-| `Client.invoke` sends requests verbatim, with no flood-wait retry | raw callers get raw behavior; the typed methods keep the retry policy |
+| `Client.invoke` sends requests verbatim, with no flood-wait retry | raw callers get raw behavior; the typed methods sleep through flood waits up to `sleep_threshold` |
+| `proxy`, `test_mode` and `takeout` are accepted and ignored, with a warning | proxies need grammers' `proxy` feature (extra dependencies); test DCs and takeout sessions are not wired up |
 | command names with regex metacharacters match literally | Pyrogram splices them into a regex (and raises on invalid ones) |
 | MIME types are guessed by the `mime_guess` crate | same results for common extensions; rare ones can differ |
 | session files are `{name}.oxigram.session` (grammers' sqlite format) | convert Pyrogram sessions with `python -m oxigram.convert` |

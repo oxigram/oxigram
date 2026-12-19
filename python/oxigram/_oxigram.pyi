@@ -22,9 +22,12 @@ class OxigramError(Exception):
 
 @final
 class PyClient:
-    def __new__(cls, /, api_id: int, api_hash: str, session_path: str) -> PyClient:
+    def __new__(cls, /, api_id: int, api_hash: str, session_path: str, device_model: str |None = None, system_version: str |None = None, app_version: str |None = None, lang_code: str |None = None, ipv6: bool = False, sleep_threshold: int = 10) -> PyClient:
         """
-        Open the session file, start the connection pool and connect to Telegram.
+        Open the session file, start the connection pool and connect to
+        Telegram. The device and app fields are what `initConnection`
+        reports (grammers' defaults when left out); requests sleep through
+        flood waits of up to `sleep_threshold` seconds, then raise.
         """
     async def accept_terms_of_service(self, /, terms_of_service_id: str) -> bool:
         """

@@ -140,10 +140,13 @@ mod update_profile;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-use grammers_client::client::{Client, PasswordToken, UpdatesConfiguration};
+use grammers_client::client::{
+    AutoSleep, Client, ClientConfiguration, PasswordToken, UpdatesConfiguration,
+};
 use grammers_client::peer::{Peer, User};
-use grammers_client::sender::SenderPool;
+use grammers_client::sender::{ConnectionParams, SenderPool};
 use grammers_client::update::Update;
 use grammers_client::InvocationError;
 use grammers_session::storages::SqliteSession;

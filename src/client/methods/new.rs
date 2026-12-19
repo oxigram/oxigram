@@ -2,13 +2,51 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Open the session file, start the connection pool and connect to Telegram.
+    /// Open the session file, start the connection pool and connect to
+    /// Telegram. The device and app fields are what `initConnection`
+    /// reports (grammers' defaults when left out); requests sleep through
+    /// flood waits of up to `sleep_threshold` seconds, then raise.
     #[new]
-    #[pyo3(signature = (api_id, api_hash, session_path))]
-    fn new(api_id: i32, api_hash: String, session_path: String) -> PyResult<Self> {
+    #[pyo3(signature = (api_id, api_hash, session_path, device_model = None, system_version = None, app_version = None, lang_code = None, ipv6 = false, sleep_threshold = 10))]
+    #[allow(clippy::too_many_arguments)]
+    fn new(
+        api_id: i32,
+        api_hash: String,
+        session_path: String,
+        device_model: Option<String>,
+        system_version: Option<String>,
+        app_version: Option<String>,
+        lang_code: Option<String>,
+        ipv6: bool,
+        sleep_threshold: u64,
+    ) -> PyResult<Self> {
         if api_id <= 0 {
             return Err(config_err("api_id must be a positive integer"));
         }
+        let mut params = ConnectionParams {
+            use_ipv6: ipv6,
+            ..Default::default()
+        };
+        if let Some(device_model) = device_model {
+            params.device_model = device_model;
+        }
+        if let Some(system_version) = system_version {
+            params.system_version = system_version;
+        }
+        if let Some(app_version) = app_version {
+            params.app_version = app_version;
+        }
+        if let Some(lang_code) = lang_code {
+            params.system_lang_code = lang_code.clone();
+            params.lang_code = lang_code;
+        }
+        let configuration = ClientConfiguration {
+            retry_policy: Box::new(AutoSleep {
+                threshold: Duration::from_secs(sleep_threshold),
+                ..AutoSleep::default()
+            }),
+            ..ClientConfiguration::default()
+        };
 
         let (client, session, handle, updates_rx) = runtime().block_on(async {
             let session = match SqliteSession::open(&session_path).await {
@@ -24,9 +62,9 @@ impl PyClient {
                 runner,
                 updates,
                 handle,
-            } = SenderPool::new(Arc::clone(&session), api_id);
+            } = SenderPool::with_configuration(Arc::clone(&session), api_id, params);
 
-            let client = Client::new(handle.clone());
+            let client = Client::with_configuration(handle.clone(), configuration);
             // Drive the pool on the shared runtime; it lives until quit().
             tokio::spawn(runner.run());
 
