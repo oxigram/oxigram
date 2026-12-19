@@ -337,11 +337,32 @@ pub(crate) fn entities_from_json(
                 length,
                 language: field("language").unwrap_or_default(),
             }),
-            "blockquote" => {
+            "blockquote" | "expandable_blockquote" => {
                 tl::enums::MessageEntity::Blockquote(tl::types::MessageEntityBlockquote {
                     offset,
                     length,
-                    collapsed: false,
+                    collapsed: ty == "expandable_blockquote",
+                })
+            }
+            "date_time" => {
+                let format = field("date_time_format").unwrap_or_default();
+                if !is_date_time_format(&format) {
+                    return Err(config_err(format!("invalid date_time_format {format:?}")));
+                }
+                tl::enums::MessageEntity::FormattedDate(tl::types::MessageEntityFormattedDate {
+                    relative: format == "r",
+                    short_time: format.contains('t'),
+                    long_time: format.contains('T'),
+                    short_date: format.contains('d'),
+                    long_date: format.contains('D'),
+                    day_of_week: format.contains('w'),
+                    offset,
+                    length,
+                    date: entity
+                        .get("unix_time")
+                        .and_then(Value::as_i64)
+                        .ok_or_else(|| config_err("a date_time entity needs a unix_time"))?
+                        as i32,
                 })
             }
             "text_link" => tl::enums::MessageEntity::TextUrl(tl::types::MessageEntityTextUrl {
@@ -374,6 +395,21 @@ pub(crate) fn entities_from_json(
         entities.push(entity);
     }
     Ok(entities)
+}
+
+/// Whether `format` is a Bot API `date_time_format`: `r`, or an optional
+/// `w`, then `d` or `D`, then `t` or `T`.
+fn is_date_time_format(format: &str) -> bool {
+    if format == "r" {
+        return true;
+    }
+    let mut rest = format.strip_prefix('w').unwrap_or(format);
+    for pair in [['d', 'D'], ['t', 'T']] {
+        if let Some(stripped) = rest.strip_prefix(pair) {
+            rest = stripped;
+        }
+    }
+    rest.is_empty()
 }
 
 /// Bind the session's access hash to mention-name entities, which the
@@ -476,6 +512,7 @@ mod tests {
             "text_mention",
             "blockquote",
             "custom_emoji",
+            "expandable_blockquote",
         ];
         let list: Vec<Value> = kinds
             .iter()
@@ -525,6 +562,26 @@ mod tests {
         assert_eq!(page.url, "https://a.example");
         assert!(page.force_large_media && !page.force_small_media && page.optional);
         assert!(web_page_media(Some("{}")).is_err());
+    }
+
+    /// Date entities round-trip through the Bot API's format string.
+    #[test]
+    fn date_time_entities_round_trip() {
+        for format in ["", "r", "w", "wDT", "dt", "D", "T", "wd"] {
+            let json = serde_json::json!([{
+                "type": "date_time", "offset": 0, "length": 5,
+                "unix_time": 1_647_531_900, "date_time_format": format,
+            }]);
+            let entities = entities_from_json(Some(&json.to_string())).unwrap();
+            let back = entities_value(Some(&entities));
+            assert_eq!(back[0]["date_time_format"], format, "{format}");
+            assert_eq!(back[0]["unix_time"], 1_647_531_900);
+        }
+        for bad in ["rw", "Dw", "dD", "tT", "x", "Td"] {
+            assert!(!is_date_time_format(bad), "{bad}");
+        }
+        let missing = r#"[{"type": "date_time", "offset": 0, "length": 1}]"#;
+        assert!(entities_from_json(Some(missing)).is_err());
     }
 
     fn reply(json: &str) -> Option<ReplyTo> {

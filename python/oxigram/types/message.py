@@ -7,7 +7,7 @@ from datetime import datetime
 from io import BytesIO
 from typing import TYPE_CHECKING, Any
 
-from .._compat import PYROGRAM_MEDIA_TYPES, PYROGRAM_SERVICE_TYPES, is_legacy
+from .._compat import PYROGRAM_MEDIA_TYPES, PYROGRAM_SERVICE_TYPES, is_legacy, legacy_entities
 from ..enums import ChatType, MessageMediaType, MessageServiceType, ParseMode, PollType
 from ..errors import MessageIdsEmpty
 from ..utils import get_channel_id, timestamp_to_datetime
@@ -241,6 +241,8 @@ class Message(Update):
         self.message_thread_id = data.get("message_thread_id")
         self.is_topic_message = data.get("is_topic_message")
         self.quote = TextQuote._from_dict(data.get("quote"))
+        if self.quote is not None:
+            self.quote.entities = legacy_entities(client, self.quote.entities)
         self.effect_id = data.get("effect_id")
         self.show_caption_above_media = bool(data.get("show_caption_above_media"))
         self.link_preview_options = LinkPreviewOptions._from_dict(data.get("link_preview_options"))
@@ -263,6 +265,8 @@ class Message(Update):
         for kind, media_cls in MEDIA_KIND_TYPES.items():
             setattr(self, kind, media_cls(**data[kind]) if data.get(kind) else None)
         self.poll = Poll._from_dict(data.get("poll"))
+        if self.poll is not None:
+            self.poll.explanation_entities = legacy_entities(client, self.poll.explanation_entities)
         self.location = Location._from_dict(data.get("location"))
         self.venue = Venue._from_dict(data.get("venue"))
         self.contact = Contact._from_dict(data.get("contact"))
@@ -272,7 +276,9 @@ class Message(Update):
         self.has_media_spoiler = bool(data.get("has_media_spoiler"))
         # Entities follow the body: caption entities when the core routed
         # the body to `caption`, text entities otherwise.
-        entities = [MessageEntity(**entity) for entity in data.get("entities") or []] or None
+        entities = legacy_entities(
+            client, [MessageEntity(**entity) for entity in data.get("entities") or []]
+        )
         if self.caption is not None:
             self.caption_entities = entities
         else:

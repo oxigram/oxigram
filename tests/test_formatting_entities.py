@@ -1,0 +1,134 @@
+"""Entities past Pyrogram 2.0.106: expandable blockquotes and dates. Clients
+created from ``oxigram`` receive, parse and write them; the shims' clients
+see what Pyrogram did (a plain blockquote, the date as plain text) and keep
+its parse-mode dialect."""
+
+from __future__ import annotations
+
+import asyncio
+import inspect
+import json
+
+import hydrogram
+import oxigram
+import pyrogram
+import pytest
+from conftest import NativeRecorder, envelope
+from oxigram.enums import MessageEntityType, ParseMode
+from oxigram.parser import Parser
+from oxigram.types import Message, MessageEntity
+
+SENT = json.dumps(envelope("ok", message_id=50)["message"])
+DATE = {"unix_time": 1647531900, "date_time_format": "wDT"}
+
+
+def run(value):
+    """Await a coroutine; outside a loop the call already ran synchronously."""
+    return asyncio.run(value) if inspect.iscoroutine(value) else value
+
+
+def _client(cls=oxigram.Client):
+    app = cls("t_formatting", api_id=1, api_hash="h", workers=1)
+    native = NativeRecorder(default=SENT)
+    object.__setattr__(app, "_client", native)
+    return app, native
+
+
+def received(cls=oxigram.Client):
+    data = envelope("quote then tomorrow")["message"]
+    data["entities"] = [
+        {"type": "expandable_blockquote", "offset": 0, "length": 5},
+        {"type": "date_time", "offset": 11, "length": 8, **DATE},
+    ]
+    return Message._from_dict(_client(cls)[0], data)
+
+
+def test_received_entities():
+    message = received()
+    quote, date = message.entities
+    assert quote.type is MessageEntityType.EXPANDABLE_BLOCKQUOTE
+    assert date.type is MessageEntityType.DATE_TIME
+    assert (date.unix_time, date.date_time_format) == (1647531900, "wDT")
+    assert message.text.html == (
+        '<blockquote expandable>quote</blockquote> then <tg-time unix="1647531900" '
+        'format="wDT">tomorrow</tg-time>'
+    )
+    assert message.text.markdown == (
+        "```quote``` then ![tomorrow](tg://time?unix=1647531900&format=wDT)"
+    )
+
+
+@pytest.mark.parametrize("shim", [pyrogram.Client, hydrogram.Client])
+def test_the_shims_see_what_pyrogram_did(shim):
+    message = received(shim)
+    assert [entity.type for entity in message.entities] == [MessageEntityType.BLOCKQUOTE]
+    assert message.text.html == "<blockquote>quote</blockquote> then tomorrow"
+
+
+def test_the_shims_quotes_and_poll_explanations_are_gated_too():
+    data = envelope("x")["message"]
+    data["quote"] = {
+        "text": "quoted",
+        "entities": [{"type": "date_time", "offset": 0, "length": 6, **DATE}],
+    }
+    assert Message._from_dict(_client(pyrogram.Client)[0], data).quote.entities is None
+    assert Message._from_dict(_client()[0], data).quote.entities[0].type is (
+        MessageEntityType.DATE_TIME
+    )
+
+
+def parse(text, mode=ParseMode.HTML, cls=oxigram.Client):
+    return run(Parser(_client(cls)[0]).parse(text, mode))
+
+
+def test_html_reads_the_new_tags():
+    parsed = parse(
+        '<blockquote expandable>q</blockquote> <tg-time unix="5" format="r">now</tg-time>'
+    )
+    assert parsed["message"] == "q now"
+    assert parsed["entities"] == [
+        {"type": "expandable_blockquote", "offset": 0, "length": 1},
+        {
+            "type": "date_time",
+            "offset": 2,
+            "length": 3,
+            "unix_time": 5,
+            "date_time_format": "r",
+        },
+    ]
+    with pytest.raises(ValueError, match="unix"):
+        parse("<tg-time>soon</tg-time>")
+
+
+def test_markdown_reads_dates():
+    parsed = parse("at ![noon](tg://time?unix=7&format=t)!", ParseMode.DEFAULT)
+    assert parsed["message"] == "at noon!"
+    assert parsed["entities"][0]["type"] == "date_time"
+    assert parsed["entities"][0]["date_time_format"] == "t"
+    # any other image-style link stays Pyrogram's
+    other = parse("![x](https://a.example)", ParseMode.DEFAULT)
+    assert other["message"] == "!x"
+    assert other["entities"][0]["type"] == "text_link"
+
+
+@pytest.mark.parametrize("shim", [pyrogram.Client, hydrogram.Client])
+def test_the_shims_keep_pyrogram_dialect(shim):
+    parsed = parse(
+        "<blockquote expandable>q</blockquote> <tg-time unix='5'>now</tg-time>", cls=shim
+    )
+    assert parsed["message"] == "q now"
+    assert parsed["entities"] == [{"type": "blockquote", "offset": 0, "length": 1}]
+    markdown = parse("![noon](tg://time?unix=7)", ParseMode.DEFAULT, cls=shim)
+    assert markdown["message"] == "!noon"
+    assert markdown["entities"][0]["type"] == "text_link"
+
+
+def test_sending_dates():
+    app, native = _client()
+    run(app.send_message(111, '<tg-time unix="9" format="d">today</tg-time>'))
+    entities = json.loads(native.last("send_message")["entities_json"])
+    assert entities == [
+        {"type": "date_time", "offset": 0, "length": 5, "unix_time": 9, "date_time_format": "d"}
+    ]
+    entity = MessageEntity(type=MessageEntityType.DATE_TIME, length=3, unix_time=9)
+    assert entity._to_native_dict()["date_time_format"] == ""

@@ -21,7 +21,10 @@ class MessageEntity(FromDict):
 
     ``offset`` and ``length`` are UTF-16 code units, Telegram's convention.
     A ``text_mention`` names its user through ``user`` (Pyrogram's field) or
-    the bare ``user_id``.
+    the bare ``user_id``. A ``date_time`` entity shows ``unix_time`` as its
+    ``date_time_format`` says (the Bot API's ``r|w?[dD]?[tT]?``: relative,
+    or day of week, short/long date, short/long time; empty shows the text
+    as it is).
     """
 
     def __init__(
@@ -34,6 +37,9 @@ class MessageEntity(FromDict):
         language: str | None = None,
         custom_emoji_id: int | None = None,
         user_id: int | None = None,
+        *,
+        unix_time: int | None = None,
+        date_time_format: str | None = None,
         **_extra: Any,
     ) -> None:
         if isinstance(type, str) and not isinstance(type, MessageEntityType):
@@ -47,6 +53,8 @@ class MessageEntity(FromDict):
         self.url = url
         self.language = language
         self.custom_emoji_id = custom_emoji_id
+        self.unix_time = unix_time
+        self.date_time_format = date_time_format
         if user is None and user_id is not None:
             from .user import User
 
@@ -75,6 +83,9 @@ class MessageEntity(FromDict):
             out["user_id"] = self.user_id
         if self.custom_emoji_id is not None:
             out["custom_emoji_id"] = self.custom_emoji_id
+        if self.unix_time is not None:
+            out["unix_time"] = self.unix_time
+            out["date_time_format"] = self.date_time_format or ""
         return out
 
     def json(self) -> dict[str, Any]:

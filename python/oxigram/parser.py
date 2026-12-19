@@ -9,6 +9,10 @@ unescape, unknown tags stripped, unclosed tags dropped.
 
 The behavior is pinned against real Pyrogram by the golden corpus
 ``tests/parse_mode_corpus.json`` (generated from its parser, no code copied).
+
+Clients created from ``oxigram`` (not the shims) parse past it, with the Bot
+API's syntax: ``<blockquote expandable>``, ``<tg-time unix=… format=…>``
+and Markdown's ``![text](tg://time?unix=…&format=…)``.
 """
 
 from __future__ import annotations
@@ -18,7 +22,9 @@ import logging
 import re
 from html.parser import HTMLParser as StdlibHTMLParser
 from typing import TYPE_CHECKING, Any
+from urllib.parse import parse_qs, urlsplit
 
+from ._compat import is_legacy
 from .enums import MessageEntityType, ParseMode
 
 if TYPE_CHECKING:
@@ -98,11 +104,25 @@ _DELIM_TAGS = {
 _FIXED_WIDTH_DELIMS = (CODE_DELIM, PRE_DELIM)
 
 
-class Markdown:
-    """The Markdown stage: converts to HTML, then delegates to :class:`Html`."""
+def _time_tag(url: str) -> str | None:
+    """The ``<tg-time>`` tag a ``tg://time?unix=…&format=…`` link stands
+    for, or None for any other URL."""
+    parts = urlsplit(url)
+    if parts.scheme != "tg" or parts.netloc != "time":
+        return None
+    query = parse_qs(parts.query)
+    unix = query.get("unix", [""])[0]
+    time_format = query.get("format", [""])[0]
+    return f'<tg-time unix="{unix}" format="{time_format}">'
 
-    def __init__(self) -> None:
-        self.html = Html()
+
+class Markdown:
+    """The Markdown stage: converts to HTML, then delegates to :class:`Html`.
+    ``extended`` reads the syntax past Pyrogram 2.0.106."""
+
+    def __init__(self, extended: bool = False) -> None:
+        self.extended = extended
+        self.html = Html(extended)
 
     async def parse(self, text: str, strict: bool = False) -> dict[str, Any]:
         """``strict`` (ParseMode.MARKDOWN) neutralizes user HTML first — the
@@ -128,6 +148,11 @@ class Markdown:
                 continue
 
             if text_url:
+                # ![text](tg://time?…) is a date
+                tag = _time_tag(url) if self.extended and text[start - 1 : start] == "!" else None
+                if tag is not None:
+                    text = replace_once(text, "!" + full, f"{tag}{text_url}</tg-time>", start - 1)
+                    continue
                 text = replace_once(text, full, f'<a href="{url}">{text_url}</a>', start)
                 continue
 
@@ -178,10 +203,12 @@ _TAG_TYPES = {
 
 
 class _EntityTagParser(StdlibHTMLParser):
-    """Collects entities from HTML markup on the surrogate-augmented text."""
+    """Collects entities from HTML markup on the surrogate-augmented text;
+    ``extended`` reads the tags past Pyrogram 2.0.106."""
 
-    def __init__(self) -> None:
+    def __init__(self, extended: bool = False) -> None:
         super().__init__(convert_charrefs=True)
+        self.extended = extended
         self.text = ""
         self.entities: list[dict[str, Any]] = []
         # open entities per literal tag name — <b>…</strong> does not pair
@@ -192,6 +219,8 @@ class _EntityTagParser(StdlibHTMLParser):
 
         if tag in _TAG_TYPES:
             entity = {"type": _TAG_TYPES[tag], "offset": len(self.text), "length": 0}
+            if tag == "blockquote" and self.extended and "expandable" in attrs:
+                entity["type"] = "expandable_blockquote"
             if tag == "pre":
                 # always present, possibly empty (Pyrogram's own parser does)
                 entity["language"] = attrs.get("language", "")
@@ -223,6 +252,17 @@ class _EntityTagParser(StdlibHTMLParser):
                 "length": 0,
                 "custom_emoji_id": int(emoji_id),
             }
+        elif tag == "tg-time" and self.extended:
+            unix = attrs.get("unix")
+            if not unix or not unix.lstrip("-").isdigit():
+                raise ValueError("<tg-time> needs a unix attribute holding a Unix time")
+            entity = {
+                "type": "date_time",
+                "offset": len(self.text),
+                "length": 0,
+                "unix_time": int(unix),
+                "date_time_format": attrs.get("format") or "",
+            }
         else:
             # unknown tags: stripped, their inner text kept
             return
@@ -249,7 +289,11 @@ class _EntityTagParser(StdlibHTMLParser):
 
 
 class Html:
-    """The HTML stage: the tag parser plus Pyrogram's trimming rules."""
+    """The HTML stage: the tag parser plus Pyrogram's trimming rules.
+    ``extended`` reads the tags past Pyrogram 2.0.106."""
+
+    def __init__(self, extended: bool = False) -> None:
+        self.extended = extended
 
     async def parse(self, text: str) -> dict[str, Any]:
         # Strip whitespace around the outermost tags, keeping the tags
@@ -257,7 +301,7 @@ class Html:
         text = re.sub(r"^\s*(<[\w<>=\s\"]*>)\s*", r"\1", text)
         text = re.sub(r"\s*(</[\w</>]*>)\s*$", r"\1", text)
 
-        parser = _EntityTagParser()
+        parser = _EntityTagParser(self.extended)
         parser.feed(add_surrogates(text))
         parser.close()
 
@@ -300,6 +344,7 @@ _MARKDOWN_DELIMS = {
     MessageEntityType.SPOILER: SPOILER_DELIM,
     MessageEntityType.CODE: CODE_DELIM,
     MessageEntityType.BLOCKQUOTE: PRE_DELIM,  # Pyrogram writes quotes as ```…```
+    MessageEntityType.EXPANDABLE_BLOCKQUOTE: PRE_DELIM,
 }
 
 
@@ -323,6 +368,11 @@ def _html_tags(entity: MessageEntity) -> tuple[str, str] | None:
         return f'<a href="{_mention_url(entity)}">', "</a>"
     if kind == MessageEntityType.CUSTOM_EMOJI:
         return f'<emoji id="{entity.custom_emoji_id}">', "</emoji>"
+    if kind == MessageEntityType.EXPANDABLE_BLOCKQUOTE:
+        return "<blockquote expandable>", "</blockquote>"
+    if kind == MessageEntityType.DATE_TIME:
+        time_format = entity.date_time_format or ""
+        return f'<tg-time unix="{entity.unix_time}" format="{time_format}">', "</tg-time>"
     return None
 
 
@@ -339,6 +389,9 @@ def _markdown_delims(entity: MessageEntity) -> tuple[str, str] | None:
         return "[", f"]({entity.url})"
     if kind == MessageEntityType.TEXT_MENTION:
         return "[", f"]({_mention_url(entity)})"
+    if kind == MessageEntityType.DATE_TIME:
+        time_format = entity.date_time_format or ""
+        return "![", f"](tg://time?unix={entity.unix_time}&format={time_format})"
     return None
 
 
@@ -398,12 +451,17 @@ _MODE_MARKDOWN = {ParseMode.DEFAULT, ParseMode.MARKDOWN}
 
 
 class Parser:
-    """Parse text into (message, entities) with a client's default mode."""
+    """Parse text into (message, entities) with a client's default mode.
 
-    def __init__(self, client: Client | None = None) -> None:
+    The syntax past Pyrogram 2.0.106 is read for clients created from
+    ``oxigram``; ``extended`` overrides that."""
+
+    def __init__(self, client: Client | None = None, extended: bool | None = None) -> None:
         self.client = client
-        self.markdown = Markdown()
-        self.html = Html()
+        if extended is None:
+            extended = client is not None and not is_legacy(client)
+        self.markdown = Markdown(extended)
+        self.html = Html(extended)
 
     async def parse(self, text: Any, mode: ParseMode | None = None) -> dict[str, Any]:
         text = str(text if text else "").strip()

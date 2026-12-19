@@ -109,6 +109,13 @@ what the shims show instead):
 - **Message effects**: every send method takes `message_effect_id` (the
   animation played over the message, in private chats), and received
   messages carry `Message.effect_id`.
+- **Formatting**: expandable blockquotes and dates
+  (`MessageEntityType.EXPANDABLE_BLOCKQUOTE` and `DATE_TIME`, with
+  `MessageEntity.unix_time` / `date_time_format`), written as
+  `<blockquote expandable>`, `<tg-time unix=… format=…>` or Markdown's
+  `![text](tg://time?unix=…&format=…)`, and read back by `.html` /
+  `.markdown`. The shims' clients keep Pyrogram's dialect and see a plain
+  blockquote and plain text.
 - **Link previews**: `link_preview_options` (`LinkPreviewOptions`: no
   preview, another URL, small or large media, above the text) on
   `send_message` and the text edits, and `Message.link_preview_options`.

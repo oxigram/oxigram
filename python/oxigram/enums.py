@@ -186,6 +186,9 @@ class MessageEntityType(AutoName):
     CUSTOM_EMOJI = auto()
     BANK_CARD = auto()
     UNKNOWN = auto()
+    # Not in Pyrogram 2.0.106: a shim client never sees these (see `_compat`).
+    EXPANDABLE_BLOCKQUOTE = auto()
+    DATE_TIME = auto()
 
 
 class MessagesFilter(AutoName):

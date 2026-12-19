@@ -10,10 +10,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from .enums import MessageMediaType, MessageServiceType
+from .enums import MessageEntityType, MessageMediaType, MessageServiceType
 
 if TYPE_CHECKING:
     from .client import Client
+    from .types import MessageEntity
 
 PYROGRAM_SERVICE_TYPES = frozenset(
     {
@@ -55,6 +56,33 @@ PYROGRAM_MEDIA_TYPES = frozenset(
         MessageMediaType.GAME,
     }
 )
+
+
+# Entity kinds Pyrogram did not know, and what a shim client sees instead
+# (``None``: no entity, its text plain).
+LEGACY_ENTITY_TYPES: dict[MessageEntityType, MessageEntityType | None] = {
+    MessageEntityType.EXPANDABLE_BLOCKQUOTE: MessageEntityType.BLOCKQUOTE,
+    MessageEntityType.DATE_TIME: None,
+}
+
+
+def legacy_entities(
+    client: Client | Any | None, entities: list[MessageEntity] | None
+) -> list[MessageEntity] | None:
+    """``entities`` as ``client`` sees them: unchanged, or for a shim client
+    with the kinds Pyrogram did not know replaced or dropped."""
+    if not entities or not is_legacy(client):
+        return entities
+    kept = []
+    for entity in entities:
+        kind = entity.type
+        if isinstance(kind, MessageEntityType) and kind in LEGACY_ENTITY_TYPES:
+            replacement = LEGACY_ENTITY_TYPES[kind]
+            if replacement is None:
+                continue
+            entity.type = replacement
+        kept.append(entity)
+    return kept or None
 
 
 def is_legacy(client: Client | Any | None) -> bool:

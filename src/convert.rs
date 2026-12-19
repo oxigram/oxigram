@@ -631,6 +631,27 @@ fn keyboard_button_json(button: &tl::enums::KeyboardButton) -> Value {
     }
 }
 
+/// A date entity's flags as the Bot API's `date_time_format`
+/// (`r|w?[dD]?[tT]?`).
+pub(crate) fn date_time_format(entity: &tl::types::MessageEntityFormattedDate) -> String {
+    if entity.relative {
+        return "r".into();
+    }
+    let mut format = String::new();
+    for (set, code) in [
+        (entity.day_of_week, 'w'),
+        (entity.short_date, 'd'),
+        (entity.long_date, 'D'),
+        (entity.short_time, 't'),
+        (entity.long_time, 'T'),
+    ] {
+        if set {
+            format.push(code);
+        }
+    }
+    format
+}
+
 /// A raw TL entity list as schema `entities` (Pyrogram's
 /// `MessageEntityType` values), or `None` when the message has none.
 pub(crate) fn entities_value(entities: Option<&[tl::enums::MessageEntity]>) -> Value {
@@ -657,7 +678,11 @@ pub(crate) fn entities_value(entities: Option<&[tl::enums::MessageEntity]>) -> V
                 tl::enums::MessageEntity::Pre(e) => ("pre", e.offset, e.length),
                 tl::enums::MessageEntity::TextUrl(e) => ("text_link", e.offset, e.length),
                 tl::enums::MessageEntity::MentionName(e) => ("text_mention", e.offset, e.length),
+                tl::enums::MessageEntity::Blockquote(e) if e.collapsed => {
+                    ("expandable_blockquote", e.offset, e.length)
+                }
                 tl::enums::MessageEntity::Blockquote(e) => ("blockquote", e.offset, e.length),
+                tl::enums::MessageEntity::FormattedDate(e) => ("date_time", e.offset, e.length),
                 tl::enums::MessageEntity::CustomEmoji(e) => ("custom_emoji", e.offset, e.length),
                 tl::enums::MessageEntity::BankCard(e) => ("bank_card", e.offset, e.length),
                 tl::enums::MessageEntity::Unknown(e) => ("unknown", e.offset, e.length),
@@ -677,6 +702,10 @@ pub(crate) fn entities_value(entities: Option<&[tl::enums::MessageEntity]>) -> V
                 }
                 tl::enums::MessageEntity::CustomEmoji(e) => {
                     value["custom_emoji_id"] = json!(e.document_id);
+                }
+                tl::enums::MessageEntity::FormattedDate(e) => {
+                    value["unix_time"] = json!(e.date);
+                    value["date_time_format"] = json!(date_time_format(e));
                 }
                 _ => {}
             }
