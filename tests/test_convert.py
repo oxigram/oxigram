@@ -186,3 +186,29 @@ def test_convert_default_target_name(tmp_path):
     src = make_pyrogram_session(tmp_path / "mybot.session")
     report = convert(src, native=real_native)
     assert report["target"].endswith("mybot.oxigram.session")
+
+
+def test_a_failed_forced_conversion_keeps_the_existing_target(tmp_path):
+    src = make_pyrogram_session(tmp_path / "bot.session")
+    target = tmp_path / "bot.oxigram.session"
+    convert(src, target, native=real_native)
+    before = target.read_bytes()
+
+    class Broken:
+        def build_session(self, *args):
+            raise RuntimeError("disk full")
+
+    with pytest.raises(RuntimeError):
+        convert(src, target, force=True, native=Broken())
+    assert target.read_bytes() == before
+    assert not (tmp_path / "bot.oxigram.session.partial").exists()
+
+
+def test_the_cli_hint_names_the_client_that_opens_the_session(tmp_path, capsys):
+    from oxigram.convert import main
+
+    src = make_pyrogram_session(tmp_path / "mybot.session")
+    assert main([str(src)]) == 0
+    out = capsys.readouterr().out
+    assert 'Client("mybot"' in out
+    assert f'workdir="{tmp_path}"' in out

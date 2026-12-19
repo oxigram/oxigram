@@ -26,6 +26,9 @@ from typing import Any
 
 PEER_TYPES = ("user", "bot", "group", "supergroup", "channel")
 
+# What `Client(name)` appends to its name to find its session file.
+SESSION_SUFFIX = ".oxigram.session"
+
 
 class ConvertError(Exception):
     pass
@@ -69,13 +72,11 @@ def _read_pyrogram(conn: sqlite3.Connection, path: Path) -> dict[str, Any]:
             f"(tables found: {', '.join(sorted(tables)) or 'none'})"
         )
 
+    warnings: list[str] = []
     version_row = conn.execute("SELECT number FROM version").fetchone()
     version = version_row["number"] if version_row else None
     if version is not None and version < 3:
-        print(
-            f"warning: old session schema (v{version}); attempting anyway",
-            file=sys.stderr,
-        )
+        warnings.append(f"old session schema (v{version}); converted anyway")
 
     try:
         row = conn.execute(
@@ -104,9 +105,7 @@ def _read_pyrogram(conn: sqlite3.Connection, path: Path) -> dict[str, Any]:
     except sqlite3.OperationalError:
         api_id = None  # schema < 3
     if not api_id:
-        print("note: source session does not record an api_id", file=sys.stderr)
-
-    # api_hash is never stored by Pyrogram; the client must supply it at runtime.
+        warnings.append("the source session does not record an api_id")
 
     peers = []
     self_hash = None
@@ -134,6 +133,7 @@ def _read_pyrogram(conn: sqlite3.Connection, path: Path) -> dict[str, Any]:
 
     return {
         "format": "pyrogram",
+        "warnings": warnings,
         "path": str(path),
         "schema_version": version,
         "home_dc": row["dc_id"],
@@ -220,39 +220,48 @@ def convert(
     data = read_pyrogram_session(source)
 
     if target is None:
-        target = source.with_name(source.stem + ".oxigram.session")
+        target = source.with_name(source.stem + SESSION_SUFFIX)
     target = Path(target)
-    if target.exists():
-        if not force:
-            raise ConvertError(f"target exists: {target} (use --force to overwrite)")
-        target.unlink()
+    if target.exists() and not force:
+        raise ConvertError(f"target exists: {target} (use --force to overwrite)")
 
     if native is None:
         native = bridge.load_native()
+
+    # Build next to the target and swap it in only once it is complete, so a
+    # failed conversion never costs the existing session.
+    staging = target.with_name(target.name + ".partial")
+    staging.unlink(missing_ok=True)
 
     self_payload = {
         "id": data["user_id"],
         "is_bot": data["is_bot"],
         "access_hash": data["self_access_hash"],
     }
-    summary = json.loads(
-        native.build_session(
-            str(target),
-            data["home_dc"],
-            data["auth_key"],
-            json.dumps(self_payload),
-            json.dumps(data["peers"]),
+    try:
+        summary = json.loads(
+            native.build_session(
+                str(staging),
+                data["home_dc"],
+                data["auth_key"],
+                json.dumps(self_payload),
+                json.dumps(data["peers"]),
+            )
         )
-    )
+        staging.replace(target)
+    finally:
+        staging.unlink(missing_ok=True)
+    summary["target"] = str(target)
 
+    warnings = list(data["warnings"])
     if data["self_access_hash"] is None:
-        print(
-            "warning: the self user's access hash was not in the source peer "
-            "cache; some self-targeted methods may need to re-resolve it",
-            file=sys.stderr,
+        warnings.append(
+            "the self user's access hash was not in the source peer cache; "
+            "some self-targeted methods may need to re-resolve it"
         )
 
     report = dict(summary)
+    report["warnings"] = warnings
     report["source"] = data["path"]
     report["source_api_id"] = data["api_id"]
     report["user_id"] = data["user_id"]
@@ -280,6 +289,18 @@ def _print_report(report: dict[str, Any]) -> None:
             f"peers={verification['peer_count']}, "
             f"home_dc={verification['home_dc']}"
         )
+
+
+def _usage_hint(target: Path) -> str:
+    """How to open the converted session: `Client(name)` reads
+    ``<workdir>/<name>.oxigram.session``."""
+    if not target.name.endswith(SESSION_SUFFIX):
+        return (
+            f"Rename it to <name>{SESSION_SUFFIX} for Client(<name>) to find it "
+            "(Client appends that suffix to its name)."
+        )
+    name = target.name[: -len(SESSION_SUFFIX)]
+    return f'Use it with Client("{name}", api_id=..., api_hash=..., workdir="{target.parent}").'
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -312,11 +333,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
 
         report = convert(args.source, args.target, force=args.force)
+        for warning in report["warnings"]:
+            print(f"warning: {warning}", file=sys.stderr)
         _print_report(report)
-        print(
-            "\nDone. Use it with a Client whose name matches the target file stem,\n"
-            "e.g. Client(<stem>, api_id=..., api_hash=..., bot_token=...)."
-        )
+        print(f"\nDone. {_usage_hint(Path(report['target']))}")
         return 0
     except ConvertError as e:
         print(f"error: {e}", file=sys.stderr)
