@@ -874,58 +874,21 @@ pub fn poll_media_json(media: &tl::types::MessageMediaPoll) -> Value {
     }))
 }
 
-/// A message as schema `message`.
+/// A grammers `Message` as schema `message`: the raw builder, with the chat
+/// and sender taken from grammers' peer map (which the raw message lacks).
 pub fn message_json(message: &Message) -> Value {
-    let service = message.action().is_some();
-    // The media fields and entities straight off the raw message, so every
-    // media tier (photo and document family alike) shares one dispatch —
-    // Pyrogram sets `Message.media` first, then parses the typed object
-    // out of it.
-    let (raw_media, raw_entities) = match &message.raw {
-        tl::enums::Message::Message(m) => (m.media.as_ref(), m.entities.as_deref()),
-        _ => (None, None),
-    };
-    let media_fields = media_object_fields(raw_media);
-    let media = media_fields.get("media").cloned().unwrap_or(json!(false));
-    let raw_text = message.text();
-
-    // Service messages carry neither text nor caption.
-    let (text, caption) = if service {
-        (None, None)
-    } else {
-        text_and_caption(&media, raw_text)
-    };
-
+    let mut value = raw_message_json(&message.raw, &[], &[]);
     let (from_user, sender_chat) = match message.sender() {
-        Some(Peer::User(user)) => (Some(user_json(user)), None),
+        Some(Peer::User(user)) => (user_json(user), Value::Null),
         // Channel/group senders (anonymous admins, channel posts) map to `sender_chat`.
-        Some(peer @ (Peer::Group(_) | Peer::Channel(_))) => (None, Some(peer_json(peer))),
-        None => (None, None),
+        Some(peer @ (Peer::Group(_) | Peer::Channel(_))) => (Value::Null, peer_json(peer)),
+        None => (Value::Null, Value::Null),
     };
-
-    // The inline keyboard rides along, when the message carries one.
-    let reply_markup = match &message.raw {
-        tl::enums::Message::Message(m) => m.reply_markup.as_ref(),
-        _ => None,
-    };
-
-    let mut value = versioned(json!({
-        "id": message.id(),
-        "text": text,
-        "caption": caption,
-        "date": message.date().timestamp(),
-        "outgoing": message.outgoing(),
-        "service": service,
-        "chat": message.peer().map(peer_json),
-        "from_user": from_user,
-        "sender_chat": sender_chat,
-        "reply_to_message_id": message.reply_to_message_id(),
-        "entities": entities_value(raw_entities),
-        "reply_markup": reply_markup_json(reply_markup),
-    }));
-    if let Value::Object(map) = &mut value {
-        map.extend(media_fields);
+    if let Some(chat) = message.peer() {
+        value["chat"] = peer_json(chat);
     }
+    value["from_user"] = from_user;
+    value["sender_chat"] = sender_chat;
     value
 }
 
@@ -1283,77 +1246,182 @@ pub fn messages_envelope_parts(
     }
 }
 
-/// A raw TL message as schema `message`; `users` and `chats` come from the
-/// same reply envelope (edit replies carry the edited message plus its
-/// peers). Mirrors `message_json` exactly: `text` vs `caption`, marked ids,
-/// `from_user` vs `sender_chat`, and the photo media tier.
+/// A raw TL message as schema `message`, its peers looked up in the
+/// envelope's user/chat lists. Every message dict the core emits is built
+/// here.
 pub fn raw_message_json(
     message: &tl::enums::Message,
     users: &[tl::enums::User],
     chats: &[tl::enums::Chat],
 ) -> Value {
-    match message {
-        tl::enums::Message::Message(m) => {
-            // The media tier: photos and the document family carry their
-            // typed objects and kind strings; every other non-empty media
-            // stays a truthy flag.
-            let media_fields = media_object_fields(m.media.as_ref());
-            raw_message_parts(
+    let (mut map, raw_text, media, entities, markup) = match message {
+        tl::enums::Message::Message(m) => (
+            common_message_fields(
                 m.id,
-                &m.message,
-                Some(m.date),
+                m.date,
                 m.out,
-                false,
-                media_fields,
-                entities_value(m.entities.as_deref()),
-                m.reply_markup.as_ref(),
                 m.from_id.as_ref(),
                 &m.peer_id,
-                m.reply_to.as_ref().and_then(|reply| match reply {
-                    tl::enums::MessageReplyHeader::Header(h) => h.reply_to_msg_id,
-                    _ => None,
-                }),
+                m.reply_to.as_ref(),
                 users,
                 chats,
-            )
-        }
-        tl::enums::Message::Service(m) => raw_message_parts(
-            m.id,
-            "",
-            Some(m.date),
-            m.out,
-            true,
-            media_object_fields(None),
-            Value::Null,
-            None,
-            m.from_id.as_ref(),
-            &m.peer_id,
-            None,
-            users,
-            chats,
+            ),
+            m.message.as_str(),
+            m.media.as_ref(),
+            m.entities.as_deref(),
+            m.reply_markup.as_ref(),
         ),
+        tl::enums::Message::Service(m) => {
+            let mut map = common_message_fields(
+                m.id,
+                m.date,
+                m.out,
+                m.from_id.as_ref(),
+                &m.peer_id,
+                m.reply_to.as_ref(),
+                users,
+                chats,
+            );
+            map.insert("service".into(), json!(true));
+            (map, "", None, None, None)
+        }
+        // Pyrogram's `Message.empty`: the id is valid but the message is gone
+        // (deleted); everything else is unknown.
         tl::enums::Message::Empty(m) => {
-            let mut value = versioned(json!({
+            let value = json!({
                 "id": m.id,
-                // Pyrogram's `Message.empty`: the id is valid but the
-                // message is gone (deleted) — everything else is unknown.
                 "empty": true,
-                "text": None::<String>,
-                "caption": None::<String>,
                 "date": Value::Null,
                 "outgoing": false,
-                "service": false,
                 "chat": Value::Null,
                 "from_user": Value::Null,
                 "sender_chat": Value::Null,
                 "reply_to_message_id": Value::Null,
-                "entities": Value::Null,
-            }));
-            if let Value::Object(map) = &mut value {
-                map.extend(media_object_fields(None));
-            }
-            value
+            });
+            let Value::Object(map) = value else {
+                unreachable!("built as an object")
+            };
+            (map, "", None, None, None)
         }
+    };
+
+    let media_fields = media_object_fields(media);
+    let service = map.get("service") == Some(&json!(true));
+    let (text, caption) = if service {
+        (None, None)
+    } else {
+        text_and_caption(&media_fields["media"], raw_text)
+    };
+    map.entry("service").or_insert(json!(false));
+    map.insert("text".into(), json!(text));
+    map.insert("caption".into(), json!(caption));
+    map.insert("entities".into(), entities_value(entities));
+    map.insert("reply_markup".into(), reply_markup_json(markup));
+    map.extend(media_fields);
+    versioned(Value::Object(map))
+}
+
+/// The fields every non-empty message shares: identity, time, direction,
+/// chat, sender and reply target.
+#[allow(clippy::too_many_arguments)]
+fn common_message_fields(
+    id: i32,
+    date: i32,
+    outgoing: bool,
+    from_id: Option<&tl::enums::Peer>,
+    peer_id: &tl::enums::Peer,
+    reply_to: Option<&tl::enums::MessageReplyHeader>,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> serde_json::Map<String, Value> {
+    let (from_user, sender_chat) = raw_sender_json(from_id, users, chats);
+    let reply_to_message_id = match reply_to {
+        Some(tl::enums::MessageReplyHeader::Header(h)) => h.reply_to_msg_id,
+        _ => None,
+    };
+    let value = json!({
+        "id": id,
+        "date": (date != 0).then_some(date),
+        "outgoing": outgoing,
+        "chat": raw_peer_chat_json(peer_id, users, chats),
+        "from_user": from_user,
+        "sender_chat": sender_chat,
+        "reply_to_message_id": reply_to_message_id,
+    });
+    let Value::Object(map) = value else {
+        unreachable!("built as an object")
+    };
+    map
+}
+
+/// A message with only its identity, text and direction set: the stand-in
+/// the send/edit replies build when the wire echoes less than a message.
+pub(crate) fn bare_message(id: i32, chat_id: i64, text: &str, out: bool) -> tl::types::Message {
+    tl::types::Message {
+        out,
+        mentioned: false,
+        media_unread: false,
+        silent: false,
+        post: false,
+        from_scheduled: false,
+        legacy: false,
+        edit_hide: false,
+        pinned: false,
+        noforwards: false,
+        invert_media: false,
+        offline: false,
+        video_processing_pending: false,
+        paid_suggested_post_stars: false,
+        paid_suggested_post_ton: false,
+        id,
+        from_id: None,
+        from_boosts_applied: None,
+        from_rank: None,
+        peer_id: peer_from_marked(chat_id),
+        saved_peer_id: None,
+        fwd_from: None,
+        via_bot_id: None,
+        via_business_bot_id: None,
+        guestchat_via_from: None,
+        reply_to: None,
+        date: 0,
+        message: text.to_string(),
+        media: None,
+        reply_markup: None,
+        entities: None,
+        views: None,
+        forwards: None,
+        replies: None,
+        edit_date: None,
+        post_author: None,
+        grouped_id: None,
+        reactions: None,
+        restriction_reason: None,
+        ttl_period: None,
+        quick_reply_shortcut_id: None,
+        effect: None,
+        factcheck: None,
+        report_delivery_until_date: None,
+        paid_message_stars: None,
+        suggested_post: None,
+        schedule_repeat_period: None,
+        summary_from_language: None,
+        rich_message: None,
+    }
+}
+
+/// The raw `Peer` a marked (Bot API) chat id stands for: users positive,
+/// basic groups negative, channels below -10^12.
+fn peer_from_marked(chat_id: i64) -> tl::enums::Peer {
+    const CHANNEL_OFFSET: i64 = 1_000_000_000_000;
+    if chat_id >= 0 {
+        tl::enums::Peer::User(tl::types::PeerUser { user_id: chat_id })
+    } else if chat_id <= -CHANNEL_OFFSET {
+        tl::enums::Peer::Channel(tl::types::PeerChannel {
+            channel_id: -chat_id - CHANNEL_OFFSET,
+        })
+    } else {
+        tl::enums::Peer::Chat(tl::types::PeerChat { chat_id: -chat_id })
     }
 }
 
@@ -1407,53 +1475,6 @@ pub fn dialog_json(
     }))
 }
 
-#[allow(clippy::too_many_arguments)]
-fn raw_message_parts(
-    id: i32,
-    raw_text: &str,
-    date: Option<i32>,
-    outgoing: bool,
-    service: bool,
-    media_fields: serde_json::Map<String, Value>,
-    entities: Value,
-    reply_markup: Option<&tl::enums::ReplyMarkup>,
-    from_id: Option<&tl::enums::Peer>,
-    peer_id: &tl::enums::Peer,
-    reply_to_message_id: Option<i32>,
-    users: &[tl::enums::User],
-    chats: &[tl::enums::Chat],
-) -> Value {
-    let media = media_fields.get("media").cloned().unwrap_or(json!(false));
-
-    // Service messages carry neither text nor caption.
-    let (text, caption) = if service {
-        (None, None)
-    } else {
-        text_and_caption(&media, raw_text)
-    };
-
-    let (from_user, sender_chat) = raw_sender_json(from_id, users, chats);
-
-    let mut value = versioned(json!({
-        "id": id,
-        "text": text,
-        "caption": caption,
-        "date": date,
-        "outgoing": outgoing,
-        "service": service,
-        "chat": raw_peer_chat_json(peer_id, users, chats),
-        "from_user": from_user,
-        "sender_chat": sender_chat,
-        "reply_to_message_id": reply_to_message_id,
-        "entities": entities,
-        "reply_markup": reply_markup_json(reply_markup),
-    }));
-    if let Value::Object(map) = &mut value {
-        map.extend(media_fields);
-    }
-    value
-}
-
 /// The edited message echoed by a `messages.editMessage` reply — Pyrogram's
 /// return value for `edit_message_text`.
 ///
@@ -1487,40 +1508,11 @@ pub fn edited_message_json(
         return raw_message_json(edited, users, chats);
     }
 
-    let text = (!text.is_empty()).then(|| text.to_string());
-    let mut value = versioned(json!({
-        "id": message_id,
-        "text": text,
-        "caption": None::<String>,
-        "date": Value::Null,
-        "outgoing": true,
-        "service": false,
-        // Only the marked id is known; the chat kind is whatever the Python
-        // layer addressed (already resolved by the native side).
-        "chat": versioned(json!({
-            "id": chat_id,
-            "type": None::<String>,
-            "title": None::<String>,
-            "username": None::<String>,
-            "first_name": None::<String>,
-            "last_name": None::<String>,
-        })),
-        "from_user": Value::Null,
-        "sender_chat": Value::Null,
-        "reply_to_message_id": Value::Null,
-        "entities": Value::Null,
-        "reply_markup": Value::Null,
-    }));
-    if let Value::Object(map) = &mut value {
-        map.extend(media_object_fields(None));
-    }
-    value
+    // Not echoed (never observed): what the call itself knows.
+    let message = bare_message(message_id, chat_id, text, true);
+    raw_message_json(&tl::enums::Message::Message(message), &[], &[])
 }
 
-/// The message echoed by a `messages.sendMessage` / `messages.sendMedia`
-/// reply — the send-path mirror of `edited_message_json` and Pyrogram's
-/// return value for `send_message` / the media send methods.
-///
 /// The update list and peer lists of a full `Updates` envelope (none for the
 /// short forms).
 fn updates_parts(
@@ -1556,6 +1548,10 @@ pub fn first_new_message_json(updates: &tl::enums::Updates) -> Option<Value> {
     Some(raw_message_json(message, users, chats))
 }
 
+/// The message echoed by a `messages.sendMessage` / `messages.sendMedia`
+/// reply — the send-path mirror of `edited_message_json` and Pyrogram's
+/// return value for `send_message` / the media send methods.
+///
 /// The envelope (`updateNewMessage` / `updateNewChannelMessage`, and
 /// `updateNewScheduledMessage` for scheduled sends) carries the sent message
 /// together with its peers; when several messages are echoed, the one bound
@@ -1572,7 +1568,7 @@ pub fn sent_message_json(
     media_kind: Option<&str>,
 ) -> Value {
     if let tl::enums::Updates::UpdateShortSentMessage(short) = updates {
-        return short_sent_message_json(short, text, reply_to_message_id);
+        return short_sent_message_json(short, chat_id, text, reply_to_message_id);
     }
 
     let (list, users, chats) = updates_parts(updates);
@@ -1608,34 +1604,15 @@ pub fn sent_message_json(
         })
         .unwrap_or(0);
 
-    let (text, caption) = text_and_caption(&json!(media_kind), text);
-    let media_fields = media_object_fields(None);
-    let mut value = versioned(json!({
-        "id": message_id,
-        "text": text,
-        "caption": caption,
-        "date": Value::Null,
-        "outgoing": true,
-        "service": false,
-        // Only the marked id is known; the chat kind is whatever the Python
-        // layer addressed (already resolved by the native side).
-        "chat": versioned(json!({
-            "id": chat_id,
-            "type": None::<String>,
-            "title": None::<String>,
-            "username": None::<String>,
-            "first_name": None::<String>,
-            "last_name": None::<String>,
-        })),
-        "from_user": Value::Null,
-        "sender_chat": Value::Null,
-        "reply_to_message_id": reply_to_message_id,
-        "entities": Value::Null,
-    }));
-    if let Value::Object(map) = &mut value {
-        map.extend(media_fields);
+    let message = bare_message(message_id, chat_id, text, true);
+    let mut value = raw_message_json(&tl::enums::Message::Message(message), &[], &[]);
+    value["reply_to_message_id"] = json!(reply_to_message_id);
+    if let Some(kind) = media_kind {
         // The call itself knows which kind of media this was.
-        map.insert("media".into(), json!(media_kind));
+        let (text, caption) = text_and_caption(&json!(kind), text);
+        value["media"] = json!(kind);
+        value["text"] = json!(text);
+        value["caption"] = json!(caption);
     }
     value
 }
@@ -1647,29 +1624,18 @@ pub fn sent_message_json(
 /// short-sent messages too).
 pub fn short_sent_message_json(
     short: &tl::types::UpdateShortSentMessage,
+    chat_id: i64,
     text: &str,
     reply_to_message_id: Option<i32>,
 ) -> Value {
-    let media_fields = media_object_fields(short.media.as_ref());
-    let media = media_fields.get("media").cloned().unwrap_or(json!(false));
-    let (text, caption) = text_and_caption(&media, text);
-
-    let mut value = versioned(json!({
-        "id": short.id,
-        "text": text,
-        "caption": caption,
-        "date": short.date,
-        "outgoing": short.out,
-        "service": false,
-        "chat": Value::Null,
-        "from_user": Value::Null,
-        "sender_chat": Value::Null,
-        "reply_to_message_id": reply_to_message_id,
-        "entities": entities_value(short.entities.as_deref()),
-    }));
-    if let Value::Object(map) = &mut value {
-        map.extend(media_fields);
-    }
+    let mut message = bare_message(short.id, chat_id, text, short.out);
+    message.date = short.date;
+    message.media = short.media.clone();
+    message.entities = short.entities.clone();
+    let mut value = raw_message_json(&tl::enums::Message::Message(message), &[], &[]);
+    value["reply_to_message_id"] = json!(reply_to_message_id);
+    // No peer list rides the short echo: the caller fills the chat.
+    value["chat"] = Value::Null;
     value
 }
 
@@ -2130,7 +2096,7 @@ mod tests {
         assert_eq!(value.pointer("/text"), Some(&json!("v3")));
         assert_eq!(value.pointer("/outgoing"), Some(&json!(true)));
         assert_eq!(value.pointer("/chat/id"), Some(&json!(-100123)));
-        assert_eq!(value.pointer("/chat/type"), Some(&Value::Null));
+        assert_eq!(value.pointer("/chat/type"), Some(&json!("group")));
     }
 
     /// The text/caption contract of `message_json`, applied to raw messages.
@@ -2504,7 +2470,7 @@ mod tests {
             entities: None,
             ttl_period: None,
         };
-        let value = short_sent_message_json(&short, "hi", Some(3));
+        let value = short_sent_message_json(&short, 42, "hi", Some(3));
         assert_eq!(value.pointer("/id"), Some(&json!(12)));
         assert_eq!(value.pointer("/text"), Some(&json!("hi")));
         assert_eq!(value.pointer("/date"), Some(&json!(60)));
@@ -2529,7 +2495,7 @@ mod tests {
             entities: None,
             ttl_period: None,
         };
-        let value = short_sent_message_json(&media, "a photo", None);
+        let value = short_sent_message_json(&media, 42, "a photo", None);
         assert_eq!(value.pointer("/text"), Some(&Value::Null));
         assert_eq!(value.pointer("/caption"), Some(&json!("a photo")));
         assert_eq!(value.pointer("/media"), Some(&json!("dice")));
@@ -2569,7 +2535,7 @@ mod tests {
         assert_eq!(value.pointer("/text"), Some(&json!("v3")));
         assert_eq!(value.pointer("/outgoing"), Some(&json!(true)));
         assert_eq!(value.pointer("/chat/id"), Some(&json!(-100123)));
-        assert_eq!(value.pointer("/chat/type"), Some(&Value::Null));
+        assert_eq!(value.pointer("/chat/type"), Some(&json!("group")));
     }
 
     // -- photo media tier ----------------------------------------------------
@@ -3237,7 +3203,7 @@ mod tests {
             entities: None,
             ttl_period: None,
         };
-        let value = short_sent_message_json(&short, "a caption", Some(3));
+        let value = short_sent_message_json(&short, 42, "a caption", Some(3));
         assert_eq!(value.pointer("/media"), Some(&json!("photo")));
         assert_eq!(value.pointer("/text"), Some(&Value::Null));
         assert_eq!(value.pointer("/caption"), Some(&json!("a caption")));
