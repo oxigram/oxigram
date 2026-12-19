@@ -1,3 +1,5 @@
+<img align="right" src="https://raw.githubusercontent.com/oxigram/oxigram/master/assets/logo.svg" alt="oxigram logo" width="120">
+
 # oxigram
 
 **A Telegram client library with Pyrogram's API, powered by
