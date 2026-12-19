@@ -116,8 +116,10 @@ export TELEGRAM_BOT_TOKEN=123456:AA...
 python examples/echo_bot.py          # canonical Pyrogram-style bot (via shim)
 python examples/notes_bot.py         # groups, propagation, edit/delete, raw handler
 python examples/media_bot.py         # media sends/downloads, parse modes, raw invoke
-python examples/echo_bot_oxigram.py  # same bot with native oxigram imports
 ```
+
+Every example imports `pyrogram`; `from oxigram import Client, filters`
+works the same way.
 
 ## Testing
 
