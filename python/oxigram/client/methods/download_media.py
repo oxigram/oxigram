@@ -1,56 +1,77 @@
-"""`Client.download_media` — download a message's media.
-
-Also hosts the shared `_downloadable_file_id` probe and the
-`_EXTENSION_BY_TYPE` table the path-naming below uses.
-"""
+"""`Client.download_media` — download a message's media."""
 
 from __future__ import annotations
 
+import asyncio
+import inspect
 import io
+import mimetypes
 import os
 from datetime import datetime
-from time import time
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Callable
 
 from ..base import random_id
 
 if TYPE_CHECKING:
     from .. import Client
 
+# Pyrogram's probing order for a message's downloadable media.
+_MEDIA_KINDS = (
+    "audio",
+    "document",
+    "photo",
+    "sticker",
+    "animation",
+    "video",
+    "voice",
+    "video_note",
+    "new_chat_photo",
+)
 
-def _downloadable_file_id(message: Any) -> str:
-    """The file_id of a message's first downloadable media, probed in
-    Pyrogram's fixed order (audio, document, photo, sticker, animation,
-    video, voice, video_note, new_chat_photo)."""
-    if isinstance(message, str):
-        return message  # already a file_id
-    for kind in (
-        "audio",
-        "document",
-        "photo",
-        "sticker",
-        "animation",
-        "video",
-        "voice",
-        "video_note",
-        "new_chat_photo",
-    ):
-        media = getattr(message, kind, None)
-        if media is not None and getattr(media, "file_id", None):
-            return media.file_id
-    raise ValueError("This message doesn't contain any downloadable media")
-
-
-_EXTENSION_BY_TYPE: dict[str, str] = {
+# Extensions for media that carry no file name, when the MIME type does not
+# give one either.
+_DEFAULT_EXTENSION = {
     "photo": ".jpg",
+    "new_chat_photo": ".jpg",
     "voice": ".ogg",
     "video": ".mp4",
     "animation": ".mp4",
     "video_note": ".mp4",
-    "document": ".zip",
     "sticker": ".webp",
     "audio": ".mp3",
 }
+
+
+def _media_of(message: Any) -> tuple[str, Any]:
+    """(kind, media object) of a message's first downloadable media; a media
+    object passed directly is its own media."""
+    if getattr(message, "file_id", None):
+        kind = type(message).__name__.lower()
+        return ("video_note" if kind == "videonote" else kind), message
+    for kind in _MEDIA_KINDS:
+        media = getattr(message, kind, None)
+        if media is not None and getattr(media, "file_id", None):
+            return kind, media
+    raise ValueError("This message doesn't contain any downloadable media")
+
+
+def _file_name(kind: str, media: Any) -> str:
+    """The name a download gets when the caller gives none: the media's own
+    file name, else ``<kind>_<date>_<random><extension>``."""
+    own = getattr(media, "file_name", None)
+    if own:
+        return own
+    mime_type = getattr(media, "mime_type", None)
+    extension = (
+        mimetypes.guess_extension(mime_type) if mime_type else None
+    ) or _DEFAULT_EXTENSION.get(kind, "")
+    if kind == "sticker":
+        if getattr(media, "is_video", False):
+            extension = ".webm"
+        elif getattr(media, "is_animated", False):
+            extension = ".tgs"
+    stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+    return f"{kind}_{stamp}_{random_id()}{extension}"
 
 
 async def download_media(
@@ -59,45 +80,64 @@ async def download_media(
     file_name: str = "downloads/",
     in_memory: bool = False,
     block: bool = True,
-    progress: Any | None = None,
+    progress: Callable[..., Any] | None = None,
     progress_args: tuple = (),
 ) -> str | io.BytesIO | None:
-    """Download the media of a message (or a bare ``file_id``).
+    """Download the media of a message, a media object or a ``file_id``.
 
-    Returns the absolute path of the written file, the bytes themselves
-    (``in_memory=True``), or ``None`` when the download failed. The
-    native core streams the chunks (grammers' iterator — DC migration
-    and parallel big-file parts included).
+    ``file_name`` ending in a separator is a directory (default
+    ``downloads/``). Returns the absolute path of the written file, or a
+    named ``BytesIO`` with ``in_memory``. ``progress(current, total,
+    *progress_args)`` is called after every chunk. With ``block=False`` the
+    download runs in the background and this returns ``None``.
     """
-    file_id = _downloadable_file_id(message)
-    media = None if isinstance(message, str) else getattr(message, "media", None)
+    if isinstance(message, str):
+        kind, media, file_id = "document", None, message
+    else:
+        kind, media = _media_of(message)
+        file_id = media.file_id
 
-    directory, raw_name = os.path.split(file_name)
-    kind: str | None = media if isinstance(media, str) else getattr(media, "value", None)
-    media_file_name = None if isinstance(message, str) else getattr(message, "file_name", None)
-    name: str = raw_name or media_file_name or ""
-    directory = directory or "downloads"
+    directory, name = os.path.split(file_name)
+    name = name or _file_name(kind, media)
+    path = os.path.abspath(os.path.join(directory or "downloads", name))
+    total = getattr(media, "file_size", None) or 0
 
-    if in_memory:
-        data = await self._call(self._require_client().download_media, file_id, None)
-        buffer = io.BytesIO(data)
-        fallback = _EXTENSION_BY_TYPE.get(kind or "", ".unknown")
-        buffer.name = name or f"downloads{fallback}"
-        return buffer
+    async def run() -> str | io.BytesIO:
+        if progress is None:
+            # one native call: streamed to the file, or returned as bytes
+            if not in_memory:
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+            data = await self._call(
+                self._require_client().download_media, file_id, None if in_memory else path
+            )
+            if not in_memory:
+                return path
+            buffer = io.BytesIO(data)
+            buffer.name = name
+            return buffer
+        buffer = io.BytesIO()
+        async for chunk in self.get_file(file_id):
+            buffer.write(chunk)
+            if progress is not None:
+                outcome = progress(buffer.tell(), total, *progress_args)
+                if inspect.isawaitable(outcome):
+                    await outcome
+        if in_memory:
+            buffer.name = name
+            buffer.seek(0)
+            return buffer
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        await asyncio.get_running_loop().run_in_executor(None, _write_file, path, buffer.getvalue())
+        return path
 
-    if not name:
-        date = int(time())
-        extension = (
-            os.path.splitext(media_file_name)[1]
-            if media_file_name
-            else _EXTENSION_BY_TYPE.get(kind or "", ".unknown")
-        )
-        name = "{kind}_{date}_{rand}{ext}".format(
-            kind=kind or "file",
-            date=datetime.fromtimestamp(date).strftime("%Y-%m-%d_%H-%M-%S"),
-            rand=random_id(),
-            ext=extension,
-        )
-    path = os.path.join(directory, name)
-    os.makedirs(directory or ".", exist_ok=True)
-    return await self._call(self._require_client().download_media, file_id, path)
+    if block:
+        return await run()
+    task = asyncio.create_task(run())
+    self._background_tasks.add(task)
+    task.add_done_callback(self._background_tasks.discard)
+    return None
+
+
+def _write_file(path: str, data: bytes) -> None:
+    with open(path, "wb") as f:
+        f.write(data)

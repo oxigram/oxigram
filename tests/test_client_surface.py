@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import struct
 
 import pytest
@@ -359,7 +360,8 @@ def test_send_poll_regular_defaults():
     asyncio.run(main())
 
 
-def test_download_media_in_memory_and_paths():
+def test_download_media_in_memory_and_paths(tmp_path):
+    tmp = str(tmp_path)
     app, native = _client()
     app = _started(app)
 
@@ -369,12 +371,49 @@ def test_download_media_in_memory_and_paths():
         assert native.calls[0].name == "download_media"
         assert native.calls[0].args == {"file_id": "FILEID", "file_path": None}
 
-        path = await app.download_media("FILEID", file_name="out/thing.bin")
-        assert path == "out/thing.bin"
+        path = await app.download_media("FILEID", file_name=f"{tmp}/out/thing.bin")
+        assert path == os.path.abspath(f"{tmp}/out/thing.bin")
         assert native.calls[1].name == "download_media"
-        assert native.calls[1].args == {"file_id": "FILEID", "file_path": "out/thing.bin"}
+        assert native.calls[1].args == {"file_id": "FILEID", "file_path": path}
 
     asyncio.run(main())
+
+
+def test_download_media_names_files_after_the_media(tmp_path):
+    app, native = _client()
+    native.replies["download_media"] = lambda params: params["file_path"]
+    document = types.Document(file_id="DOC", file_name="report.pdf", mime_type="application/pdf")
+    message = types.Message(document=document)
+
+    # a media object works as well as its message
+    for target in (message, document):
+        path = asyncio.run(app.download_media(target, file_name=f"{tmp_path}/"))
+        assert path == str(tmp_path / "report.pdf")
+        assert native.last("download_media")["file_id"] == "DOC"
+
+    voice = types.Voice(file_id="V", mime_type="audio/ogg")
+    path = asyncio.run(app.download_media(types.Message(voice=voice), file_name=f"{tmp_path}/"))
+    assert os.path.basename(path).startswith("voice_")
+    assert path.endswith(".oga") or path.endswith(".ogg")
+
+
+def test_download_media_reports_progress_chunk_by_chunk(tmp_path):
+    app, native = _client()
+    native.replies["download_chunk"] = lambda params: [b"a" * 524288, b"tail", b""][
+        params["chunk_offset"]
+    ]
+    seen = []
+    document = types.Document(file_id="DOC", file_name="big.bin", file_size=524292)
+    path = asyncio.run(
+        app.download_media(
+            document,
+            file_name=f"{tmp_path}/",
+            progress=lambda current, total, tag: seen.append((current, total, tag)),
+            progress_args=("t",),
+        )
+    )
+    assert seen == [(524288, 524292, "t"), (524292, 524292, "t")]
+    assert os.path.getsize(path) == 524292
 
 
 def test_get_file_streams_chunks():

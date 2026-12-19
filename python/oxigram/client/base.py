@@ -151,6 +151,8 @@ class ClientBase:
         # (`Message._parse`) reads it before fetching over the wire, like
         # Pyrogram's `client.message_cache`.
         self.message_cache: Cache = Cache(10000)
+        # strong references to fire-and-forget tasks (block=False calls)
+        self._background_tasks: set[asyncio.Task] = set()
         self._native: Any = None
         self._client: _PyClient | None = None
 
