@@ -6,7 +6,9 @@ mod answer_callback_query;
 mod answer_inline_query;
 mod ban_chat_member;
 mod check_password;
+mod delete_chat_photo;
 mod delete_messages;
+mod delete_user_history;
 mod download_chunk;
 mod download_media;
 mod edit_message_media;
@@ -25,6 +27,7 @@ mod get_messages;
 mod get_password_hint;
 mod get_users;
 mod is_authorized;
+mod mark_chat_unread;
 mod new;
 mod next_update;
 mod pin_chat_message;
@@ -53,6 +56,14 @@ mod send_venue;
 mod send_video;
 mod send_video_note;
 mod send_voice;
+mod set_administrator_title;
+mod set_chat_description;
+mod set_chat_protected_content;
+mod set_chat_title;
+mod set_chat_username;
+mod set_chats_folder;
+mod set_send_as_chat;
+mod set_slow_mode;
 mod sign_in_bot;
 mod sign_in_user;
 mod sign_out;
@@ -80,7 +91,9 @@ use pyo3::types::{PyAny, PyBytes, PyString};
 use serde_json::{json, Value};
 use tokio::sync::oneshot;
 
-use crate::client::admin::{all_allowed_banned_rights, edit_admin_raw, edit_banned_raw};
+use crate::client::admin::{
+    all_allowed_banned_rights, edit_admin_raw, edit_banned_raw, no_admin_rights,
+};
 use crate::client::auth::{complete_user_login, sent_code_type};
 use crate::client::bridge::{
     config_err, err_payload, invocation_payload, peer_id_invalid, rpc_payload_name, to_py_err,

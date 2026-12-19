@@ -70,6 +70,10 @@ def from_native(payload: str) -> BaseException:
     if kind == "invalid_file_id":
         return ValueError(message)
 
+    # A chat id of the wrong kind for the method (Pyrogram's ValueError).
+    if kind == "value":
+        return ValueError(message)
+
     return OxigramError(message)
 
 

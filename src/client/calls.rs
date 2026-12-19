@@ -1,0 +1,59 @@
+//! Request helpers shared by the native methods: `invoke` with the error
+//! mapped onto the payload channel, `invoke_updates` that also ingests the
+//! reply's peers, and the peer-kind guards Pyrogram applies before a
+//! request (a `ValueError` on the Python side).
+
+use grammers_session::types::{PeerKind, PeerRef};
+use grammers_tl_types as tl;
+use serde_json::Value;
+
+use crate::client::bridge::{err_payload, invocation_payload, CoreResult};
+use crate::client::context::Ctx;
+
+impl Ctx {
+    /// Invoke a request on the home DC; an error becomes its payload.
+    pub(crate) async fn invoke<R: tl::RemoteCall>(&self, request: &R) -> CoreResult<R::Return> {
+        self.client
+            .invoke(request)
+            .await
+            .map_err(|e| invocation_payload(&e))
+    }
+
+    /// Invoke a request that answers with `Updates` and feed the users and
+    /// chats it carries to the peer caches.
+    pub(crate) async fn invoke_updates<R>(&self, request: &R) -> CoreResult<tl::enums::Updates>
+    where
+        R: tl::RemoteCall<Return = tl::enums::Updates>,
+    {
+        let updates = self.invoke(request).await?;
+        self.ingest_updates(&updates).await;
+        Ok(updates)
+    }
+
+    /// The ref of a group or channel; a user raises `ValueError`.
+    pub(crate) async fn group_ref(&self, chat_id: i64) -> CoreResult<PeerRef> {
+        let peer_ref = self.peer_ref(chat_id).await?;
+        match peer_ref.id.kind() {
+            PeerKind::User => Err(wrong_peer_kind(chat_id, "a user")),
+            PeerKind::Chat | PeerKind::Channel => Ok(peer_ref),
+        }
+    }
+
+    /// The ref of a supergroup or channel; users and basic groups raise
+    /// `ValueError`.
+    pub(crate) async fn channel_ref(&self, chat_id: i64) -> CoreResult<PeerRef> {
+        let peer_ref = self.peer_ref(chat_id).await?;
+        match peer_ref.id.kind() {
+            PeerKind::Channel => Ok(peer_ref),
+            PeerKind::User | PeerKind::Chat => Err(wrong_peer_kind(chat_id, "a user or chat")),
+        }
+    }
+}
+
+/// Pyrogram's `ValueError` for a chat id of the wrong kind.
+pub(crate) fn wrong_peer_kind(chat_id: i64, what: &str) -> Value {
+    err_payload(
+        "value",
+        format!("The chat_id \"{chat_id}\" belongs to {what}"),
+    )
+}

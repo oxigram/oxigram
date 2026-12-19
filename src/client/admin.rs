@@ -36,6 +36,29 @@ pub(crate) fn all_allowed_banned_rights() -> tl::types::ChatBannedRights {
     }
 }
 
+/// Admin rights with every right off.
+pub(crate) fn no_admin_rights() -> tl::types::ChatAdminRights {
+    tl::types::ChatAdminRights {
+        change_info: false,
+        post_messages: false,
+        edit_messages: false,
+        delete_messages: false,
+        ban_users: false,
+        invite_users: false,
+        pin_messages: false,
+        add_admins: false,
+        anonymous: false,
+        manage_call: false,
+        other: false,
+        manage_topics: false,
+        post_stories: false,
+        edit_stories: false,
+        delete_stories: false,
+        manage_direct_messages: false,
+        manage_ranks: false,
+    }
+}
+
 /// Apply banned rights: `channels.editBanned` for supergroups/channels; for
 /// basic groups only a full ban is possible, as `messages.deleteChatUser`.
 pub(crate) async fn edit_banned_raw(

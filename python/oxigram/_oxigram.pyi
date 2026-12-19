@@ -45,11 +45,20 @@ class PyClient:
         Answer the 2FA password challenge; returns the signed-in user (JSON).
         A wrong password raises `PASSWORD_HASH_INVALID`.
         """
+    async def delete_chat_photo(self, /, chat_id: int) -> None:
+        """
+        Remove the photo of a group or channel; a user raises `ValueError`.
+        """
     async def delete_messages(self, /, chat_id: int, message_ids: Sequence[int], revoke: bool = True) -> int:
         """
         Delete messages; returns the number actually deleted. `revoke`
         deletes them for everyone in private chats and basic groups;
         channel and supergroup deletions always are.
+        """
+    async def delete_user_history(self, /, chat_id: int, user_id: int) -> bool:
+        """
+        Delete every message a user sent in a supergroup. True when
+        anything was deleted.
         """
     async def download_chunk(self, /, file_id: str, chunk_offset: int = 0, chunk_size: int = 524288) -> Any:
         """
@@ -149,6 +158,10 @@ class PyClient:
     async def is_authorized(self, /) -> bool:
         """
         True if the session has a signed-in account.
+        """
+    async def mark_chat_unread(self, /, chat_id: int) -> bool:
+        """
+        Mark a dialog as unread.
         """
     async def next_update(self, /) -> Any |None:
         """
@@ -288,6 +301,42 @@ class PyClient:
     async def send_voice(self, /, chat_id: int, voice: Any, caption: str = "", entities_json: str |None = None, duration: int = 0, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
         Send a voice note. Returns the sent message JSON (schema `message`).
+        """
+    async def set_administrator_title(self, /, chat_id: int, user_id: int, title: str) -> None:
+        """
+        Set the custom title of a supergroup owner or administrator, keeping
+        their rights; anyone else raises `ValueError`.
+        """
+    async def set_chat_description(self, /, chat_id: int, description: str) -> None:
+        """
+        Set the description of a group or channel; a user raises
+        `ValueError`.
+        """
+    async def set_chat_protected_content(self, /, chat_id: int, enabled: bool) -> None:
+        """
+        Turn forwarding and saving protection of a chat's content on or off.
+        """
+    async def set_chat_title(self, /, chat_id: int, title: str) -> None:
+        """
+        Rename a group or channel; a user raises `ValueError`.
+        """
+    async def set_chat_username(self, /, chat_id: int, username: str) -> bool:
+        """
+        Set (or, with an empty string, remove) the public username of a
+        supergroup or channel; users and basic groups raise `ValueError`.
+        """
+    async def set_chats_folder(self, /, chat_ids: Sequence[int], folder_id: int) -> None:
+        """
+        Move dialogs to a folder: 1 is the archive, 0 the main list.
+        """
+    async def set_send_as_chat(self, /, chat_id: int, send_as_chat_id: int) -> bool:
+        """
+        Choose the default identity (user or channel) the account sends as
+        in a chat.
+        """
+    async def set_slow_mode(self, /, chat_id: int, seconds: int) -> None:
+        """
+        Set a supergroup's slow-mode delay in seconds (0 turns it off).
         """
     async def sign_in_bot(self, /, token: str) -> str |None:
         """

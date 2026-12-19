@@ -20,10 +20,13 @@ from .base import WORKERS, ClientBase, ainput, compose, idle, random_id
 from .decorators import _HybridDecorator, _RawHybridDecorator
 from .methods.answer_callback_query import answer_callback_query
 from .methods.answer_inline_query import answer_inline_query
+from .methods.archive_chats import archive_chats
 from .methods.authorize import _authorize
 from .methods.ban_chat_member import ban_chat_member
 from .methods.check_password import check_password
+from .methods.delete_chat_photo import delete_chat_photo
 from .methods.delete_messages import delete_messages
+from .methods.delete_user_history import delete_user_history
 from .methods.download_media import download_media
 from .methods.edit_message_caption import edit_message_caption
 from .methods.edit_message_media import edit_message_media
@@ -45,6 +48,7 @@ from .methods.get_users import get_users
 from .methods.invoke import invoke
 from .methods.load_plugins import load_plugins
 from .methods.log_out import log_out
+from .methods.mark_chat_unread import mark_chat_unread
 from .methods.pin_chat_message import pin_chat_message
 from .methods.promote_chat_member import promote_chat_member
 from .methods.resolve_peer import resolve_peer
@@ -70,9 +74,17 @@ from .methods.send_venue import send_venue
 from .methods.send_video import send_video
 from .methods.send_video_note import send_video_note
 from .methods.send_voice import send_voice
+from .methods.set_administrator_title import set_administrator_title
+from .methods.set_chat_description import set_chat_description
+from .methods.set_chat_protected_content import set_chat_protected_content
+from .methods.set_chat_title import set_chat_title
+from .methods.set_chat_username import set_chat_username
+from .methods.set_send_as_chat import set_send_as_chat
+from .methods.set_slow_mode import set_slow_mode
 from .methods.sign_in import sign_in
 from .methods.start import start
 from .methods.stop import _do_stop, _hard_stop, stop
+from .methods.unarchive_chats import unarchive_chats
 from .methods.unban_chat_member import unban_chat_member
 from .methods.unpin_all_chat_messages import unpin_all_chat_messages
 from .methods.unpin_chat_message import unpin_chat_message
@@ -174,6 +186,18 @@ class Client(ClientBase):
     pin_chat_message = pin_chat_message
     unpin_chat_message = unpin_chat_message
     unpin_all_chat_messages = unpin_all_chat_messages
+    set_chat_title = set_chat_title
+    set_chat_description = set_chat_description
+    set_chat_protected_content = set_chat_protected_content
+    set_slow_mode = set_slow_mode
+    set_chat_username = set_chat_username
+    mark_chat_unread = mark_chat_unread
+    delete_chat_photo = delete_chat_photo
+    set_send_as_chat = set_send_as_chat
+    delete_user_history = delete_user_history
+    set_administrator_title = set_administrator_title
+    archive_chats = archive_chats
+    unarchive_chats = unarchive_chats
 
     # Usable on an instance and on the class (plugins); see `decorators`.
 
