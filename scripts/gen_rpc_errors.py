@@ -1,7 +1,9 @@
 """Generate ``python/oxigram/_rpc_errors.py`` from ``scripts/rpc_errors.csv``.
 
 The CSV lists Telegram's RPC error ids with their code and a description
-(taken from Telethon's MIT-licensed error list, see NOTICE.md). Ids ending in
+(taken from Telethon's MIT-licensed error list, see NOTICE.md). An id
+Telegram raises under several codes has the code of the class Pyrogram raises
+for it, so ``except Forbidden`` catches ``UserIsBlocked`` here too. Ids ending in
 or containing an ``X`` word carry a number Telegram fills in (``FLOOD_WAIT_X``
 arrives as ``FLOOD_WAIT_31``); grammers strips that number into the error's
 value, so the lookup key is the id without its ``X`` word.
@@ -41,13 +43,18 @@ FAMILIES = {
 
 
 def class_name(error_id: str) -> str:
-    words = [word for word in error_id.split("_") if word and word != "X"]
-    name = "".join(word.title() for word in words)
+    # A few ids are not screaming snake case ("No workers running",
+    # "ApiCallError"): their words keep their inner capitals.
+    words = [word for word in re.split(r"[_\s]", error_id) if word and word != "X"]
+    name = "".join(
+        word.title() if word.isupper() else word[:1].upper() + word[1:] for word in words
+    )
     return re.sub(r"^2", "Two", name)
 
 
 def lookup_key(error_id: str) -> str:
-    return "_".join(word for word in error_id.split("_") if word != "X")
+    # errors.from_native upper-cases the name grammers reports
+    return "_".join(word for word in error_id.split("_") if word != "X").upper()
 
 
 def message(description: str) -> str:

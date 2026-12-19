@@ -27,8 +27,10 @@ Vendored data files:
 
 - `scripts/rpc_errors.csv` — Telegram's RPC error ids, codes and descriptions,
   from Telethon's `telethon_generator/data/errors.csv` (MIT, © 2016-present
-  LonamiWebs). `scripts/gen_rpc_errors.py` turns it into
-  `python/oxigram/_rpc_errors.py`.
+  LonamiWebs). The codes of ids Telegram raises under more than one code
+  follow the error class Pyrogram raises for them, and the ids Telethon's
+  list lacks carry oxigram's own descriptions. `scripts/gen_rpc_errors.py`
+  turns it into `python/oxigram/_rpc_errors.py`.
 
 - `src/tl/api.tl`, `src/tl/mtproto.tl` — the Telegram TL schema files as shipped
   (unmodified) inside the `grammers-tl-types` crate (MIT OR Apache-2.0, © Lonami;

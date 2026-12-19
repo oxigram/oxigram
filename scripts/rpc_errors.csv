@@ -9,6 +9,7 @@ ADMIN_ID_INVALID,400,The specified admin ID is invalid
 ADMIN_RANK_EMOJI_NOT_ALLOWED,400,Emoji are not allowed in admin titles or ranks
 ADMIN_RANK_INVALID,400,The given admin title or rank was invalid (possibly larger than 16 characters)
 ALBUM_PHOTOS_TOO_MANY,400,Too many photos were included in the album
+ApiCallError,503,An internal API call failed on Telegram's side; try again later
 API_ID_INVALID,400,The api_id/api_hash combination is invalid
 API_ID_PUBLISHED_FLOOD,400,"This API id was published somewhere, you can't use it now"
 ARTICLE_TITLE_EMPTY,400,The title of the article is empty
@@ -67,19 +68,20 @@ CDN_UPLOAD_TIMEOUT,500,A server-side timeout occurred while reuploading the file
 CHANNELS_ADMIN_LOCATED_TOO_MUCH,400,The user has reached the limit of public geogroups
 CHANNELS_ADMIN_PUBLIC_TOO_MUCH,400,"You're admin of too many public channels, make some channels private to change the username of this channel"
 CHANNELS_TOO_MUCH,400,You have joined too many channels/supergroups
+CHANNEL_ADD_INVALID,400,The channel could not be added (an internal error)
 CHANNEL_BANNED,400,The channel is banned
 CHANNEL_FORUM_MISSING,400,
 CHANNEL_ID_INVALID,400,The specified supergroup ID is invalid
 CHANNEL_INVALID,400,"Invalid channel object. Make sure to pass the right types, for instance making sure that the request is designed for channels or otherwise look for a different one more suited"
 CHANNEL_PARICIPANT_MISSING,400,The current user is not in the channel
-CHANNEL_PRIVATE,400,The channel specified is private and you lack permission to access it. Another reason may be that you were banned from it
+CHANNEL_PRIVATE,406,The channel specified is private and you lack permission to access it. Another reason may be that you were banned from it
 CHANNEL_PUBLIC_GROUP_NA,403,channel/supergroup not available
 CHANNEL_TOO_BIG,400,
 CHANNEL_TOO_LARGE,400,Channel is too large to be deleted; this error is issued when trying to delete channels with more than 1000 members (subject to change)
 CHAT_ABOUT_NOT_MODIFIED,400,About text has not changed
 CHAT_ABOUT_TOO_LONG,400,Chat about too long
 CHAT_ADMIN_INVITE_REQUIRED,403,You do not have the rights to do this
-CHAT_ADMIN_REQUIRED,400,"Chat admin privileges are required to do that in the specified chat (for example, to send a message in a channel which is not yours), or invalid permissions used for the channel or group"
+CHAT_ADMIN_REQUIRED,403,"Chat admin privileges are required to do that in the specified chat (for example, to send a message in a channel which is not yours), or invalid permissions used for the channel or group"
 CHAT_DISCUSSION_UNALLOWED,400,
 CHAT_FORBIDDEN,403,You cannot write in this chat
 CHAT_FORWARDS_RESTRICTED,400,You can't forward messages from a protected chat
@@ -92,11 +94,13 @@ CHAT_INVALID,400,The chat is invalid for this request
 CHAT_INVITE_PERMANENT,400,You can't set an expiration date on permanent invite links
 CHAT_LINK_EXISTS,400,The chat is linked to a channel and cannot be used in that request
 CHAT_NOT_MODIFIED,400,"The chat or channel wasn't modified (title, invites, username, admins, etc. are the same)"
+CHAT_OCCUPY_LOC_FAILED,500,Telegram failed to allocate the new chat; try again later
+CHAT_OCCUPY_USERNAME_FAILED,500,Telegram failed to reserve the chat's username; try again later
 CHAT_RESTRICTED,400,The chat is restricted and cannot be used in that request
 CHAT_REVOKE_DATE_UNSUPPORTED,400,`min_date` and `max_date` are not available for using with non-user peers
 CHAT_SEND_GAME_FORBIDDEN,403,You can't send a game to this chat
 CHAT_SEND_GIFS_FORBIDDEN,403,You can't send gifs in this chat
-CHAT_SEND_INLINE_FORBIDDEN,400,You cannot send inline results in this chat
+CHAT_SEND_INLINE_FORBIDDEN,403,You cannot send inline results in this chat
 CHAT_SEND_MEDIA_FORBIDDEN,403,You can't send media in this chat
 CHAT_SEND_PHOTOS_FORBIDDEN,403,You cannot send photos results in this chat
 CHAT_SEND_PLAIN_FORBIDDEN,403,You cannot send plain results in this chat
@@ -135,7 +139,6 @@ DOCUMENT_INVALID,400,The document file was invalid and can't be used in inline m
 EDIT_BOT_INVITE_FORBIDDEN,403,Normal users can't edit invites that were created by bots
 EMAIL_HASH_EXPIRED,400,The email hash expired and cannot be used to verify it
 EMAIL_INVALID,400,The given email is invalid
-EMAIL_UNCONFIRMED,400,Email unconfirmed
 EMAIL_UNCONFIRMED_X,400,"Email unconfirmed, the length of the code must be {code_length}"
 EMAIL_VERIFY_EXPIRED,400,The verification email has expired
 EMOJI_INVALID,400,The specified theme emoji is valid
@@ -148,6 +151,7 @@ ENCRYPTION_ALREADY_ACCEPTED,400,Secret chat already accepted
 ENCRYPTION_ALREADY_DECLINED,400,The secret chat was already declined
 ENCRYPTION_DECLINED,400,The secret chat was declined
 ENCRYPTION_ID_INVALID,400,The provided secret chat ID is invalid
+ENCRYPTION_OCCUPY_ADMIN_FAILED,500,Telegram failed to store the secret chat's admin data; try again later
 ENCRYPTION_OCCUPY_FAILED,500,TDLib developer claimed it is not an error while accepting secret chats and 500 is used instead of 420
 ENTITIES_TOO_LONG,400,It is no longer possible to send such long data inside entity tags (for example inline text URLs)
 ENTITY_BOUNDS_INVALID,400,Some of provided entities have invalid bounds (length is zero or out of the boundaries of the string)
@@ -163,7 +167,7 @@ FILEREF_UPGRADE_NEEDED,406,The file reference needs to be refreshed before being
 FILE_CONTENT_TYPE_INVALID,400,File content-type is invalid
 FILE_EMTPY,400,An empty file was provided
 FILE_ID_INVALID,400,"The provided file id is invalid. Make sure all parameters are present, have the correct type and are not empty (ID, access hash, file reference, thumb size ...)"
-FILE_MIGRATE_X,303,The file to be accessed is currently stored in DC {new_dc}
+FILE_MIGRATE_X,400,The file to be accessed is currently stored in DC {new_dc}
 FILE_PARTS_INVALID,400,The number of file parts is invalid
 FILE_PART_0_MISSING,400,File part 0 missing
 FILE_PART_EMPTY,400,The provided file part is empty
@@ -185,9 +189,10 @@ FIRSTNAME_INVALID,400,The first name is invalid
 FLOOD_PREMIUM_WAIT_X,420,A wait of {seconds} seconds is required in non-premium accounts
 FLOOD_TEST_PHONE_WAIT_X,420,A wait of {seconds} seconds is required in the test servers
 FLOOD_WAIT_X,420,A wait of {seconds} seconds is required
+FOLDER_DEAC_AUTOFIX_ALL,500,Telegram failed to update the chat folders; try again later
 FOLDER_ID_EMPTY,400,The folder you tried to delete was already empty
 FOLDER_ID_INVALID,400,The folder you tried to use was not valid
-FRESH_CHANGE_ADMINS_FORBIDDEN,400,Recently logged-in users cannot add or change admins
+FRESH_CHANGE_ADMINS_FORBIDDEN,406,Recently logged-in users cannot add or change admins
 FRESH_CHANGE_PHONE_FORBIDDEN,406,Recently logged-in users cannot use this request
 FRESH_RESET_AUTHORISATION_FORBIDDEN,406,The current session is too new and cannot be used to reset other authorisations yet
 FROM_MESSAGE_BOT_DISABLED,400,Bots can't use fromMessage min constructors
@@ -209,11 +214,13 @@ GROUPCALL_INVALID,400,The specified group call is invalid
 GROUPCALL_JOIN_MISSING,400,You haven't joined this group call
 GROUPCALL_NOT_MODIFIED,400,Group call settings weren't modified
 GROUPCALL_SSRC_DUPLICATE_MUCH,400,The app needs to retry joining the group call with a new SSRC value
+GROUPED_ID_OCCUPY_FAILED,500,Telegram failed to allocate the album's group id; try again later
 GROUPED_MEDIA_INVALID,400,Invalid grouped media
 GROUP_CALL_INVALID,400,Group call invalid
 HASH_INVALID,400,The provided hash is invalid
 HIDE_REQUESTER_MISSING,400,The join request was missing or was already handled
 HISTORY_GET_FAILED,500,Fetching of history failed
+IMAGE_ENGINE_DOWN,500,Telegram's image processing is down; try again later
 IMAGE_PROCESS_FAILED,400,Failure while processing image
 IMPORT_FILE_INVALID,400,The file is too large to be imported
 IMPORT_FORMAT_UNRECOGNIZED,400,Unknown import format
@@ -252,16 +259,20 @@ MAX_QTS_INVALID,400,The provided QTS were invalid
 MD5_CHECKSUM_INVALID,400,The MD5 check-sums do not match
 MEDIA_CAPTION_TOO_LONG,400,The caption is too long
 MEDIA_EMPTY,400,The provided media object is invalid or the current account may not be able to send it (such as games as users)
+MEDIA_FILE_INVALID,400,The media file is not valid
 MEDIA_GROUPED_INVALID,400,You tried to send media of different types in an album
 MEDIA_INVALID,400,Media invalid
 MEDIA_NEW_INVALID,400,The new media to edit the message with is invalid (such as stickers or voice notes)
 MEDIA_PREV_INVALID,400,The old media cannot be edited with anything else (such as stickers or voice notes)
 MEDIA_TTL_INVALID,400,
+MEDIA_VIDEO_STORY_MISSING,400,A story needs a photo or a video
 MEGAGROUP_ID_INVALID,400,The group is invalid
 MEGAGROUP_PREHISTORY_HIDDEN,400,You can't set this discussion group because it's history is hidden
 MEGAGROUP_REQUIRED,400,The request can only be used with a megagroup channel
+MEMBER_FETCH_FAILED,500,Telegram failed to fetch the member; try again later
 MEMBER_NO_LOCATION,500,An internal failure occurred while fetching user info (couldn't find location)
 MEMBER_OCCUPY_PRIMARY_LOC_FAILED,500,Occupation of primary member location failed
+MEMBER_OCCUPY_USERNAME_FAILED,500,Telegram failed to reserve the member's username; try again later
 MESSAGE_AUTHOR_REQUIRED,403,Message author required
 MESSAGE_DELETE_FORBIDDEN,403,"You can't delete one of the messages you tried to delete, most likely because it is a service message."
 MESSAGE_EDIT_TIME_EXPIRED,400,"You can't edit this message anymore, too much time has passed since its creation."
@@ -275,7 +286,9 @@ METHOD_INVALID,400,The API method is invalid and cannot be used
 MIN_DATE_INVALID,400,The specified minimum date is invalid
 MSGID_DECREASE_RETRY,500,The request should be retried with a lower message ID
 MSG_ID_INVALID,400,The message ID used in the peer was invalid
+MSG_RANGE_UNSYNC,500,Telegram's message ranges are out of sync; try again later
 MSG_TOO_OLD,400,"[`chat_read_mark_expire_period` seconds](https://core.telegram.org/api/config#chat-read-mark-expire-period) have passed since the message was sent, read receipts were deleted"
+MSG_VOICE_MISSING,400,The message has no voice message
 MSG_WAIT_FAILED,400,A waiting call returned an error
 MT_SEND_QUEUE_TOO_LONG,500,
 MULTI_MEDIA_TOO_LONG,400,Too many media files were included in the same album
@@ -286,6 +299,7 @@ NEW_SALT_INVALID,400,The new salt is invalid
 NEW_SETTINGS_EMPTY,400,"No password is set on the current account, and no new password was specified in `new_settings`"
 NEW_SETTINGS_INVALID,400,The new settings are invalid
 NEXT_OFFSET_INVALID,400,The value for next_offset is invalid. Check that it has normal characters and is not too long
+No workers running,500,Telegram's workers are restarting; try again later
 NOT_ALLOWED,403,
 OFFSET_INVALID,400,"The given offset was invalid, it must be divisible by 1KB. See https://core.telegram.org/api/files#downloading-files"
 OFFSET_PEER_ID_INVALID,400,The provided offset peer is invalid
@@ -324,13 +338,14 @@ PHONE_NOT_OCCUPIED,400,No user is associated to the specified phone number
 PHONE_NUMBER_APP_SIGNUP_FORBIDDEN,400,You can't sign up using this app
 PHONE_NUMBER_BANNED,400,The used phone number has been banned from Telegram and cannot be used anymore. Maybe check https://www.telegram.org/faq_spam
 PHONE_NUMBER_FLOOD,400,You asked for the code too many times.
-PHONE_NUMBER_INVALID,400,The phone number is invalid
+PHONE_NUMBER_INVALID,406,The phone number is invalid
 PHONE_NUMBER_OCCUPIED,400,The phone number is already in use
 PHONE_NUMBER_UNOCCUPIED,400,The phone number is not yet being used
 PHONE_PASSWORD_FLOOD,406,You have tried logging in too many times
 PHONE_PASSWORD_PROTECTED,400,This phone is password protected
 PHOTO_CONTENT_TYPE_INVALID,400,Photo mime-type invalid
 PHOTO_CONTENT_URL_EMPTY,400,The content from the URL used as a photo appears to be empty or has caused another HTTP error
+PHOTO_CREATE_FAILED,500,Telegram failed to create the photo; try again later
 PHOTO_CROP_FILE_MISSING,400,Photo crop file missing
 PHOTO_CROP_SIZE_SMALL,400,Photo is too small
 PHOTO_EXT_INVALID,400,The extension of the photo is invalid
@@ -340,6 +355,7 @@ PHOTO_INVALID,400,Photo invalid
 PHOTO_INVALID_DIMENSIONS,400,The photo dimensions are invalid (hint: `pip install pillow` for `send_file` to resize images)
 PHOTO_SAVE_FILE_INVALID,400,The photo you tried to send cannot be saved by Telegram. A reason may be that it exceeds 10MB. Try resizing it locally
 PHOTO_THUMB_URL_EMPTY,400,The URL used as a thumbnail appears to be empty or has caused another HTTP error
+PHOTO_THUMB_URL_INVALID,400,The URL of the photo's thumbnail is not valid
 PINNED_DIALOGS_TOO_MUCH,400,Too many pinned dialogs
 PIN_RESTRICTED,400,You can't pin messages in private chats with other people
 POLL_ANSWERS_INVALID,400,The poll did not have enough answers or had too many
@@ -391,6 +407,7 @@ REVOTE_NOT_ALLOWED,400,You cannot change your vote
 RIGHTS_NOT_MODIFIED,400,"The new admin rights are equal to the old rights, no change was made"
 RIGHT_FORBIDDEN,403,Either your admin rights do not allow you to do this or you passed the wrong rights combination (some rights only apply to channels and vice versa)
 RPC_CALL_FAIL,500,"Telegram is having internal issues, please try again later."
+RPC_CONNECT_FAILED,500,An internal connection failed on Telegram's side; try again later
 RPC_MCGET_FAIL,500,"Telegram is having internal issues, please try again later."
 RSA_DECRYPT_FAILED,400,Internal RSA decryption failed
 SCHEDULE_BOT_NOT_ALLOWED,400,Bots are not allowed to schedule messages
@@ -427,7 +444,8 @@ START_PARAM_INVALID,400,Start parameter invalid
 START_PARAM_TOO_LONG,400,Start parameter is too long
 STATS_MIGRATE_X,303,The channel statistics must be fetched from DC {dc}
 STICKERPACK_STICKERS_TOO_MUCH,400,"There are too many stickers in this stickerpack, you can't add any more"
-STICKERSET_INVALID,400,The provided sticker set is invalid
+STICKERSET_INVALID,406,The provided sticker set is invalid
+STICKERSET_NOT_MODIFIED,400,The sticker set was not changed
 STICKERSET_OWNER_ANONYMOUS,406,This sticker set can't be used as the group's official stickers because it was created by one of its anonymous admins
 STICKERS_EMPTY,400,No sticker provided
 STICKERS_TOO_MUCH,400,"There are too many stickers in this stickerpack, you can't add any more"
@@ -449,10 +467,11 @@ STICKER_VIDEO_NODOC,400,You must send the video sticker as a document
 STICKER_VIDEO_NOWEBM,400,The specified video sticker is not in webm format
 STORAGE_CHECK_FAILED,500,Server storage check failed
 STORE_INVALID_SCALAR_TYPE,500,
+STORIES_TOO_MUCH,400,This account has posted too many stories
 SWITCH_PM_TEXT_EMPTY,400,The switch_pm.text field was empty
 TAKEOUT_INIT_DELAY_X,420,A wait of {seconds} seconds is required before being able to initiate the takeout
 TAKEOUT_INVALID,400,The takeout session has been invalidated by another data export session
-TAKEOUT_REQUIRED,400,You must initialize a takeout request first
+TAKEOUT_REQUIRED,403,You must initialize a takeout request first
 TEMP_AUTH_KEY_ALREADY_BOUND,400,The passed temporary key is already bound to another **perm_auth_key_id**
 TEMP_AUTH_KEY_EMPTY,400,No temporary auth key provided
 THEME_FILE_INVALID,400,Invalid theme file provided
@@ -460,13 +479,15 @@ THEME_FORMAT_INVALID,400,Invalid theme format provided
 THEME_INVALID,400,Theme invalid
 THEME_MIME_INVALID,400,"You cannot create this theme, the mime-type is invalid"
 THEME_TITLE_INVALID,400,The specified theme title is invalid
-TIMEOUT,500,A timeout occurred while fetching data from the worker
+Timedout,503,A request timed out inside Telegram; try again later
+Timeout,503,A request timed out inside Telegram; try again later
 TITLE_INVALID,400,The specified stickerpack title is invalid
 TMP_PASSWORD_DISABLED,400,The temporary password is disabled
 TMP_PASSWORD_INVALID,400,Password auth needs to be regenerated
 TOKEN_INVALID,400,The provided token is invalid
 TOPIC_DELETED,400,The topic was deleted
 TO_LANG_INVALID,400,The specified destination language is invalid
+TRANSCRIPTION_FAILED,400,Telegram could not transcribe the audio; try again later
 TTL_DAYS_INVALID,400,The provided TTL is invalid
 TTL_MEDIA_INVALID,400,The provided media cannot be used with a TTL
 TTL_PERIOD_INVALID,400,The provided TTL Period is invalid
@@ -476,6 +497,7 @@ UNKNOWN_ERROR,400,
 UNKNOWN_METHOD,500,The method you tried to call cannot be called on non-CDN DCs
 UNTIL_DATE_INVALID,400,That date cannot be specified in this request (try using None)
 UPDATE_APP_TO_LOGIN,406,
+UPLOAD_NO_VOLUME,500,Telegram has no storage volume for the upload; try again later
 URL_INVALID,400,The URL used was invalid (e.g. when answering a callback with a URL that's not t.me/yourbot or your game's URL)
 USAGE_LIMIT_INVALID,400,The specified usage limit is invalid
 USERNAME_INVALID,400,"Nobody is using this username, or the username is unacceptable. If the latter, it must match r""[a-zA-Z][\w\d]{3,30}[a-zA-Z\d]"""
@@ -484,7 +506,7 @@ USERNAME_NOT_OCCUPIED,400,The username is not in use by anyone else yet
 USERNAME_OCCUPIED,400,The username is already taken
 USERNAME_PURCHASE_AVAILABLE,400,
 USERPIC_PRIVACY_REQUIRED,406,You need to disable privacy settings for your profile picture in order to make your geolocation public
-USERPIC_UPLOAD_REQUIRED,400,You must have a profile picture before using this method
+USERPIC_UPLOAD_REQUIRED,406,You must have a profile picture before using this method
 USERS_TOO_FEW,400,"Not enough users (to create a chat, for example)"
 USERS_TOO_MUCH,400,"The maximum number of users has been exceeded (to create a chat, for example)"
 USER_ADMIN_INVALID,400,Either you're not an admin or you tried to ban an admin that you didn't promote
@@ -493,28 +515,29 @@ USER_ALREADY_PARTICIPANT,400,The authenticated user is already a participant of 
 USER_BANNED_IN_CHANNEL,400,You're banned from sending messages in supergroups/channels
 USER_BLOCKED,400,User blocked
 USER_BOT,400,Bots can only be admins in channels.
-USER_BOT_INVALID,400,This method can only be called by a bot
+USER_BOT_INVALID,403,This method can only be called by a bot
 USER_BOT_REQUIRED,400,This method can only be called by a bot
-USER_CHANNELS_TOO_MUCH,400,One of the users you tried to add is already in too many channels/supergroups
+USER_CHANNELS_TOO_MUCH,403,One of the users you tried to add is already in too many channels/supergroups
 USER_CREATOR,400,"You can't leave this channel, because you're its creator"
 USER_DEACTIVATED,401,The user has been deleted/deactivated
 USER_DEACTIVATED_BAN,401,The user has been deleted/deactivated
 USER_DELETED,403,You can't send this secret message because the other participant deleted their account
 USER_ID_INVALID,400,"Invalid object ID for a user. Make sure to pass the right types, for instance making sure that the request is designed for users or otherwise look for a different one more suited"
-USER_INVALID,400,The given user was invalid
-USER_IS_BLOCKED,400,User is blocked
+USER_INVALID,403,The given user was invalid
+USER_IS_BLOCKED,403,User is blocked
 USER_IS_BOT,400,Bots can't send messages to other bots
 USER_KICKED,400,This user was kicked from this supergroup/channel
 USER_MIGRATE_X,303,The user whose identity is being used to execute queries is associated with DC {new_dc}
-USER_NOT_MUTUAL_CONTACT,400,The provided user is not a mutual contact
+USER_NOT_MUTUAL_CONTACT,403,The provided user is not a mutual contact
 USER_NOT_PARTICIPANT,400,The target user is not a member of the specified megagroup or channel
 USER_PRIVACY_RESTRICTED,403,The user's privacy settings do not allow you to do this
-USER_RESTRICTED,403,"You're spamreported, you can't create channels or chats."
+USER_RESTRICTED,406,"You're spamreported, you can't create channels or chats."
 USER_VOLUME_INVALID,400,The specified user volume is invalid
 VIDEO_CONTENT_TYPE_INVALID,400,The video content type is not supported with the given parameters (i.e. supports_streaming)
 VIDEO_FILE_INVALID,400,The given video cannot be used
 VIDEO_TITLE_EMPTY,400,The specified video title is empty
 VOICE_MESSAGES_FORBIDDEN,400,This user's privacy settings forbid you from sending voice messages
+VOLUME_LOC_NOT_FOUND,500,A storage volume was not found on Telegram's side; try again later
 WALLPAPER_FILE_INVALID,400,The given file cannot be used as a wallpaper
 WALLPAPER_INVALID,400,The input wallpaper was not valid
 WALLPAPER_MIME_INVALID,400,The specified wallpaper MIME type is invalid
@@ -522,6 +545,7 @@ WC_CONVERT_URL_INVALID,400,WC convert URL invalid
 WEBDOCUMENT_INVALID,400,Invalid webdocument URL provided
 WEBDOCUMENT_MIME_INVALID,400,Invalid webdocument mime type provided
 WEBDOCUMENT_SIZE_TOO_BIG,400,Webdocument is too big!
+WEBDOCUMENT_URL_EMPTY,400,The web document has no URL
 WEBDOCUMENT_URL_INVALID,400,The given URL cannot be used
 WEBPAGE_CURL_FAILED,400,Failure while fetching the webpage with cURL
 WEBPAGE_MEDIA_EMPTY,400,Webpage media empty
@@ -529,4 +553,5 @@ WEBPUSH_AUTH_INVALID,400,The specified web push authentication secret is invalid
 WEBPUSH_KEY_INVALID,400,The specified web push elliptic curve Diffie-Hellman public key is invalid
 WEBPUSH_TOKEN_INVALID,400,The specified web push token is invalid
 WORKER_BUSY_TOO_LONG_RETRY,500,Telegram workers are too busy to respond immediately
+WP_ID_GENERATE_FAILED,500,Telegram failed to generate an id; try again later
 YOU_BLOCKED_USER,400,You blocked this user

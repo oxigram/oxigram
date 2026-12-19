@@ -114,3 +114,33 @@ def test_named_errors_are_catchable_as_their_family():
         raise errors.ChatWriteForbidden(None, rpc_name="messages.SendMessage")
     except errors.Forbidden:
         pass  # expected: ChatWriteForbidden is a Forbidden
+
+
+@pytest.mark.parametrize(
+    ("name", "family"),
+    [
+        # Telegram raises these under several codes; Pyrogram raises one class
+        # for each, whatever the code, and so does oxigram.
+        ("USER_IS_BLOCKED", errors.Forbidden),
+        ("CHAT_ADMIN_REQUIRED", errors.Forbidden),
+        ("CHANNEL_PRIVATE", errors.NotAcceptable),
+        ("PHONE_NUMBER_INVALID", errors.NotAcceptable),
+    ],
+)
+def test_ids_with_several_codes_raise_pyrogram_s_class(name, family):
+    error = errors.from_native(_rpc_payload(400, name))
+    assert isinstance(error, family)
+    assert not isinstance(error, BadRequest)
+
+
+@pytest.mark.parametrize(
+    ("name", "cls"),
+    [
+        ("No workers running", errors.NoWorkersRunning),
+        ("Timeout", errors.Timeout),
+        ("ApiCallError", errors.ApiCallError),
+    ],
+)
+def test_ids_that_are_not_screaming_snake_case(name, cls):
+    error = errors.from_native(_rpc_payload(-503, name))
+    assert type(error) is cls

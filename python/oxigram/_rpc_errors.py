@@ -10,6 +10,7 @@ from .rpc_error import (
     NotAcceptable,
     RPCError,
     SeeOther,
+    ServiceUnavailable,
     Unauthorized,
 )
 
@@ -62,6 +63,11 @@ class AdminRankInvalid(BadRequest):
 class AlbumPhotosTooMany(BadRequest):
     ID = "ALBUM_PHOTOS_TOO_MANY"
     MESSAGE = "Too many photos were included in the album"
+
+
+class ApiCallError(ServiceUnavailable):
+    ID = "ApiCallError"
+    MESSAGE = "An internal API call failed on Telegram's side; try again later"
 
 
 class ApiIdInvalid(BadRequest):
@@ -356,6 +362,11 @@ class ChannelsTooMuch(BadRequest):
     MESSAGE = "You have joined too many channels/supergroups"
 
 
+class ChannelAddInvalid(BadRequest):
+    ID = "CHANNEL_ADD_INVALID"
+    MESSAGE = "The channel could not be added (an internal error)"
+
+
 class ChannelBanned(BadRequest):
     ID = "CHANNEL_BANNED"
     MESSAGE = "The channel is banned"
@@ -381,7 +392,7 @@ class ChannelParicipantMissing(BadRequest):
     MESSAGE = "The current user is not in the channel"
 
 
-class ChannelPrivate(BadRequest):
+class ChannelPrivate(NotAcceptable):
     ID = "CHANNEL_PRIVATE"
     MESSAGE = "The channel specified is private and you lack permission to access it. Another reason may be that you were banned from it"
 
@@ -416,7 +427,7 @@ class ChatAdminInviteRequired(Forbidden):
     MESSAGE = "You do not have the rights to do this"
 
 
-class ChatAdminRequired(BadRequest):
+class ChatAdminRequired(Forbidden):
     ID = "CHAT_ADMIN_REQUIRED"
     MESSAGE = "Chat admin privileges are required to do that in the specified chat (for example, to send a message in a channel which is not yours), or invalid permissions used for the channel or group"
 
@@ -483,6 +494,16 @@ class ChatNotModified(BadRequest):
     )
 
 
+class ChatOccupyLocFailed(InternalServerError):
+    ID = "CHAT_OCCUPY_LOC_FAILED"
+    MESSAGE = "Telegram failed to allocate the new chat; try again later"
+
+
+class ChatOccupyUsernameFailed(InternalServerError):
+    ID = "CHAT_OCCUPY_USERNAME_FAILED"
+    MESSAGE = "Telegram failed to reserve the chat's username; try again later"
+
+
 class ChatRestricted(BadRequest):
     ID = "CHAT_RESTRICTED"
     MESSAGE = "The chat is restricted and cannot be used in that request"
@@ -503,7 +524,7 @@ class ChatSendGifsForbidden(Forbidden):
     MESSAGE = "You can't send gifs in this chat"
 
 
-class ChatSendInlineForbidden(BadRequest):
+class ChatSendInlineForbidden(Forbidden):
     ID = "CHAT_SEND_INLINE_FORBIDDEN"
     MESSAGE = "You cannot send inline results in this chat"
 
@@ -699,8 +720,8 @@ class EmailInvalid(BadRequest):
 
 
 class EmailUnconfirmed(BadRequest):
-    ID = "EMAIL_UNCONFIRMED"
-    MESSAGE = "Email unconfirmed"
+    ID = "EMAIL_UNCONFIRMED_X"
+    MESSAGE = "Email unconfirmed, the length of the code must be {value}"
 
 
 class EmailVerifyExpired(BadRequest):
@@ -756,6 +777,11 @@ class EncryptionDeclined(BadRequest):
 class EncryptionIdInvalid(BadRequest):
     ID = "ENCRYPTION_ID_INVALID"
     MESSAGE = "The provided secret chat ID is invalid"
+
+
+class EncryptionOccupyAdminFailed(InternalServerError):
+    ID = "ENCRYPTION_OCCUPY_ADMIN_FAILED"
+    MESSAGE = "Telegram failed to store the secret chat's admin data; try again later"
 
 
 class EncryptionOccupyFailed(InternalServerError):
@@ -833,7 +859,7 @@ class FileIdInvalid(BadRequest):
     MESSAGE = "The provided file id is invalid. Make sure all parameters are present, have the correct type and are not empty (ID, access hash, file reference, thumb size ...)"
 
 
-class FileMigrate(SeeOther):
+class FileMigrate(BadRequest):
     ID = "FILE_MIGRATE_X"
     MESSAGE = "The file to be accessed is currently stored in DC {value}"
 
@@ -943,6 +969,11 @@ class FloodWait(Flood):
     MESSAGE = "A wait of {value} seconds is required"
 
 
+class FolderDeacAutofixAll(InternalServerError):
+    ID = "FOLDER_DEAC_AUTOFIX_ALL"
+    MESSAGE = "Telegram failed to update the chat folders; try again later"
+
+
 class FolderIdEmpty(BadRequest):
     ID = "FOLDER_ID_EMPTY"
     MESSAGE = "The folder you tried to delete was already empty"
@@ -953,7 +984,7 @@ class FolderIdInvalid(BadRequest):
     MESSAGE = "The folder you tried to use was not valid"
 
 
-class FreshChangeAdminsForbidden(BadRequest):
+class FreshChangeAdminsForbidden(NotAcceptable):
     ID = "FRESH_CHANGE_ADMINS_FORBIDDEN"
     MESSAGE = "Recently logged-in users cannot add or change admins"
 
@@ -1063,6 +1094,11 @@ class GroupcallSsrcDuplicateMuch(BadRequest):
     MESSAGE = "The app needs to retry joining the group call with a new SSRC value"
 
 
+class GroupedIdOccupyFailed(InternalServerError):
+    ID = "GROUPED_ID_OCCUPY_FAILED"
+    MESSAGE = "Telegram failed to allocate the album's group id; try again later"
+
+
 class GroupedMediaInvalid(BadRequest):
     ID = "GROUPED_MEDIA_INVALID"
     MESSAGE = "Invalid grouped media"
@@ -1086,6 +1122,11 @@ class HideRequesterMissing(BadRequest):
 class HistoryGetFailed(InternalServerError):
     ID = "HISTORY_GET_FAILED"
     MESSAGE = "Fetching of history failed"
+
+
+class ImageEngineDown(InternalServerError):
+    ID = "IMAGE_ENGINE_DOWN"
+    MESSAGE = "Telegram's image processing is down; try again later"
 
 
 class ImageProcessFailed(BadRequest):
@@ -1280,6 +1321,11 @@ class MediaEmpty(BadRequest):
     MESSAGE = "The provided media object is invalid or the current account may not be able to send it (such as games as users)"
 
 
+class MediaFileInvalid(BadRequest):
+    ID = "MEDIA_FILE_INVALID"
+    MESSAGE = "The media file is not valid"
+
+
 class MediaGroupedInvalid(BadRequest):
     ID = "MEDIA_GROUPED_INVALID"
     MESSAGE = "You tried to send media of different types in an album"
@@ -1305,6 +1351,11 @@ class MediaTtlInvalid(BadRequest):
     MESSAGE = ""
 
 
+class MediaVideoStoryMissing(BadRequest):
+    ID = "MEDIA_VIDEO_STORY_MISSING"
+    MESSAGE = "A story needs a photo or a video"
+
+
 class MegagroupIdInvalid(BadRequest):
     ID = "MEGAGROUP_ID_INVALID"
     MESSAGE = "The group is invalid"
@@ -1320,6 +1371,11 @@ class MegagroupRequired(BadRequest):
     MESSAGE = "The request can only be used with a megagroup channel"
 
 
+class MemberFetchFailed(InternalServerError):
+    ID = "MEMBER_FETCH_FAILED"
+    MESSAGE = "Telegram failed to fetch the member; try again later"
+
+
 class MemberNoLocation(InternalServerError):
     ID = "MEMBER_NO_LOCATION"
     MESSAGE = "An internal failure occurred while fetching user info (couldn't find location)"
@@ -1328,6 +1384,11 @@ class MemberNoLocation(InternalServerError):
 class MemberOccupyPrimaryLocFailed(InternalServerError):
     ID = "MEMBER_OCCUPY_PRIMARY_LOC_FAILED"
     MESSAGE = "Occupation of primary member location failed"
+
+
+class MemberOccupyUsernameFailed(InternalServerError):
+    ID = "MEMBER_OCCUPY_USERNAME_FAILED"
+    MESSAGE = "Telegram failed to reserve the member's username; try again later"
 
 
 class MessageAuthorRequired(Forbidden):
@@ -1395,9 +1456,19 @@ class MsgIdInvalid(BadRequest):
     MESSAGE = "The message ID used in the peer was invalid"
 
 
+class MsgRangeUnsync(InternalServerError):
+    ID = "MSG_RANGE_UNSYNC"
+    MESSAGE = "Telegram's message ranges are out of sync; try again later"
+
+
 class MsgTooOld(BadRequest):
     ID = "MSG_TOO_OLD"
     MESSAGE = "[`chat_read_mark_expire_period` seconds](https://core.telegram.org/api/config#chat-read-mark-expire-period) have passed since the message was sent, read receipts were deleted"
+
+
+class MsgVoiceMissing(BadRequest):
+    ID = "MSG_VOICE_MISSING"
+    MESSAGE = "The message has no voice message"
 
 
 class MsgWaitFailed(BadRequest):
@@ -1448,6 +1519,11 @@ class NewSettingsInvalid(BadRequest):
 class NextOffsetInvalid(BadRequest):
     ID = "NEXT_OFFSET_INVALID"
     MESSAGE = "The value for next_offset is invalid. Check that it has normal characters and is not too long"
+
+
+class NoWorkersRunning(InternalServerError):
+    ID = "No workers running"
+    MESSAGE = "Telegram's workers are restarting; try again later"
 
 
 class NotAllowed(Forbidden):
@@ -1646,7 +1722,7 @@ class PhoneNumberFlood(BadRequest):
     MESSAGE = "You asked for the code too many times."
 
 
-class PhoneNumberInvalid(BadRequest):
+class PhoneNumberInvalid(NotAcceptable):
     ID = "PHONE_NUMBER_INVALID"
     MESSAGE = "The phone number is invalid"
 
@@ -1679,6 +1755,11 @@ class PhotoContentTypeInvalid(BadRequest):
 class PhotoContentUrlEmpty(BadRequest):
     ID = "PHOTO_CONTENT_URL_EMPTY"
     MESSAGE = "The content from the URL used as a photo appears to be empty or has caused another HTTP error"
+
+
+class PhotoCreateFailed(InternalServerError):
+    ID = "PHOTO_CREATE_FAILED"
+    MESSAGE = "Telegram failed to create the photo; try again later"
 
 
 class PhotoCropFileMissing(BadRequest):
@@ -1724,6 +1805,11 @@ class PhotoSaveFileInvalid(BadRequest):
 class PhotoThumbUrlEmpty(BadRequest):
     ID = "PHOTO_THUMB_URL_EMPTY"
     MESSAGE = "The URL used as a thumbnail appears to be empty or has caused another HTTP error"
+
+
+class PhotoThumbUrlInvalid(BadRequest):
+    ID = "PHOTO_THUMB_URL_INVALID"
+    MESSAGE = "The URL of the photo's thumbnail is not valid"
 
 
 class PinnedDialogsTooMuch(BadRequest):
@@ -1981,6 +2067,11 @@ class RpcCallFail(InternalServerError):
     MESSAGE = "Telegram is having internal issues, please try again later."
 
 
+class RpcConnectFailed(InternalServerError):
+    ID = "RPC_CONNECT_FAILED"
+    MESSAGE = "An internal connection failed on Telegram's side; try again later"
+
+
 class RpcMcgetFail(InternalServerError):
     ID = "RPC_MCGET_FAIL"
     MESSAGE = "Telegram is having internal issues, please try again later."
@@ -2163,9 +2254,14 @@ class StickerpackStickersTooMuch(BadRequest):
     MESSAGE = "There are too many stickers in this stickerpack, you can't add any more"
 
 
-class StickersetInvalid(BadRequest):
+class StickersetInvalid(NotAcceptable):
     ID = "STICKERSET_INVALID"
     MESSAGE = "The provided sticker set is invalid"
+
+
+class StickersetNotModified(BadRequest):
+    ID = "STICKERSET_NOT_MODIFIED"
+    MESSAGE = "The sticker set was not changed"
 
 
 class StickersetOwnerAnonymous(NotAcceptable):
@@ -2273,6 +2369,11 @@ class StoreInvalidScalarType(InternalServerError):
     MESSAGE = ""
 
 
+class StoriesTooMuch(BadRequest):
+    ID = "STORIES_TOO_MUCH"
+    MESSAGE = "This account has posted too many stories"
+
+
 class SwitchPmTextEmpty(BadRequest):
     ID = "SWITCH_PM_TEXT_EMPTY"
     MESSAGE = "The switch_pm.text field was empty"
@@ -2288,7 +2389,7 @@ class TakeoutInvalid(BadRequest):
     MESSAGE = "The takeout session has been invalidated by another data export session"
 
 
-class TakeoutRequired(BadRequest):
+class TakeoutRequired(Forbidden):
     ID = "TAKEOUT_REQUIRED"
     MESSAGE = "You must initialize a takeout request first"
 
@@ -2328,9 +2429,14 @@ class ThemeTitleInvalid(BadRequest):
     MESSAGE = "The specified theme title is invalid"
 
 
-class Timeout(InternalServerError):
-    ID = "TIMEOUT"
-    MESSAGE = "A timeout occurred while fetching data from the worker"
+class Timedout(ServiceUnavailable):
+    ID = "Timedout"
+    MESSAGE = "A request timed out inside Telegram; try again later"
+
+
+class Timeout(ServiceUnavailable):
+    ID = "Timeout"
+    MESSAGE = "A request timed out inside Telegram; try again later"
 
 
 class TitleInvalid(BadRequest):
@@ -2361,6 +2467,11 @@ class TopicDeleted(BadRequest):
 class ToLangInvalid(BadRequest):
     ID = "TO_LANG_INVALID"
     MESSAGE = "The specified destination language is invalid"
+
+
+class TranscriptionFailed(BadRequest):
+    ID = "TRANSCRIPTION_FAILED"
+    MESSAGE = "Telegram could not transcribe the audio; try again later"
 
 
 class TtlDaysInvalid(BadRequest):
@@ -2403,6 +2514,11 @@ class UpdateAppToLogin(NotAcceptable):
     MESSAGE = ""
 
 
+class UploadNoVolume(InternalServerError):
+    ID = "UPLOAD_NO_VOLUME"
+    MESSAGE = "Telegram has no storage volume for the upload; try again later"
+
+
 class UrlInvalid(BadRequest):
     ID = "URL_INVALID"
     MESSAGE = "The URL used was invalid (e.g. when answering a callback with a URL that's not t.me/yourbot or your game's URL)"
@@ -2443,7 +2559,7 @@ class UserpicPrivacyRequired(NotAcceptable):
     MESSAGE = "You need to disable privacy settings for your profile picture in order to make your geolocation public"
 
 
-class UserpicUploadRequired(BadRequest):
+class UserpicUploadRequired(NotAcceptable):
     ID = "USERPIC_UPLOAD_REQUIRED"
     MESSAGE = "You must have a profile picture before using this method"
 
@@ -2488,7 +2604,7 @@ class UserBot(BadRequest):
     MESSAGE = "Bots can only be admins in channels."
 
 
-class UserBotInvalid(BadRequest):
+class UserBotInvalid(Forbidden):
     ID = "USER_BOT_INVALID"
     MESSAGE = "This method can only be called by a bot"
 
@@ -2498,7 +2614,7 @@ class UserBotRequired(BadRequest):
     MESSAGE = "This method can only be called by a bot"
 
 
-class UserChannelsTooMuch(BadRequest):
+class UserChannelsTooMuch(Forbidden):
     ID = "USER_CHANNELS_TOO_MUCH"
     MESSAGE = "One of the users you tried to add is already in too many channels/supergroups"
 
@@ -2530,12 +2646,12 @@ class UserIdInvalid(BadRequest):
     MESSAGE = "Invalid object ID for a user. Make sure to pass the right types, for instance making sure that the request is designed for users or otherwise look for a different one more suited"
 
 
-class UserInvalid(BadRequest):
+class UserInvalid(Forbidden):
     ID = "USER_INVALID"
     MESSAGE = "The given user was invalid"
 
 
-class UserIsBlocked(BadRequest):
+class UserIsBlocked(Forbidden):
     ID = "USER_IS_BLOCKED"
     MESSAGE = "User is blocked"
 
@@ -2557,7 +2673,7 @@ class UserMigrate(SeeOther):
     )
 
 
-class UserNotMutualContact(BadRequest):
+class UserNotMutualContact(Forbidden):
     ID = "USER_NOT_MUTUAL_CONTACT"
     MESSAGE = "The provided user is not a mutual contact"
 
@@ -2572,7 +2688,7 @@ class UserPrivacyRestricted(Forbidden):
     MESSAGE = "The user's privacy settings do not allow you to do this"
 
 
-class UserRestricted(Forbidden):
+class UserRestricted(NotAcceptable):
     ID = "USER_RESTRICTED"
     MESSAGE = "You're spamreported, you can't create channels or chats."
 
@@ -2600,6 +2716,11 @@ class VideoTitleEmpty(BadRequest):
 class VoiceMessagesForbidden(BadRequest):
     ID = "VOICE_MESSAGES_FORBIDDEN"
     MESSAGE = "This user's privacy settings forbid you from sending voice messages"
+
+
+class VolumeLocNotFound(InternalServerError):
+    ID = "VOLUME_LOC_NOT_FOUND"
+    MESSAGE = "A storage volume was not found on Telegram's side; try again later"
 
 
 class WallpaperFileInvalid(BadRequest):
@@ -2637,6 +2758,11 @@ class WebdocumentSizeTooBig(BadRequest):
     MESSAGE = "Webdocument is too big!"
 
 
+class WebdocumentUrlEmpty(BadRequest):
+    ID = "WEBDOCUMENT_URL_EMPTY"
+    MESSAGE = "The web document has no URL"
+
+
 class WebdocumentUrlInvalid(BadRequest):
     ID = "WEBDOCUMENT_URL_INVALID"
     MESSAGE = "The given URL cannot be used"
@@ -2672,6 +2798,11 @@ class WorkerBusyTooLongRetry(InternalServerError):
     MESSAGE = "Telegram workers are too busy to respond immediately"
 
 
+class WpIdGenerateFailed(InternalServerError):
+    ID = "WP_ID_GENERATE_FAILED"
+    MESSAGE = "Telegram failed to generate an id; try again later"
+
+
 class YouBlockedUser(BadRequest):
     ID = "YOU_BLOCKED_USER"
     MESSAGE = "You blocked this user"
@@ -2689,6 +2820,7 @@ NAMED_ERRORS: dict[str, type[RPCError]] = {
     "ADMIN_RANK_EMOJI_NOT_ALLOWED": AdminRankEmojiNotAllowed,
     "ADMIN_RANK_INVALID": AdminRankInvalid,
     "ALBUM_PHOTOS_TOO_MANY": AlbumPhotosTooMany,
+    "APICALLERROR": ApiCallError,
     "API_ID_INVALID": ApiIdInvalid,
     "API_ID_PUBLISHED_FLOOD": ApiIdPublishedFlood,
     "ARTICLE_TITLE_EMPTY": ArticleTitleEmpty,
@@ -2747,6 +2879,7 @@ NAMED_ERRORS: dict[str, type[RPCError]] = {
     "CHANNELS_ADMIN_LOCATED_TOO_MUCH": ChannelsAdminLocatedTooMuch,
     "CHANNELS_ADMIN_PUBLIC_TOO_MUCH": ChannelsAdminPublicTooMuch,
     "CHANNELS_TOO_MUCH": ChannelsTooMuch,
+    "CHANNEL_ADD_INVALID": ChannelAddInvalid,
     "CHANNEL_BANNED": ChannelBanned,
     "CHANNEL_FORUM_MISSING": ChannelForumMissing,
     "CHANNEL_ID_INVALID": ChannelIdInvalid,
@@ -2772,6 +2905,8 @@ NAMED_ERRORS: dict[str, type[RPCError]] = {
     "CHAT_INVITE_PERMANENT": ChatInvitePermanent,
     "CHAT_LINK_EXISTS": ChatLinkExists,
     "CHAT_NOT_MODIFIED": ChatNotModified,
+    "CHAT_OCCUPY_LOC_FAILED": ChatOccupyLocFailed,
+    "CHAT_OCCUPY_USERNAME_FAILED": ChatOccupyUsernameFailed,
     "CHAT_RESTRICTED": ChatRestricted,
     "CHAT_REVOKE_DATE_UNSUPPORTED": ChatRevokeDateUnsupported,
     "CHAT_SEND_GAME_FORBIDDEN": ChatSendGameForbidden,
@@ -2827,6 +2962,7 @@ NAMED_ERRORS: dict[str, type[RPCError]] = {
     "ENCRYPTION_ALREADY_DECLINED": EncryptionAlreadyDeclined,
     "ENCRYPTION_DECLINED": EncryptionDeclined,
     "ENCRYPTION_ID_INVALID": EncryptionIdInvalid,
+    "ENCRYPTION_OCCUPY_ADMIN_FAILED": EncryptionOccupyAdminFailed,
     "ENCRYPTION_OCCUPY_FAILED": EncryptionOccupyFailed,
     "ENTITIES_TOO_LONG": EntitiesTooLong,
     "ENTITY_BOUNDS_INVALID": EntityBoundsInvalid,
@@ -2864,6 +3000,7 @@ NAMED_ERRORS: dict[str, type[RPCError]] = {
     "FLOOD_PREMIUM_WAIT": FloodPremiumWait,
     "FLOOD_TEST_PHONE_WAIT": FloodTestPhoneWait,
     "FLOOD_WAIT": FloodWait,
+    "FOLDER_DEAC_AUTOFIX_ALL": FolderDeacAutofixAll,
     "FOLDER_ID_EMPTY": FolderIdEmpty,
     "FOLDER_ID_INVALID": FolderIdInvalid,
     "FRESH_CHANGE_ADMINS_FORBIDDEN": FreshChangeAdminsForbidden,
@@ -2888,11 +3025,13 @@ NAMED_ERRORS: dict[str, type[RPCError]] = {
     "GROUPCALL_JOIN_MISSING": GroupcallJoinMissing,
     "GROUPCALL_NOT_MODIFIED": GroupcallNotModified,
     "GROUPCALL_SSRC_DUPLICATE_MUCH": GroupcallSsrcDuplicateMuch,
+    "GROUPED_ID_OCCUPY_FAILED": GroupedIdOccupyFailed,
     "GROUPED_MEDIA_INVALID": GroupedMediaInvalid,
     "GROUP_CALL_INVALID": GroupCallInvalid,
     "HASH_INVALID": HashInvalid,
     "HIDE_REQUESTER_MISSING": HideRequesterMissing,
     "HISTORY_GET_FAILED": HistoryGetFailed,
+    "IMAGE_ENGINE_DOWN": ImageEngineDown,
     "IMAGE_PROCESS_FAILED": ImageProcessFailed,
     "IMPORT_FILE_INVALID": ImportFileInvalid,
     "IMPORT_FORMAT_UNRECOGNIZED": ImportFormatUnrecognized,
@@ -2931,16 +3070,20 @@ NAMED_ERRORS: dict[str, type[RPCError]] = {
     "MD5_CHECKSUM_INVALID": Md5ChecksumInvalid,
     "MEDIA_CAPTION_TOO_LONG": MediaCaptionTooLong,
     "MEDIA_EMPTY": MediaEmpty,
+    "MEDIA_FILE_INVALID": MediaFileInvalid,
     "MEDIA_GROUPED_INVALID": MediaGroupedInvalid,
     "MEDIA_INVALID": MediaInvalid,
     "MEDIA_NEW_INVALID": MediaNewInvalid,
     "MEDIA_PREV_INVALID": MediaPrevInvalid,
     "MEDIA_TTL_INVALID": MediaTtlInvalid,
+    "MEDIA_VIDEO_STORY_MISSING": MediaVideoStoryMissing,
     "MEGAGROUP_ID_INVALID": MegagroupIdInvalid,
     "MEGAGROUP_PREHISTORY_HIDDEN": MegagroupPrehistoryHidden,
     "MEGAGROUP_REQUIRED": MegagroupRequired,
+    "MEMBER_FETCH_FAILED": MemberFetchFailed,
     "MEMBER_NO_LOCATION": MemberNoLocation,
     "MEMBER_OCCUPY_PRIMARY_LOC_FAILED": MemberOccupyPrimaryLocFailed,
+    "MEMBER_OCCUPY_USERNAME_FAILED": MemberOccupyUsernameFailed,
     "MESSAGE_AUTHOR_REQUIRED": MessageAuthorRequired,
     "MESSAGE_DELETE_FORBIDDEN": MessageDeleteForbidden,
     "MESSAGE_EDIT_TIME_EXPIRED": MessageEditTimeExpired,
@@ -2954,7 +3097,9 @@ NAMED_ERRORS: dict[str, type[RPCError]] = {
     "MIN_DATE_INVALID": MinDateInvalid,
     "MSGID_DECREASE_RETRY": MsgidDecreaseRetry,
     "MSG_ID_INVALID": MsgIdInvalid,
+    "MSG_RANGE_UNSYNC": MsgRangeUnsync,
     "MSG_TOO_OLD": MsgTooOld,
+    "MSG_VOICE_MISSING": MsgVoiceMissing,
     "MSG_WAIT_FAILED": MsgWaitFailed,
     "MT_SEND_QUEUE_TOO_LONG": MtSendQueueTooLong,
     "MULTI_MEDIA_TOO_LONG": MultiMediaTooLong,
@@ -2965,6 +3110,7 @@ NAMED_ERRORS: dict[str, type[RPCError]] = {
     "NEW_SETTINGS_EMPTY": NewSettingsEmpty,
     "NEW_SETTINGS_INVALID": NewSettingsInvalid,
     "NEXT_OFFSET_INVALID": NextOffsetInvalid,
+    "NO WORKERS RUNNING": NoWorkersRunning,
     "NOT_ALLOWED": NotAllowed,
     "OFFSET_INVALID": OffsetInvalid,
     "OFFSET_PEER_ID_INVALID": OffsetPeerIdInvalid,
@@ -3010,6 +3156,7 @@ NAMED_ERRORS: dict[str, type[RPCError]] = {
     "PHONE_PASSWORD_PROTECTED": PhonePasswordProtected,
     "PHOTO_CONTENT_TYPE_INVALID": PhotoContentTypeInvalid,
     "PHOTO_CONTENT_URL_EMPTY": PhotoContentUrlEmpty,
+    "PHOTO_CREATE_FAILED": PhotoCreateFailed,
     "PHOTO_CROP_FILE_MISSING": PhotoCropFileMissing,
     "PHOTO_CROP_SIZE_SMALL": PhotoCropSizeSmall,
     "PHOTO_EXT_INVALID": PhotoExtInvalid,
@@ -3019,6 +3166,7 @@ NAMED_ERRORS: dict[str, type[RPCError]] = {
     "PHOTO_INVALID_DIMENSIONS": PhotoInvalidDimensions,
     "PHOTO_SAVE_FILE_INVALID": PhotoSaveFileInvalid,
     "PHOTO_THUMB_URL_EMPTY": PhotoThumbUrlEmpty,
+    "PHOTO_THUMB_URL_INVALID": PhotoThumbUrlInvalid,
     "PINNED_DIALOGS_TOO_MUCH": PinnedDialogsTooMuch,
     "PIN_RESTRICTED": PinRestricted,
     "POLL_ANSWERS_INVALID": PollAnswersInvalid,
@@ -3070,6 +3218,7 @@ NAMED_ERRORS: dict[str, type[RPCError]] = {
     "RIGHTS_NOT_MODIFIED": RightsNotModified,
     "RIGHT_FORBIDDEN": RightForbidden,
     "RPC_CALL_FAIL": RpcCallFail,
+    "RPC_CONNECT_FAILED": RpcConnectFailed,
     "RPC_MCGET_FAIL": RpcMcgetFail,
     "RSA_DECRYPT_FAILED": RsaDecryptFailed,
     "SCHEDULE_BOT_NOT_ALLOWED": ScheduleBotNotAllowed,
@@ -3107,6 +3256,7 @@ NAMED_ERRORS: dict[str, type[RPCError]] = {
     "STATS_MIGRATE": StatsMigrate,
     "STICKERPACK_STICKERS_TOO_MUCH": StickerpackStickersTooMuch,
     "STICKERSET_INVALID": StickersetInvalid,
+    "STICKERSET_NOT_MODIFIED": StickersetNotModified,
     "STICKERSET_OWNER_ANONYMOUS": StickersetOwnerAnonymous,
     "STICKERS_EMPTY": StickersEmpty,
     "STICKERS_TOO_MUCH": StickersTooMuch,
@@ -3128,6 +3278,7 @@ NAMED_ERRORS: dict[str, type[RPCError]] = {
     "STICKER_VIDEO_NOWEBM": StickerVideoNowebm,
     "STORAGE_CHECK_FAILED": StorageCheckFailed,
     "STORE_INVALID_SCALAR_TYPE": StoreInvalidScalarType,
+    "STORIES_TOO_MUCH": StoriesTooMuch,
     "SWITCH_PM_TEXT_EMPTY": SwitchPmTextEmpty,
     "TAKEOUT_INIT_DELAY": TakeoutInitDelay,
     "TAKEOUT_INVALID": TakeoutInvalid,
@@ -3139,6 +3290,7 @@ NAMED_ERRORS: dict[str, type[RPCError]] = {
     "THEME_INVALID": ThemeInvalid,
     "THEME_MIME_INVALID": ThemeMimeInvalid,
     "THEME_TITLE_INVALID": ThemeTitleInvalid,
+    "TIMEDOUT": Timedout,
     "TIMEOUT": Timeout,
     "TITLE_INVALID": TitleInvalid,
     "TMP_PASSWORD_DISABLED": TmpPasswordDisabled,
@@ -3146,6 +3298,7 @@ NAMED_ERRORS: dict[str, type[RPCError]] = {
     "TOKEN_INVALID": TokenInvalid,
     "TOPIC_DELETED": TopicDeleted,
     "TO_LANG_INVALID": ToLangInvalid,
+    "TRANSCRIPTION_FAILED": TranscriptionFailed,
     "TTL_DAYS_INVALID": TtlDaysInvalid,
     "TTL_MEDIA_INVALID": TtlMediaInvalid,
     "TTL_PERIOD_INVALID": TtlPeriodInvalid,
@@ -3154,6 +3307,7 @@ NAMED_ERRORS: dict[str, type[RPCError]] = {
     "UNKNOWN_METHOD": UnknownMethod,
     "UNTIL_DATE_INVALID": UntilDateInvalid,
     "UPDATE_APP_TO_LOGIN": UpdateAppToLogin,
+    "UPLOAD_NO_VOLUME": UploadNoVolume,
     "URL_INVALID": UrlInvalid,
     "USAGE_LIMIT_INVALID": UsageLimitInvalid,
     "USERNAME_INVALID": UsernameInvalid,
@@ -3193,6 +3347,7 @@ NAMED_ERRORS: dict[str, type[RPCError]] = {
     "VIDEO_FILE_INVALID": VideoFileInvalid,
     "VIDEO_TITLE_EMPTY": VideoTitleEmpty,
     "VOICE_MESSAGES_FORBIDDEN": VoiceMessagesForbidden,
+    "VOLUME_LOC_NOT_FOUND": VolumeLocNotFound,
     "WALLPAPER_FILE_INVALID": WallpaperFileInvalid,
     "WALLPAPER_INVALID": WallpaperInvalid,
     "WALLPAPER_MIME_INVALID": WallpaperMimeInvalid,
@@ -3200,6 +3355,7 @@ NAMED_ERRORS: dict[str, type[RPCError]] = {
     "WEBDOCUMENT_INVALID": WebdocumentInvalid,
     "WEBDOCUMENT_MIME_INVALID": WebdocumentMimeInvalid,
     "WEBDOCUMENT_SIZE_TOO_BIG": WebdocumentSizeTooBig,
+    "WEBDOCUMENT_URL_EMPTY": WebdocumentUrlEmpty,
     "WEBDOCUMENT_URL_INVALID": WebdocumentUrlInvalid,
     "WEBPAGE_CURL_FAILED": WebpageCurlFailed,
     "WEBPAGE_MEDIA_EMPTY": WebpageMediaEmpty,
@@ -3207,6 +3363,7 @@ NAMED_ERRORS: dict[str, type[RPCError]] = {
     "WEBPUSH_KEY_INVALID": WebpushKeyInvalid,
     "WEBPUSH_TOKEN_INVALID": WebpushTokenInvalid,
     "WORKER_BUSY_TOO_LONG_RETRY": WorkerBusyTooLongRetry,
+    "WP_ID_GENERATE_FAILED": WpIdGenerateFailed,
     "YOU_BLOCKED_USER": YouBlockedUser,
 }
 
@@ -3220,6 +3377,7 @@ __all__ = [
     "AdminRankInvalid",
     "AdminsTooMuch",
     "AlbumPhotosTooMany",
+    "ApiCallError",
     "ApiIdInvalid",
     "ApiIdPublishedFlood",
     "ArticleTitleEmpty",
@@ -3275,6 +3433,7 @@ __all__ = [
     "CallProtocolFlagsInvalid",
     "CdnMethodInvalid",
     "CdnUploadTimeout",
+    "ChannelAddInvalid",
     "ChannelBanned",
     "ChannelForumMissing",
     "ChannelIdInvalid",
@@ -3303,6 +3462,8 @@ __all__ = [
     "ChatInvitePermanent",
     "ChatLinkExists",
     "ChatNotModified",
+    "ChatOccupyLocFailed",
+    "ChatOccupyUsernameFailed",
     "ChatRestricted",
     "ChatRevokeDateUnsupported",
     "ChatSendGameForbidden",
@@ -3358,6 +3519,7 @@ __all__ = [
     "EncryptionAlreadyDeclined",
     "EncryptionDeclined",
     "EncryptionIdInvalid",
+    "EncryptionOccupyAdminFailed",
     "EncryptionOccupyFailed",
     "EntitiesTooLong",
     "EntityBoundsInvalid",
@@ -3395,6 +3557,7 @@ __all__ = [
     "FloodPremiumWait",
     "FloodTestPhoneWait",
     "FloodWait",
+    "FolderDeacAutofixAll",
     "FolderIdEmpty",
     "FolderIdInvalid",
     "FreshChangeAdminsForbidden",
@@ -3420,10 +3583,12 @@ __all__ = [
     "GroupcallJoinMissing",
     "GroupcallNotModified",
     "GroupcallSsrcDuplicateMuch",
+    "GroupedIdOccupyFailed",
     "GroupedMediaInvalid",
     "HashInvalid",
     "HideRequesterMissing",
     "HistoryGetFailed",
+    "ImageEngineDown",
     "ImageProcessFailed",
     "ImportFileInvalid",
     "ImportFormatUnrecognized",
@@ -3462,16 +3627,20 @@ __all__ = [
     "Md5ChecksumInvalid",
     "MediaCaptionTooLong",
     "MediaEmpty",
+    "MediaFileInvalid",
     "MediaGroupedInvalid",
     "MediaInvalid",
     "MediaNewInvalid",
     "MediaPrevInvalid",
     "MediaTtlInvalid",
+    "MediaVideoStoryMissing",
     "MegagroupIdInvalid",
     "MegagroupPrehistoryHidden",
     "MegagroupRequired",
+    "MemberFetchFailed",
     "MemberNoLocation",
     "MemberOccupyPrimaryLocFailed",
+    "MemberOccupyUsernameFailed",
     "MessageAuthorRequired",
     "MessageDeleteForbidden",
     "MessageEditTimeExpired",
@@ -3484,7 +3653,9 @@ __all__ = [
     "MethodInvalid",
     "MinDateInvalid",
     "MsgIdInvalid",
+    "MsgRangeUnsync",
     "MsgTooOld",
+    "MsgVoiceMissing",
     "MsgWaitFailed",
     "MsgidDecreaseRetry",
     "MtSendQueueTooLong",
@@ -3496,6 +3667,7 @@ __all__ = [
     "NewSettingsEmpty",
     "NewSettingsInvalid",
     "NextOffsetInvalid",
+    "NoWorkersRunning",
     "NotAllowed",
     "OffsetInvalid",
     "OffsetPeerIdInvalid",
@@ -3541,6 +3713,7 @@ __all__ = [
     "PhonePasswordProtected",
     "PhotoContentTypeInvalid",
     "PhotoContentUrlEmpty",
+    "PhotoCreateFailed",
     "PhotoCropFileMissing",
     "PhotoCropSizeSmall",
     "PhotoExtInvalid",
@@ -3550,6 +3723,7 @@ __all__ = [
     "PhotoInvalidDimensions",
     "PhotoSaveFileInvalid",
     "PhotoThumbUrlEmpty",
+    "PhotoThumbUrlInvalid",
     "PinRestricted",
     "PinnedDialogsTooMuch",
     "PollAnswerInvalid",
@@ -3601,6 +3775,7 @@ __all__ = [
     "RightForbidden",
     "RightsNotModified",
     "RpcCallFail",
+    "RpcConnectFailed",
     "RpcMcgetFail",
     "RsaDecryptFailed",
     "ScheduleBotNotAllowed",
@@ -3656,9 +3831,11 @@ __all__ = [
     "StickersEmpty",
     "StickersTooMuch",
     "StickersetInvalid",
+    "StickersetNotModified",
     "StickersetOwnerAnonymous",
     "StorageCheckFailed",
     "StoreInvalidScalarType",
+    "StoriesTooMuch",
     "SwitchPmTextEmpty",
     "TakeoutInitDelay",
     "TakeoutInvalid",
@@ -3670,6 +3847,7 @@ __all__ = [
     "ThemeInvalid",
     "ThemeMimeInvalid",
     "ThemeTitleInvalid",
+    "Timedout",
     "Timeout",
     "TitleInvalid",
     "TmpPasswordDisabled",
@@ -3677,6 +3855,7 @@ __all__ = [
     "ToLangInvalid",
     "TokenInvalid",
     "TopicDeleted",
+    "TranscriptionFailed",
     "TtlDaysInvalid",
     "TtlMediaInvalid",
     "TtlPeriodInvalid",
@@ -3686,6 +3865,7 @@ __all__ = [
     "UnknownMethod",
     "UntilDateInvalid",
     "UpdateAppToLogin",
+    "UploadNoVolume",
     "UrlInvalid",
     "UsageLimitInvalid",
     "UserAdminInvalid",
@@ -3725,6 +3905,7 @@ __all__ = [
     "VideoFileInvalid",
     "VideoTitleEmpty",
     "VoiceMessagesForbidden",
+    "VolumeLocNotFound",
     "WallpaperFileInvalid",
     "WallpaperInvalid",
     "WallpaperMimeInvalid",
@@ -3732,6 +3913,7 @@ __all__ = [
     "WebdocumentInvalid",
     "WebdocumentMimeInvalid",
     "WebdocumentSizeTooBig",
+    "WebdocumentUrlEmpty",
     "WebdocumentUrlInvalid",
     "WebpageCurlFailed",
     "WebpageMediaEmpty",
@@ -3739,5 +3921,6 @@ __all__ = [
     "WebpushKeyInvalid",
     "WebpushTokenInvalid",
     "WorkerBusyTooLongRetry",
+    "WpIdGenerateFailed",
     "YouBlockedUser",
 ]
