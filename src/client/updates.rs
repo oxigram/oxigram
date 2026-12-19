@@ -4,6 +4,8 @@
 use std::sync::{Arc, Mutex};
 
 use grammers_client::client::UpdateStream;
+use grammers_client::peer::{Peer, PeerMap};
+use grammers_tl_types as tl;
 use pyo3::prelude::*;
 
 use crate::client::bridge::config_err;
@@ -45,4 +47,19 @@ impl PyClient {
     pub(crate) fn put_stream(&self, stream: UpdateStream) {
         *self.stream.lock().unwrap() = Some(stream);
     }
+}
+
+/// The raw users and chats an update arrived with, as Pyrogram hands them to
+/// raw handlers.
+pub(crate) fn peer_map_lists(peers: &PeerMap) -> (Vec<tl::enums::User>, Vec<tl::enums::Chat>) {
+    let mut users = Vec::new();
+    let mut chats = Vec::new();
+    for (_, peer) in peers.iter() {
+        match peer {
+            Peer::User(user) => users.push(user.raw.clone()),
+            Peer::Group(group) => chats.push(group.raw.clone()),
+            Peer::Channel(channel) => chats.push(tl::enums::Chat::Channel(channel.raw.clone())),
+        }
+    }
+    (users, chats)
 }

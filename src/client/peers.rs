@@ -147,6 +147,19 @@ impl Ctx {
         }
     }
 
+    /// Cache the peers an update arrived with, objects and refs, in memory
+    /// (grammers already saved them to the session).
+    pub(crate) async fn remember_peers(&self, peers: &[Peer]) {
+        for peer in peers {
+            self.cache_full_peer(peer);
+            if let Ok(Some(peer_ref)) = peer.to_ref().await {
+                if let Some(id) = peer_ref.id.bot_api_dialog_id() {
+                    self.peers.lock().unwrap().insert(id, peer_ref);
+                }
+            }
+        }
+    }
+
     /// Remember a full peer under its marked id.
     fn cache_full_peer(&self, peer: &Peer) {
         if let Some(id) = peer.id().bot_api_dialog_id() {

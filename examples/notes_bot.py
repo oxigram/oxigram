@@ -85,8 +85,8 @@ async def catch_all(client: Client, message: Message):
     await message.reply("I only understand commands here.", quote=False)
 
 
-async def raw_logger(client, raw, users, chats):
-    print(f"[raw] {raw.get('type')}")
+async def raw_logger(client, update, users, chats):
+    print(f"[raw] {type(update).__name__}")
 
 
 app.add_handler(RawUpdateHandler(raw_logger), group=2)

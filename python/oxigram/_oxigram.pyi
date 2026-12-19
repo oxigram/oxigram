@@ -290,6 +290,10 @@ class PyClient:
         """
         Wait for the next update and return its envelope as a dict (built
         directly, not via JSON), or `None` once `stop()` has been called.
+        
+        Besides the schema fields, the envelope carries the update as raw TL
+        for raw handlers: `raw` (the serialized update) and `users`/`chats`
+        (the serialized peers it arrived with).
         """
     async def pin_chat_message(self, /, chat_id: int, message_id: int, disable_notification: bool = False, both_sides: bool = False) -> str |None:
         """

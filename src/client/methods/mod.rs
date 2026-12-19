@@ -118,8 +118,9 @@ use grammers_session::storages::SqliteSession;
 use grammers_session::types::{PeerId, PeerKind};
 use grammers_session::Session as _;
 use grammers_tl_types as tl;
+use grammers_tl_types::Serializable as _;
 use pyo3::prelude::*;
-use pyo3::types::{PyAny, PyBytes, PyString};
+use pyo3::types::{PyAny, PyBytes, PyDict, PyString};
 use serde_json::{json, Value};
 use tokio::sync::oneshot;
 
@@ -143,7 +144,7 @@ use crate::client::messaging::{
     resolve_mention_entities, Caption, SendOptions,
 };
 use crate::client::peers::input_peer_json;
-use crate::client::updates::StreamGuard;
+use crate::client::updates::{peer_map_lists, StreamGuard};
 use crate::client::PyClient;
 use crate::convert::{
     admin_with_invites_json, channel_member_json, chat_joiner_json, chat_member_json,

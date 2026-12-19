@@ -197,12 +197,14 @@ def test_edited_messages_go_to_edited_handler():
     assert calls == ["new", "edited"]
 
 
-def test_raw_update_handler_receives_every_envelope():
+def test_raw_update_handler_receives_raw_tl_with_users_and_chats():
+    from oxigram import raw
+
     app = make_client()
     seen = []
 
-    async def raw_h(client, raw, users, chats):
-        seen.append(raw["type"])
+    async def raw_h(client, update, users, chats):
+        seen.append((update, users, chats))
 
     async def unknown_type(client, message):
         seen.append("message-handler")  # must not fire
@@ -210,9 +212,27 @@ def test_raw_update_handler_receives_every_envelope():
     app.add_handler(RawUpdateHandler(raw_h), 0)
     app.add_handler(MessageHandler(unknown_type), 0)
 
-    process(app, envelope("hello"))
-    process(app, {"v": 1, "type": "raw", "name": "user_status"})
-    assert seen == ["new_message", "raw"]
+    status = raw.types.UpdateUserStatus(user_id=5, status=raw.types.UserStatusRecently())
+    user = raw.types.User(id=5, first_name="Ann")
+    channel = raw.types.Channel(
+        id=77, title="C", photo=raw.types.ChatPhotoEmpty(), date=0, access_hash=1
+    )
+    process(
+        app,
+        {
+            "v": 1,
+            "type": "raw",
+            "name": "raw",
+            "raw": status.write(),
+            "users": [user.write()],
+            "chats": [channel.write()],
+        },
+    )
+    ((update, users, chats),) = seen
+    assert isinstance(update, raw.types.UpdateUserStatus)
+    assert update.user_id == 5
+    assert users[5].first_name == "Ann"
+    assert chats[77].title == "C"
 
 
 def test_new_messages_resolve_their_reply():
@@ -352,12 +372,14 @@ def test_on_raw_update_registers_on_instances_and_plugins():
     seen = []
 
     @app.on_raw_update(group=3)
-    async def raw(client, update, users, chats):
-        seen.append(update["type"])
+    async def raw_handler(client, update, users, chats):
+        seen.append(type(update).__name__)
 
     assert isinstance(app.dispatcher.groups[3][0], RawUpdateHandler)
-    process(app, envelope("hi"))
-    assert seen == ["new_message"]
+    from oxigram import raw
+
+    process(app, {**envelope("hi"), "raw": raw.types.UpdateConfig().write()})
+    assert seen == ["UpdateConfig"]
 
     @Client.on_raw_update(1)
     async def plugin(client, update, users, chats): ...

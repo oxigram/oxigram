@@ -28,6 +28,23 @@ _PUMP_RETRY_MIN = 1.0
 _PUMP_RETRY_MAX = 30.0
 
 
+def _read_tl(data: bytes) -> Any:
+    """A serialized TL object (constructor id first) as its raw class."""
+    from . import raw as tl
+
+    return tl.read_object(int.from_bytes(data[:4], "little"), data[4:])
+
+
+def _raw_update_args(envelope: dict) -> tuple[Any, dict[int, Any], dict[int, Any]]:
+    """What a raw handler gets after the client, as in Pyrogram: the raw TL
+    update and the users and chats it arrived with, keyed by their bare
+    ids."""
+    update = _read_tl(envelope["raw"]) if envelope.get("raw") else None
+    users = [_read_tl(data) for data in envelope.get("users") or ()]
+    chats = [_read_tl(data) for data in envelope.get("chats") or ()]
+    return update, {user.id: user for user in users}, {chat.id: chat for chat in chats}
+
+
 class Dispatcher:
     def __init__(self, client: Client) -> None:
         self.client = client
@@ -127,6 +144,7 @@ class Dispatcher:
         client = self.client
 
         parsed_update, handler_type = await self._parse(client, raw)
+        raw_args: tuple[Any, ...] | None = None
 
         for group in self.groups.values():
             for handler in group:
@@ -141,7 +159,9 @@ class Dispatcher:
                         continue
 
                 elif isinstance(handler, RawUpdateHandler):
-                    args = (raw, None, None)
+                    if raw_args is None:
+                        raw_args = _raw_update_args(raw)
+                    args = raw_args
 
                 if args is None:
                     continue
