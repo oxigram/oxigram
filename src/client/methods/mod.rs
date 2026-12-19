@@ -2,6 +2,7 @@
 //! block (pyo3's `multiple-pymethods` collects them). Method files share
 //! the imports below through `use super::*;`.
 
+mod accept_terms_of_service;
 mod add_chat_members;
 mod add_contact;
 mod answer_callback_query;
@@ -74,6 +75,8 @@ mod pin_chat_message;
 mod promote_chat_member;
 mod raw_invoke;
 mod read_chat_history;
+mod recover_password;
+mod resend_code;
 mod resolve_peer;
 mod resolve_username;
 mod restrict_chat_member;
@@ -94,6 +97,7 @@ mod send_message;
 mod send_photo;
 mod send_poll;
 mod send_reaction;
+mod send_recovery_code;
 mod send_sticker;
 mod send_venue;
 mod send_video;
@@ -120,6 +124,7 @@ mod set_username;
 mod sign_in_bot;
 mod sign_in_user;
 mod sign_out;
+mod sign_up;
 mod start_updates;
 mod stop;
 mod stop_poll;
@@ -151,7 +156,7 @@ use crate::client::admin::{
     admin_rights_from_privileges, all_allowed_banned_rights, banned_rights_from_permissions,
     edit_admin_raw, edit_banned_raw, no_admin_rights,
 };
-use crate::client::auth::{complete_user_login, sent_code_type};
+use crate::client::auth::{complete_user_login, sent_code_json};
 use crate::client::bots::{command_scope, menu_button, menu_button_json};
 use crate::client::bridge::{
     config_err, err_payload, invocation_payload, peer_id_invalid, rpc_payload_name, to_py_err,

@@ -26,6 +26,10 @@ class PyClient:
         """
         Open the session file, start the connection pool and connect to Telegram.
         """
+    async def accept_terms_of_service(self, /, terms_of_service_id: str) -> bool:
+        """
+        Accept the terms of service a sign-up presented, by their id.
+        """
     async def add_chat_members(self, /, chat_id: int, user_ids: Sequence[int], forward_limit: int = 100) -> None:
         """
         Add users to a group or channel. Basic groups take one user per
@@ -389,6 +393,16 @@ class PyClient:
         """
         Mark a chat's messages read up to `max_id` (0: all of them).
         """
+    async def recover_password(self, /, recovery_code: str) -> str:
+        """
+        Sign in with the 2FA recovery code e-mailed by
+        `send_recovery_code`. Returns the user as `user` JSON.
+        """
+    async def resend_code(self, /, phone_number: str, phone_code_hash: str) -> str:
+        """
+        Ask for the login code again, the way the last reply's `next_type`
+        said. Returns the sent code as `send_code` does.
+        """
     async def resolve_peer(self, /, chat_id: int) -> str:
         """
         Resolve a marked (Bot API) chat id into `InputPeer` fields as JSON
@@ -439,7 +453,7 @@ class PyClient:
     async def send_code(self, /, phone_number: str) -> str:
         """
         Request the login code for a user account (`auth.sendCode`).
-        Returns `{"phone_code_hash", "type", "timeout"}` JSON.
+        Returns `{"phone_code_hash", "type", "next_type", "timeout"}` JSON.
         """
     async def send_contact(self, /, chat_id: int, phone_number: str, first_name: str, last_name: str |None = None, vcard: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
@@ -494,6 +508,11 @@ class PyClient:
         """
         Send an emoji reaction to a message, or retract ours with an empty
         `emoji`. Returns `True` on success.
+        """
+    async def send_recovery_code(self, /) -> str:
+        """
+        E-mail a 2FA recovery code; returns the e-mail address pattern it
+        went to.
         """
     async def send_sticker(self, /, chat_id: int, sticker: Any, file_name: str |None = None, disable_notification: bool = False, schedule_date: int |None = None, protect_content: bool = False, reply_to_message_id: int |None = None, reply_markup_json: str |None = None) -> str:
         """
@@ -620,6 +639,11 @@ class PyClient:
         """
         Log out of the current account; the Python layer removes the session
         file.
+        """
+    async def sign_up(self, /, phone_number: str, phone_code_hash: str, first_name: str, last_name: str = ...) -> str:
+        """
+        Register a new account for a phone number whose code was sent.
+        Returns the new user as `user` JSON.
         """
     async def start_updates(self, /, catch_up: bool) -> None:
         """

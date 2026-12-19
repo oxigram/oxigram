@@ -51,9 +51,31 @@ pub(crate) async fn complete_user_login(ctx: &Ctx, user: tl::enums::User) -> Cor
     Ok(user_json(&user))
 }
 
+/// A sent login code as `{"phone_code_hash", "type", "next_type",
+/// "timeout"}` JSON (Pyrogram's `SentCode`).
+pub(crate) fn sent_code_json(code: &tl::types::auth::SentCode) -> Value {
+    serde_json::json!({
+        "phone_code_hash": code.phone_code_hash,
+        "type": sent_code_type(&code.r#type),
+        "next_type": code.next_type.as_ref().map(next_code_type),
+        "timeout": code.timeout,
+    })
+}
+
+/// The `auth.CodeType` a resend would use, as Pyrogram's `NextCodeType`.
+fn next_code_type(ty: &tl::enums::auth::CodeType) -> &'static str {
+    match ty {
+        tl::enums::auth::CodeType::Sms => "sms",
+        tl::enums::auth::CodeType::Call => "call",
+        tl::enums::auth::CodeType::FlashCall => "flash_call",
+        tl::enums::auth::CodeType::MissedCall => "missed_call",
+        tl::enums::auth::CodeType::FragmentSms => "fragment_sms",
+    }
+}
+
 /// A `auth.SentCodeType` as its Bot-API-style name (Pyrogram's
 /// `SentCodeType` values).
-pub(crate) fn sent_code_type(ty: &tl::enums::auth::SentCodeType) -> &'static str {
+fn sent_code_type(ty: &tl::enums::auth::SentCodeType) -> &'static str {
     match ty {
         tl::enums::auth::SentCodeType::App(_) => "app",
         tl::enums::auth::SentCodeType::Sms(_) => "sms",

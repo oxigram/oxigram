@@ -6,7 +6,7 @@ import json
 from typing import TYPE_CHECKING
 
 from ... import errors
-from ...types import User
+from ...types import TermsOfService, User
 from ..base import ainput
 
 if TYPE_CHECKING:
@@ -61,8 +61,14 @@ async def _authorize(self: Client) -> User:
                     confirm = await ainput("Confirm password recovery (y/n): ")
                     if confirm.lower() != "y":
                         continue
-                    print("Password recovery is not supported by this flow yet")
-                    continue
+                    email_pattern = await self.send_recovery_code()
+                    print(f"The recovery code has been sent to {email_pattern}")
+                    while True:
+                        recovery_code = await ainput("Enter recovery code: ")
+                        try:
+                            return await self.recover_password(recovery_code)
+                        except errors.RPCError as e:
+                            print(e.MESSAGE or e)
                 try:
                     return await self.check_password(password)
                 except errors.RPCError as e:
@@ -74,8 +80,16 @@ async def _authorize(self: Client) -> User:
 
         if isinstance(signed_in, User):
             return signed_in
-        # sign-up required — a third-party client cannot register
-        raise errors.OxigramError(
-            "this account does not exist yet; sign up with an official "
-            "Telegram client first (Pyrogram's sign_up is out of scope)"
-        )
+
+        # An unregistered number: sign up, accepting the terms shown.
+        if isinstance(signed_in, TermsOfService):
+            print("\n" + (signed_in.text or "") + "\n")
+        while True:
+            first_name = await ainput("Enter first name: ")
+            if first_name:
+                break
+        last_name = await ainput("Enter last name (empty to skip): ")
+        user = await self.sign_up(phone, sent_code.phone_code_hash, first_name, last_name)
+        if isinstance(signed_in, TermsOfService) and signed_in.id:
+            await self.accept_terms_of_service(signed_in.id)
+        return user

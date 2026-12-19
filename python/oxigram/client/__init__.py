@@ -24,6 +24,7 @@ from ..handlers import (
 )
 from .base import WORKERS, ClientBase, ainput, compose, idle, random_id
 from .decorators import _DisconnectHybridDecorator, _HybridDecorator, _RawHybridDecorator
+from .methods.accept_terms_of_service import accept_terms_of_service
 from .methods.add_chat_members import add_chat_members
 from .methods.add_contact import add_contact
 from .methods.answer_callback_query import answer_callback_query
@@ -35,6 +36,7 @@ from .methods.archive_chats import archive_chats
 from .methods.authorize import _authorize
 from .methods.ban_chat_member import ban_chat_member
 from .methods.block_user import block_user
+from .methods.change_cloud_password import change_cloud_password
 from .methods.check_password import check_password
 from .methods.connect import connect
 from .methods.copy_media_group import copy_media_group
@@ -66,6 +68,7 @@ from .methods.edit_message_caption import edit_message_caption
 from .methods.edit_message_media import edit_message_media
 from .methods.edit_message_reply_markup import edit_message_reply_markup
 from .methods.edit_message_text import edit_message_text
+from .methods.enable_cloud_password import enable_cloud_password
 from .methods.export_chat_invite_link import export_chat_invite_link
 from .methods.forward_messages import forward_messages
 from .methods.get_bot_commands import get_bot_commands
@@ -118,7 +121,10 @@ from .methods.mark_chat_unread import mark_chat_unread
 from .methods.pin_chat_message import pin_chat_message
 from .methods.promote_chat_member import promote_chat_member
 from .methods.read_chat_history import read_chat_history
+from .methods.recover_password import recover_password
+from .methods.remove_cloud_password import remove_cloud_password
 from .methods.request_callback_answer import request_callback_answer
+from .methods.resend_code import resend_code
 from .methods.resolve_peer import resolve_peer
 from .methods.restart import restart
 from .methods.restrict_chat_member import restrict_chat_member
@@ -145,6 +151,7 @@ from .methods.send_message import send_message
 from .methods.send_photo import send_photo
 from .methods.send_poll import send_poll
 from .methods.send_reaction import send_reaction
+from .methods.send_recovery_code import send_recovery_code
 from .methods.send_sticker import send_sticker
 from .methods.send_venue import send_venue
 from .methods.send_video import send_video
@@ -167,6 +174,8 @@ from .methods.set_send_as_chat import set_send_as_chat
 from .methods.set_slow_mode import set_slow_mode
 from .methods.set_username import set_username
 from .methods.sign_in import sign_in
+from .methods.sign_in_bot import sign_in_bot
+from .methods.sign_up import sign_up
 from .methods.start import start
 from .methods.stop import _do_stop, _hard_stop, stop
 from .methods.stop_poll import stop_poll
@@ -295,6 +304,15 @@ class Client(ClientBase):
     get_password_hint = get_password_hint
     log_out = log_out
     _authorize = _authorize
+    sign_in_bot = sign_in_bot
+    sign_up = sign_up
+    resend_code = resend_code
+    recover_password = recover_password
+    send_recovery_code = send_recovery_code
+    accept_terms_of_service = accept_terms_of_service
+    enable_cloud_password = enable_cloud_password
+    change_cloud_password = change_cloud_password
+    remove_cloud_password = remove_cloud_password
 
     # -- raw TL escape hatch ---------------------------------------------------
 

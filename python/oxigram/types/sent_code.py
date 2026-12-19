@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..enums import NextCodeType, SentCodeType
 from ._from_dict import FromDict
 
 
@@ -20,8 +21,8 @@ class SentCode(FromDict):
         **_extra: Any,
     ) -> None:
         self.phone_code_hash = phone_code_hash
-        self.type = type
-        self.next_type = next_type
+        self.type = SentCodeType(type) if isinstance(type, str) else type
+        self.next_type = NextCodeType(next_type) if isinstance(next_type, str) else next_type
         self.timeout = timeout
 
     def __repr__(self) -> str:

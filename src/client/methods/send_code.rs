@@ -3,7 +3,7 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Request the login code for a user account (`auth.sendCode`).
-    /// Returns `{"phone_code_hash", "type", "timeout"}` JSON.
+    /// Returns `{"phone_code_hash", "type", "next_type", "timeout"}` JSON.
     async fn send_code(&self, phone_number: String) -> PyResult<String> {
         // Not grammers' `request_login_code`: its `LoginToken` hides the code
         // hash, which Pyrogram's `sign_in(phone, hash, code)` needs.
@@ -64,12 +64,7 @@ impl PyClient {
                 Err(e) => return Err(invocation_payload(&e)),
             };
 
-            Ok(json!({
-                "phone_code_hash": sent_code.phone_code_hash,
-                "type": sent_code_type(&sent_code.r#type),
-                "timeout": sent_code.timeout,
-            })
-            .to_string())
+            Ok(sent_code_json(&sent_code).to_string())
         })
         .await
     }
