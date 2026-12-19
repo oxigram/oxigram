@@ -159,3 +159,22 @@ def test_answers_use_pyrogram_parameter_names():
     asyncio.run(iq.answer([], is_gallery=True))
     call = native.last("answer_inline_query")
     assert (call["query_id"], call["cache_time"], call["is_gallery"]) == (88, 300, True)
+
+
+def test_queries_are_updates_with_propagation_control():
+    import pytest
+    from oxigram import ContinuePropagation, StopPropagation
+    from oxigram.types import Update
+
+    app = make_client()
+    queries = [
+        CallbackQuery._from_dict(app, callback_envelope()["callback_query"]),
+        InlineQuery._from_dict(app, inline_envelope()["inline_query"]),
+    ]
+    for query in queries:
+        assert isinstance(query, Update)
+        assert query.matches is None
+        with pytest.raises(StopPropagation):
+            query.stop_propagation()
+        with pytest.raises(ContinuePropagation):
+            query.continue_propagation()

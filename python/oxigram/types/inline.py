@@ -3,12 +3,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from ..enums import ParseMode
+from .update import Update
 
 if TYPE_CHECKING:
     from ..client import Client
 
 
-class InlineQuery:
+class InlineQuery(Update):
     """A user typing ``@botname query`` in any chat (Pyrogram-compatible subset)."""
 
     def __init__(

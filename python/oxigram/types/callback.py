@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..enums import ParseMode
 from .message import Message
+from .update import Update
 
 if TYPE_CHECKING:
     from ..client import Client
@@ -12,7 +13,7 @@ if TYPE_CHECKING:
     from .reply_keyboard import ReplyMarkup
 
 
-class CallbackQuery:
+class CallbackQuery(Update):
     """An inline keyboard button press (Pyrogram-compatible subset)."""
 
     def __init__(

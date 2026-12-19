@@ -8,7 +8,7 @@ from io import BytesIO
 from typing import TYPE_CHECKING, Any
 
 from ..enums import ChatType, MessageMediaType, MessageServiceType, ParseMode, PollType
-from ..errors import ContinuePropagation, MessageIdsEmpty, StopPropagation
+from ..errors import MessageIdsEmpty
 from ..utils import timestamp_to_datetime
 from .chat import Chat
 from .contact import Contact
@@ -885,14 +885,6 @@ class Message(Update):
             message_ids=self._bound_message_id(),
             revoke=revoke,
         )
-
-    # -- propagation control ----------------------------------------------------
-
-    def stop_propagation(self) -> None:
-        raise StopPropagation
-
-    def continue_propagation(self) -> None:
-        raise ContinuePropagation
 
     # -- serialization ----------------------------------------------------------
 
