@@ -1,4 +1,4 @@
-"""A tour of handler groups, propagation, editing and deleting — Pyrogram style.
+"""A tour of handler groups, propagation, editing and deleting.
 
 Group -1 holds an observer that sees every message first and lets it continue;
 group 0 holds the command handlers; group 2 logs raw envelopes via
@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import os
 
-from pyrogram import Client, filters
-from pyrogram.handlers import MessageHandler, RawUpdateHandler
-from pyrogram.types import Message
+from oxigram import Client, filters
+from oxigram.handlers import MessageHandler, RawUpdateHandler
+from oxigram.types import Message
 
 
 def env_int(name: str) -> int | None:

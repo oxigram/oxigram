@@ -1,6 +1,5 @@
-"""A media bot written as a Pyrogram bot: sends by bytes, path and
-file_id (with thumbs), in-memory and streaming downloads, parse modes and a
-raw TL call. The ``pyrogram`` package it imports is oxigram's shim.
+"""A media bot: sends by bytes, path and file_id (with thumbs), in-memory
+and streaming downloads, parse modes and a raw TL call.
 
 Run (needs credentials from https://my.telegram.org and @BotFather):
     export TELEGRAM_API_ID=... TELEGRAM_API_HASH=... TELEGRAM_BOT_TOKEN=...
@@ -15,8 +14,8 @@ import struct
 import zlib
 from tempfile import TemporaryDirectory
 
-from pyrogram import Client, filters
-from pyrogram.types import Message
+from oxigram import Client, filters
+from oxigram.types import Message
 
 
 def env_int(name: str) -> int | None:
@@ -148,7 +147,7 @@ async def styled(client: Client, message: Message):
 async def raw(client: Client, message: Message):
     """The raw-TL escape hatch: invoke a raw TL function."""
     # the lazy raw namespace (its classes build on first access)
-    from pyrogram.raw import functions  # type: ignore[attr-defined]
+    from oxigram.raw import functions  # type: ignore[attr-defined]
 
     state = await client.invoke(functions.updates.GetState())
     await message.reply_text(

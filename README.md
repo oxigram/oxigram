@@ -1,12 +1,10 @@
 # oxigram
 
-**A drop-in replacement for [Pyrogram](https://pyrogram.org), powered by
+**A Telegram client library with Pyrogram's API, powered by
 [grammers](https://codeberg.org/Lonami/grammers) (native Rust MTProto).**
 
-Bots written for Pyrogram run unchanged:
-
 ```python
-from pyrogram import Client, filters
+from oxigram import Client, filters
 
 app = Client("echo_bot", api_id=..., api_hash=..., bot_token="...")
 
@@ -20,6 +18,26 @@ app.run()
 The MTProto layer (authorization, encryption, serialization, the update
 stream) is grammers, compiled into a native extension; the Pyrogram API on
 top of it, including the parse-mode parser and the dispatcher, is Python.
+
+## Existing Pyrogram and Hydrogram bots
+
+oxigram also installs `pyrogram` and `hydrogram` packages, so bots written
+for Pyrogram 2.0.106 (its last release) or Hydrogram run unchanged, without
+editing a single import. These two packages are compatibility layers, and
+they stay frozen at the behavior those libraries had:
+
+- Anything oxigram adds that an old bot could observe (new kinds of media,
+  service messages or entities, new update types) is only delivered to
+  clients created from `oxigram`. A `pyrogram.Client` or `hydrogram.Client`
+  keeps seeing messages the way Pyrogram did.
+- Signatures only ever gain optional keyword arguments; nothing that works
+  under Pyrogram changes meaning.
+- The raw API is the exception: `pyrogram.raw` exposes the schema layer
+  oxigram is built on (see Features), not Pyrogram's layer 158.
+
+New code should import `oxigram`; that is where new features are
+documented. Moving a bot over is a matter of replacing `pyrogram` (or
+`hydrogram`) with `oxigram` in its imports.
 
 ## Features
 
@@ -100,13 +118,13 @@ token from [@BotFather](https://t.me/BotFather), then:
 export TELEGRAM_API_ID=12345
 export TELEGRAM_API_HASH=0123456789abcdef0123456789abcdef
 export TELEGRAM_BOT_TOKEN=123456:AA...
-python examples/echo_bot.py          # canonical Pyrogram-style bot (via shim)
+python examples/echo_bot.py          # an unmodified Pyrogram bot (via the shim)
 python examples/notes_bot.py         # groups, propagation, edit/delete, raw handler
 python examples/media_bot.py         # media sends/downloads, parse modes, raw invoke
 ```
 
-Every example imports `pyrogram`; `from oxigram import Client, filters`
-works the same way.
+`echo_bot.py` imports `pyrogram` to show the compatibility layer; the
+others import `oxigram`.
 
 ## Testing
 
