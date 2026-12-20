@@ -1,6 +1,7 @@
 from .business_connection_handler import BusinessConnectionHandler
 from .business_message_handler import BusinessMessageHandler
 from .callback_query_handler import CallbackQueryHandler
+from .chat_boost_handler import ChatBoostHandler
 from .chat_join_request_handler import ChatJoinRequestHandler
 from .chat_member_updated_handler import ChatMemberUpdatedHandler
 from .chosen_inline_result_handler import ChosenInlineResultHandler
@@ -16,6 +17,7 @@ from .message_reaction_count_updated_handler import MessageReactionCountUpdatedH
 from .message_reaction_updated_handler import MessageReactionUpdatedHandler
 from .poll_handler import PollHandler
 from .raw_update_handler import RawUpdateHandler
+from .removed_chat_boost_handler import RemovedChatBoostHandler
 from .stealth_mode_handler import StealthModeHandler
 from .stories_read_handler import StoriesReadHandler
 from .story_handler import StoryHandler
@@ -26,6 +28,7 @@ __all__ = [
     "BusinessConnectionHandler",
     "BusinessMessageHandler",
     "CallbackQueryHandler",
+    "ChatBoostHandler",
     "ChatJoinRequestHandler",
     "ChatMemberUpdatedHandler",
     "ChosenInlineResultHandler",
@@ -41,6 +44,7 @@ __all__ = [
     "MessageReactionUpdatedHandler",
     "PollHandler",
     "RawUpdateHandler",
+    "RemovedChatBoostHandler",
     "StealthModeHandler",
     "StoriesReadHandler",
     "StoryHandler",

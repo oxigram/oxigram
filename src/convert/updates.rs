@@ -117,6 +117,9 @@ pub(crate) fn raw_update_json(
         tl::enums::Update::BotMessageReactions(update) => {
             updates::message_reaction_count_json(update, users, chats)
         }
+        tl::enums::Update::BotChatBoost(update) => {
+            boosts::chat_boost_update_json(update, users, chats)
+        }
         tl::enums::Update::BotBusinessConnect(update) => {
             business::business_connection_update_json(update, users)
         }

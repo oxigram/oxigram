@@ -90,6 +90,7 @@ mod get_stories_views;
 mod get_story_albums;
 mod get_story_reactions_page;
 mod get_story_views_page;
+mod get_user_chat_boosts;
 mod get_user_photos;
 mod get_users;
 mod hide_all_chat_join_requests;
@@ -238,7 +239,7 @@ use crate::convert::{
     sent_message_json, stories_page_json, stories_views_json, story_album_json, story_albums_json,
     story_reactions_page_json, story_views_page_json, unpack_inline_message_id, update_json,
     updates_edited_message_json, updates_poll_json, updates_stealth_mode_json, updates_story_json,
-    user_full_info_fields, user_json, value_to_pyobject,
+    user_chat_boosts_json, user_full_info_fields, user_json, value_to_pyobject,
 };
 use crate::file_id::{
     FILE_TYPE_ANIMATION, FILE_TYPE_PHOTO, unpack_file_id_of_type, unpack_sendable_file_id,

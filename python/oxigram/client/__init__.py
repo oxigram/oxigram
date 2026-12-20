@@ -14,6 +14,7 @@ from ..handlers import (
     BusinessConnectionHandler,
     BusinessMessageHandler,
     CallbackQueryHandler,
+    ChatBoostHandler,
     ChatJoinRequestHandler,
     ChatMemberUpdatedHandler,
     ChosenInlineResultHandler,
@@ -26,6 +27,7 @@ from ..handlers import (
     MessageReactionCountUpdatedHandler,
     MessageReactionUpdatedHandler,
     PollHandler,
+    RemovedChatBoostHandler,
     StealthModeHandler,
     StoriesReadHandler,
     StoryHandler,
@@ -151,6 +153,7 @@ from .methods.get_stories_views import get_stories_views
 from .methods.get_story_albums import get_story_albums
 from .methods.get_story_reactions import get_story_reactions
 from .methods.get_story_viewers import get_story_viewers
+from .methods.get_user_chat_boosts import get_user_chat_boosts
 from .methods.get_users import get_users
 from .methods.guess_extension import guess_extension
 from .methods.guess_mime_type import guess_mime_type
@@ -584,6 +587,7 @@ class Client(ClientBase):
     set_bot_default_privileges = set_bot_default_privileges
     get_bot_default_privileges = get_bot_default_privileges
     get_business_connection = get_business_connection
+    get_user_chat_boosts = get_user_chat_boosts
     answer_web_app_query = answer_web_app_query
     set_game_score = set_game_score
     get_game_high_scores = get_game_high_scores
@@ -1290,6 +1294,68 @@ class Client(ClientBase):
         @app.on_deleted_business_messages()
         async def business_deleted(client, update):
             print(update.chat.id, update.message_ids)
+        ```
+    """
+
+    on_chat_boost = _HybridDecorator(ChatBoostHandler)
+    """Register a handler for boosts added to or changed in a chat the bot administers.
+
+    The handler is called as ``async def handler(client, update)`` with a
+    :class:`~oxigram.types.ChatBoostUpdated` holding the chat and the
+    :class:`~oxigram.types.ChatBoost`.
+
+    New in oxigram (not in Pyrogram 2.0.106).
+
+    Use it on a client (``@app.on_chat_boost(...)``) to register the handler at
+    once, or on the class (``@Client.on_chat_boost(...)``) in a plugin module,
+    where :meth:`Client.load_plugins` finds it. The handler may also be a plain
+    function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_chat_boost()
+        async def boosted(client, update):
+            print(update.chat.id, update.boost.source)
+        ```
+    """
+
+    on_removed_chat_boost = _HybridDecorator(RemovedChatBoostHandler)
+    """Register a handler for boosts removed from a chat the bot administers.
+
+    The handler is called as ``async def handler(client, update)`` with a
+    :class:`~oxigram.types.ChatBoostRemoved` naming the chat, the boost and
+    where it came from.
+
+    New in oxigram (not in Pyrogram 2.0.106).
+
+    Use it on a client (``@app.on_removed_chat_boost(...)``) to register the
+    handler at once, or on the class (``@Client.on_removed_chat_boost(...)``) in
+    a plugin module, where :meth:`Client.load_plugins` finds it. The handler may
+    also be a plain function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_removed_chat_boost()
+        async def unboosted(client, update):
+            print(update.chat.id, update.boost_id)
         ```
     """
 

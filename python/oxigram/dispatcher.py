@@ -12,6 +12,7 @@ from .handlers import (
     BusinessConnectionHandler,
     BusinessMessageHandler,
     CallbackQueryHandler,
+    ChatBoostHandler,
     ChatJoinRequestHandler,
     ChatMemberUpdatedHandler,
     ChosenInlineResultHandler,
@@ -26,6 +27,7 @@ from .handlers import (
     MessageReactionUpdatedHandler,
     PollHandler,
     RawUpdateHandler,
+    RemovedChatBoostHandler,
     StealthModeHandler,
     StoriesReadHandler,
     StoryHandler,
@@ -37,6 +39,8 @@ from .types import (
     BusinessMessagesDeleted,
     CallbackQuery,
     Chat,
+    ChatBoostRemoved,
+    ChatBoostUpdated,
     ChatJoinRequest,
     ChatMemberUpdated,
     ChosenInlineResult,
@@ -322,6 +326,11 @@ class Dispatcher:
         if update_type == "deleted_business_messages":
             deleted = BusinessMessagesDeleted._parse(client, raw["deleted_business_messages"])
             return deleted, DeletedBusinessMessagesHandler
+        if update_type == "chat_boost":
+            return ChatBoostUpdated._parse(client, raw["chat_boost"]), ChatBoostHandler
+        if update_type == "removed_chat_boost":
+            removed = ChatBoostRemoved._parse(client, raw["removed_chat_boost"])
+            return removed, RemovedChatBoostHandler
         if update_type == "story":
             return Story._parse(client, raw["story"]), StoryHandler
         if update_type == "stories_read":

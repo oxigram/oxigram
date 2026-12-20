@@ -507,6 +507,10 @@ class PyClient:
         "reactions_count", "interactions", "next_offset"}`. `query`
         filters by name; the next page starts at `next_offset`.
         """
+    async def get_user_chat_boosts(self, /, chat_id: SupportsIndex, user_id: SupportsIndex) -> Any:
+        """
+        The boosts a user gave a chat, as schema `user_chat_boosts`.
+        """
     async def get_user_photos(self, /, user_id: SupportsIndex, offset: SupportsIndex = 0, limit: SupportsIndex = 100) -> Any:
         """
         One page of a user's profile photos as `{"count", "photos"}`,

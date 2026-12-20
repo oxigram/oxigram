@@ -5,6 +5,7 @@ use pyo3::prelude::*;
 use serde_json::{Value, json};
 
 mod admin_log;
+mod boosts;
 mod bot_services;
 mod business;
 mod chat_events;
@@ -44,6 +45,7 @@ pub(crate) use queries::*;
 pub(crate) use updates::*;
 
 pub(crate) use admin_log::chat_event_json;
+pub(crate) use boosts::user_chat_boosts_json;
 pub(crate) use business::business_connection_from_updates;
 pub(crate) use forum::forum_topics_page_json;
 pub(crate) use full_chat::{
