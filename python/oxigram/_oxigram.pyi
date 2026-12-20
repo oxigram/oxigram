@@ -114,6 +114,11 @@ class PyClient:
         Answer the 2FA password challenge; returns the signed-in user.
         A wrong password raises `PASSWORD_HASH_INVALID`.
         """
+    async def convert_gift_to_stars(self, /, business_connection_id: str, owned_gift_id: str) -> bool:
+        """
+        Convert a business account's regular gift to Telegram Stars
+        (`payments.convertStarGift` through the connection).
+        """
     async def create_channel(self, /, title: str, description: str, megagroup: bool) -> Any:
         """
         Create a broadcast channel, or with `megagroup` a supergroup.
@@ -154,6 +159,16 @@ class PyClient:
         """
         Remove the bot's command list for a scope and language.
         """
+    async def delete_business_account_gift(self, /, business_connection_id: str, owned_gift_id: str) -> bool:
+        """
+        Delete a business account's regular gift without getting Telegram
+        Stars for it (`payments.deleteStarGift` through the connection).
+        """
+    async def delete_business_messages(self, /, business_connection_id: str, message_ids: SupportsGetItem[int, SupportsIndex]) -> bool:
+        """
+        Delete messages of one of a business account's chats on its behalf
+        (`messages.deleteMessages` through the connection, for everyone).
+        """
     async def delete_channel(self, /, chat_id: SupportsIndex) -> None:
         """
         Delete a channel or supergroup the account owns.
@@ -192,9 +207,11 @@ class PyClient:
         """
         Delete the account's profile photos by their photo file ids.
         """
-    async def delete_stories(self, /, chat_id: SupportsIndex, story_ids: SupportsGetItem[int, SupportsIndex]) -> list[int]:
+    async def delete_stories(self, /, chat_id: SupportsIndex, story_ids: SupportsGetItem[int, SupportsIndex], business_connection_id: str | None = None) -> list[int]:
         """
-        Delete stories; returns the ids that were deleted.
+        Delete stories; returns the ids that were deleted. With
+        `business_connection_id`, a business account's stories, deleted
+        through the connection (`chat_id` is then ignored).
         """
     async def delete_story_album(self, /, chat_id: SupportsIndex, album_id: SupportsIndex) -> bool:
         """
@@ -502,10 +519,11 @@ class PyClient:
         Fetch messages as a list of `message`: those in `message_ids`,
         or else the messages that `reply_to_message_ids` reply to.
         """
-    async def get_my_star_balance(self, /) -> Any:
+    async def get_my_star_balance(self, /, business_connection_id: str | None = None) -> Any:
         """
         The account's balance in Telegram Stars (`payments.getStarsStatus`),
-        as schema `star_amount`.
+        as schema `star_amount`; with `business_connection_id`, the business
+        account's, read through the connection.
         """
     async def get_nearby_chats(self, /, latitude: SupportsFloat | SupportsIndex, longitude: SupportsFloat | SupportsIndex) -> Any:
         """
@@ -676,6 +694,12 @@ class PyClient:
         `pyrogram.raw` objects write it) on the home DC; returns the
         response's constructor id and body bytes.
         """
+    async def read_business_message(self, /, business_connection_id: str, chat_id: SupportsIndex, message_id: SupportsIndex) -> bool:
+        """
+        Mark a message a business account received, and those before it, as
+        read on the account's behalf (`messages.readHistory` through the
+        connection).
+        """
     async def read_chat_history(self, /, chat_id: SupportsIndex, max_id: SupportsIndex = 0) -> None:
         """
         Mark a chat's messages read up to `max_id` (0: all of them).
@@ -694,6 +718,12 @@ class PyClient:
         """
         Refund a successful payment in Telegram Stars
         (`payments.refundStarsCharge`).
+        """
+    async def remove_business_account_profile_photo(self, /, business_connection_id: str, is_public: bool = False) -> bool:
+        """
+        Remove a business account's current profile photo, or with
+        `is_public` its public one (`photos.updateProfilePhoto` with an empty
+        photo, through the connection).
         """
     async def reorder_story_albums(self, /, chat_id: SupportsIndex, album_ids: SupportsGetItem[int, SupportsIndex]) -> bool:
         """
@@ -931,6 +961,35 @@ class PyClient:
         `for_channels` to channels (`privileges` is a pyrogram
         `ChatPrivileges` object).
         """
+    async def set_business_account_bio(self, /, business_connection_id: str, bio: str) -> bool:
+        """
+        Change a business account's bio (`account.updateProfile` through the
+        connection); an empty one removes it.
+        """
+    async def set_business_account_gift_settings(self, /, business_connection_id: str, show_gift_button: bool, accepted_gift_types: "dict[str, Any]") -> bool:
+        """
+        Set which gifts a business account accepts and whether its gift
+        button always shows (`account.setGlobalPrivacySettings` through the
+        connection, as TDLib sends it).
+        """
+    async def set_business_account_name(self, /, business_connection_id: str, first_name: str, last_name: str) -> bool:
+        """
+        Change a business account's first and last name
+        (`account.updateProfile` through the connection).
+        """
+    async def set_business_account_profile_photo(self, /, business_connection_id: str, photo: Any | None = None, video: Any | None = None, main_frame_timestamp: SupportsFloat | SupportsIndex | None = None, is_public: bool = False) -> bool:
+        """
+        Upload a business account's new profile photo, or with `video` an
+        animated one whose frame at `main_frame_timestamp` seconds is the
+        still (`photos.uploadProfilePhoto` for the account's user, as TDLib
+        sends it). `is_public` sets the photo shown to those the main one is
+        hidden from. Each is a local path or bytes.
+        """
+    async def set_business_account_username(self, /, business_connection_id: str, username: str) -> bool:
+        """
+        Change a business account's username (`account.updateUsername`
+        through the connection); an empty one removes it.
+        """
     async def set_chat_description(self, /, chat_id: SupportsIndex, description: str) -> None:
         """
         Set the description of a group or channel; a user raises
@@ -1070,6 +1129,19 @@ class PyClient:
         """
         Show these profile stories first (an empty list unpins them all).
         """
+    async def transfer_business_account_stars(self, /, business_connection_id: str, star_count: SupportsIndex) -> bool:
+        """
+        Move `star_count` Telegram Stars from a business account to the bot
+        (`inputInvoiceBusinessBotTransferStars` through the connection's
+        payment form).
+        """
+    async def transfer_gift(self, /, business_connection_id: str, owned_gift_id: str, new_owner_chat_id: SupportsIndex, star_count: SupportsIndex | None = None) -> bool:
+        """
+        Transfer a business account's unique gift to another chat, through
+        the connection: for free (`payments.transferStarGift`), or paying up
+        to `star_count` Telegram Stars from the account
+        (`inputInvoiceStarGiftTransfer`).
+        """
     async def unban_chat_member(self, /, chat_id: SupportsIndex, user_id: SupportsIndex) -> None:
         """
         Unban a member (restore default permissions).
@@ -1092,6 +1164,14 @@ class PyClient:
         Rename a story album, remove and add stories, or set their order;
         what is left `None` stays. Returns the album as schema
         `story_album`.
+        """
+    async def upgrade_gift(self, /, business_connection_id: str, owned_gift_id: str, keep_original_details: bool = False, star_count: SupportsIndex | None = None) -> bool:
+        """
+        Upgrade a business account's regular gift to a unique one, through
+        the connection: for free when its upgrade was prepaid
+        (`payments.upgradeStarGift`), else paying up to `star_count` Telegram
+        Stars from the account (`inputInvoiceStarGiftUpgrade`).
+        `keep_original_details` keeps the gift's text, sender and receiver.
         """
 
 def parse_command(text: str, prefixes: SupportsGetItem[int, str], commands: SupportsGetItem[int, str], username: str, case_sensitive: bool) -> tuple[str, list[str]] | None:

@@ -116,7 +116,7 @@ def test_edit_story_sends_only_what_changes():
 @pytest.mark.parametrize(
     ("method", "native", "extra"),
     [
-        ("delete_stories", "delete_stories", {}),
+        ("delete_stories", "delete_stories", {"business_connection_id": None}),
         ("pin_stories", "toggle_stories_pinned", {"pinned": True}),
         ("unpin_stories", "toggle_stories_pinned", {"pinned": False}),
     ],
@@ -175,7 +175,11 @@ def test_bound_story_methods():
     app, native = _client(delete_stories=[3], export_story_link="link")
     story = Story._parse(app, story_dict(3))
     assert run(story.delete()) is True
-    assert native.last("delete_stories").args == {"chat_id": ME, "story_ids": [3]}
+    assert native.last("delete_stories").args == {
+        "chat_id": ME,
+        "story_ids": [3],
+        "business_connection_id": None,
+    }
     assert run(story.export_link()) == "link"
 
 

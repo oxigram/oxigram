@@ -65,6 +65,7 @@ from .methods.change_cloud_password import change_cloud_password
 from .methods.check_password import check_password
 from .methods.close_forum_topic import close_forum_topic
 from .methods.connect import connect
+from .methods.convert_gift_to_stars import convert_gift_to_stars
 from .methods.copy_media_group import copy_media_group
 from .methods.copy_message import copy_message
 from .methods.copy_messages import copy_messages
@@ -80,6 +81,8 @@ from .methods.decline_all_chat_join_requests import decline_all_chat_join_reques
 from .methods.decline_chat_join_request import decline_chat_join_request
 from .methods.decline_suggested_post import decline_suggested_post
 from .methods.delete_bot_commands import delete_bot_commands
+from .methods.delete_business_account_gift import delete_business_account_gift
+from .methods.delete_business_messages import delete_business_messages
 from .methods.delete_channel import delete_channel
 from .methods.delete_chat_admin_invite_links import delete_chat_admin_invite_links
 from .methods.delete_chat_invite_link import delete_chat_invite_link
@@ -89,6 +92,7 @@ from .methods.delete_forum_topic import delete_forum_topic
 from .methods.delete_messages import delete_messages
 from .methods.delete_profile_photos import delete_profile_photos
 from .methods.delete_stories import delete_stories
+from .methods.delete_story import delete_story
 from .methods.delete_story_album import delete_story_album
 from .methods.delete_supergroup import delete_supergroup
 from .methods.delete_user_history import delete_user_history
@@ -121,6 +125,8 @@ from .methods.get_available_gifts import get_available_gifts
 from .methods.get_available_reactions import get_available_reactions
 from .methods.get_bot_commands import get_bot_commands
 from .methods.get_bot_default_privileges import get_bot_default_privileges
+from .methods.get_business_account_gifts import get_business_account_gifts
+from .methods.get_business_account_star_balance import get_business_account_star_balance
 from .methods.get_business_connection import get_business_connection
 from .methods.get_chat import get_chat
 from .methods.get_chat_admin_invite_links import get_chat_admin_invite_links
@@ -196,11 +202,14 @@ from .methods.mark_chat_unread import mark_chat_unread
 from .methods.pin_chat_message import pin_chat_message
 from .methods.pin_stories import pin_stories
 from .methods.pin_stories_to_top import pin_stories_to_top
+from .methods.post_story import post_story
 from .methods.promote_chat_member import promote_chat_member
+from .methods.read_business_message import read_business_message
 from .methods.read_chat_history import read_chat_history
 from .methods.read_stories import read_stories
 from .methods.recover_password import recover_password
 from .methods.refund_star_payment import refund_star_payment
+from .methods.remove_business_account_profile_photo import remove_business_account_profile_photo
 from .methods.remove_chat_verification import remove_chat_verification
 from .methods.remove_cloud_password import remove_cloud_password
 from .methods.remove_user_verification import remove_user_verification
@@ -252,6 +261,11 @@ from .methods.send_voice import send_voice
 from .methods.set_administrator_title import set_administrator_title
 from .methods.set_bot_commands import set_bot_commands
 from .methods.set_bot_default_privileges import set_bot_default_privileges
+from .methods.set_business_account_bio import set_business_account_bio
+from .methods.set_business_account_gift_settings import set_business_account_gift_settings
+from .methods.set_business_account_name import set_business_account_name
+from .methods.set_business_account_profile_photo import set_business_account_profile_photo
+from .methods.set_business_account_username import set_business_account_username
 from .methods.set_chat_description import set_chat_description
 from .methods.set_chat_menu_button import set_chat_menu_button
 from .methods.set_chat_permissions import set_chat_permissions
@@ -278,6 +292,8 @@ from .methods.stop_poll import stop_poll
 from .methods.stop_transmission import stop_transmission
 from .methods.stream_media import stream_media
 from .methods.terminate import terminate
+from .methods.transfer_business_account_stars import transfer_business_account_stars
+from .methods.transfer_gift import transfer_gift
 from .methods.unarchive_chats import unarchive_chats
 from .methods.unban_chat_member import unban_chat_member
 from .methods.unblock_user import unblock_user
@@ -286,6 +302,7 @@ from .methods.unpin_all_chat_messages import unpin_all_chat_messages
 from .methods.unpin_chat_message import unpin_chat_message
 from .methods.unpin_stories import unpin_stories
 from .methods.update_profile import update_profile
+from .methods.upgrade_gift import upgrade_gift
 from .methods.verify_chat import verify_chat
 from .methods.verify_user import verify_user
 from .methods.vote_poll import vote_poll
@@ -630,6 +647,23 @@ class Client(ClientBase):
     set_bot_default_privileges = set_bot_default_privileges
     get_bot_default_privileges = get_bot_default_privileges
     get_business_connection = get_business_connection
+    read_business_message = read_business_message
+    delete_business_messages = delete_business_messages
+    set_business_account_name = set_business_account_name
+    set_business_account_username = set_business_account_username
+    set_business_account_bio = set_business_account_bio
+    set_business_account_profile_photo = set_business_account_profile_photo
+    remove_business_account_profile_photo = remove_business_account_profile_photo
+    set_business_account_gift_settings = set_business_account_gift_settings
+    get_business_account_star_balance = get_business_account_star_balance
+    transfer_business_account_stars = transfer_business_account_stars
+    get_business_account_gifts = get_business_account_gifts
+    convert_gift_to_stars = convert_gift_to_stars
+    upgrade_gift = upgrade_gift
+    transfer_gift = transfer_gift
+    delete_business_account_gift = delete_business_account_gift
+    post_story = post_story
+    delete_story = delete_story
     get_user_chat_boosts = get_user_chat_boosts
     answer_web_app_query = answer_web_app_query
     answer_pre_checkout_query = answer_pre_checkout_query

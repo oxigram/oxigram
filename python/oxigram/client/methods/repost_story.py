@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from ... import errors
 from ...types import InputMediaPhoto, InputMediaVideo, Story
-from ._stories import native_areas, native_privacy, story_media
+from ._stories import business_owner, native_areas, native_privacy, story_media
 
 if TYPE_CHECKING:
     from ...enums import ParseMode, StoryPrivacy
@@ -30,6 +30,8 @@ async def repost_story(
     pinned: bool = True,
     protect_content: bool = False,
     areas: Iterable[StoryArea] | None = None,
+    *,
+    business_connection_id: str | None = None,
 ) -> Story:
     """Repost someone's story as a story of your own, credited to them.
 
@@ -61,6 +63,12 @@ async def repost_story(
         pinned: Keep the repost on the profile after it expires.
         protect_content: Keep the repost from being forwarded or saved.
         areas: Clickable areas to place on the repost.
+        business_connection_id: Repost on behalf of a business account the
+            bot manages, through this connection; ``chat_id`` is then the
+            account's user id, and the story reposted must be one the bot
+            posted for another account it manages. Needs both connections'
+            ``can_manage_stories`` right. New in oxigram, past Pyrogram
+            2.0.106.
 
     Returns:
         The posted story.
@@ -77,6 +85,9 @@ async def repost_story(
         await app.repost_story("me", "username", story_id)
         ```
     """
+    if business_connection_id is not None:
+        # caches the business account's peer, which chat_id names
+        await business_owner(self, business_connection_id)
     original = await self.get_stories(from_chat_id, story_id)
     if not isinstance(original, Story) or original.is_deleted:
         raise ValueError(f"story {story_id} no longer exists")

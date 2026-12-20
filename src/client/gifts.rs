@@ -90,6 +90,29 @@ impl Ctx {
             )),
         }
     }
+
+    /// The gift an `owned_gift_id` names, as TDLib and the Bot API spell
+    /// it: `<chat id>_<saved id>` for a chat's gift, `@<name>` for a unique
+    /// gift by name, else the id of the gift's message.
+    pub(crate) async fn input_saved_gift(
+        &self,
+        owned_gift_id: &str,
+    ) -> CoreResult<tl::enums::InputSavedStarGift> {
+        match parse_owned_gift_id(owned_gift_id)? {
+            OwnedGiftId::Message(msg_id) => Ok(tl::enums::InputSavedStarGift::User(
+                tl::types::InputSavedStarGiftUser { msg_id },
+            )),
+            OwnedGiftId::Chat(chat_id, saved_id) => Ok(tl::enums::InputSavedStarGift::Chat(
+                tl::types::InputSavedStarGiftChat {
+                    peer: self.peer_ref(chat_id).await?.into(),
+                    saved_id,
+                },
+            )),
+            OwnedGiftId::Slug(slug) => Ok(tl::enums::InputSavedStarGift::Slug(
+                tl::types::InputSavedStarGiftSlug { slug },
+            )),
+        }
+    }
 }
 
 /// The user id of the connection a `getBotBusinessConnection` reply holds.
@@ -106,6 +129,28 @@ fn connection_user_id(updates: &tl::enums::Updates) -> Option<i64> {
         tl::enums::Updates::Combined(u) => u.updates.iter().find_map(user_of),
         tl::enums::Updates::UpdateShort(u) => user_of(&u.update),
         _ => None,
+    }
+}
+
+/// What an `owned_gift_id` names.
+#[derive(Debug, PartialEq)]
+enum OwnedGiftId {
+    Message(i32),
+    Chat(i64, i64),
+    Slug(String),
+}
+
+fn parse_owned_gift_id(id: &str) -> CoreResult<OwnedGiftId> {
+    let invalid = || err_payload("value", format!("{id:?} is not an owned gift id"));
+    if let Some(slug) = id.strip_prefix('@') {
+        return Ok(OwnedGiftId::Slug(slug.to_string()));
+    }
+    match id.split_once('_') {
+        Some((chat, saved)) => Ok(OwnedGiftId::Chat(
+            chat.parse().map_err(|_| invalid())?,
+            saved.parse().map_err(|_| invalid())?,
+        )),
+        None => id.parse().map(OwnedGiftId::Message).map_err(|_| invalid()),
     }
 }
 
@@ -172,9 +217,74 @@ impl GiftFilters {
     }
 }
 
+/// The gifts a business account accepts (the Bot API's
+/// `AcceptedGiftTypes`).
+#[derive(Deserialize)]
+pub(crate) struct AcceptedGiftTypesArg {
+    #[serde(default, deserialize_with = "flag")]
+    unlimited_gifts: bool,
+    #[serde(default, deserialize_with = "flag")]
+    limited_gifts: bool,
+    #[serde(default, deserialize_with = "flag")]
+    unique_gifts: bool,
+    #[serde(default, deserialize_with = "flag")]
+    premium_subscription: bool,
+    #[serde(default, deserialize_with = "flag")]
+    gifts_from_channels: bool,
+}
+
+impl AcceptedGiftTypesArg {
+    /// The privacy settings TDLib sends for a business account's gift
+    /// settings: the gift button and the gifts it refuses (none when it
+    /// accepts every kind).
+    pub(crate) fn privacy_settings(
+        &self,
+        show_gift_button: bool,
+    ) -> tl::enums::GlobalPrivacySettings {
+        let disallowed = tl::types::DisallowedGiftsSettings {
+            disallow_unlimited_stargifts: !self.unlimited_gifts,
+            disallow_limited_stargifts: !self.limited_gifts,
+            disallow_unique_stargifts: !self.unique_gifts,
+            disallow_premium_gifts: !self.premium_subscription,
+            disallow_stargifts_from_channels: !self.gifts_from_channels,
+        };
+        let refuses_some = disallowed.disallow_unlimited_stargifts
+            || disallowed.disallow_limited_stargifts
+            || disallowed.disallow_unique_stargifts
+            || disallowed.disallow_premium_gifts
+            || disallowed.disallow_stargifts_from_channels;
+        tl::enums::GlobalPrivacySettings::Settings(tl::types::GlobalPrivacySettings {
+            archive_and_mute_new_noncontact_peers: false,
+            keep_archived_unmuted: false,
+            keep_archived_folders: false,
+            hide_read_marks: false,
+            new_noncontact_peers_require_premium: false,
+            display_gifts_button: show_gift_button,
+            noncontact_peers_paid_stars: None,
+            disallowed_gifts: refuses_some
+                .then_some(tl::enums::DisallowedGiftsSettings::Settings(disallowed)),
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn owned_gift_ids_name_a_message_a_chat_gift_or_a_slug() {
+        assert_eq!(parse_owned_gift_id("42"), Ok(OwnedGiftId::Message(42)));
+        assert_eq!(
+            parse_owned_gift_id("-1000000000009_5"),
+            Ok(OwnedGiftId::Chat(-1_000_000_000_009, 5))
+        );
+        assert_eq!(
+            parse_owned_gift_id("@CoolCat-7"),
+            Ok(OwnedGiftId::Slug("CoolCat-7".into()))
+        );
+        assert!(parse_owned_gift_id("x").is_err());
+        assert!(parse_owned_gift_id("1_x").is_err());
+    }
 
     #[test]
     fn empty_gift_texts_are_left_out() {
@@ -187,6 +297,31 @@ mod tests {
         };
         assert_eq!(text.text, "hi");
         assert!(text.entities.is_empty());
+    }
+
+    #[test]
+    fn accepted_gift_types_become_the_gifts_refused() {
+        let all: AcceptedGiftTypesArg = serde_json::from_value(serde_json::json!({
+            "unlimited_gifts": true,
+            "limited_gifts": true,
+            "unique_gifts": true,
+            "premium_subscription": true,
+            "gifts_from_channels": true,
+        }))
+        .unwrap();
+        let tl::enums::GlobalPrivacySettings::Settings(settings) = all.privacy_settings(true);
+        assert!(settings.display_gifts_button);
+        assert!(settings.disallowed_gifts.is_none());
+
+        let some: AcceptedGiftTypesArg =
+            serde_json::from_value(serde_json::json!({"unique_gifts": true})).unwrap();
+        let tl::enums::GlobalPrivacySettings::Settings(settings) = some.privacy_settings(false);
+        let Some(tl::enums::DisallowedGiftsSettings::Settings(refused)) = settings.disallowed_gifts
+        else {
+            panic!("nothing refused");
+        };
+        assert!(refused.disallow_unlimited_stargifts && refused.disallow_premium_gifts);
+        assert!(!refused.disallow_unique_stargifts);
     }
 
     #[test]

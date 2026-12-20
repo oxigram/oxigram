@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from ... import errors
 from ...types import Story
-from ._stories import music_file_id, native_areas, native_privacy, story_media
+from ._stories import business_owner, music_file_id, native_areas, native_privacy, story_media
 
 if TYPE_CHECKING:
     from ...enums import ParseMode, StoryPrivacy
@@ -28,6 +28,8 @@ async def edit_story(
     disallowed_users: Iterable[int | str] | None = None,
     areas: Iterable[StoryArea] | None = None,
     music: Audio | str | None = None,
+    *,
+    business_connection_id: str | None = None,
 ) -> Story:
     """Edit a story.
 
@@ -61,6 +63,11 @@ async def edit_story(
         music: A new audio to play with the story: an
             :class:`~oxigram.types.Audio` or the ``file_id`` of one already on
             Telegram.
+        business_connection_id: Edit a story the bot posted on behalf of a
+            business account it manages (see :meth:`Client.post_story`),
+            through this connection; ``chat_id`` is then the account's user
+            id. Needs the connection's ``can_manage_stories`` right. New in
+            oxigram, past Pyrogram 2.0.106.
 
     Returns:
         The edited story.
@@ -82,6 +89,9 @@ async def edit_story(
         await app.edit_story("me", story_id, privacy=enums.StoryPrivacy.CLOSE_FRIENDS)
         ```
     """
+    if business_connection_id is not None:
+        # caches the business account's peer, which chat_id names
+        await business_owner(self, business_connection_id)
     value: Any = None
     thumb: Any = None
     meta: dict[str, Any] | None = None

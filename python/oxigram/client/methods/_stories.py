@@ -93,3 +93,13 @@ def music_file_id(music: Audio | str | None) -> str | None:
     if music is None or isinstance(music, str):
         return music
     return music.file_id
+
+
+async def business_owner(client: Client, business_connection_id: str) -> int:
+    """The user id of the business account a bot's connection belongs to;
+    looking it up also caches the account's peer."""
+    connection = await client.get_business_connection(business_connection_id)
+    user_id = connection.user.id if connection.user is not None else None
+    if user_id is None:
+        raise ValueError(f"business connection {business_connection_id!r} names no account")
+    return user_id

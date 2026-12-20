@@ -41,7 +41,7 @@ def test_get_my_star_balance():
     balance = run(app.get_my_star_balance())
     assert isinstance(balance, StarAmount)
     assert (balance.amount, balance.nanostar_amount) == (12, 5)
-    assert native.last("get_my_star_balance").args == {}
+    assert native.last("get_my_star_balance").args == {"business_connection_id": None}
 
 
 def test_refund_and_subscription_edits():
