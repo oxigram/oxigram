@@ -46,7 +46,7 @@ POLL = {
     "is_anonymous": True,
     "type": "quiz",
     "allows_multiple_answers": True,
-    "correct_option_id": 0,
+    "correct_option_id": 1,
     "correct_option_ids": [0, 1],
     "allows_revoting": False,
     "members_only": True,
@@ -73,7 +73,7 @@ def test_poll_fields_past_pyrogram():
     assert msg.media is MessageMediaType.POLL
     poll = msg.poll
     assert poll.question_entities[0].type is MessageEntityType.EXPANDABLE_BLOCKQUOTE
-    assert (poll.correct_option_id, poll.correct_option_ids) == (0, [0, 1])
+    assert (poll.correct_option_id, poll.correct_option_ids) == (1, [0, 1])
     assert (poll.allows_revoting, poll.members_only, poll.country_codes) == (False, True, ["BR"])
     assert (poll.hide_results_until_closes, poll.shuffle_options) == (True, False)
     assert poll.description == "Pick one"
@@ -137,6 +137,6 @@ def test_the_shims_see_pyrogram_kinds():
     # the poll stays Pyrogram's, its new entity lists mapped as `entities` is
     _, msg = message(pyrogram.Client, media="poll", poll=POLL)
     assert msg.media is MessageMediaType.POLL
-    assert msg.poll.correct_option_id == 0
+    assert msg.poll.correct_option_id == 1
     assert msg.poll.question_entities[0].type is MessageEntityType.BLOCKQUOTE
     assert msg.poll.options[1].text_entities[0].type is MessageEntityType.BLOCKQUOTE

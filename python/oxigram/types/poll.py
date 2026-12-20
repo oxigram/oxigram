@@ -132,7 +132,8 @@ class Poll(FromDict):
         chosen_option_id (int): The 0-based index of the option the account
             chose. ``None`` until it votes.
         correct_option_id (int): The 0-based index of a quiz's correct option
-            (the first, for a quiz with several). ``None`` until the quiz is
+            (the last, for a quiz with several, as in Pyrogram;
+            ``correct_option_ids`` lists them all). ``None`` until the quiz is
             answered.
         explanation (str): The explanation a quiz shows with its answer.
         explanation_entities (list[MessageEntity]): The formatting of

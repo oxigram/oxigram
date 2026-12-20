@@ -673,7 +673,7 @@ pub(crate) fn poll_media_json(
         "allows_multiple_answers": poll.multiple_choice,
         "chosen_option_id": chosen_option_id,
         // a quiz may have several correct options; Pyrogram's field is the first
-        "correct_option_id": correct_option_ids.first(),
+        "correct_option_id": correct_option_ids.last(),
         "correct_option_ids": (!correct_option_ids.is_empty()).then_some(&correct_option_ids),
         "explanation": results.solution,
         "explanation_entities": entities_value(results.solution_entities.as_deref()),

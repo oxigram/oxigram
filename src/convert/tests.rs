@@ -1361,7 +1361,7 @@ fn poll_media_json_reports_the_fields_past_pyrogram() {
             .collect(),
     );
     let value = poll_media_json(&media, &[], &[]);
-    assert_eq!(value["correct_option_id"], 0);
+    assert_eq!(value["correct_option_id"], 2);
     assert_eq!(value["correct_option_ids"], json!([0, 2]));
     assert_eq!(value["allows_revoting"], false);
     assert_eq!(value["members_only"], true);
