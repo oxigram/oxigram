@@ -22,6 +22,7 @@ from .bot_updates import (
     MessageGenerationStopped,
 )
 from .bots import (
+    BotAccessSettings,
     BotCommand,
     BotCommandScope,
     BotCommandScopeAllChatAdministrators,
@@ -39,6 +40,8 @@ from .bots import (
     MenuButtonCommands,
     MenuButtonDefault,
     MenuButtonWebApp,
+    PreparedInlineMessage,
+    PreparedKeyboardButton,
     SentWebAppMessage,
 )
 from .business import (
@@ -338,6 +341,7 @@ __all__ = [
     "BackgroundTypePattern",
     "BackgroundTypeWallpaper",
     "Birthdate",
+    "BotAccessSettings",
     "BotCommand",
     "BotCommandScope",
     "BotCommandScopeAllChatAdministrators",
@@ -516,6 +520,8 @@ __all__ = [
     "PollOptionAdded",
     "PollOptionDeleted",
     "PreCheckoutQuery",
+    "PreparedInlineMessage",
+    "PreparedKeyboardButton",
     "ProximityAlertTriggered",
     "Reaction",
     "RefundedPayment",

@@ -250,6 +250,12 @@ class PyClient:
         written there and the path returned; without it the bytes are
         returned (Pyrogram's `in_memory=True`).
         """
+    async def edit_bot_access_settings(self, /, user_id: SupportsIndex, restricted: bool, added_user_ids: SupportsGetItem[int, SupportsIndex] | None = None) -> bool:
+        """
+        Let only the users `added_user_ids` (and the owner) use a bot the
+        account manages, or with `restricted` false everyone
+        (`bots.editAccessSettings`).
+        """
     async def edit_chat_invite_link(self, /, chat_id: SupportsIndex, invite_link: str, name: str | None = None, expire_date: SupportsIndex | None = None, member_limit: SupportsIndex | None = None, creates_join_request: bool | None = None, revoked: bool = False) -> Any:
         """
         Edit an invite link of a chat, or with `revoked` revoke it. Returns
@@ -329,6 +335,11 @@ class PyClient:
         `is_canceled` false take the cancellation back
         (`payments.botCancelStarsSubscription`).
         """
+    async def export_bot_token(self, /, user_id: SupportsIndex, revoke: bool) -> str:
+        """
+        The token of a bot the account manages (`bots.exportBotToken`); with
+        `revoke`, the current token stops working and a new one is made.
+        """
     async def export_chat_invite_link(self, /, chat_id: SupportsIndex) -> str:
         """
         Replace a chat's primary invite link with a new one, revoking the
@@ -378,6 +389,11 @@ class PyClient:
         """
         Every emoji reaction Telegram offers, as a list of
         `{"emoji", "title", "is_premium", "is_active"}`.
+        """
+    async def get_bot_access_settings(self, /, user_id: SupportsIndex) -> Any:
+        """
+        Who may use a bot the account manages (`bots.getAccessSettings`), as
+        schema `{is_access_restricted, added_users}`.
         """
     async def get_bot_commands(self, /, scope: "dict[str, Any]", language_code: str = ...) -> Any:
         """
@@ -773,6 +789,12 @@ class PyClient:
         (call again with the chosen `option`), a request for a comment
         (`message`), or that the report is done; as schema `report_result`.
         """
+    async def request_web_view_button(self, /, user_id: SupportsIndex, button: "dict[str, Any]") -> str:
+        """
+        Store a reply keyboard button (a `request_users`, `request_chat` or
+        `request_managed_bot` one) for the user `user_id` to use from a
+        Mini App (`bots.requestWebViewButton`). Returns the button's id.
+        """
     async def resend_code(self, /, phone_number: str, phone_code_hash: str) -> Any:
         """
         Ask for the login code again, the way the last reply's `next_type`
@@ -800,6 +822,14 @@ class PyClient:
         `InputFile` (constructor id first) that raw requests take.
         `progress(read, total)` is called once per part (see
         `ProgressReader`).
+        """
+    async def save_prepared_inline_message(self, /, user_id: SupportsIndex, result: "dict[str, Any]", chat_types: SupportsGetItem[int, str]) -> Any:
+        """
+        Store an inline result (see `inline_results`) for the user
+        `user_id` to send from a Mini App (`messages.savePreparedInlineMessage`),
+        to the chat kinds `chat_types` names (`"users"`, `"bots"`, `"groups"`,
+        `"channels"`; every kind when empty). Returns schema
+        `{id, expiration_date}`.
         """
     async def search_global(self, /, query: str = ..., filter: str = ..., offset_date: SupportsIndex = 0, offset_chat_id: SupportsIndex | None = None, offset_id: SupportsIndex = 0, limit: SupportsIndex = 100) -> Any:
         """

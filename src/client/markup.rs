@@ -401,7 +401,7 @@ struct ManagedBotRequestArg {
 }
 
 impl ReplyButtonArg {
-    fn into_tl(self) -> PyResult<tl::enums::KeyboardButton> {
+    pub(crate) fn into_tl(self) -> PyResult<tl::enums::KeyboardButton> {
         let r#type = if self.request_contact {
             tl::enums::ButtonType::RequestPhone
         } else if self.request_location {

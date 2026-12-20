@@ -168,6 +168,8 @@ from .methods.get_forum_topics import get_forum_topics
 from .methods.get_forum_topics_by_id import get_forum_topics_by_id
 from .methods.get_game_high_scores import get_game_high_scores
 from .methods.get_inline_bot_results import get_inline_bot_results
+from .methods.get_managed_bot_access_settings import get_managed_bot_access_settings
+from .methods.get_managed_bot_token import get_managed_bot_token
 from .methods.get_me import get_me
 from .methods.get_media_group import get_media_group
 from .methods.get_messages import get_messages
@@ -224,6 +226,7 @@ from .methods.remove_my_profile_photo import remove_my_profile_photo
 from .methods.remove_user_verification import remove_user_verification
 from .methods.reopen_forum_topic import reopen_forum_topic
 from .methods.reorder_story_albums import reorder_story_albums
+from .methods.replace_managed_bot_token import replace_managed_bot_token
 from .methods.report_stories import report_stories
 from .methods.repost_story import repost_story
 from .methods.request_callback_answer import request_callback_answer
@@ -235,6 +238,8 @@ from .methods.retract_vote import retract_vote
 from .methods.revoke_chat_invite_link import revoke_chat_invite_link
 from .methods.run import _run_idle, run
 from .methods.save_file import save_file
+from .methods.save_prepared_inline_message import save_prepared_inline_message
+from .methods.save_prepared_keyboard_button import save_prepared_keyboard_button
 from .methods.search_global import search_global
 from .methods.search_global_count import search_global_count
 from .methods.search_messages import search_messages
@@ -286,6 +291,7 @@ from .methods.set_chat_title import set_chat_title
 from .methods.set_chat_username import set_chat_username
 from .methods.set_emoji_status import set_emoji_status
 from .methods.set_game_score import set_game_score
+from .methods.set_managed_bot_access_settings import set_managed_bot_access_settings
 from .methods.set_my_description import set_my_description
 from .methods.set_my_name import set_my_name
 from .methods.set_my_profile_photo import set_my_profile_photo
@@ -688,6 +694,12 @@ class Client(ClientBase):
     delete_story = delete_story
     get_user_chat_boosts = get_user_chat_boosts
     answer_web_app_query = answer_web_app_query
+    get_managed_bot_token = get_managed_bot_token
+    replace_managed_bot_token = replace_managed_bot_token
+    get_managed_bot_access_settings = get_managed_bot_access_settings
+    set_managed_bot_access_settings = set_managed_bot_access_settings
+    save_prepared_inline_message = save_prepared_inline_message
+    save_prepared_keyboard_button = save_prepared_keyboard_button
     answer_pre_checkout_query = answer_pre_checkout_query
     answer_shipping_query = answer_shipping_query
     create_invoice_link = create_invoice_link

@@ -1,8 +1,10 @@
 """Bot settings: command lists and their scopes, menu buttons, game high
-scores, web app answers, and the bot's name and descriptions."""
+scores, web app answers, the bot's name and descriptions, managed bots'
+access settings, and what bots prepare for their Mini Apps."""
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from .inline_keyboard import WebAppInfo
@@ -325,3 +327,63 @@ class BotShortDescription(Object):
 
     def __repr__(self) -> str:
         return f"BotShortDescription(short_description={self.short_description!r})"
+
+
+class BotAccessSettings(Object):
+    """Who may use a bot, as :meth:`Client.get_managed_bot_access_settings`
+    returns it.
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        is_access_restricted (bool): Only the users in ``added_users`` (and
+            the bot's owner, always) may use the bot.
+        added_users (list[User]): The other users who may use the bot while
+            access is restricted. ``None`` when there are none.
+    """
+
+    def __init__(
+        self, *, is_access_restricted: bool, added_users: list[User] | None = None
+    ) -> None:
+        self.is_access_restricted = is_access_restricted
+        self.added_users = added_users
+
+    def __repr__(self) -> str:
+        return f"BotAccessSettings(is_access_restricted={self.is_access_restricted!r})"
+
+
+class PreparedInlineMessage(Object):
+    """An inline message stored for a user of the bot's Mini App to send, as
+    :meth:`Client.save_prepared_inline_message` returns it.
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        id (str): The prepared message's id, which the Mini App passes on.
+        expiration_date (datetime): When the prepared message expires and
+            can no longer be used, in local time.
+    """
+
+    def __init__(self, *, id: str, expiration_date: datetime | None = None) -> None:
+        self.id = id
+        self.expiration_date = expiration_date
+
+    def __repr__(self) -> str:
+        return f"PreparedInlineMessage(id={self.id!r})"
+
+
+class PreparedKeyboardButton(Object):
+    """A keyboard button stored for a user of the bot's Mini App to use, as
+    :meth:`Client.save_prepared_keyboard_button` returns it.
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        id (str): The prepared button's id, which the Mini App passes on.
+    """
+
+    def __init__(self, *, id: str) -> None:
+        self.id = id
+
+    def __repr__(self) -> str:
+        return f"PreparedKeyboardButton(id={self.id!r})"
