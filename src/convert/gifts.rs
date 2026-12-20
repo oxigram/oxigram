@@ -69,7 +69,7 @@ fn rarity(rarity: &tl::enums::StarGiftAttributeRarity) -> (i32, Option<&'static 
 
 /// A collectible peer color as schema `colors` (the Bot API's
 /// `UniqueGiftColors`); dark themes fall back to the light colors.
-fn unique_gift_colors_json(color: &tl::types::PeerColorCollectible) -> Value {
+pub(crate) fn unique_gift_colors_json(color: &tl::types::PeerColorCollectible) -> Value {
     let dark_colors = color
         .dark_colors
         .as_ref()

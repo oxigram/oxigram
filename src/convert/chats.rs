@@ -80,6 +80,101 @@ pub(crate) fn raw_user_json(user: &tl::enums::User) -> Value {
     }
 }
 
+/// Add `fields` to a schema object.
+fn extend_object(
+    mut value: Value,
+    fields: impl IntoIterator<Item = (&'static str, Value)>,
+) -> Value {
+    if let Value::Object(map) = &mut value {
+        for (key, field) in fields {
+            map.insert(key.into(), field);
+        }
+    }
+    value
+}
+
+/// The Bot API's color fields of a user or chat (past Pyrogram 2.0.106):
+/// the accent colors and background emoji of the name and of the profile,
+/// and the colors of a unique gift worn as the name's color. Without a
+/// color of its own, the accent color is the default one Telegram derives
+/// from the id.
+pub(crate) fn peer_color_fields(
+    bare_id: i64,
+    color: Option<&tl::enums::PeerColor>,
+    profile_color: Option<&tl::enums::PeerColor>,
+) -> Vec<(&'static str, Value)> {
+    let parts = |color: Option<&tl::enums::PeerColor>| match color {
+        Some(tl::enums::PeerColor::Color(color)) => (
+            color.color,
+            color.background_emoji_id.map(|id| id.to_string()),
+        ),
+        Some(tl::enums::PeerColor::Collectible(color)) => {
+            (None, Some(color.background_emoji_id.to_string()))
+        }
+        _ => (None, None),
+    };
+    let (accent, background) = parts(color);
+    let (profile_accent, profile_background) = parts(profile_color);
+    let unique_gift_colors = match color {
+        Some(tl::enums::PeerColor::Collectible(color)) => {
+            super::gifts::unique_gift_colors_json(color)
+        }
+        _ => Value::Null,
+    };
+    vec![
+        (
+            "accent_color_id",
+            json!(accent.unwrap_or((bare_id % 7) as i32)),
+        ),
+        ("background_custom_emoji_id", json!(background)),
+        ("profile_accent_color_id", json!(profile_accent)),
+        (
+            "profile_background_custom_emoji_id",
+            json!(profile_background),
+        ),
+        ("unique_gift_colors", unique_gift_colors),
+    ]
+}
+
+/// The Bot API's `emoji_status_custom_emoji_id` and
+/// `emoji_status_expiration_date` of a chat (past Pyrogram 2.0.106).
+fn emoji_status_fields(status: Option<&tl::enums::EmojiStatus>) -> Vec<(&'static str, Value)> {
+    let (emoji, until) = match status {
+        Some(tl::enums::EmojiStatus::Status(status)) => (Some(status.document_id), status.until),
+        Some(tl::enums::EmojiStatus::Collectible(status)) => {
+            (Some(status.document_id), status.until)
+        }
+        _ => (None, None),
+    };
+    vec![
+        (
+            "emoji_status_custom_emoji_id",
+            json!(emoji.map(|id| id.to_string())),
+        ),
+        ("emoji_status_expiration_date", json!(until)),
+    ]
+}
+
+/// The Bot API's `active_usernames` (past Pyrogram 2.0.106): the active
+/// ones of several usernames, else the only one; `null` without any.
+pub(crate) fn active_usernames_json(
+    username: Option<&String>,
+    usernames: Option<&Vec<tl::enums::Username>>,
+) -> Value {
+    let active: Vec<&str> = match usernames {
+        Some(usernames) if !usernames.is_empty() => usernames
+            .iter()
+            .filter_map(|tl::enums::Username::Username(u)| u.active.then_some(u.username.as_str()))
+            .collect(),
+        _ => username.map(String::as_str).into_iter().collect(),
+    };
+    if active.is_empty() {
+        Value::Null
+    } else {
+        json!(active)
+    }
+}
+
 pub(crate) fn find_user(users: &[tl::enums::User], user_id: i64) -> Option<&tl::enums::User> {
     users.iter().find(|u| u.id() == user_id)
 }
@@ -124,7 +219,7 @@ pub(crate) fn raw_user_chat_json(user: &tl::enums::User) -> Value {
         tl::enums::UserProfilePhoto::Photo(photo) => Some(photo.dc_id),
         tl::enums::UserProfilePhoto::Empty => None,
     });
-    versioned(json!({
+    let chat = versioned(json!({
         "id": marked_user_id(u.id),
         "type": if u.bot { "bot" } else { "private" },
         "is_verified": u.verified,
@@ -139,7 +234,20 @@ pub(crate) fn raw_user_chat_json(user: &tl::enums::User) -> Value {
         "photo": profile::user_photo_json(u),
         "restrictions": profile::restrictions_json(u.restriction_reason.as_deref()),
         "dc_id": dc_id,
-    }))
+    }));
+    // past Pyrogram 2.0.106
+    let chat = extend_object(
+        chat,
+        peer_color_fields(u.id, u.color.as_ref(), u.profile_color.as_ref()),
+    );
+    let chat = extend_object(chat, emoji_status_fields(u.emoji_status.as_ref()));
+    extend_object(
+        chat,
+        [(
+            "active_usernames",
+            active_usernames_json(u.username.as_ref(), u.usernames.as_ref()),
+        )],
+    )
 }
 
 /// A raw TL chat (basic group, channel, supergroup) as schema `chat`.
@@ -154,7 +262,7 @@ pub(crate) fn raw_chat_json(chat: &tl::enums::Chat) -> Value {
     match chat {
         tl::enums::Chat::Chat(c) => {
             let id = marked_chat_id(c.id);
-            versioned(json!({
+            let chat = versioned(json!({
                 "id": id,
                 "type": "group",
                 "title": c.title,
@@ -167,11 +275,13 @@ pub(crate) fn raw_chat_json(chat: &tl::enums::Chat) -> Value {
                 "username": None::<String>,
                 "first_name": None::<String>,
                 "last_name": None::<String>,
-            }))
+            }));
+            // past Pyrogram 2.0.106: basic groups have no colors of their own
+            extend_object(chat, peer_color_fields(c.id, None, None))
         }
         tl::enums::Chat::Channel(c) => {
             let id = marked_channel_id(c.id);
-            versioned(json!({
+            let chat = versioned(json!({
                 "id": id,
                 "type": if c.megagroup { "supergroup" } else { "channel" },
                 "is_verified": c.verified,
@@ -191,7 +301,20 @@ pub(crate) fn raw_chat_json(chat: &tl::enums::Chat) -> Value {
                 "is_direct_messages": c.monoforum.then_some(true),
                 "first_name": None::<String>,
                 "last_name": None::<String>,
-            }))
+            }));
+            // past Pyrogram 2.0.106
+            let chat = extend_object(
+                chat,
+                peer_color_fields(c.id, c.color.as_ref(), c.profile_color.as_ref()),
+            );
+            let chat = extend_object(chat, emoji_status_fields(c.emoji_status.as_ref()));
+            extend_object(
+                chat,
+                [(
+                    "active_usernames",
+                    active_usernames_json(c.username.as_ref(), c.usernames.as_ref()),
+                )],
+            )
         }
         tl::enums::Chat::Forbidden(c) => versioned(json!({
             "id": marked_chat_id(c.id),

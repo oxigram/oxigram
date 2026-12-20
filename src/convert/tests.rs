@@ -2257,3 +2257,77 @@ fn raw_message_json_carries_forward_and_via_fields() {
     assert_eq!(value.pointer("/forward_signature"), Some(&json!("ed")));
     assert_eq!(value.pointer("/service"), Some(&Value::Null));
 }
+
+/// Chats carry the Bot API's colors, emoji status and active usernames
+/// (past Pyrogram 2.0.106); without a color the accent is the id's default.
+#[test]
+fn raw_chats_carry_colors_emoji_status_and_usernames() {
+    let tl::enums::Chat::Channel(mut channel) = tl_channel(10, "News", false) else {
+        unreachable!("tl_channel builds a channel")
+    };
+    let plain = raw_chat_json(&tl::enums::Chat::Channel(channel.clone()));
+    assert_eq!(plain["accent_color_id"], 3);
+    assert!(plain["background_custom_emoji_id"].is_null());
+    assert!(plain["profile_accent_color_id"].is_null());
+    assert!(plain["emoji_status_custom_emoji_id"].is_null());
+    assert!(plain["active_usernames"].is_null());
+    assert!(plain["unique_gift_colors"].is_null());
+
+    channel.color = Some(tl::enums::PeerColor::Color(tl::types::PeerColor {
+        color: Some(5),
+        background_emoji_id: Some(99),
+    }));
+    channel.profile_color = Some(tl::enums::PeerColor::Color(tl::types::PeerColor {
+        color: Some(2),
+        background_emoji_id: None,
+    }));
+    channel.emoji_status = Some(tl::enums::EmojiStatus::Status(tl::types::EmojiStatus {
+        document_id: 77,
+        until: Some(1000),
+    }));
+    channel.usernames = Some(vec![
+        tl::enums::Username::Username(tl::types::Username {
+            editable: true,
+            active: true,
+            deletable: false,
+            expired: false,
+            username: "news".into(),
+        }),
+        tl::enums::Username::Username(tl::types::Username {
+            editable: false,
+            active: false,
+            deletable: false,
+            expired: false,
+            username: "old".into(),
+        }),
+    ]);
+    let value = raw_chat_json(&tl::enums::Chat::Channel(channel.clone()));
+    assert_eq!(value["accent_color_id"], 5);
+    assert_eq!(value["background_custom_emoji_id"], "99");
+    assert_eq!(value["profile_accent_color_id"], 2);
+    assert!(value["profile_background_custom_emoji_id"].is_null());
+    assert_eq!(value["emoji_status_custom_emoji_id"], "77");
+    assert_eq!(value["emoji_status_expiration_date"], 1000);
+    assert_eq!(value["active_usernames"], json!(["news"]));
+
+    channel.color = Some(tl::enums::PeerColor::Collectible(
+        tl::types::PeerColorCollectible {
+            collectible_id: 1,
+            gift_emoji_id: 11,
+            background_emoji_id: 12,
+            accent_color: 0xff0000,
+            colors: vec![1],
+            dark_accent_color: None,
+            dark_colors: None,
+        },
+    ));
+    let value = raw_chat_json(&tl::enums::Chat::Channel(channel));
+    assert_eq!(value["accent_color_id"], 3);
+    assert_eq!(value["background_custom_emoji_id"], "12");
+    assert_eq!(value["unique_gift_colors"]["model_custom_emoji_id"], "11");
+
+    let user = raw_user_chat_json(&raw_user(None));
+    assert_eq!(user["accent_color_id"], 0);
+    assert_eq!(user["active_usernames"], json!(["alice"]));
+    assert_eq!(raw_chat_json(&tl_group(9, "Pals"))["accent_color_id"], 2);
+}

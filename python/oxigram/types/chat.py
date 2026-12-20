@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from ..enums import ChatMembersFilter, ChatType
+from ..utils import timestamp_to_datetime
 from ._from_dict import FromDict
 from .profile import ChatPhoto
 from .profile import restrictions as _restrictions
@@ -10,10 +12,10 @@ from .service import ChatReactions
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Iterable
-    from datetime import datetime
 
     from ..client import Client
     from .chat_member import ChatMember
+    from .gifts import UniqueGiftColors
     from .message import Message
     from .profile import Restriction
 
@@ -85,6 +87,28 @@ class Chat(FromDict):
         is_direct_messages (bool): ``True`` for the direct messages chat of a
             channel, ``None`` otherwise. New in oxigram, past Pyrogram
             2.0.106.
+        accent_color_id (int): The accent color of the chat's name and of the
+            backgrounds of its photo, reply headers and link previews: one of
+            Telegram's accent colors. New in oxigram, past Pyrogram 2.0.106.
+        background_custom_emoji_id (str): The custom emoji the chat chose for
+            its reply header and link preview backgrounds. New in oxigram,
+            past Pyrogram 2.0.106.
+        profile_accent_color_id (int): The accent color of the chat's profile
+            background. New in oxigram, past Pyrogram 2.0.106.
+        profile_background_custom_emoji_id (str): The custom emoji the chat
+            chose for its profile background. New in oxigram, past Pyrogram
+            2.0.106.
+        emoji_status_custom_emoji_id (str): The custom emoji of the chat's
+            emoji status, or of the user's in a private chat. New in oxigram,
+            past Pyrogram 2.0.106.
+        emoji_status_expiration_date (datetime): When the emoji status
+            expires. ``None`` if it doesn't. New in oxigram, past Pyrogram
+            2.0.106.
+        active_usernames (list[str]): Every active username of the chat or
+            user. New in oxigram, past Pyrogram 2.0.106.
+        unique_gift_colors (UniqueGiftColors): The colors of a unique gift the
+            chat uses for its name, replies and link previews. New in oxigram,
+            past Pyrogram 2.0.106.
     """
 
     def __init__(
@@ -119,8 +143,19 @@ class Chat(FromDict):
         send_as_chat: Chat | None = None,
         is_forum: bool | None = None,
         is_direct_messages: bool | None = None,
+        *,
+        accent_color_id: int | None = None,
+        background_custom_emoji_id: str | None = None,
+        profile_accent_color_id: int | None = None,
+        profile_background_custom_emoji_id: str | None = None,
+        emoji_status_custom_emoji_id: str | None = None,
+        emoji_status_expiration_date: int | datetime | None = None,
+        active_usernames: list[str] | None = None,
+        unique_gift_colors: dict[str, Any] | UniqueGiftColors | None = None,
         **_extra: Any,
     ) -> None:
+        from .gifts import UniqueGiftColors
+
         self.id = id
         self.type: ChatType | None = ChatType(type) if type is not None else None
         self.title = title
@@ -165,6 +200,23 @@ class Chat(FromDict):
         self.is_forum = is_forum
         # Past Pyrogram 2.0.106: True for a channel's direct messages chat.
         self.is_direct_messages = is_direct_messages
+        # past Pyrogram 2.0.106: colors, emoji status and usernames
+        self.accent_color_id = accent_color_id
+        self.background_custom_emoji_id = background_custom_emoji_id
+        self.profile_accent_color_id = profile_accent_color_id
+        self.profile_background_custom_emoji_id = profile_background_custom_emoji_id
+        self.emoji_status_custom_emoji_id = emoji_status_custom_emoji_id
+        self.emoji_status_expiration_date: datetime | None = (
+            timestamp_to_datetime(emoji_status_expiration_date)
+            if isinstance(emoji_status_expiration_date, int)
+            else emoji_status_expiration_date
+        )
+        self.active_usernames = active_usernames
+        self.unique_gift_colors: UniqueGiftColors | None = (
+            UniqueGiftColors._from_dict(unique_gift_colors)
+            if isinstance(unique_gift_colors, dict)
+            else unique_gift_colors
+        )
         self._client: Client | None = None
 
     # -- client binding ------------------------------------------------------
