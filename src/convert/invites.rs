@@ -16,6 +16,10 @@ pub(crate) fn invite_link_json(
     let tl::enums::ExportedChatInvite::ChatInviteExported(invite) = invite else {
         return None;
     };
+    let pricing = invite
+        .subscription_pricing
+        .as_ref()
+        .map(|tl::enums::StarsSubscriptionPricing::Pricing(p)| p);
     Some(versioned(json!({
         "invite_link": invite.link,
         "date": invite.date,
@@ -29,6 +33,8 @@ pub(crate) fn invite_link_json(
         "member_limit": invite.usage_limit,
         "member_count": invite.usage,
         "pending_join_request_count": invite.requested,
+        "subscription_period": pricing.map(|p| p.period),
+        "subscription_price": pricing.map(|p| p.amount),
     })))
 }
 
@@ -127,6 +133,32 @@ mod tests {
             )
             .is_none()
         );
+    }
+
+    #[test]
+    fn subscription_links_carry_their_pricing() {
+        let mut link = exported("https://t.me/+s", 7);
+        assert!(
+            invite_link_json(
+                &tl::enums::ExportedChatInvite::ChatInviteExported(link.clone()),
+                None
+            )
+            .unwrap()["subscription_period"]
+                .is_null()
+        );
+        link.subscription_pricing = Some(tl::enums::StarsSubscriptionPricing::Pricing(
+            tl::types::StarsSubscriptionPricing {
+                period: 2592000,
+                amount: 50,
+            },
+        ));
+        let value = invite_link_json(
+            &tl::enums::ExportedChatInvite::ChatInviteExported(link),
+            None,
+        )
+        .unwrap();
+        assert_eq!(value["subscription_period"], 2592000);
+        assert_eq!(value["subscription_price"], 50);
     }
 
     #[test]

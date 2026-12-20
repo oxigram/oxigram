@@ -119,10 +119,11 @@ class PyClient:
         Create a broadcast channel, or with `megagroup` a supergroup.
         Returns it as `chat`.
         """
-    async def create_chat_invite_link(self, /, chat_id: SupportsIndex, name: str | None = None, expire_date: SupportsIndex | None = None, member_limit: SupportsIndex | None = None, creates_join_request: bool = False) -> Any:
+    async def create_chat_invite_link(self, /, chat_id: SupportsIndex, name: str | None = None, expire_date: SupportsIndex | None = None, member_limit: SupportsIndex | None = None, creates_join_request: bool = False, subscription_period: SupportsIndex | None = None, subscription_price: SupportsIndex | None = None) -> Any:
         """
-        Create an additional invite link for a chat. Returns it as
-        `chat_invite_link`.
+        Create an additional invite link for a chat; with a
+        `subscription_period` (seconds) and `subscription_price` (Telegram
+        Stars), a subscription link. Returns it as `chat_invite_link`.
         """
     async def create_forum_topic(self, /, chat_id: SupportsIndex, name: str, icon_color: SupportsIndex | None = None, icon_custom_emoji_id: SupportsIndex | None = None) -> Any | None:
         """

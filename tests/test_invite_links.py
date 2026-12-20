@@ -62,6 +62,8 @@ def test_create_edit_revoke_and_get_links():
         "expire_date": 5000,
         "member_limit": 5,
         "creates_join_request": True,
+        "subscription_period": None,
+        "subscription_price": None,
     }
 
     run(app.edit_chat_invite_link(-1001, "https://t.me/+abc", member_limit=9))

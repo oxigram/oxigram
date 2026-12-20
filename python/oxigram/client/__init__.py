@@ -70,6 +70,7 @@ from .methods.copy_message import copy_message
 from .methods.copy_messages import copy_messages
 from .methods.create_channel import create_channel
 from .methods.create_chat_invite_link import create_chat_invite_link
+from .methods.create_chat_subscription_invite_link import create_chat_subscription_invite_link
 from .methods.create_forum_topic import create_forum_topic
 from .methods.create_group import create_group
 from .methods.create_invoice_link import create_invoice_link
@@ -94,6 +95,7 @@ from .methods.delete_user_history import delete_user_history
 from .methods.disconnect import disconnect
 from .methods.download_media import download_media
 from .methods.edit_chat_invite_link import edit_chat_invite_link
+from .methods.edit_chat_subscription_invite_link import edit_chat_subscription_invite_link
 from .methods.edit_forum_topic import edit_forum_topic
 from .methods.edit_inline_caption import edit_inline_caption
 from .methods.edit_inline_media import edit_inline_media
@@ -589,6 +591,8 @@ class Client(ClientBase):
 
     create_chat_invite_link = create_chat_invite_link
     edit_chat_invite_link = edit_chat_invite_link
+    create_chat_subscription_invite_link = create_chat_subscription_invite_link
+    edit_chat_subscription_invite_link = edit_chat_subscription_invite_link
     revoke_chat_invite_link = revoke_chat_invite_link
     export_chat_invite_link = export_chat_invite_link
     get_chat_invite_link = get_chat_invite_link

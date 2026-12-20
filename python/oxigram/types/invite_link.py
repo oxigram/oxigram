@@ -47,6 +47,10 @@ class ChatInviteLink(Object):
         member_count (int): How many users joined through the link.
         pending_join_request_count (int): How many join requests made through
             the link are waiting for approval.
+        subscription_period (int): For a subscription link, how long a
+            subscription lasts, in seconds. New past Pyrogram 2.0.106.
+        subscription_price (int): For a subscription link, the Telegram Stars a
+            member pays each period. New past Pyrogram 2.0.106.
     """
 
     def __init__(
@@ -64,6 +68,8 @@ class ChatInviteLink(Object):
         member_limit: int | None = None,
         member_count: int | None = None,
         pending_join_request_count: int | None = None,
+        subscription_period: int | None = None,
+        subscription_price: int | None = None,
         **_extra: Any,
     ) -> None:
         self.invite_link = invite_link
@@ -78,6 +84,8 @@ class ChatInviteLink(Object):
         self.member_limit = member_limit
         self.member_count = member_count
         self.pending_join_request_count = pending_join_request_count
+        self.subscription_period = subscription_period
+        self.subscription_price = subscription_price
 
     def __repr__(self) -> str:
         return f"ChatInviteLink(invite_link={self.invite_link!r})"
