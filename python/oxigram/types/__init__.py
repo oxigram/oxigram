@@ -309,6 +309,10 @@ from .poll import (
     PollOptionAdded,
     PollOptionDeleted,
 )
+from .poll_media import (
+    Link,
+    PollMedia,
+)
 from .privacy import (
     GlobalPrivacySettings,
     PrivacyRule,
@@ -727,6 +731,7 @@ __all__ = [
     "KeyboardButtonRequestManagedBot",
     "KeyboardButtonRequestUsers",
     "LabeledPrice",
+    "Link",
     "LinkPreviewOptions",
     "List",
     "LivePhoto",
@@ -772,6 +777,7 @@ __all__ = [
     "Photo",
     "Poll",
     "PollAnswer",
+    "PollMedia",
     "PollOption",
     "PollOptionAdded",
     "PollOptionDeleted",

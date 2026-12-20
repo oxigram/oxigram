@@ -5,7 +5,51 @@ use grammers_tl_types as tl;
 use serde_json::{Value, json};
 
 use super::checklists::{peer_user_or_chat, text_with_entities};
+use super::media::media_object_fields;
 use crate::file_id::b64_urlsafe_encode;
+
+/// The kinds of media a poll, its quiz explanation or an option can hold
+/// (the Bot API's `PollMedia`), besides links.
+const POLL_MEDIA_KINDS: [&str; 9] = [
+    "animation",
+    "audio",
+    "document",
+    "live_photo",
+    "location",
+    "photo",
+    "sticker",
+    "venue",
+    "video",
+];
+
+/// Media attached to a poll, its quiz explanation or one of its options, as
+/// schema `PollMedia`: one field named after its kind, holding the object
+/// `Message` has for it, or `link` (`{"url"}`) for a link. `null` for media
+/// a poll can't hold.
+pub(crate) fn poll_media_object(
+    media: &tl::enums::MessageMedia,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
+    if let tl::enums::MessageMedia::WebPage(w) = media {
+        let url = match &w.webpage {
+            tl::enums::WebPage::Page(page) => Some(&page.url),
+            tl::enums::WebPage::Empty(page) => page.url.as_ref(),
+            tl::enums::WebPage::Pending(page) => page.url.as_ref(),
+            tl::enums::WebPage::NotModified(_) => None,
+        };
+        return url.map_or(Value::Null, |url| json!({"link": {"url": url}}));
+    }
+    let mut fields = media_object_fields(Some(media), users, chats);
+    match fields.get("media") {
+        Some(Value::String(kind)) if POLL_MEDIA_KINDS.contains(&kind.as_str()) => {
+            let kind = kind.clone();
+            let value = fields.remove(&kind).unwrap_or(Value::Null);
+            json!({ kind: value })
+        }
+        _ => Value::Null,
+    }
+}
 
 /// A poll option's identifier bytes as the string oxigram hands out
 /// (`persistent_id`, `reply_to_poll_option_id`): URL-safe base64 without
@@ -30,6 +74,7 @@ pub(crate) fn answer_extra_fields(
         });
     let added = answer.added_by.is_some();
     let value = json!({
+        "media": answer.media.as_ref().map(|media| poll_media_object(media, users, chats)),
         "text_entities": text_entities,
         "persistent_id": option_persistent_id(&answer.option),
         "added_by_user": user,

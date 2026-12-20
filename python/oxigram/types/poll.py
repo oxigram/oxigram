@@ -18,6 +18,7 @@ from ._from_dict import FromDict
 from .chat import Chat
 from .message_entity import MessageEntity
 from .object import Object
+from .poll_media import PollMedia
 from .update import Update
 from .user import User
 
@@ -87,6 +88,8 @@ class PollOption(FromDict):
         addition_date (datetime): When the option was added, in local time.
             ``None`` for the poll's original options. New in oxigram, past
             Pyrogram 2.0.106.
+        media (PollMedia): The media attached to the option. ``None`` without
+            any. New in oxigram, past Pyrogram 2.0.106.
     """
 
     def __init__(
@@ -100,6 +103,7 @@ class PollOption(FromDict):
         added_by_user: dict[str, Any] | None = None,
         added_by_chat: dict[str, Any] | None = None,
         addition_date: int | None = None,
+        media: dict[str, Any] | None = None,
         **_extra: Any,
     ) -> None:
         self.text = text
@@ -112,6 +116,7 @@ class PollOption(FromDict):
         self.added_by_user = User._from_dict(added_by_user)
         self.added_by_chat = Chat._from_dict(added_by_chat)
         self.addition_date = timestamp_to_datetime(addition_date)
+        self.media = PollMedia._from_dict(media)
 
     def json(self) -> dict[str, Any]:
         """This option as a plain dict.
@@ -133,6 +138,7 @@ class PollOption(FromDict):
             "added_by_user": self.added_by_user.json() if self.added_by_user else None,
             "added_by_chat": self.added_by_chat.json() if self.added_by_chat else None,
             "addition_date": datetime_to_timestamp(self.addition_date),
+            "media": self.media.json() if self.media else None,
         }
         out.update((key, value) for key, value in extra.items() if value is not None)
         return out
@@ -193,6 +199,12 @@ class Poll(FromDict):
             until the poll closes. New in oxigram, past Pyrogram 2.0.106.
         shuffle_options (bool): Whether each voter sees the options in a
             random order. New in oxigram, past Pyrogram 2.0.106.
+        media (PollMedia): The media attached to the poll's description.
+            ``None`` without any, and outside messages. New in oxigram, past
+            Pyrogram 2.0.106.
+        explanation_media (PollMedia): The media attached to a quiz's
+            explanation. ``None`` without any. New in oxigram, past Pyrogram
+            2.0.106.
     """
 
     def __init__(
@@ -221,6 +233,8 @@ class Poll(FromDict):
         country_codes: list[str] | None = None,
         hide_results_until_closes: bool | None = None,
         shuffle_options: bool | None = None,
+        media: dict[str, Any] | None = None,
+        explanation_media: dict[str, Any] | None = None,
         **_extra: Any,
     ) -> None:
         self.id = id
@@ -256,6 +270,8 @@ class Poll(FromDict):
         self.country_codes = country_codes
         self.hide_results_until_closes = hide_results_until_closes
         self.shuffle_options = shuffle_options
+        self.media = PollMedia._from_dict(media)
+        self.explanation_media = PollMedia._from_dict(explanation_media)
 
     def json(self) -> dict[str, Any]:
         """This poll as a plain dict.
@@ -293,6 +309,8 @@ class Poll(FromDict):
             "country_codes": self.country_codes,
             "hide_results_until_closes": self.hide_results_until_closes,
             "shuffle_options": self.shuffle_options,
+            "media": self.media.json() if self.media else None,
+            "explanation_media": self.explanation_media.json() if self.explanation_media else None,
         }
         out.update((key, value) for key, value in extra.items() if value is not None)
         return out

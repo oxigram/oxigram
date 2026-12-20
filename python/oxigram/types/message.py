@@ -842,6 +842,11 @@ class Message(Update):
         self = cls._from_dict(client, data)
         if self.sticker is not None and client is not None:
             await self.sticker._resolve_set_name(client)
+        if self.poll is not None and client is not None:
+            # stickers attached to the poll's options
+            for media in (self.poll.media, *(option.media for option in self.poll.options or [])):
+                if media is not None and media.sticker is not None:
+                    await media.sticker._resolve_set_name(client)
         if self.service is MessageServiceType.PINNED_MESSAGE and replies > 0:
             # the pinned message is the one this service message replies to
             self.pinned_message = await self._fetch_replied(client)

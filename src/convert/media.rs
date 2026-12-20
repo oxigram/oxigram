@@ -636,8 +636,9 @@ pub(crate) fn game_media_json(media: &tl::types::MessageMediaGame) -> Value {
 
 /// A `messageMediaPoll` as schema `poll`. Question and answer texts are
 /// plain strings, as in Pyrogram's `Poll`; their entities (past Pyrogram
-/// 2.0.106) come apart, in `question_entities` and `text_entities`. The
-/// attached media is left out.
+/// 2.0.106) come apart, in `question_entities` and `text_entities`. Media
+/// attached to the poll, its quiz explanation and its options is
+/// `PollMedia` (past Pyrogram 2.0.106).
 pub(crate) fn poll_media_json(
     media: &tl::types::MessageMediaPoll,
     users: &[tl::enums::User],
@@ -707,5 +708,13 @@ pub(crate) fn poll_media_json(
         "country_codes": poll.countries_iso2,
         "hide_results_until_closes": poll.hide_results_until_close,
         "shuffle_options": poll.shuffle_answers,
+        "media": media
+            .attached_media
+            .as_ref()
+            .map(|media| polls::poll_media_object(media, users, chats)),
+        "explanation_media": results
+            .solution_media
+            .as_ref()
+            .map(|media| polls::poll_media_object(media, users, chats)),
     }))
 }

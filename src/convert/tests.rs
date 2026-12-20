@@ -1394,6 +1394,52 @@ fn poll_media_json_reports_the_fields_past_pyrogram() {
     assert_eq!(value["options"][1]["added_by_user"], Value::Null);
 }
 
+/// Past Pyrogram 2.0.106: media attached to the poll, its quiz explanation
+/// and its options, as `PollMedia`.
+#[test]
+fn poll_media_json_reports_poll_media() {
+    let mut media = tl_poll_media(true);
+    media.attached_media = Some(tl::enums::MessageMedia::Photo(tl_photo_media()));
+    let tl::enums::PollResults::Results(results) = &mut media.results;
+    results.solution_media = Some(tl_document(vec![video_attribute()]));
+    let tl::enums::Poll::Poll(poll) = &mut media.poll;
+    if let tl::enums::PollAnswer::Answer(answer) = &mut poll.answers[0] {
+        answer.media = Some(tl::enums::MessageMedia::Geo(tl::types::MessageMediaGeo {
+            geo: tl::enums::GeoPoint::Point(tl::types::GeoPoint {
+                long: 2.5,
+                lat: 1.5,
+                access_hash: 0,
+                accuracy_radius: None,
+            }),
+        }));
+    }
+    if let tl::enums::PollAnswer::Answer(answer) = &mut poll.answers[1] {
+        answer.media = Some(tl::enums::MessageMedia::WebPage(
+            tl::types::MessageMediaWebPage {
+                force_large_media: false,
+                force_small_media: false,
+                manual: false,
+                safe: false,
+                webpage: tl::enums::WebPage::Empty(tl::types::WebPageEmpty {
+                    id: 1,
+                    url: Some("https://example.com".into()),
+                }),
+            },
+        ));
+    }
+    let value = poll_media_json(&media, &[], &[]);
+    let media = value["media"].as_object().unwrap();
+    assert_eq!(media.keys().collect::<Vec<_>>(), ["photo"]);
+    assert!(media["photo"]["file_id"].is_string());
+    assert!(value["explanation_media"]["video"]["file_id"].is_string());
+    assert_eq!(value["options"][0]["media"]["location"]["latitude"], 1.5);
+    assert_eq!(
+        value["options"][1]["media"],
+        json!({"link": {"url": "https://example.com"}})
+    );
+    assert_eq!(value["options"][2]["media"], Value::Null);
+}
+
 /// A poll message: kind `poll`, object in `poll`, no caption.
 #[test]
 fn raw_message_json_routes_poll_media() {
