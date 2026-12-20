@@ -267,6 +267,11 @@ class PyClient:
         """
         Delete the account's profile photos by their photo file ids.
         """
+    async def delete_quick_reply(self, /, shortcut_id: SupportsIndex) -> bool:
+        """
+        Delete the quick reply `shortcut_id` with its messages
+        (`messages.deleteQuickReplyShortcut`).
+        """
     async def delete_saved_history(self, /, chat_id: SupportsIndex, min_date: SupportsIndex | None = None, max_date: SupportsIndex | None = None) -> bool:
         """
         Delete the Saved Messages that came from `chat_id`, only those sent
@@ -458,6 +463,11 @@ class PyClient:
         Every emoji reaction Telegram offers, as a list of
         `{"emoji", "title", "is_premium", "is_active"}`.
         """
+    async def get_birthdays(self, /) -> Any:
+        """
+        The contacts with a birthday today or in the next days, as a list of
+        schema `close_birthday_user` (`contacts.getBirthdays`).
+        """
     async def get_boosts(self, /, chat_id: SupportsIndex, offset: str, limit: SupportsIndex, gifts: bool = False) -> Any:
         """
         A page of up to `limit` of a chat's boosts from `offset` (empty for
@@ -585,6 +595,11 @@ class PyClient:
         The groups and channels the account shares with a user, as a
         array of `chat`; anything but a user raises `ValueError`.
         """
+    async def get_connected_bots(self, /) -> Any:
+        """
+        The bots connected to the business account as a list of schema
+        `business_connected_bot` (`account.getConnectedBots`).
+        """
     async def get_contacts(self, /) -> Any:
         """
         The account's contacts as a list of `user`.
@@ -705,6 +720,17 @@ class PyClient:
         """
         The stories a chat has up right now, as `{"max_read_id",
         "stories"}` (`stories` of schema `story`).
+        """
+    async def get_quick_replies(self, /) -> Any:
+        """
+        The account's quick replies as a list of schema
+        `quick_reply_shortcut` (`messages.getQuickReplies`).
+        """
+    async def get_quick_reply_messages(self, /, shortcut_id: SupportsIndex, message_ids: SupportsGetItem[int, SupportsIndex] | None = None) -> Any:
+        """
+        The messages of the quick reply `shortcut_id` (only `message_ids`
+        when given) as a list of schema `message`
+        (`messages.getQuickReplyMessages`).
         """
     async def get_saved_dialogs(self, /, offset_date: SupportsIndex = 0, offset_id: SupportsIndex = 0, offset_peer_id: SupportsIndex | None = None, limit: SupportsIndex = 100, exclude_pinned: bool = False) -> Any:
         """
@@ -929,6 +955,11 @@ class PyClient:
         Remove the account's current profile photo
         (`photos.updateProfilePhoto` with an empty photo); the previous one,
         if any, becomes the current.
+        """
+    async def rename_quick_reply(self, /, shortcut_id: SupportsIndex, name: str) -> bool:
+        """
+        Rename the quick reply `shortcut_id` to `name`
+        (`messages.editQuickReplyShortcut`).
         """
     async def reorder_folders(self, /, order: SupportsGetItem[int, SupportsIndex]) -> bool:
         """
@@ -1202,6 +1233,11 @@ class PyClient:
         Set the custom title of a supergroup owner or administrator, keeping
         their rights; anyone else raises `ValueError`.
         """
+    async def set_birthdate(self, /, day: SupportsIndex | None = None, month: SupportsIndex | None = None, year: SupportsIndex | None = None) -> bool:
+        """
+        Set the account's birthday (the year is optional), or with no `day`
+        remove it (`account.updateBirthday`).
+        """
     async def set_bot_commands(self, /, commands: "list[dict[str, Any]]", scope: "dict[str, Any]", language_code: str = ...) -> bool:
         """
         Set the bot's command list (`[{"command", "description"}]`) for a
@@ -1249,6 +1285,33 @@ class PyClient:
         """
         Change a business account's username (`account.updateUsername`
         through the connection); an empty one removes it.
+        """
+    async def set_business_away_message(self, /, settings: "dict[str, Any] | None" = None) -> bool:
+        """
+        Set the away message the business answers with while away, or with
+        `None` turn it off (`account.updateBusinessAwayMessage`).
+        """
+    async def set_business_greeting_message(self, /, settings: "dict[str, Any] | None" = None) -> bool:
+        """
+        Set the greeting message the business sends to new or returning
+        chats, or with `None` turn it off
+        (`account.updateBusinessGreetingMessage`).
+        """
+    async def set_business_intro(self, /, title: str | None = None, message: str | None = None, sticker: str | None = None) -> bool:
+        """
+        Set the start page shown in empty chats with the business: a title,
+        a text and optionally a sticker (a file_id); with none of them the
+        intro is removed (`account.updateBusinessIntro`).
+        """
+    async def set_business_location(self, /, address: str | None = None, latitude: SupportsFloat | SupportsIndex | None = None, longitude: SupportsFloat | SupportsIndex | None = None) -> bool:
+        """
+        Set the business's address, optionally with its point on the map,
+        or with no `address` remove it (`account.updateBusinessLocation`).
+        """
+    async def set_business_opening_hours(self, /, opening_hours: "dict[str, Any] | None" = None) -> bool:
+        """
+        Set the business's opening hours, or with `None` remove them
+        (`account.updateBusinessWorkHours`).
         """
     async def set_chat_description(self, /, chat_id: SupportsIndex, description: str) -> None:
         """
@@ -1327,6 +1390,11 @@ class PyClient:
         Upload the bot's own new profile photo, or with `video` an animated
         one whose frame at `main_frame_timestamp` seconds is the still
         (`photos.uploadProfilePhoto`). Each is a local path or bytes.
+        """
+    async def set_personal_chat(self, /, chat_id: SupportsIndex | None = None) -> bool:
+        """
+        Show the channel `chat_id` on the account's profile, or with no
+        `chat_id` stop showing one (`account.updatePersonalChannel`).
         """
     async def set_profile_photo(self, /, photo: Any | None = None, video: Any | None = None) -> bool:
         """
@@ -1501,6 +1569,12 @@ class PyClient:
         Set the account's name color (or with `for_profile` its profile
         color) to `color` with the pattern `background_emoji_id`, or reset
         it when both are `None` (`account.updateColor`).
+        """
+    async def update_connected_bot(self, /, bot_id: SupportsIndex, recipients: "dict[str, Any]", rights: "dict[str, Any] | None" = None, deleted: bool = False) -> bool:
+        """
+        Connect the bot `bot_id` to the business account, or change the
+        chats it manages (`recipients`) and its `rights`; with `deleted`
+        disconnect it (`account.updateConnectedBot`).
         """
     async def update_folder(self, /, folder_id: SupportsIndex, folder: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None) -> bool:
         """

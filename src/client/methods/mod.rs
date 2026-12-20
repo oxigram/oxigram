@@ -46,6 +46,7 @@ mod delete_messages;
 mod delete_participant_reaction;
 mod delete_participant_reactions;
 mod delete_profile_photos;
+mod delete_quick_reply;
 mod delete_saved_history;
 mod delete_sticker_from_set;
 mod delete_sticker_set;
@@ -76,6 +77,7 @@ mod get_album_stories_page;
 mod get_all_stories_page;
 mod get_available_gifts;
 mod get_available_reactions;
+mod get_birthdays;
 mod get_boosts;
 mod get_boosts_status;
 mod get_bot_access_settings;
@@ -99,6 +101,7 @@ mod get_chat_online_count;
 mod get_chat_photos_count;
 mod get_chats_to_send_stories;
 mod get_common_chats;
+mod get_connected_bots;
 mod get_contacts;
 mod get_custom_emoji_stickers;
 mod get_default_emoji_statuses;
@@ -122,6 +125,8 @@ mod get_nearby_chats;
 mod get_owned_gifts;
 mod get_password_hint;
 mod get_peer_stories;
+mod get_quick_replies;
+mod get_quick_reply_messages;
 mod get_saved_dialogs;
 mod get_saved_history;
 mod get_saved_reaction_tags;
@@ -164,6 +169,7 @@ mod recover_password;
 mod refund_star_payment;
 mod remove_business_account_profile_photo;
 mod remove_my_profile_photo;
+mod rename_quick_reply;
 mod reorder_folders;
 mod reorder_story_albums;
 mod reorder_usernames;
@@ -210,6 +216,7 @@ mod send_video_note;
 mod send_voice;
 mod send_vote;
 mod set_administrator_title;
+mod set_birthdate;
 mod set_bot_commands;
 mod set_bot_default_privileges;
 mod set_bot_info;
@@ -218,6 +225,11 @@ mod set_business_account_gift_settings;
 mod set_business_account_name;
 mod set_business_account_profile_photo;
 mod set_business_account_username;
+mod set_business_away_message;
+mod set_business_greeting_message;
+mod set_business_intro;
+mod set_business_location;
+mod set_business_opening_hours;
 mod set_chat_description;
 mod set_chat_emoji_status;
 mod set_chat_menu_button;
@@ -233,6 +245,7 @@ mod set_emoji_status;
 mod set_game_score;
 mod set_join_chat_results;
 mod set_my_profile_photo;
+mod set_personal_chat;
 mod set_profile_photo;
 mod set_saved_reaction_tag_title;
 mod set_send_as_chat;
@@ -266,6 +279,7 @@ mod unpin_all_chat_messages;
 mod unpin_chat_message;
 mod update_chat_color;
 mod update_color;
+mod update_connected_bot;
 mod update_folder;
 mod update_profile;
 mod update_story_album;
@@ -292,6 +306,10 @@ use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
 use crate::client::PyClient;
+use crate::client::account::{
+    AwayMessageArg, BusinessBotRightsArg, BusinessRecipientsArg, GreetingMessageArg,
+    OpeningHoursArg,
+};
 use crate::client::admin::{
     Permissions, Privileges, admin_rights_from_privileges, all_allowed_banned_rights,
     banned_rights_from_permissions, edit_admin_raw, edit_banned_raw, no_admin_rights,
@@ -331,13 +349,14 @@ use crate::convert::{
     MEDIA_KIND_WEB_PAGE, admin_rights_json, admin_with_invites_json, all_stories_json,
     available_gifts_json, boosts_page_json, boosts_status_json, business_connection_from_updates,
     channel_full_info_fields, channel_member_json, chat_event_json, chat_full_info_fields,
-    chat_joiner_json, chat_member_json, chat_reactions_json, custom_emoji_sticker_json,
-    dialog_json, edited_message_json, emoji_status_json, entities_value, exported_invite_json,
-    fact_check_json, first_new_message_json, folder_input_peers, folder_invite_json,
-    folder_invite_link_json, folders_json, forum_topics_page_json, found_stories_json,
-    invite_link_json, message_reactors_json, messages_envelope_parts, messages_page_json,
-    my_boosts_json, new_messages_json, owned_gifts_json, pack_inline_message_id, peer_from_marked,
-    peer_json, peer_stories_json, photo_json_from_photo, raw_message_json, raw_user_json,
+    chat_joiner_json, chat_member_json, chat_reactions_json, connected_bots_json,
+    contact_birthdays_json, custom_emoji_sticker_json, dialog_json, edited_message_json,
+    emoji_status_json, entities_value, exported_invite_json, fact_check_json,
+    first_new_message_json, folder_input_peers, folder_invite_json, folder_invite_link_json,
+    folders_json, forum_topics_page_json, found_stories_json, invite_link_json,
+    message_reactors_json, messages_envelope_parts, messages_page_json, my_boosts_json,
+    new_messages_json, owned_gifts_json, pack_inline_message_id, peer_from_marked, peer_json,
+    peer_stories_json, photo_json_from_photo, quick_replies_json, raw_message_json, raw_user_json,
     report_result_json, saved_dialogs_json, saved_reaction_tags_json, sent_message_json,
     sticker_file_json, sticker_set_json, stories_page_json, stories_views_json, story_album_json,
     story_albums_json, story_reactions_page_json, story_views_page_json, transcribed_audio_json,

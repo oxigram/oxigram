@@ -11,6 +11,7 @@
 //! `methods/` holds one file per `#[pymethods]` method; the sibling modules
 //! are the helpers they share.
 
+mod account;
 pub(crate) mod admin;
 mod auth;
 mod bots;

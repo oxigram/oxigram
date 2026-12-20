@@ -70,6 +70,7 @@ from .methods.check_folder_invite_link import check_folder_invite_link
 from .methods.check_password import check_password
 from .methods.close_forum_topic import close_forum_topic
 from .methods.connect import connect
+from .methods.connect_bot import connect_bot
 from .methods.convert_gift_to_stars import convert_gift_to_stars
 from .methods.copy_media_group import copy_media_group
 from .methods.copy_message import copy_message
@@ -103,6 +104,7 @@ from .methods.delete_forum_topic import delete_forum_topic
 from .methods.delete_message_reaction import delete_message_reaction
 from .methods.delete_messages import delete_messages
 from .methods.delete_profile_photos import delete_profile_photos
+from .methods.delete_quick_reply import delete_quick_reply
 from .methods.delete_saved_history import delete_saved_history
 from .methods.delete_sticker_from_set import delete_sticker_from_set
 from .methods.delete_sticker_set import delete_sticker_set
@@ -112,6 +114,7 @@ from .methods.delete_story_album import delete_story_album
 from .methods.delete_supergroup import delete_supergroup
 from .methods.delete_user_history import delete_user_history
 from .methods.disconnect import disconnect
+from .methods.disconnect_bot import disconnect_bot
 from .methods.download_media import download_media
 from .methods.edit_chat_invite_link import edit_chat_invite_link
 from .methods.edit_chat_subscription_invite_link import edit_chat_subscription_invite_link
@@ -141,6 +144,7 @@ from .methods.get_album_stories import get_album_stories
 from .methods.get_all_stories import get_all_stories
 from .methods.get_available_gifts import get_available_gifts
 from .methods.get_available_reactions import get_available_reactions
+from .methods.get_birthdays import get_birthdays
 from .methods.get_boosts import get_boosts
 from .methods.get_boosts_status import get_boosts_status
 from .methods.get_bot_commands import get_bot_commands
@@ -170,6 +174,7 @@ from .methods.get_chat_photos_count import get_chat_photos_count
 from .methods.get_chat_stories import get_chat_stories
 from .methods.get_chats_to_send_stories import get_chats_to_send_stories
 from .methods.get_common_chats import get_common_chats
+from .methods.get_connected_bots import get_connected_bots
 from .methods.get_contacts import get_contacts
 from .methods.get_contacts_count import get_contacts_count
 from .methods.get_custom_emoji_stickers import get_custom_emoji_stickers
@@ -202,6 +207,8 @@ from .methods.get_my_star_balance import get_my_star_balance
 from .methods.get_nearby_chats import get_nearby_chats
 from .methods.get_password_hint import get_password_hint
 from .methods.get_pinned_stories import get_pinned_stories
+from .methods.get_quick_replies import get_quick_replies
+from .methods.get_quick_reply_messages import get_quick_reply_messages
 from .methods.get_saved_dialogs import get_saved_dialogs
 from .methods.get_saved_history import get_saved_history
 from .methods.get_saved_reaction_tags import get_saved_reaction_tags
@@ -253,6 +260,7 @@ from .methods.remove_chat_verification import remove_chat_verification
 from .methods.remove_cloud_password import remove_cloud_password
 from .methods.remove_my_profile_photo import remove_my_profile_photo
 from .methods.remove_user_verification import remove_user_verification
+from .methods.rename_quick_reply import rename_quick_reply
 from .methods.reopen_forum_topic import reopen_forum_topic
 from .methods.reorder_folders import reorder_folders
 from .methods.reorder_story_albums import reorder_story_albums
@@ -308,6 +316,7 @@ from .methods.send_video import send_video
 from .methods.send_video_note import send_video_note
 from .methods.send_voice import send_voice
 from .methods.set_administrator_title import set_administrator_title
+from .methods.set_birthdate import set_birthdate
 from .methods.set_bot_commands import set_bot_commands
 from .methods.set_bot_default_privileges import set_bot_default_privileges
 from .methods.set_business_account_bio import set_business_account_bio
@@ -315,6 +324,11 @@ from .methods.set_business_account_gift_settings import set_business_account_gif
 from .methods.set_business_account_name import set_business_account_name
 from .methods.set_business_account_profile_photo import set_business_account_profile_photo
 from .methods.set_business_account_username import set_business_account_username
+from .methods.set_business_away_message import set_business_away_message
+from .methods.set_business_greeting_message import set_business_greeting_message
+from .methods.set_business_intro import set_business_intro
+from .methods.set_business_location import set_business_location
+from .methods.set_business_opening_hours import set_business_opening_hours
 from .methods.set_chat_description import set_chat_description
 from .methods.set_chat_emoji_status import set_chat_emoji_status
 from .methods.set_chat_member_tag import set_chat_member_tag
@@ -332,6 +346,7 @@ from .methods.set_my_description import set_my_description
 from .methods.set_my_name import set_my_name
 from .methods.set_my_profile_photo import set_my_profile_photo
 from .methods.set_my_short_description import set_my_short_description
+from .methods.set_personal_chat import set_personal_chat
 from .methods.set_profile_photo import set_profile_photo
 from .methods.set_saved_reaction_tag_title import set_saved_reaction_tag_title
 from .methods.set_send_as_chat import set_send_as_chat
@@ -779,6 +794,21 @@ class Client(ClientBase):
     set_chat_emoji_status = set_chat_emoji_status
     toggle_username = toggle_username
     reorder_usernames = reorder_usernames
+    set_birthdate = set_birthdate
+    get_birthdays = get_birthdays
+    set_personal_chat = set_personal_chat
+    set_business_opening_hours = set_business_opening_hours
+    set_business_location = set_business_location
+    set_business_intro = set_business_intro
+    set_business_greeting_message = set_business_greeting_message
+    set_business_away_message = set_business_away_message
+    get_quick_replies = get_quick_replies
+    get_quick_reply_messages = get_quick_reply_messages
+    delete_quick_reply = delete_quick_reply
+    rename_quick_reply = rename_quick_reply
+    get_connected_bots = get_connected_bots
+    connect_bot = connect_bot
+    disconnect_bot = disconnect_bot
     answer_web_app_query = answer_web_app_query
     get_managed_bot_token = get_managed_bot_token
     replace_managed_bot_token = replace_managed_bot_token

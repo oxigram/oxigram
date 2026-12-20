@@ -47,7 +47,7 @@ fn full_info(fields: Vec<(&'static str, Value)>) -> Vec<(&'static str, Value)> {
 }
 
 /// A birthday as schema `birthdate`.
-fn birthdate_json(birthday: &tl::enums::Birthday) -> Value {
+pub(super) fn birthdate_json(birthday: &tl::enums::Birthday) -> Value {
     let tl::enums::Birthday::Birthday(birthday) = birthday;
     json!({"day": birthday.day, "month": birthday.month, "year": birthday.year})
 }
