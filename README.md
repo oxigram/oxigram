@@ -28,7 +28,7 @@ Existing Pyrogram 2.0.106 and Hydrogram bots run unchanged: see
 
 ## Install
 
-Requirements: Rust ≥ 1.85, Python ≥ 3.11.
+Requirements: Rust ≥ 1.88, Python ≥ 3.11.
 
 ```sh
 python3 -m venv .venv && source .venv/bin/activate

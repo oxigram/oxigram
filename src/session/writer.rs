@@ -121,14 +121,13 @@ impl Memo {
         match op {
             Op::Replace(row) => {
                 let lookup = (row.username.clone(), row.phone.clone());
-                if let Some(known) = self.0.get(&row.id) {
-                    if known.access_hash == row.access_hash
-                        && known.kind == row.kind
-                        && known.lookup.as_ref() == Some(&lookup)
-                        && !stale(known)
-                    {
-                        return false;
-                    }
+                if let Some(known) = self.0.get(&row.id)
+                    && known.access_hash == row.access_hash
+                    && known.kind == row.kind
+                    && known.lookup.as_ref() == Some(&lookup)
+                    && !stale(known)
+                {
+                    return false;
                 }
                 self.0.insert(
                     row.id,

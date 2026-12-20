@@ -20,11 +20,11 @@ impl Ctx {
         if let Some(peer_ref) = self.cached_ref(chat_id) {
             return Ok(peer_ref);
         }
-        if let Some(peer_id) = PeerId::from_bot_api_dialog_id(chat_id) {
-            if let Ok(Some(peer_ref)) = self.session.peer_ref(peer_id).await {
-                self.peers.lock().unwrap().insert(chat_id, peer_ref);
-                return Ok(peer_ref);
-            }
+        if let Some(peer_id) = PeerId::from_bot_api_dialog_id(chat_id)
+            && let Ok(Some(peer_ref)) = self.session.peer_ref(peer_id).await
+        {
+            self.peers.lock().unwrap().insert(chat_id, peer_ref);
+            return Ok(peer_ref);
         }
         let peer = self.resolve_peer_obj(chat_id).await?;
         let peer_ref = peer_to_ref(&peer, chat_id).await?;
@@ -133,11 +133,11 @@ impl Ctx {
     /// Cache the peers that have a ref in both `Ctx` maps.
     async fn remember_refs(&self, peers: &[Peer]) {
         for peer in peers {
-            if let Ok(Some(peer_ref)) = peer.to_ref().await {
-                if let Some(id) = peer_ref.id.bot_api_dialog_id() {
-                    self.cache_full_peer(peer);
-                    self.peers.lock().unwrap().insert(id, peer_ref);
-                }
+            if let Ok(Some(peer_ref)) = peer.to_ref().await
+                && let Some(id) = peer_ref.id.bot_api_dialog_id()
+            {
+                self.cache_full_peer(peer);
+                self.peers.lock().unwrap().insert(id, peer_ref);
             }
         }
     }
@@ -154,10 +154,10 @@ impl Ctx {
             self.cache_full_peer(peer);
         }
         for peer_ref in [message.peer_ref().await, message.sender_ref().await] {
-            if let Ok(Some(peer_ref)) = peer_ref {
-                if let Some(id) = peer_ref.id.bot_api_dialog_id() {
-                    self.peers.lock().unwrap().insert(id, peer_ref);
-                }
+            if let Ok(Some(peer_ref)) = peer_ref
+                && let Some(id) = peer_ref.id.bot_api_dialog_id()
+            {
+                self.peers.lock().unwrap().insert(id, peer_ref);
             }
         }
     }
@@ -167,10 +167,10 @@ impl Ctx {
     pub(crate) async fn remember_peers(&self, peers: &[Peer]) {
         for peer in peers {
             self.cache_full_peer(peer);
-            if let Ok(Some(peer_ref)) = peer.to_ref().await {
-                if let Some(id) = peer_ref.id.bot_api_dialog_id() {
-                    self.peers.lock().unwrap().insert(id, peer_ref);
-                }
+            if let Ok(Some(peer_ref)) = peer.to_ref().await
+                && let Some(id) = peer_ref.id.bot_api_dialog_id()
+            {
+                self.peers.lock().unwrap().insert(id, peer_ref);
             }
         }
     }

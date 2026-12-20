@@ -34,14 +34,13 @@ fn unescape(token: &str) -> String {
     let mut out = String::with_capacity(token.len());
     let mut chars = token.chars().peekable();
     while let Some(c) = chars.next() {
-        if c == '\\' {
-            if let Some(&next) = chars.peek() {
-                if next == '"' || next == '\'' {
-                    out.push(next);
-                    chars.next();
-                    continue;
-                }
-            }
+        if c == '\\'
+            && let Some(&next) = chars.peek()
+            && (next == '"' || next == '\'')
+        {
+            out.push(next);
+            chars.next();
+            continue;
         }
         out.push(c);
     }
