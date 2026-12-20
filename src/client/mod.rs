@@ -20,6 +20,7 @@ mod context;
 // Also used by `file_id` and `migration`.
 pub(crate) mod bridge;
 mod downloads;
+mod folders;
 mod gifts;
 mod inline_results;
 mod markup;

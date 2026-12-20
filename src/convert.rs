@@ -12,6 +12,7 @@ mod chat_events;
 mod chats;
 mod checklists;
 mod entities;
+mod folders;
 mod forum;
 mod full_chat;
 mod gifts;
@@ -51,6 +52,9 @@ pub(crate) use boosts::{
     boosts_page_json, boosts_status_json, my_boosts_json, user_chat_boosts_json,
 };
 pub(crate) use business::business_connection_from_updates;
+pub(crate) use folders::{
+    folder_input_peers, folder_invite_json, folder_invite_link_json, folders_json,
+};
 pub(crate) use forum::forum_topics_page_json;
 pub(crate) use full_chat::{
     channel_full_info_fields, chat_full_info_fields, user_full_info_fields,

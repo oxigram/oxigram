@@ -20,10 +20,12 @@ mod block_user;
 mod can_send_story;
 mod change_sticker;
 mod check_chat_invite;
+mod check_folder_invite_link;
 mod check_password;
 mod convert_gift_to_stars;
 mod create_channel;
 mod create_chat_invite_link;
+mod create_folder_invite_link;
 mod create_forum_topic;
 mod create_group;
 mod create_invoice_link;
@@ -38,6 +40,7 @@ mod delete_chat_admin_invite_links;
 mod delete_chat_invite_link;
 mod delete_chat_photo;
 mod delete_contacts;
+mod delete_folder_invite_link;
 mod delete_forum_topic;
 mod delete_messages;
 mod delete_participant_reaction;
@@ -53,6 +56,7 @@ mod download_media;
 mod edit_bot_access_settings;
 mod edit_chat_invite_link;
 mod edit_chat_participant_rank;
+mod edit_folder_invite_link;
 mod edit_forum_topic;
 mod edit_inline_message;
 mod edit_message_checklist;
@@ -101,6 +105,8 @@ mod get_dialogs;
 mod get_dialogs_count;
 mod get_discussion_message;
 mod get_discussion_replies;
+mod get_folder_invite_links;
+mod get_folders;
 mod get_forum_topics;
 mod get_forum_topics_by_id;
 mod get_game_high_scores;
@@ -135,7 +141,9 @@ mod increment_story_views;
 mod ingest_raw_peers;
 mod is_authorized;
 mod join_chat;
+mod join_folder;
 mod leave_chat;
+mod leave_folder;
 mod mark_chat_unread;
 mod new;
 mod next_update;
@@ -149,6 +157,7 @@ mod recover_password;
 mod refund_star_payment;
 mod remove_business_account_profile_photo;
 mod remove_my_profile_photo;
+mod reorder_folders;
 mod reorder_story_albums;
 mod replace_sticker_in_set;
 mod report_stories;
@@ -240,6 +249,7 @@ mod transfer_gift;
 mod unban_chat_member;
 mod unpin_all_chat_messages;
 mod unpin_chat_message;
+mod update_folder;
 mod update_profile;
 mod update_story_album;
 mod upgrade_gift;
@@ -278,6 +288,7 @@ use crate::client::bridge::{
     to_py_err,
 };
 use crate::client::downloads::{DownloadOutcome, download_location};
+use crate::client::folders::FolderArg;
 use crate::client::gifts::{AcceptedGiftTypesArg, GiftFilters, text_with_entities};
 use crate::client::inline_results::{InlineResultArg, ResultSpec};
 use crate::client::markup::{ReplyMarkupArg, tl_reply_markup};
@@ -305,7 +316,8 @@ use crate::convert::{
     channel_full_info_fields, channel_member_json, chat_event_json, chat_full_info_fields,
     chat_joiner_json, chat_member_json, chat_reactions_json, custom_emoji_sticker_json,
     dialog_json, edited_message_json, emoji_status_json, entities_value, exported_invite_json,
-    first_new_message_json, forum_topics_page_json, found_stories_json, invite_link_json,
+    first_new_message_json, folder_input_peers, folder_invite_json, folder_invite_link_json,
+    folders_json, forum_topics_page_json, found_stories_json, invite_link_json,
     messages_envelope_parts, messages_page_json, my_boosts_json, new_messages_json,
     owned_gifts_json, pack_inline_message_id, peer_from_marked, peer_json, peer_stories_json,
     photo_json_from_photo, raw_message_json, raw_user_json, report_result_json, sent_message_json,

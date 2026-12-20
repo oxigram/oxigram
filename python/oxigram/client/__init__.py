@@ -66,6 +66,7 @@ from .methods.ban_chat_member import ban_chat_member
 from .methods.block_user import block_user
 from .methods.can_send_story import can_send_story
 from .methods.change_cloud_password import change_cloud_password
+from .methods.check_folder_invite_link import check_folder_invite_link
 from .methods.check_password import check_password
 from .methods.close_forum_topic import close_forum_topic
 from .methods.connect import connect
@@ -76,6 +77,8 @@ from .methods.copy_messages import copy_messages
 from .methods.create_channel import create_channel
 from .methods.create_chat_invite_link import create_chat_invite_link
 from .methods.create_chat_subscription_invite_link import create_chat_subscription_invite_link
+from .methods.create_folder import create_folder
+from .methods.create_folder_invite_link import create_folder_invite_link
 from .methods.create_forum_topic import create_forum_topic
 from .methods.create_group import create_group
 from .methods.create_invoice_link import create_invoice_link
@@ -94,6 +97,8 @@ from .methods.delete_chat_admin_invite_links import delete_chat_admin_invite_lin
 from .methods.delete_chat_invite_link import delete_chat_invite_link
 from .methods.delete_chat_photo import delete_chat_photo
 from .methods.delete_contacts import delete_contacts
+from .methods.delete_folder import delete_folder
+from .methods.delete_folder_invite_link import delete_folder_invite_link
 from .methods.delete_forum_topic import delete_forum_topic
 from .methods.delete_message_reaction import delete_message_reaction
 from .methods.delete_messages import delete_messages
@@ -109,6 +114,8 @@ from .methods.disconnect import disconnect
 from .methods.download_media import download_media
 from .methods.edit_chat_invite_link import edit_chat_invite_link
 from .methods.edit_chat_subscription_invite_link import edit_chat_subscription_invite_link
+from .methods.edit_folder import edit_folder
+from .methods.edit_folder_invite_link import edit_folder_invite_link
 from .methods.edit_forum_topic import edit_forum_topic
 from .methods.edit_inline_caption import edit_inline_caption
 from .methods.edit_inline_media import edit_inline_media
@@ -172,6 +179,8 @@ from .methods.get_discussion_message import get_discussion_message
 from .methods.get_discussion_replies import get_discussion_replies
 from .methods.get_discussion_replies_count import get_discussion_replies_count
 from .methods.get_file import get_file
+from .methods.get_folder_invite_links import get_folder_invite_links
+from .methods.get_folders import get_folders
 from .methods.get_forum_topics import get_forum_topics
 from .methods.get_forum_topics_by_id import get_forum_topics_by_id
 from .methods.get_game_high_scores import get_game_high_scores
@@ -215,7 +224,9 @@ from .methods.increment_story_views import increment_story_views
 from .methods.initialize import initialize
 from .methods.invoke import invoke
 from .methods.join_chat import join_chat
+from .methods.join_folder import join_folder
 from .methods.leave_chat import leave_chat
+from .methods.leave_folder import leave_folder
 from .methods.load_plugins import load_plugins
 from .methods.log_out import log_out
 from .methods.mark_chat_unread import mark_chat_unread
@@ -236,6 +247,7 @@ from .methods.remove_cloud_password import remove_cloud_password
 from .methods.remove_my_profile_photo import remove_my_profile_photo
 from .methods.remove_user_verification import remove_user_verification
 from .methods.reopen_forum_topic import reopen_forum_topic
+from .methods.reorder_folders import reorder_folders
 from .methods.reorder_story_albums import reorder_story_albums
 from .methods.replace_managed_bot_token import replace_managed_bot_token
 from .methods.replace_sticker_in_set import replace_sticker_in_set
@@ -721,6 +733,18 @@ class Client(ClientBase):
     get_my_boosts = get_my_boosts
     apply_boost = apply_boost
     get_similar_channels = get_similar_channels
+    get_folders = get_folders
+    create_folder = create_folder
+    edit_folder = edit_folder
+    delete_folder = delete_folder
+    reorder_folders = reorder_folders
+    create_folder_invite_link = create_folder_invite_link
+    get_folder_invite_links = get_folder_invite_links
+    edit_folder_invite_link = edit_folder_invite_link
+    delete_folder_invite_link = delete_folder_invite_link
+    check_folder_invite_link = check_folder_invite_link
+    join_folder = join_folder
+    leave_folder = leave_folder
     answer_web_app_query = answer_web_app_query
     get_managed_bot_token = get_managed_bot_token
     replace_managed_bot_token = replace_managed_bot_token

@@ -98,6 +98,11 @@ from .contact import Contact, InputPhoneContact
 from .dialog import Dialog
 from .dice import Dice
 from .external_reply import ExternalReplyInfo
+from .folders import (
+    Folder,
+    FolderInvite,
+    FolderInviteLink,
+)
 from .forum_topic import (
     ForumTopic,
     ForumTopicClosed,
@@ -423,6 +428,9 @@ __all__ = [
     "EmojiStatus",
     "ExternalReplyInfo",
     "File",
+    "Folder",
+    "FolderInvite",
+    "FolderInviteLink",
     "ForceReply",
     "ForumTopic",
     "ForumTopicClosed",

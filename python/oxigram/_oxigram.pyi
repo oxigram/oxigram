@@ -135,6 +135,11 @@ class PyClient:
         (`{"preview": {"title", "type", "members_count", "photo",
         "members"}}`).
         """
+    async def check_folder_invite_link(self, /, slug: str) -> Any:
+        """
+        What the folder link `slug` adds, as schema `folder_invite`
+        (`chatlists.checkChatlistInvite`).
+        """
     async def check_password(self, /, password: str) -> Any:
         """
         Answer the 2FA password challenge; returns the signed-in user.
@@ -155,6 +160,12 @@ class PyClient:
         Create an additional invite link for a chat; with a
         `subscription_period` (seconds) and `subscription_price` (Telegram
         Stars), a subscription link. Returns it as `chat_invite_link`.
+        """
+    async def create_folder_invite_link(self, /, folder_id: SupportsIndex, chat_ids: SupportsGetItem[int, SupportsIndex], name: str = ...) -> Any:
+        """
+        A new shareable link of the folder `folder_id` that adds `chat_ids`,
+        named `name`, as schema `folder_invite_link`
+        (`chatlists.exportChatlistInvite`).
         """
     async def create_forum_topic(self, /, chat_id: SupportsIndex, name: str, icon_color: SupportsIndex | None = None, icon_custom_emoji_id: SupportsIndex | None = None) -> Any | None:
         """
@@ -223,6 +234,11 @@ class PyClient:
         """
         Remove users from the account's contacts. Returns the removed users
         as a list of `user` (empty when none was a contact).
+        """
+    async def delete_folder_invite_link(self, /, folder_id: SupportsIndex, slug: str) -> bool:
+        """
+        Delete the folder link `slug` of the folder `folder_id`
+        (`chatlists.deleteExportedInvite`).
         """
     async def delete_forum_topic(self, /, chat_id: SupportsIndex, topic_id: SupportsIndex) -> None:
         """
@@ -305,6 +321,12 @@ class PyClient:
         """
         Set the tag (rank) of a regular member of a group or supergroup, or
         remove it with an empty `rank` (`messages.editChatParticipantRank`).
+        """
+    async def edit_folder_invite_link(self, /, folder_id: SupportsIndex, slug: str, chat_ids: SupportsGetItem[int, SupportsIndex] | None = None, name: str | None = None) -> Any:
+        """
+        Rename the folder link `slug` of the folder `folder_id` or change
+        the chats it adds (only what is given changes), as schema
+        `folder_invite_link` (`chatlists.editExportedInvite`).
         """
     async def edit_forum_topic(self, /, chat_id: SupportsIndex, topic_id: SupportsIndex, name: str | None = None, icon_custom_emoji_id: SupportsIndex | None = None, closed: bool | None = None, hidden: bool | None = None) -> None:
         """
@@ -591,6 +613,16 @@ class PyClient:
         One page of the replies to a message (a channel post's comments) as
         `{"count", "messages"}`, newest first, skipping `offset`.
         """
+    async def get_folder_invite_links(self, /, folder_id: SupportsIndex) -> Any:
+        """
+        The shareable links of the folder `folder_id`, as a list of schema
+        `folder_invite_link` (`chatlists.getExportedInvites`).
+        """
+    async def get_folders(self, /) -> Any:
+        """
+        The account's folders as schema `folders` (`messages.getDialogFilters`),
+        their chats looked up with `messages.getPeerDialogs`.
+        """
     async def get_forum_topics(self, /, chat_id: SupportsIndex, query: str | None = None, limit: SupportsIndex = 100, offset_date: SupportsIndex = 0, offset_id: SupportsIndex = 0, offset_topic: SupportsIndex = 0) -> Any:
         """
         One page of a forum's topics, most recently active first, as
@@ -771,10 +803,20 @@ class PyClient:
         Join a public supergroup or channel by id, or any chat by the hash of
         an invite link. Returns the chat as `chat`.
         """
+    async def join_folder(self, /, slug: str, chat_ids: SupportsGetItem[int, SupportsIndex]) -> None:
+        """
+        Add the folder of the link `slug` with the chats `chat_ids`, joining
+        them (`chatlists.joinChatlistInvite`).
+        """
     async def leave_chat(self, /, chat_id: SupportsIndex, delete: bool = False) -> None:
         """
         Leave a group or channel; for a basic group `delete` also clears the
         dialog's history. A user raises `ValueError`.
+        """
+    async def leave_folder(self, /, folder_id: SupportsIndex, chat_ids: SupportsGetItem[int, SupportsIndex]) -> None:
+        """
+        Remove the folder `folder_id`, added from a link, and leave the
+        chats `chat_ids` (`chatlists.leaveChatlist`).
         """
     async def mark_chat_unread(self, /, chat_id: SupportsIndex) -> bool:
         """
@@ -844,6 +886,11 @@ class PyClient:
         Remove the account's current profile photo
         (`photos.updateProfilePhoto` with an empty photo); the previous one,
         if any, becomes the current.
+        """
+    async def reorder_folders(self, /, order: SupportsGetItem[int, SupportsIndex]) -> bool:
+        """
+        Put the folders in `order`, `0` standing for the "All chats" list
+        (`messages.updateDialogFiltersOrder`).
         """
     async def reorder_story_albums(self, /, chat_id: SupportsIndex, album_ids: SupportsGetItem[int, SupportsIndex]) -> bool:
         """
@@ -1351,6 +1398,12 @@ class PyClient:
         """
         Unpin one message (in a business account's chat with
         `business_connection_id`).
+        """
+    async def update_folder(self, /, folder_id: SupportsIndex, folder: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None) -> bool:
+        """
+        Create or replace the folder `folder_id` with `folder` (its title's
+        `entities` apart), or delete it when `folder` is `None`
+        (`messages.updateDialogFilter`).
         """
     async def update_profile(self, /, first_name: str | None = None, last_name: str | None = None, bio: str | None = None) -> None:
         """
