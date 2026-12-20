@@ -212,6 +212,17 @@ from .story_area import (
     StoryAreaVenue,
     StoryAreaWeather,
 )
+from .suggested_posts import (
+    DirectMessagesTopic,
+    StarAmount,
+    SuggestedPostApprovalFailed,
+    SuggestedPostApproved,
+    SuggestedPostDeclined,
+    SuggestedPostInfo,
+    SuggestedPostPaid,
+    SuggestedPostPrice,
+    SuggestedPostRefunded,
+)
 from .update import Update
 from .user import User
 from .venue import Venue
@@ -271,6 +282,7 @@ __all__ = [
     "Dialog",
     "Dice",
     "DirectMessagePriceChanged",
+    "DirectMessagesTopic",
     "Document",
     "EmojiStatus",
     "ExternalReplyInfo",
@@ -373,6 +385,7 @@ __all__ = [
     "SentWebAppMessage",
     "SharedUser",
     "ShippingAddress",
+    "StarAmount",
     "StealthMode",
     "Sticker",
     "StoriesRead",
@@ -392,6 +405,13 @@ __all__ = [
     "StoryViews",
     "StrippedThumbnail",
     "SuccessfulPayment",
+    "SuggestedPostApprovalFailed",
+    "SuggestedPostApproved",
+    "SuggestedPostDeclined",
+    "SuggestedPostInfo",
+    "SuggestedPostPaid",
+    "SuggestedPostPrice",
+    "SuggestedPostRefunded",
     "SwitchInlineQueryChosenChat",
     "TermsOfService",
     "TextQuote",

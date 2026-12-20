@@ -188,6 +188,7 @@ pub(crate) fn raw_chat_json(chat: &tl::enums::Chat) -> Value {
                 "dc_id": photo_dc(&c.photo),
                 "has_protected_content": c.noforwards,
                 "is_forum": c.forum.then_some(true),
+                "is_direct_messages": c.monoforum.then_some(true),
                 "first_name": None::<String>,
                 "last_name": None::<String>,
             }))

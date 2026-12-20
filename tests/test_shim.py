@@ -154,6 +154,13 @@ NEW_IN_OXIGRAM = {
         "paid_message_price_changed",
         "direct_message_price_changed",
         "paid_messages_waived",
+        "suggested_post_info",
+        "suggested_post_approved",
+        "suggested_post_approval_failed",
+        "suggested_post_declined",
+        "suggested_post_paid",
+        "suggested_post_refunded",
+        "direct_messages_topic",
     },
     "handlers": {
         "MessageReactionCountUpdatedHandler",

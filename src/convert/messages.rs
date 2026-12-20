@@ -81,6 +81,15 @@ pub(crate) fn raw_message_json(
                 chats,
             );
             map.insert("mentioned".into(), json!(m.mentioned));
+            map.insert(
+                "direct_messages_topic".into(),
+                suggested_posts::direct_messages_topic_json(
+                    &m.peer_id,
+                    m.saved_peer_id.as_ref(),
+                    users,
+                    chats,
+                ),
+            );
             map.extend(service_action_fields(m, users, chats));
             (map, "", None, None, None)
         }
@@ -146,6 +155,21 @@ pub(crate) fn message_extra_fields(
     set("sender_tag", json!(m.from_rank));
     set("is_from_offline", json!(m.offline));
     set("paid_star_count", json!(m.paid_message_stars));
+    set(
+        "suggested_post_info",
+        m.suggested_post
+            .as_ref()
+            .map_or(Value::Null, suggested_posts::suggested_post_info_json),
+    );
+    set(
+        "direct_messages_topic",
+        suggested_posts::direct_messages_topic_json(
+            &m.peer_id,
+            m.saved_peer_id.as_ref(),
+            users,
+            chats,
+        ),
+    );
     set(
         "is_paid_post",
         json!(m.paid_suggested_post_stars || m.paid_suggested_post_ton),
@@ -327,7 +351,8 @@ pub(crate) fn service_action_fields(
                 .or_else(|| gifts::action_fields(m, users, chats))
                 .or_else(|| checklists::action_fields(action, users, chats))
                 .or_else(|| polls::action_fields(action))
-                .or_else(|| chat_events::action_fields(m, users, chats));
+                .or_else(|| chat_events::action_fields(m, users, chats))
+                .or_else(|| suggested_posts::action_fields(action));
             if let Some((kind, value)) = found {
                 map.insert("service".into(), json!(kind));
                 map.insert(kind.into(), value);

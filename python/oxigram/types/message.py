@@ -74,6 +74,15 @@ from .service import (
     video_chat_scheduled,
 )
 from .story import Story
+from .suggested_posts import (
+    DirectMessagesTopic,
+    SuggestedPostApprovalFailed,
+    SuggestedPostApproved,
+    SuggestedPostDeclined,
+    SuggestedPostInfo,
+    SuggestedPostPaid,
+    SuggestedPostRefunded,
+)
 from .update import Update
 from .user import User
 from .venue import Venue
@@ -110,6 +119,11 @@ SERVICE_PARSERS: dict[str, Callable[[Client | None, dict[str, Any]], Any]] = {
     "paid_message_price_changed": PaidMessagePriceChanged._from_dict,
     "direct_message_price_changed": DirectMessagePriceChanged._from_dict,
     "paid_messages_waived": PaidMessagesWaived._from_dict,
+    "suggested_post_approved": SuggestedPostApproved._from_dict,
+    "suggested_post_approval_failed": SuggestedPostApprovalFailed._from_dict,
+    "suggested_post_declined": SuggestedPostDeclined._from_dict,
+    "suggested_post_paid": SuggestedPostPaid._from_dict,
+    "suggested_post_refunded": SuggestedPostRefunded._from_dict,
 }
 
 
@@ -399,6 +413,21 @@ class Message(Update):
             the new price of direct messages to the channel. ``None`` otherwise.
         paid_messages_waived (PaidMessagesWaived): For a service message, the sender
             using a link to message without paying Telegram Stars. ``None`` otherwise.
+        suggested_post_info (SuggestedPostInfo): For a suggested post, its state, price
+            and send date. ``None`` otherwise.
+        direct_messages_topic (DirectMessagesTopic): For a message in a channel's direct
+            messages chat, the topic (the conversation with one user) it belongs to.
+            ``None`` otherwise.
+        suggested_post_approved (SuggestedPostApproved): For a service message, the
+            suggested post approved. ``None`` otherwise.
+        suggested_post_approval_failed (SuggestedPostApprovalFailed): For a service
+            message, the suggested post whose approval failed. ``None`` otherwise.
+        suggested_post_declined (SuggestedPostDeclined): For a service message, the
+            suggested post declined. ``None`` otherwise.
+        suggested_post_paid (SuggestedPostPaid): For a service message, the payment
+            received for a suggested post. ``None`` otherwise.
+        suggested_post_refunded (SuggestedPostRefunded): For a service message, the
+            refund of a suggested post's payment. ``None`` otherwise.
         media_group_id (str): The id of the album the message is part of, the
             same on every message of the album. ``None`` outside albums.
         scheduled (bool): Whether the message is scheduled and not sent yet:
@@ -533,6 +562,13 @@ class Message(Update):
         self.paid_message_price_changed: PaidMessagePriceChanged | None = None
         self.direct_message_price_changed: DirectMessagePriceChanged | None = None
         self.paid_messages_waived: PaidMessagesWaived | None = None
+        self.suggested_post_info: SuggestedPostInfo | None = None
+        self.direct_messages_topic: DirectMessagesTopic | None = None
+        self.suggested_post_approved: SuggestedPostApproved | None = None
+        self.suggested_post_approval_failed: SuggestedPostApprovalFailed | None = None
+        self.suggested_post_declined: SuggestedPostDeclined | None = None
+        self.suggested_post_paid: SuggestedPostPaid | None = None
+        self.suggested_post_refunded: SuggestedPostRefunded | None = None
         self.media_group_id: str | None = None
         self.scheduled: bool | None = None
         self.from_scheduled: bool | None = None
@@ -635,6 +671,10 @@ class Message(Update):
         self.is_from_offline = bool(data.get("is_from_offline"))
         self.paid_star_count = data.get("paid_star_count")
         self.is_paid_post = bool(data.get("is_paid_post"))
+        self.suggested_post_info = SuggestedPostInfo._from_dict(data.get("suggested_post_info"))
+        self.direct_messages_topic = DirectMessagesTopic._from_dict(
+            client, data.get("direct_messages_topic")
+        )
         self.link_preview_options = LinkPreviewOptions._from_dict(data.get("link_preview_options"))
         for key, service_cls in TOPIC_SERVICE_TYPES.items():
             value = data.get(key)
@@ -715,6 +755,20 @@ class Message(Update):
         if poll_service is not None and self.reply_to_message_id is not None and replies > 0:
             # the poll is the message this service message replies to
             poll_service.poll_message = await self._fetch_replied(client)
+        suggested_post_service = (
+            self.suggested_post_approved
+            or self.suggested_post_approval_failed
+            or self.suggested_post_declined
+            or self.suggested_post_paid
+            or self.suggested_post_refunded
+        )
+        if (
+            suggested_post_service is not None
+            and self.reply_to_message_id is not None
+            and replies > 0
+        ):
+            # the suggested post is the message this service message replies to
+            suggested_post_service.suggested_post_message = await self._fetch_replied(client)
         if self.empty or self.service:
             return self
         if (

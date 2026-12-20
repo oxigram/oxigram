@@ -591,6 +591,49 @@ user's link.
 New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
 """
 
+suggested_post_info = _bool_filter("suggested_post_info")
+"""Match suggested posts (``Message.suggested_post_info``).
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+suggested_post_approved = _bool_filter("suggested_post_approved")
+"""Match service messages for a suggested post approved.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+suggested_post_approval_failed = _bool_filter("suggested_post_approval_failed")
+"""Match service messages for a suggested post whose approval failed.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+suggested_post_declined = _bool_filter("suggested_post_declined")
+"""Match service messages for a suggested post declined.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+suggested_post_paid = _bool_filter("suggested_post_paid")
+"""Match service messages for a payment received for a suggested post.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+suggested_post_refunded = _bool_filter("suggested_post_refunded")
+"""Match service messages for a payment for a suggested post refunded.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+direct_messages_topic = _bool_filter("direct_messages_topic")
+"""Match messages in a topic of a channel's direct messages chat
+(``Message.direct_messages_topic``).
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
 scheduled = _bool_filter("scheduled")
 """Match messages that were just scheduled, rather than sent
 (``Message.scheduled``).
@@ -894,6 +937,7 @@ __all__ = [
     "delete_chat_photo",
     "dice",
     "direct_message_price_changed",
+    "direct_messages_topic",
     "document",
     "forum_topic_closed",
     "forum_topic_created",
@@ -950,6 +994,12 @@ __all__ = [
     "sticker",
     "story",
     "successful_payment",
+    "suggested_post_approval_failed",
+    "suggested_post_approved",
+    "suggested_post_declined",
+    "suggested_post_info",
+    "suggested_post_paid",
+    "suggested_post_refunded",
     "supergroup_chat_created",
     "text",
     "topic_message",

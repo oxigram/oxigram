@@ -242,6 +242,26 @@ class MessageServiceType(AutoName):
     (``Message.paid_messages_waived``). New in oxigram: the ``pyrogram`` and
     ``hydrogram`` shims never produce it.
     """
+    SUGGESTED_POST_APPROVED = auto()
+    """A suggested post was approved (``Message.suggested_post_approved``). New in oxigram:
+    the ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
+    SUGGESTED_POST_APPROVAL_FAILED = auto()
+    """A suggested post's approval failed (``Message.suggested_post_approval_failed``). New
+    in oxigram: the ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
+    SUGGESTED_POST_DECLINED = auto()
+    """A suggested post was declined (``Message.suggested_post_declined``). New in oxigram:
+    the ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
+    SUGGESTED_POST_PAID = auto()
+    """A payment for a suggested post was received (``Message.suggested_post_paid``). New in
+    oxigram: the ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
+    SUGGESTED_POST_REFUNDED = auto()
+    """A payment for a suggested post was refunded (``Message.suggested_post_refunded``).
+    New in oxigram: the ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
 
 
 class MessageMediaType(AutoName):

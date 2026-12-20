@@ -82,6 +82,9 @@ class Chat(FromDict):
             :meth:`Client.get_send_as_chats`.
         is_forum (bool): ``True`` for a supergroup with forum topics,
             ``None`` otherwise.
+        is_direct_messages (bool): ``True`` for the direct messages chat of a
+            channel, ``None`` otherwise. New in oxigram, past Pyrogram
+            2.0.106.
     """
 
     def __init__(
@@ -115,6 +118,7 @@ class Chat(FromDict):
         available_reactions: Any | None = None,
         send_as_chat: Chat | None = None,
         is_forum: bool | None = None,
+        is_direct_messages: bool | None = None,
         **_extra: Any,
     ) -> None:
         self.id = id
@@ -159,6 +163,8 @@ class Chat(FromDict):
         self.send_as_chat = send_as_chat
         # Past Pyrogram 2.0.106: True for forums, None otherwise.
         self.is_forum = is_forum
+        # Past Pyrogram 2.0.106: True for a channel's direct messages chat.
+        self.is_direct_messages = is_direct_messages
         self._client: Client | None = None
 
     # -- client binding ------------------------------------------------------

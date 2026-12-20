@@ -25,6 +25,7 @@ mod queries;
 mod reactions;
 mod shared_peers;
 mod stories;
+mod suggested_posts;
 #[cfg(test)]
 pub(crate) mod tests;
 mod updates;
