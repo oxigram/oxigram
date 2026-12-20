@@ -10,6 +10,7 @@ from .deleted_messages_handler import DeletedMessagesHandler
 from .disconnect_handler import DisconnectHandler
 from .edited_business_message_handler import EditedBusinessMessageHandler
 from .edited_message_handler import EditedMessageHandler
+from .guest_message_handler import GuestMessageHandler
 from .handler import Handler
 from .inline_query_handler import InlineQueryHandler
 from .managed_bot_handler import ManagedBotHandler
@@ -44,6 +45,7 @@ __all__ = [
     "DisconnectHandler",
     "EditedBusinessMessageHandler",
     "EditedMessageHandler",
+    "GuestMessageHandler",
     "Handler",
     "InlineQueryHandler",
     "ManagedBotHandler",

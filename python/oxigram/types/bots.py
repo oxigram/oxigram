@@ -279,6 +279,24 @@ class SentWebAppMessage(Object):
         return f"SentWebAppMessage(inline_message_id={self.inline_message_id!r})"
 
 
+class SentGuestMessage(Object):
+    """The message that answering a guest query sent.
+
+    :meth:`Client.answer_guest_query` returns it. New in oxigram, past
+    Pyrogram 2.0.106.
+
+    Attributes:
+        inline_message_id (str): The id of the inline message that was sent,
+            for editing it later with the ``edit_inline_*`` methods.
+    """
+
+    def __init__(self, *, inline_message_id: str) -> None:
+        self.inline_message_id = inline_message_id
+
+    def __repr__(self) -> str:
+        return f"SentGuestMessage(inline_message_id={self.inline_message_id!r})"
+
+
 class BotName(Object):
     """The bot's name, as :meth:`Client.get_my_name` returns it.
 

@@ -45,6 +45,7 @@ from .bots import (
     MenuButtonWebApp,
     PreparedInlineMessage,
     PreparedKeyboardButton,
+    SentGuestMessage,
     SentWebAppMessage,
 )
 from .business import (
@@ -637,6 +638,7 @@ __all__ = [
     "SavedDialog",
     "SavedReactionTag",
     "SentCode",
+    "SentGuestMessage",
     "SentWebAppMessage",
     "SharedUser",
     "ShippingAddress",

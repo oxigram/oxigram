@@ -8,6 +8,7 @@ mod add_chat_members;
 mod add_contact;
 mod add_sticker_to_set;
 mod answer_callback_query;
+mod answer_guest_query;
 mod answer_inline_query;
 mod answer_pre_checkout_query;
 mod answer_shipping_query;

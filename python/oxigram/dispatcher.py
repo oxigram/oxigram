@@ -20,6 +20,7 @@ from .handlers import (
     DeletedMessagesHandler,
     EditedBusinessMessageHandler,
     EditedMessageHandler,
+    GuestMessageHandler,
     Handler,
     InlineQueryHandler,
     ManagedBotHandler,
@@ -148,6 +149,18 @@ async def _business_callback_query(client: Client, raw: dict) -> CallbackQuery:
     query = CallbackQuery._from_dict(client, raw["callback_query"])
     query._message = await _business_message(client, raw)
     return query
+
+
+async def _guest_message(client: Client, raw: dict) -> Message:
+    """A message that summoned the bot in a chat it is not a member of, with
+    the message it replies to from the ones the update references. Neither
+    is cached nor fetched: they live in a chat the bot can't read."""
+    message = Message._from_dict(client, raw["message"])
+    replied = message.reply_to_message_id
+    for reference in raw.get("reference_messages") or ():
+        if replied is not None and reference.get("id") == replied:
+            message.reply_to_message = Message._from_dict(client, reference)
+    return message
 
 
 class Dispatcher:
@@ -355,6 +368,8 @@ class Dispatcher:
         if update_type == "deleted_business_messages":
             deleted = BusinessMessagesDeleted._parse(client, raw["deleted_business_messages"])
             return deleted, DeletedBusinessMessagesHandler
+        if update_type == "guest_message":
+            return await _guest_message(client, raw), GuestMessageHandler
         if update_type == "chat_boost":
             return ChatBoostUpdated._parse(client, raw["chat_boost"]), ChatBoostHandler
         if update_type == "removed_chat_boost":

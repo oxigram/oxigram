@@ -22,6 +22,7 @@ from ..handlers import (
     DeletedMessagesHandler,
     EditedBusinessMessageHandler,
     EditedMessageHandler,
+    GuestMessageHandler,
     InlineQueryHandler,
     ManagedBotHandler,
     MessageHandler,
@@ -52,6 +53,7 @@ from .methods.add_contact import add_contact
 from .methods.add_sticker_to_set import add_sticker_to_set
 from .methods.answer_callback_query import answer_callback_query
 from .methods.answer_chat_join_request_query import answer_chat_join_request_query
+from .methods.answer_guest_query import answer_guest_query
 from .methods.answer_inline_query import answer_inline_query
 from .methods.answer_pre_checkout_query import answer_pre_checkout_query
 from .methods.answer_shipping_query import answer_shipping_query
@@ -842,6 +844,7 @@ class Client(ClientBase):
     send_resold_gift = send_resold_gift
     get_giveaway_info = get_giveaway_info
     answer_web_app_query = answer_web_app_query
+    answer_guest_query = answer_guest_query
     get_managed_bot_token = get_managed_bot_token
     replace_managed_bot_token = replace_managed_bot_token
     get_managed_bot_access_settings = get_managed_bot_access_settings
@@ -1874,6 +1877,43 @@ class Client(ClientBase):
         @app.on_stopped_message_generation()
         async def stop(client, update):
             print(update.chat.id, update.draft_id)
+        ```
+    """
+
+    on_guest_message = _HybridDecorator(GuestMessageHandler)
+    """Register a handler for messages that summon the bot in chats it is not in.
+
+    The handler is called as ``async def handler(client, message)`` with the
+    :class:`~oxigram.types.Message`, whose ``guest_query_id`` is the query
+    to answer with :meth:`Client.answer_guest_query`, and whose
+    ``reply_to_message`` is the message it replies to, when it replies to
+    one. Guest messages reach only this handler, never
+    :attr:`~oxigram.Client.on_message`.
+
+    New in oxigram (not in Pyrogram 2.0.106).
+
+    Use it on a client (``@app.on_guest_message(...)``) to register the handler
+    at once, or on the class (``@Client.on_guest_message(...)``) in a plugin
+    module, where :meth:`Client.load_plugins` finds it. The handler may also be
+    a plain function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_guest_message()
+        async def guest_message(client, message):
+            await client.answer_guest_query(
+                message.guest_query_id,
+                InlineQueryResultArticle("Reply", InputTextMessageContent("Hi!")),
+            )
         ```
     """
 

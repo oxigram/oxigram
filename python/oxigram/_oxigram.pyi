@@ -66,6 +66,13 @@ class PyClient:
         """
         Answer an inline callback button press.
         """
+    async def answer_guest_query(self, /, guest_query_id: SupportsIndex, result: "dict[str, Any]") -> str:
+        """
+        Answer a guest query with an inline result descriptor (see
+        `inline_results`), sending it in the chat the bot was summoned to
+        (`messages.setBotGuestChatResult`); returns the sent message's
+        inline message id.
+        """
     async def answer_inline_query(self, /, query_id: SupportsIndex, results: "list[dict[str, Any]]", cache_time: SupportsIndex = 300, is_gallery: bool = False, is_personal: bool = False, next_offset: str | None = None, switch_pm_text: str | None = None, switch_pm_param: str | None = None, switch_webview_text: str | None = None, switch_webview_url: str | None = None) -> None:
         """
         Answer an inline query with result descriptors (see

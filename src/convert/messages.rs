@@ -183,6 +183,14 @@ pub(crate) fn message_extra_fields(
         m.via_business_bot_id
             .map_or(Value::Null, |id| user_or_stub(users, id)),
     );
+    // A guest bot's reply names whose message summoned it.
+    let (caller_user, caller_chat) = match &m.guestchat_via_from {
+        Some(tl::enums::Peer::User(p)) => (user_or_stub(users, p.user_id), Value::Null),
+        Some(peer) => (Value::Null, raw_peer_chat_json(peer, users, chats)),
+        None => (Value::Null, Value::Null),
+    };
+    set("guest_bot_caller_user", caller_user);
+    set("guest_bot_caller_chat", caller_chat);
     // On a link preview the flag places the preview, not a caption.
     set(
         "show_caption_above_media",

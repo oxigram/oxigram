@@ -63,6 +63,29 @@ fn messages_carry_their_sender_details() {
 }
 
 #[test]
+fn guest_bot_replies_name_their_caller() {
+    let mut message = bare_message(4, 42, "hi", true);
+    message.guestchat_via_from = Some(tl::enums::Peer::User(tl::types::PeerUser { user_id: 9 }));
+    let value = raw_message_json(&tl::enums::Message::Message(message.clone()), &[], &[]);
+    assert_eq!(value["guest_bot_caller_user"]["id"], 9);
+    assert!(value["guest_bot_caller_chat"].is_null());
+
+    message.guestchat_via_from = Some(tl::enums::Peer::Channel(tl::types::PeerChannel {
+        channel_id: 5,
+    }));
+    let value = raw_message_json(&tl::enums::Message::Message(message), &[], &[]);
+    assert!(value["guest_bot_caller_user"].is_null());
+    assert_eq!(value["guest_bot_caller_chat"]["id"], -1000000000005_i64);
+
+    let plain = raw_message_json(
+        &tl::enums::Message::Message(bare_message(4, 42, "hi", false)),
+        &[],
+        &[],
+    );
+    assert!(plain["guest_bot_caller_user"].is_null() && plain["guest_bot_caller_chat"].is_null());
+}
+
+#[test]
 fn inverted_media_shows_the_caption_above_unless_it_is_a_link_preview() {
     let mut message = bare_message(4, 42, "caption", false);
     message.invert_media = true;

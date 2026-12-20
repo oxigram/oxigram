@@ -467,6 +467,17 @@ class Message(Update):
             (:attr:`Client.on_business_message`). ``None`` otherwise.
         fact_check (FactCheck): The fact check Telegram added to the channel post, for
             users in the countries it applies to. ``None`` without one.
+        guest_query_id (str): For a message that summoned the bot in a chat it is not a
+            member of (:attr:`Client.on_guest_message`), the id of the guest query to
+            answer with :meth:`Client.answer_guest_query`. Such a message lives in the
+            chat the bot was summoned to, apart from any other chat with the same id.
+            ``None`` otherwise. New in oxigram, past Pyrogram 2.0.106.
+        guest_bot_caller_user (User): For a message a guest bot sent, the user whose
+            message summoned it. ``None`` otherwise. New in oxigram, past Pyrogram
+            2.0.106.
+        guest_bot_caller_chat (Chat): For a message a guest bot sent, the chat whose
+            message summoned it. ``None`` otherwise. New in oxigram, past Pyrogram
+            2.0.106.
         media_group_id (str): The id of the album the message is part of, the
             same on every message of the album. ``None`` outside albums.
         scheduled (bool): Whether the message is scheduled and not sent yet:
@@ -616,6 +627,9 @@ class Message(Update):
         self.ton_wallet_transfer: TonWalletTransfer | None = None
         self.business_connection_id: str | None = None
         self.fact_check: FactCheck | None = None
+        self.guest_query_id: str | None = None
+        self.guest_bot_caller_user: User | None = None
+        self.guest_bot_caller_chat: Chat | None = None
         self.media_group_id: str | None = None
         self.scheduled: bool | None = None
         self.from_scheduled: bool | None = None
@@ -716,6 +730,9 @@ class Message(Update):
         self.sender_tag = data.get("sender_tag")
         self.sender_business_bot = User._parse(client, data.get("sender_business_bot"))
         self.business_connection_id = data.get("business_connection_id")
+        self.guest_query_id = data.get("guest_query_id")
+        self.guest_bot_caller_user = User._parse(client, data.get("guest_bot_caller_user"))
+        self.guest_bot_caller_chat = Chat._from_dict(data.get("guest_bot_caller_chat"))
         self.is_from_offline = bool(data.get("is_from_offline"))
         self.paid_star_count = data.get("paid_star_count")
         self.fact_check = FactCheck._from_dict(client, data.get("fact_check"))

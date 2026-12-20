@@ -79,9 +79,37 @@ pub(crate) fn update_json(
             tl::enums::Update::BotInlineSend(raw) => updates::chosen_inline_result_json(raw, users),
             _ => raw_envelope(),
         },
+        Update::GuestChatQuery(query) => match &query.raw {
+            tl::enums::Update::BotGuestChatQuery(raw) => guest_message_json(raw, users, chats),
+            _ => raw_envelope(),
+        },
         Update::Raw(raw) => raw_update_json(&raw.raw, users, chats),
         _ => raw_envelope(),
     }
+}
+
+/// A message that summoned the bot in a chat it is not a member of, as
+/// envelope `guest_message`: the message, its `guest_query_id` set, and
+/// the messages it references (`reference_messages`, such as the one it
+/// replies to).
+pub(crate) fn guest_message_json(
+    update: &tl::types::UpdateBotGuestChatQuery,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
+    let mut message = raw_message_json(&update.message, users, chats);
+    message["guest_query_id"] = json!(update.query_id.to_string());
+    let references: Vec<Value> = update
+        .reference_messages
+        .iter()
+        .flatten()
+        .map(|reference| raw_message_json(reference, users, chats))
+        .collect();
+    versioned(json!({
+        "type": "guest_message",
+        "message": message,
+        "reference_messages": references,
+    }))
 }
 
 /// A raw update (one grammers has no type for) as its envelope: scheduled
@@ -822,5 +850,56 @@ mod tests {
         let counts = &value["message_reaction_count"];
         assert_eq!(counts["chat"]["id"], -1000000000007i64);
         assert_eq!(counts["reactions"], json!([{"emoji": "🔥", "count": 4}]));
+    }
+
+    #[test]
+    fn guest_messages_carry_their_query_id_and_references() {
+        use crate::convert::bare_message;
+        let mut message = bare_message(5, -1000000000007, "@bot what's this?", false);
+        message.reply_to = Some(tl::enums::MessageReplyHeader::Header(
+            tl::types::MessageReplyHeader {
+                reply_to_scheduled: false,
+                forum_topic: false,
+                quote: false,
+                reply_to_ephemeral: false,
+                reply_to_msg_id: Some(4),
+                reply_to_peer_id: None,
+                reply_from: None,
+                reply_media: None,
+                reply_to_top_id: None,
+                quote_text: None,
+                quote_entities: None,
+                quote_offset: None,
+                todo_item_id: None,
+                poll_option: None,
+                quote_rich: None,
+            },
+        ));
+        let update = tl::types::UpdateBotGuestChatQuery {
+            query_id: 123,
+            message: tl::enums::Message::Message(message),
+            reference_messages: Some(vec![tl::enums::Message::Message(bare_message(
+                4,
+                -1000000000007,
+                "a photo",
+                false,
+            ))]),
+            qts: 1,
+        };
+        let value = guest_message_json(&update, &[], &[]);
+        assert_eq!(value["type"], "guest_message");
+        assert_eq!(value["message"]["guest_query_id"], "123");
+        assert_eq!(value["message"]["reply_to_message_id"], 4);
+        assert_eq!(value["reference_messages"][0]["id"], 4);
+        assert!(value["reference_messages"][0]["guest_query_id"].is_null());
+
+        let alone = tl::types::UpdateBotGuestChatQuery {
+            reference_messages: None,
+            ..update
+        };
+        assert_eq!(
+            guest_message_json(&alone, &[], &[])["reference_messages"],
+            json!([])
+        );
     }
 }
