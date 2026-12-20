@@ -4,6 +4,28 @@ from .handler import Handler
 
 
 class StoryReactionHandler(Handler):
-    """Handler for a reaction to a story (the account's own, or someone's to the
-    account's stories); the callback gets a StoryReactionUpdated. Use via ``Client.add_handler`` or
-    ``@Client.on_story_reaction``. Past Pyrogram 2.0.106."""
+    """A handler for reactions to stories.
+
+    The callback is called as ``async def callback(client, update)`` with a
+    :class:`~oxigram.types.StoryReactionUpdated`: the account's own reaction
+    (made on another device), or someone's reaction to one of the account's
+    stories.
+
+    New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+
+    The decorator form is :attr:`~oxigram.Client.on_story_reaction`.
+
+    Takes ``callback`` and ``filters`` as :class:`~oxigram.handlers.Handler` does.
+
+    Example:
+        ```python
+        from oxigram.handlers import StoryReactionHandler
+
+
+        async def story_reaction(client, update):
+            print(update.story_id, update.reaction)
+
+
+        app.add_handler(StoryReactionHandler(story_reaction))
+        ```
+    """

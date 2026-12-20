@@ -24,6 +24,24 @@ if TYPE_CHECKING:
 
 
 class Filter:
+    """The base of every filter.
+
+    A filter decides whether an update reaches a handler. Filters combine
+    with ``&`` (both must pass), ``|`` (either passes) and ``~`` (negation);
+    ``&`` and ``|`` stop early, as ``and`` and ``or`` do. To write your own,
+    pass a function to :func:`create`, or subclass this and define
+    ``async def __call__(self, client, update) -> bool``.
+
+    Example:
+        ```python
+        from oxigram import filters
+
+        @app.on_message(filters.text & ~filters.private)
+        async def in_groups(client, message):
+            ...
+        ```
+    """
+
     async def __call__(self, client: Client, update: Any) -> bool:
         raise NotImplementedError
 
@@ -38,6 +56,12 @@ class Filter:
 
 
 class InvertFilter(Filter):
+    """A filter that passes when ``base`` doesn't: what ``~base`` builds.
+
+    Args:
+        base: The filter to negate.
+    """
+
     def __init__(self, base: Filter) -> None:
         self.base = base
 
@@ -46,6 +70,15 @@ class InvertFilter(Filter):
 
 
 class AndFilter(Filter):
+    """A filter that passes when both filters do: what ``base & other`` builds.
+
+    ``other`` is only checked when ``base`` passes.
+
+    Args:
+        base: The first filter.
+        other: The second filter.
+    """
+
     def __init__(self, base: Filter, other: Filter) -> None:
         self.base = base
         self.other = other
@@ -57,6 +90,15 @@ class AndFilter(Filter):
 
 
 class OrFilter(Filter):
+    """A filter that passes when either filter does: what ``base | other`` builds.
+
+    ``other`` is only checked when ``base`` fails.
+
+    Args:
+        base: The first filter.
+        other: The second filter.
+    """
+
     def __init__(self, base: Filter, other: Filter) -> None:
         self.base = base
         self.other = other
@@ -77,10 +119,44 @@ async def _await(filter: Filter, client: Client, update: Any) -> bool:
 
 
 CUSTOM_FILTER_NAME = "CustomFilter"
+"""The class name :func:`create` gives a filter whose function has no name."""
 
 
 def create(func: Callable[..., Any], name: str | None = None, **kwargs: Any) -> Filter:
-    """Create a custom filter from a ``(filter, client, update) -> bool`` callable."""
+    """Create a custom filter from a function.
+
+    The function is called as ``func(flt, client, update)`` and returns
+    whether the update passes: ``flt`` is the filter itself, so the keyword
+    arguments given here can be read from it. It may be a coroutine function;
+    a plain function runs in the client's thread pool.
+
+    Args:
+        func: The function deciding whether an update passes.
+        name: The name of the filter's class; the function's name when left
+            out.
+        **kwargs: Attributes to set on the filter, for ``func`` to read
+            from ``flt``.
+
+    Returns:
+        The new filter, ready to combine with others.
+
+    Example:
+        ```python
+        from oxigram import filters
+
+
+        async def contains(flt, client, message):
+            return flt.word in (message.text or "")
+
+
+        hello = filters.create(contains, word="hello")
+
+
+        @app.on_message(hello & filters.private)
+        async def greet(client, message):
+            await message.reply_text("Hello to you too!")
+        ```
+    """
     return type(
         name or func.__name__ or CUSTOM_FILTER_NAME,
         (Filter,),
@@ -105,6 +181,7 @@ async def all_filter(_, __, ___: Any) -> bool:
 
 
 all = create(all_filter)
+"""Match every update."""
 
 
 async def me_filter(_, __, m: Message) -> bool:
@@ -112,6 +189,7 @@ async def me_filter(_, __, m: Message) -> bool:
 
 
 me = create(me_filter)
+"""Match messages you sent: from your own account, or outgoing."""
 
 
 async def bot_filter(_, __, m: Message) -> bool:
@@ -119,6 +197,7 @@ async def bot_filter(_, __, m: Message) -> bool:
 
 
 bot = create(bot_filter)
+"""Match messages sent by a bot."""
 
 
 async def incoming_filter(_, __, m: Message) -> bool:
@@ -126,6 +205,7 @@ async def incoming_filter(_, __, m: Message) -> bool:
 
 
 incoming = create(incoming_filter)
+"""Match incoming messages (not ``outgoing``)."""
 
 
 async def outgoing_filter(_, __, m: Message) -> bool:
@@ -133,6 +213,7 @@ async def outgoing_filter(_, __, m: Message) -> bool:
 
 
 outgoing = create(outgoing_filter)
+"""Match outgoing messages: the ones your account sent."""
 
 
 async def text_filter(_, __, m: Message) -> bool:
@@ -140,6 +221,7 @@ async def text_filter(_, __, m: Message) -> bool:
 
 
 text = create(text_filter)
+"""Match text messages (``Message.text`` set; media captions don't count)."""
 
 
 async def reply_filter(_, __, m: Message) -> bool:
@@ -147,6 +229,7 @@ async def reply_filter(_, __, m: Message) -> bool:
 
 
 reply = create(reply_filter)
+"""Match messages that reply to another message."""
 
 
 async def caption_filter(_, __, m: Message) -> bool:
@@ -154,6 +237,7 @@ async def caption_filter(_, __, m: Message) -> bool:
 
 
 caption = create(caption_filter)
+"""Match media messages with a caption."""
 
 
 async def media_filter(_, __, m: Message) -> bool:
@@ -161,6 +245,7 @@ async def media_filter(_, __, m: Message) -> bool:
 
 
 media = create(media_filter)
+"""Match messages carrying any media (``Message.media`` set)."""
 
 
 async def service_filter(_, __, m: Message) -> bool:
@@ -168,6 +253,7 @@ async def service_filter(_, __, m: Message) -> bool:
 
 
 service = create(service_filter)
+"""Match service messages (``Message.service`` set), such as a member joining."""
 
 
 async def mentioned_filter(_, __, m: Message) -> bool:
@@ -175,6 +261,7 @@ async def mentioned_filter(_, __, m: Message) -> bool:
 
 
 mentioned = create(mentioned_filter)
+"""Match messages that mention you."""
 
 
 async def via_bot_filter(_, __, m: Message) -> bool:
@@ -182,6 +269,7 @@ async def via_bot_filter(_, __, m: Message) -> bool:
 
 
 via_bot = create(via_bot_filter)
+"""Match messages sent through an inline bot (``Message.via_bot`` set)."""
 
 
 async def forwarded_filter(_, __, m: Message) -> bool:
@@ -189,6 +277,7 @@ async def forwarded_filter(_, __, m: Message) -> bool:
 
 
 forwarded = create(forwarded_filter)
+"""Match forwarded messages."""
 
 
 async def linked_channel_filter(_, __, m: Message) -> bool:
@@ -196,25 +285,45 @@ async def linked_channel_filter(_, __, m: Message) -> bool:
 
 
 linked_channel = create(linked_channel_filter)
+"""Match messages forwarded from a channel that have no sender user, such as the
+posts a channel forwards to its linked discussion group.
+"""
 
 # -- media filters ------------------------------------------------------------
 audio = _bool_filter("audio")
+"""Match messages with an audio file (``Message.audio``)."""
 document = _bool_filter("document")
+"""Match messages with a general file (``Message.document``)."""
 photo = _bool_filter("photo")
+"""Match messages with a photo (``Message.photo``)."""
 sticker = _bool_filter("sticker")
+"""Match messages with a sticker (``Message.sticker``)."""
 video = _bool_filter("video")
+"""Match messages with a video (``Message.video``)."""
 animation = _bool_filter("animation")
+"""Match messages with an animation (``Message.animation``)."""
 game = _bool_filter("game")
+"""Match messages with a game (``Message.game``)."""
 voice = _bool_filter("voice")
+"""Match messages with a voice note (``Message.voice``)."""
 video_note = _bool_filter("video_note")
+"""Match messages with a round video note (``Message.video_note``)."""
 contact = _bool_filter("contact")
+"""Match messages with a shared contact (``Message.contact``)."""
 location = _bool_filter("location")
+"""Match messages with a location (``Message.location``)."""
 venue = _bool_filter("venue")
+"""Match messages with a venue (``Message.venue``)."""
 poll = _bool_filter("poll")
+"""Match messages with a poll (``Message.poll``)."""
 web_page = _bool_filter("web_page")
+"""Match messages with a link preview (``Message.web_page``)."""
 dice = _bool_filter("dice")
+"""Match messages with a dice or other animated emoji (``Message.dice``)."""
 media_group = _bool_filter("media_group_id")
+"""Match messages that are part of an album (``Message.media_group_id`` set)."""
 media_spoiler = _bool_filter("has_media_spoiler")
+"""Match messages whose media is covered by a spoiler."""
 
 
 async def reply_keyboard_filter(_, __, m: Message) -> bool:
@@ -222,6 +331,7 @@ async def reply_keyboard_filter(_, __, m: Message) -> bool:
 
 
 reply_keyboard = create(reply_keyboard_filter)
+"""Match messages carrying a custom reply keyboard."""
 
 
 async def inline_keyboard_filter(_, __, m: Message) -> bool:
@@ -229,38 +339,104 @@ async def inline_keyboard_filter(_, __, m: Message) -> bool:
 
 
 inline_keyboard = create(inline_keyboard_filter)
+"""Match messages carrying an inline keyboard."""
 
 # -- service-message filters ---------------------------------------------------
 # `supergroup_chat_created` never matches, as in Pyrogram (a supergroup's
 # creation is `channel_chat_created`).
 new_chat_members = _bool_filter("new_chat_members")
+"""Match service messages for users joining or being added to the chat."""
 left_chat_member = _bool_filter("left_chat_member")
+"""Match service messages for a user leaving or being removed from the chat."""
 new_chat_title = _bool_filter("new_chat_title")
+"""Match service messages for a change of the chat's title."""
 new_chat_photo = _bool_filter("new_chat_photo")
+"""Match service messages for a change of the chat's photo."""
 delete_chat_photo = _bool_filter("delete_chat_photo")
+"""Match service messages for the chat's photo being removed."""
 group_chat_created = _bool_filter("group_chat_created")
+"""Match service messages for a basic group being created."""
 supergroup_chat_created = _bool_filter("supergroup_chat_created")
+"""Never matches: a supergroup's creation is reported as
+``filters.channel_chat_created``. Kept for Pyrogram compatibility.
+"""
 channel_chat_created = _bool_filter("channel_chat_created")
+"""Match service messages for a channel or supergroup being created."""
 migrate_to_chat_id = _bool_filter("migrate_to_chat_id")
+"""Match service messages for a basic group being upgraded to a supergroup."""
 migrate_from_chat_id = _bool_filter("migrate_from_chat_id")
+"""Match service messages that start a supergroup upgraded from a basic group."""
 pinned_message = _bool_filter("pinned_message")
+"""Match service messages for a message being pinned."""
 game_high_score = _bool_filter("game_high_score")
+"""Match service messages for a new high score in a game."""
 video_chat_started = _bool_filter("video_chat_started")
+"""Match service messages for a video chat starting."""
 video_chat_ended = _bool_filter("video_chat_ended")
+"""Match service messages for a video chat ending."""
 video_chat_members_invited = _bool_filter("video_chat_members_invited")
+"""Match service messages for users being invited to a video chat."""
 # past Pyrogram 2.0.106 (not in the shims' filters)
 forum_topic_created = _bool_filter("forum_topic_created")
+"""Match service messages for a forum topic being created.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
 forum_topic_edited = _bool_filter("forum_topic_edited")
+"""Match service messages for a forum topic being renamed or getting a new icon.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
 forum_topic_closed = _bool_filter("forum_topic_closed")
+"""Match service messages for a forum topic being closed.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
 forum_topic_reopened = _bool_filter("forum_topic_reopened")
+"""Match service messages for a forum topic being reopened.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
 general_forum_topic_hidden = _bool_filter("general_forum_topic_hidden")
+"""Match service messages for the forum's General topic being hidden.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
 general_forum_topic_unhidden = _bool_filter("general_forum_topic_unhidden")
+"""Match service messages for the forum's General topic being unhidden.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
 topic_message = _bool_filter("is_topic_message")
+"""Match messages sent in a forum topic (``Message.is_topic_message``).
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
 story = _bool_filter("story")
+"""Match messages that share a story (``Message.story``).
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
 users_shared = _bool_filter("users_shared")
+"""Match service messages for a user sharing users with the bot through a
+keyboard button.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
 chat_shared = _bool_filter("chat_shared")
+"""Match service messages for a user sharing a chat with the bot through a
+keyboard button.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
 scheduled = _bool_filter("scheduled")
+"""Match messages that were just scheduled, rather than sent
+(``Message.scheduled``).
+"""
 from_scheduled = _bool_filter("from_scheduled")
+"""Match messages sent automatically when their scheduled time came
+(``Message.from_scheduled``).
+"""
 
 # -- chat-type filters -------------------------------------------------------
 
@@ -270,6 +446,7 @@ async def private_filter(_, __, m: Message) -> bool:
 
 
 private = create(private_filter)
+"""Match messages in private chats, with users or bots."""
 
 
 async def group_filter(_, __, m: Message) -> bool:
@@ -277,6 +454,7 @@ async def group_filter(_, __, m: Message) -> bool:
 
 
 group = create(group_filter)
+"""Match messages in basic groups and supergroups."""
 
 
 async def channel_filter(_, __, m: Message) -> bool:
@@ -284,6 +462,7 @@ async def channel_filter(_, __, m: Message) -> bool:
 
 
 channel = create(channel_filter)
+"""Match messages in channels."""
 
 # -- command filter -----------------------------------------------------------
 
@@ -293,12 +472,41 @@ def command(
     prefixes: str | list[str] | None = "/",
     case_sensitive: bool = False,
 ) -> Filter:
-    """Filter commands, i.e. messages starting with "/" or any other custom prefix.
+    """Match commands: messages whose text (or caption) starts with a prefix and a command.
 
-    On match, ``message.command`` is set to ``[command, *args]``, honoring quoted
-    arguments. The parsing runs in the native core (``_oxigram.parse_command``),
-    pinned to Pyrogram's behavior by the golden corpus ``tests/parse_command.jsonl``.
+    A command may be followed by the bot's own username (``/start@your_bot``);
+    one addressed to another bot doesn't match. On a match,
+    ``message.command`` is set to ``[command, *args]``: the command without
+    its prefix, then the arguments split on whitespace, where a quoted
+    argument (``"two words"``) stays whole. It is ``None`` when the filter
+    doesn't match. The parsing matches Pyrogram's, except that command names
+    are matched literally (Pyrogram fails on names with regex
+    metacharacters).
+
+    Args:
+        commands: The command, or a list of commands, without the prefix.
+        prefixes: The prefix, or a list of prefixes, a command must start
+            with. ``None`` or an empty string matches commands with no
+            prefix.
+        case_sensitive: Match the commands' case exactly. By default
+            ``/Start`` matches ``"start"`` too.
+
+    Returns:
+        A filter for messages carrying one of the commands.
+
+    Example:
+        ```python
+        from oxigram import filters
+
+
+        @app.on_message(filters.command(["start", "help"], prefixes=["/", "!"]))
+        async def start(client, message):
+            command, *args = message.command
+            await message.reply_text(f"{command} called with {args}")
+        ```
     """
+    # The parsing runs in the native core (`_oxigram.parse_command`), pinned to
+    # Pyrogram 2.0.106 by the golden corpus `tests/parse_command.jsonl`.
 
     async def func(flt: Filter, client: Client, message: Message) -> bool:
         username = (client.me.username or "") if client.me else ""
@@ -346,7 +554,37 @@ def command(
 
 
 def regex(pattern: str | Pattern, flags: int = 0) -> Filter:
-    """Filter updates that match a regular expression, setting ``update.matches``."""
+    """Match updates whose text matches a regular expression.
+
+    The pattern is searched for in a message's text (or caption), a callback
+    query's ``data``, or an inline query's ``query``. On a match, the
+    update's ``matches`` is the list of every match (:class:`re.Match`
+    objects); callback data that is bytes never matches.
+
+    Args:
+        pattern: The regular expression, as a string or a compiled pattern.
+        flags: :mod:`re` flags to compile a string ``pattern`` with; ignored
+            for a compiled pattern.
+
+    Returns:
+        A filter for messages, callback queries and inline queries whose
+        text matches.
+
+    Raises:
+        ValueError: When the filter checks an update that is not a message,
+            callback query or inline query.
+
+    Example:
+        ```python
+        from oxigram import filters
+
+
+        @app.on_callback_query(filters.regex(r"^page_(\\d+)$"))
+        async def page(client, callback_query):
+            number = int(callback_query.matches[0].group(1))
+            await callback_query.answer(f"Page {number}")
+        ```
+    """
 
     async def func(flt: Filter, _: Client, update: Update) -> bool:
         if isinstance(update, Message):
@@ -376,7 +614,27 @@ def regex(pattern: str | Pattern, flags: int = 0) -> Filter:
 
 # noinspection PyPep8Naming
 class user(Filter, set):  # type: ignore[misc]  # Filter's operators win the MRO
-    """Filter messages coming from one or more users (ids or usernames)."""
+    """Match messages sent by one or more users.
+
+    The filter is a set of user ids and usernames, so you can change it while
+    the bot runs with ``.add()`` and ``.discard()`` (add usernames in
+    lowercase, without ``@``).
+
+    Args:
+        users: A user, or a list of users: numeric user ids, usernames
+            (with or without ``@``, case-insensitive), or ``"me"`` /
+            ``"self"`` for yourself. Matches nothing when left out.
+
+    Example:
+        ```python
+        from oxigram import filters
+
+
+        @app.on_message(filters.user(["username", 123456789]))
+        async def from_friends(client, message):
+            ...
+        ```
+    """
 
     def __init__(self, users: int | str | list[int | str] | None = None) -> None:
         users = [] if users is None else users if isinstance(users, list) else [users]
@@ -399,7 +657,28 @@ class user(Filter, set):  # type: ignore[misc]  # Filter's operators win the MRO
 
 # noinspection PyPep8Naming
 class chat(Filter, set):  # type: ignore[misc]  # Filter's operators win the MRO
-    """Filter messages coming from one or more chats (ids or usernames)."""
+    """Match messages sent in one or more chats.
+
+    The filter is a set of chat ids and usernames, so you can change it while
+    the bot runs with ``.add()`` and ``.discard()`` (add usernames in
+    lowercase, without ``@``).
+
+    Args:
+        chats: A chat, or a list of chats: numeric chat ids or usernames
+            (with or without ``@``, case-insensitive). ``"me"`` or
+            ``"self"`` matches messages from yourself that aren't
+            outgoing. Matches nothing when left out.
+
+    Example:
+        ```python
+        from oxigram import filters
+
+
+        @app.on_message(filters.chat(-1001234567890) & filters.text)
+        async def in_my_group(client, message):
+            ...
+        ```
+    """
 
     def __init__(self, chats: int | str | list[int | str] | None = None) -> None:
         chats = [] if chats is None else chats if isinstance(chats, list) else [chats]
