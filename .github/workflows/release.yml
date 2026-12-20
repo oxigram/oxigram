@@ -190,7 +190,10 @@ jobs:
           pattern: wheels-*
           path: dist
           merge-multiple: true
-      - uses: actions/attest-build-provenance@v4
+      # GitHub stores attestations for public repositories only (on the free
+      # plans); the PyPI upload carries its own either way.
+      - if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: dist/*
       - uses: softprops/action-gh-release@v3
