@@ -946,6 +946,12 @@ class PyClient:
         with every raw reply, so the peers resolve afterwards. Objects the
         bundled schema cannot read are skipped.
         """
+    async def invite_users_to_bot(self, /, bot_id: SupportsIndex, user_ids: SupportsGetItem[int, SupportsIndex]) -> bool:
+        """
+        Invite `user_ids` to the private chat with `bot_id`, a bot the
+        account owns (`messages.inviteUsersToBot`); the bot may then write
+        to them.
+        """
     async def is_authorized(self, /) -> bool:
         """
         True if the session has a signed-in account, as its `sessions` row

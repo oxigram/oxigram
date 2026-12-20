@@ -263,7 +263,8 @@ class ChatBackground(Object):
 
 
 class WriteAccessAllowed(Object):
-    """The service message of a user allowing a bot to write to them
+    """The service message of a user allowing a bot to write to them, or of
+    the bot's owner inviting the user to the private chat with the bot
     (``Message.write_access_allowed``).
 
     New in oxigram, past Pyrogram 2.0.106.
@@ -275,6 +276,9 @@ class WriteAccessAllowed(Object):
             granted it. ``None`` otherwise.
         from_attachment_menu (bool): Whether adding the bot to the attachment
             or side menu granted it. ``None`` otherwise.
+        inviter (User): The bot's owner, when they invited the user to the
+            private chat with the bot (see :meth:`Client.invite_users_to_bot`).
+            ``None`` otherwise.
     """
 
     def __init__(
@@ -283,10 +287,12 @@ class WriteAccessAllowed(Object):
         from_request: bool | None = None,
         web_app_name: str | None = None,
         from_attachment_menu: bool | None = None,
+        inviter: User | None = None,
     ) -> None:
         self.from_request = from_request
         self.web_app_name = web_app_name
         self.from_attachment_menu = from_attachment_menu
+        self.inviter = inviter
 
     @classmethod
     def _from_dict(cls, client: Client | None, data: dict[str, Any]) -> WriteAccessAllowed:
@@ -294,6 +300,7 @@ class WriteAccessAllowed(Object):
             from_request=data.get("from_request"),
             web_app_name=data.get("web_app_name"),
             from_attachment_menu=data.get("from_attachment_menu"),
+            inviter=User._parse(client, data.get("inviter")),
         )
 
 

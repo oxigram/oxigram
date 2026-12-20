@@ -144,6 +144,11 @@ pub(crate) fn action_fields(
                 "from_attachment_menu": a.attach_menu.then_some(true),
             }),
         ),
+        // the bot's owner invited the user to the private chat with the bot
+        A::BotInvite(a) => (
+            "write_access_allowed",
+            json!({"inviter": user_or_stub(users, a.inviter_id)}),
+        ),
         A::GeoProximityReached(a) => (
             "proximity_alert_triggered",
             json!({
@@ -313,6 +318,12 @@ mod tests {
         assert_eq!(kind, "write_access_allowed");
         assert_eq!(value["from_attachment_menu"], true);
         assert_eq!(value["from_request"], Value::Null);
+        let (kind, value) = fields(A::BotInvite(tl::types::MessageActionBotInvite {
+            inviter_id: 3,
+        }));
+        assert_eq!(kind, "write_access_allowed");
+        assert_eq!(value["inviter"]["id"], 3);
+        assert_eq!(value["from_attachment_menu"], Value::Null);
 
         let (kind, value) = fields(A::GeoProximityReached(
             tl::types::MessageActionGeoProximityReached {

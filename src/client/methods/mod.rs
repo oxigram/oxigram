@@ -165,6 +165,7 @@ mod hide_all_chat_join_requests;
 mod hide_chat_join_request;
 mod increment_story_views;
 mod ingest_raw_peers;
+mod invite_users_to_bot;
 mod is_authorized;
 mod join_chat;
 mod join_folder;

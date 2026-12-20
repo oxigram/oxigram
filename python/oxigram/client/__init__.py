@@ -251,6 +251,7 @@ from .methods.hide_gift import hide_gift
 from .methods.import_contacts import import_contacts
 from .methods.increment_story_views import increment_story_views
 from .methods.initialize import initialize
+from .methods.invite_users_to_bot import invite_users_to_bot
 from .methods.invoke import invoke
 from .methods.join_chat import join_chat
 from .methods.join_folder import join_folder
@@ -888,6 +889,7 @@ class Client(ClientBase):
     set_my_profile_photo = set_my_profile_photo
     remove_my_profile_photo = remove_my_profile_photo
     set_my_settings = set_my_settings
+    invite_users_to_bot = invite_users_to_bot
     remove_user_verification = remove_user_verification
     remove_chat_verification = remove_chat_verification
     set_user_emoji_status = set_user_emoji_status
