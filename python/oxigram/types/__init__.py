@@ -23,6 +23,7 @@ from .chat_preview import ChatPreview
 from .contact import Contact, InputPhoneContact
 from .dialog import Dialog
 from .dice import Dice
+from .external_reply import ExternalReplyInfo
 from .forum_topic import (
     ForumTopic,
     ForumTopicClosed,
@@ -197,6 +198,7 @@ __all__ = [
     "Dice",
     "Document",
     "EmojiStatus",
+    "ExternalReplyInfo",
     "ForceReply",
     "ForumTopic",
     "ForumTopicClosed",

@@ -8,12 +8,13 @@ from io import BytesIO
 from typing import TYPE_CHECKING, Any
 
 from .._compat import PYROGRAM_MEDIA_TYPES, PYROGRAM_SERVICE_TYPES, is_legacy, legacy_entities
-from ..enums import ChatType, MessageMediaType, MessageServiceType, ParseMode, PollType
+from ..enums import ChatType, MessageServiceType, ParseMode, PollType
 from ..errors import MessageIdsEmpty
 from ..utils import datetime_to_timestamp, get_channel_id, timestamp_to_datetime
 from .chat import Chat
 from .contact import Contact
 from .dice import Dice
+from .external_reply import ExternalReplyInfo, media_fields
 from .formatted import Str
 from .forum_topic import (
     TOPIC_SERVICE_TYPES,
@@ -28,7 +29,6 @@ from .game import Game
 from .inline_keyboard import InlineKeyboardMarkup
 from .link_preview import LinkPreviewOptions
 from .location import Location
-from .media import MEDIA_KIND_TYPES
 from .message_entity import MessageEntity
 from .message_origin import MessageOrigin
 from .object import pyrogram_dump
@@ -246,6 +246,11 @@ class Message(Update):
         quote (TextQuote): The part of the replied-to message this reply quotes.
             ``None`` unless the reply quotes. Under the shims, its entities are
             mapped as ``entities`` is.
+        external_reply (ExternalReplyInfo): For a reply to a message in another
+            chat (or one the reply can't reach here), that message's origin and
+            media. ``None`` otherwise.
+        reply_to_story (Story): For a reply to a story, the story: its ``id``
+            and ``chat``, the rest unset. ``None`` otherwise.
         story (Story): The story, for a message that shares one. ``None``
             otherwise.
         effect_id (int): The id of the message effect (an animation played when
@@ -357,6 +362,8 @@ class Message(Update):
         self.message_thread_id: int | None = None
         self.is_topic_message: bool | None = None
         self.quote: TextQuote | None = None
+        self.external_reply: ExternalReplyInfo | None = None
+        self.reply_to_story: Story | None = None
         self.story: Story | None = None
         self.effect_id: int | None = None
         self.show_caption_above_media: bool | None = None
@@ -456,6 +463,9 @@ class Message(Update):
         self.message_thread_id = data.get("message_thread_id")
         self.is_topic_message = data.get("is_topic_message")
         self.quote = TextQuote._from_dict(data.get("quote"))
+        self.external_reply = ExternalReplyInfo._from_dict(client, data.get("external_reply"))
+        reply_to_story = data.get("reply_to_story")
+        self.reply_to_story = Story._parse(client, reply_to_story) if reply_to_story else None
         if self.quote is not None:
             self.quote.entities = legacy_entities(client, self.quote.entities)
         self.effect_id = data.get("effect_id")
@@ -467,30 +477,8 @@ class Message(Update):
         self._pinned_message_id = data.get("pinned_message_id")
         self.users_shared = UsersShared._from_dict(data.get("users_shared"))
         self.chat_shared = ChatShared._from_dict(data.get("chat_shared"))
-        # `media` is a `MessageMediaType`; `True` marks a document the core
-        # could not type (an empty document object).
-        media = data.get("media") or None
-        if isinstance(media, str):
-            # an unknown kind stays the raw schema string
-            with contextlib.suppress(ValueError):
-                media = MessageMediaType(media)
-        self.media = media
-        story = data.get("story")
-        self.story = Story._parse(client, story) if story else None
-        self.photo = Photo._from_dict(data.get("photo"))
-        # Whichever kind the core classified fills its field; the others stay None.
-        for kind, media_cls in MEDIA_KIND_TYPES.items():
-            setattr(self, kind, media_cls(**data[kind]) if data.get(kind) else None)
-        self.poll = Poll._from_dict(data.get("poll"))
-        if self.poll is not None:
-            self.poll.explanation_entities = legacy_entities(client, self.poll.explanation_entities)
-        self.location = Location._from_dict(data.get("location"))
-        self.venue = Venue._from_dict(data.get("venue"))
-        self.contact = Contact._from_dict(data.get("contact"))
-        self.dice = Dice._from_dict(data.get("dice"))
-        self.game = Game._from_dict(data.get("game"))
-        self.web_page = WebPage._from_dict(data.get("web_page"))
-        self.has_media_spoiler = bool(data.get("has_media_spoiler"))
+        for key, value in media_fields(client, data).items():
+            setattr(self, key, value)
         # Entities follow the body: caption entities when the core routed
         # the body to `caption`, text entities otherwise.
         entities = legacy_entities(

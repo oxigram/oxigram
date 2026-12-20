@@ -365,6 +365,19 @@ pub(crate) fn common_message_fields(
         },
         _ => Value::Null,
     };
+    let (external_reply, reply_to_story) = match reply_to {
+        Some(tl::enums::MessageReplyHeader::Header(h)) => {
+            (origin::external_reply_json(h, users, chats), Value::Null)
+        }
+        Some(tl::enums::MessageReplyHeader::MessageReplyStoryHeader(h)) => (
+            Value::Null,
+            versioned(json!({
+                "id": h.story_id,
+                "chat": raw_peer_chat_json(&h.peer, users, chats),
+            })),
+        ),
+        None => (Value::Null, Value::Null),
+    };
     let value = json!({
         "id": id,
         "date": (date != 0).then_some(date),
@@ -376,6 +389,8 @@ pub(crate) fn common_message_fields(
         "message_thread_id": message_thread_id,
         "is_topic_message": is_topic_message,
         "quote": quote,
+        "external_reply": external_reply,
+        "reply_to_story": reply_to_story,
     });
     let Value::Object(map) = value else {
         unreachable!("built as an object")

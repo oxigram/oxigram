@@ -7,7 +7,7 @@ import oxigram
 import pyrogram
 import pytest
 from conftest import envelope
-from oxigram.enums import ChatType, MessageOriginType
+from oxigram.enums import ChatType, MessageMediaType, MessageOriginType
 from oxigram.types import (
     Message,
     MessageOriginChannel,
@@ -68,3 +68,38 @@ def test_chat_origin():
 
 def test_messages_that_are_no_forwards_have_no_origin():
     assert forwarded(None).forward_origin is None
+
+
+def reply(**fields):
+    app = oxigram.Client("t_external", api_id=1, api_hash="h", workers=1)
+    data = envelope("re")["message"]
+    data.update(fields)
+    return Message._from_dict(app, data)
+
+
+def test_external_replies_describe_the_replied_to_message():
+    message = reply(
+        reply_to_message_id=30,
+        external_reply={
+            "origin": {"type": "channel", "date": 50, "chat": CHANNEL, "message_id": 30},
+            "chat": CHANNEL,
+            "message_id": 30,
+            "media": "dice",
+            "dice": {"emoji": "🎲", "value": 4},
+        },
+    )
+    external = message.external_reply
+    assert external is not None
+    assert isinstance(external.origin, MessageOriginChannel)
+    assert (external.chat.id, external.message_id) == (-1009, 30)
+    assert external.media is MessageMediaType.DICE
+    assert external.dice.value == 4
+    assert external.photo is None
+    assert message.reply_to_story is None
+
+
+def test_story_replies():
+    message = reply(reply_to_story={"v": 1, "id": 3, "chat": {"v": 1, "id": 7, "type": "private"}})
+    assert message.reply_to_story is not None
+    assert (message.reply_to_story.id, message.reply_to_story.chat.id) == (3, 7)
+    assert message.external_reply is None

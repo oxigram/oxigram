@@ -46,6 +46,38 @@ pub(crate) fn message_origin_json(
     }
 }
 
+/// What a reply header says of a replied-to message in another chat (or
+/// one the reply can't reach): schema `external_reply`, its `origin`, `chat`
+/// and `message_id` (with a chat) and its media as a message's media fields.
+/// Null for replies within the chat.
+pub(crate) fn external_reply_json(
+    header: &tl::types::MessageReplyHeader,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
+    if header.reply_from.is_none()
+        && header.reply_to_peer_id.is_none()
+        && header.reply_media.is_none()
+    {
+        return Value::Null;
+    }
+    let mut map = media_object_fields(header.reply_media.as_ref(), users, chats);
+    map.insert(
+        "origin".into(),
+        header
+            .reply_from
+            .as_ref()
+            .map_or(Value::Null, |fwd| message_origin_json(fwd, users, chats)),
+    );
+    let chat = header.reply_to_peer_id.as_ref();
+    map.insert(
+        "chat".into(),
+        chat.map_or(Value::Null, |peer| raw_peer_chat_json(peer, users, chats)),
+    );
+    map.insert("message_id".into(), json!(chat.and(header.reply_to_msg_id)));
+    Value::Object(map)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -99,5 +131,71 @@ mod tests {
         let value = message_origin_json(&header(Some(channel), None), &[], &[]);
         assert_eq!(value["type"], "chat");
         assert_eq!(value["sender_chat"]["id"], -1_000_000_000_009_i64);
+    }
+
+    fn reply_header() -> tl::types::MessageReplyHeader {
+        tl::types::MessageReplyHeader {
+            reply_to_scheduled: false,
+            forum_topic: false,
+            quote: false,
+            reply_to_ephemeral: false,
+            reply_to_msg_id: Some(30),
+            reply_to_peer_id: None,
+            reply_from: None,
+            reply_media: None,
+            reply_to_top_id: None,
+            quote_text: None,
+            quote_entities: None,
+            quote_offset: None,
+            todo_item_id: None,
+            poll_option: None,
+            quote_rich: None,
+        }
+    }
+
+    #[test]
+    fn replies_within_the_chat_are_not_external() {
+        assert!(external_reply_json(&reply_header(), &[], &[]).is_null());
+    }
+
+    #[test]
+    fn external_replies_describe_the_other_chat_s_message() {
+        let mut header = reply_header();
+        header.reply_to_peer_id = Some(tl::enums::Peer::Channel(tl::types::PeerChannel {
+            channel_id: 9,
+        }));
+        header.reply_from = Some(super::tests::header(
+            Some(tl::enums::Peer::Channel(tl::types::PeerChannel {
+                channel_id: 9,
+            })),
+            Some(30),
+        ));
+        header.reply_media = Some(tl::enums::MessageMedia::Dice(tl::types::MessageMediaDice {
+            value: 4,
+            emoticon: "🎲".into(),
+            game_outcome: None,
+        }));
+        let value = external_reply_json(&header, &[], &[]);
+        assert_eq!(value["chat"]["id"], -1_000_000_000_009_i64);
+        assert_eq!(value["message_id"], 30);
+        assert_eq!(value["origin"]["type"], "channel");
+        assert_eq!(value["media"], "dice");
+        assert_eq!(value["dice"]["value"], 4);
+    }
+
+    #[test]
+    fn story_replies_name_the_story() {
+        let mut message = bare_message(4, 42, "nice", false);
+        message.reply_to = Some(tl::enums::MessageReplyHeader::MessageReplyStoryHeader(
+            tl::types::MessageReplyStoryHeader {
+                peer: tl::enums::Peer::User(tl::types::PeerUser { user_id: 7 }),
+                story_id: 3,
+            },
+        ));
+        let value = raw_message_json(&tl::enums::Message::Message(message), &[], &[]);
+        assert_eq!(value["reply_to_story"]["id"], 3);
+        assert_eq!(value["reply_to_story"]["chat"]["id"], 7);
+        assert!(value["external_reply"].is_null());
+        assert!(value["reply_to_message_id"].is_null());
     }
 }
