@@ -23,6 +23,8 @@ impl PyClient {
                 .invoke(&tl::functions::messages::GetForumTopics {
                     peer: peer_ref.into(),
                     q: query,
+                    icon_emoji_id: None,
+                    closed: None,
                     offset_date,
                     offset_id,
                     offset_topic,

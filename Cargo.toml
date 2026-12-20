@@ -14,22 +14,26 @@ name = "_oxigram"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+# grammers comes from git, pinned, for its newer schema layer (237; the
+# 0.12 release on crates.io is at 233). Every grammers crate takes the same
+# rev, so their types stay the same types. Move them together, and copy the
+# rev's grammers-tl-types/tl/*.tl into src/tl/ (oxigram.raw reads those).
 # `proxy`: SOCKS5 proxies (Client(proxy=...))
-grammers-client = { version = "0.12", features = ["proxy"] }
+grammers-client = { git = "https://codeberg.org/Lonami/grammers", rev = "b2840bdc1db78047a874ea9dab8996b566097bc4", features = ["proxy"] }
 # two-step verification (src/srp.rs): grammers' SRP proof and group check,
 # plus the hashing and randomness around them (the versions grammers uses)
 getrandom = "0.4"
-grammers-crypto = "0.12"
+grammers-crypto = { git = "https://codeberg.org/Lonami/grammers", rev = "b2840bdc1db78047a874ea9dab8996b566097bc4" }
 hmac = "0.13"
 num-bigint = "0.5"
 pbkdf2 = "0.13"
 sha2 = "0.11"
 # default-features off: drops grammers' own sqlite storage (libsql); sessions
 # are Pyrogram's sqlite files, kept by src/session.rs over rusqlite
-grammers-session = { version = "0.12", default-features = false }
+grammers-session = { git = "https://codeberg.org/Lonami/grammers", rev = "b2840bdc1db78047a874ea9dab8996b566097bc4", default-features = false }
 rusqlite = { version = "0.40", features = ["bundled"] }
-grammers-tl-parser = "2"
-grammers-tl-types = "0.12"
+grammers-tl-parser = { git = "https://codeberg.org/Lonami/grammers", rev = "b2840bdc1db78047a874ea9dab8996b566097bc4" }
+grammers-tl-types = { git = "https://codeberg.org/Lonami/grammers", rev = "b2840bdc1db78047a874ea9dab8996b566097bc4" }
 mime_guess = "2"
 pyo3 = { version = "0.30", features = [
     # no `extension-module`: maturin sets PYO3_BUILD_EXTENSION_MODULE for

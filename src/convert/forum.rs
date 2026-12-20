@@ -268,6 +268,7 @@ mod tests {
     fn forum_topics_pages_pair_topics_with_their_top_messages() {
         let top = crate::convert::bare_message(9, -1000000000007, "latest", false);
         let page = tl::enums::messages::ForumTopics::Topics(tl::types::messages::ForumTopics {
+            top_icons: None,
             order_by_create_date: false,
             count: 3,
             topics: vec![

@@ -512,6 +512,7 @@ mod tests {
 
     fn tl_gift() -> tl::types::StarGift {
         tl::types::StarGift {
+            new: false,
             limited: true,
             sold_out: false,
             birthday: false,
@@ -551,6 +552,11 @@ mod tests {
 
     fn tl_unique_gift() -> tl::types::StarGiftUnique {
         tl::types::StarGiftUnique {
+            onchain_sale: false,
+            fixed_sale: false,
+            my_sale: false,
+            offer_min_amount: None,
+            fee_bps: None,
             require_premium: false,
             resale_ton_only: false,
             theme_available: false,

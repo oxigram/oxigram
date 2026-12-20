@@ -22,6 +22,8 @@ impl PyClient {
                     sort_by_num: sort_by_number,
                     for_craft: false,
                     stars_only: false,
+                    ton_only: false,
+                    fragment_only: false,
                     attributes_hash: None,
                     gift_id,
                     attributes: None,

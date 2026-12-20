@@ -282,6 +282,7 @@ mod tests {
 
     fn full_user() -> tl::types::UserFull {
         tl::types::UserFull {
+            bot_profile_widget: None,
             blocked: false,
             phone_calls_available: false,
             phone_calls_private: false,
@@ -305,6 +306,9 @@ mod tests {
             id: 0,
             about: None,
             settings: tl::enums::PeerSettings::Settings(tl::types::PeerSettings {
+                spam: false,
+                bot_inviter_id: None,
+                bot_owner_id: None,
                 report_spam: false,
                 add_contact: false,
                 block_contact: false,

@@ -2031,6 +2031,7 @@ fn game_media_json_builds_the_pyrogram_game() {
 
 fn tl_dialog(peer: tl::enums::Peer, unread: i32) -> tl::types::Dialog {
     tl::types::Dialog {
+        spam: false,
         pinned: false,
         unread_mark: true,
         view_forum_as_messages: false,

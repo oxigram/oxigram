@@ -19,6 +19,7 @@ impl PyClient {
                 (Some(chat_id), None) => {
                     let peer_ref = ctx.channel_ref(chat_id).await?;
                     ctx.invoke(&tl::functions::channels::JoinChannel {
+                        for_news: false,
                         channel: peer_ref.into(),
                     })
                     .await?

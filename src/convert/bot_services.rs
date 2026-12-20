@@ -108,6 +108,7 @@ mod tests {
     fn ton_wallet_transfers() {
         let transfer = |encrypted| {
             tl::enums::MessageAction::GramTransfer(tl::types::MessageActionGramTransfer {
+                onramp_provider_name: None,
                 comment_encrypted: encrypted,
                 amount: 1_500_000_000,
                 peer_address: "UQAbc".into(),
