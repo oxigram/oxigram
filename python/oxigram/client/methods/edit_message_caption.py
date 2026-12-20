@@ -22,6 +22,7 @@ async def edit_message_caption(
     reply_markup: ReplyMarkup | None = None,
     *,
     show_caption_above_media: bool | None = None,
+    business_connection_id: str | None = None,
 ) -> Message:
     """Edit the caption of a media message.
 
@@ -41,6 +42,9 @@ async def edit_message_caption(
             instruction to remove the reply keyboard or force a reply.
         show_caption_above_media: Show the caption above the media instead of
             below it. Left out, the caption goes below.
+        business_connection_id: The id of the business connection to edit the message
+            through, when it is a business account's message; bots only. A business
+            message's :attr:`~oxigram.types.Message.business_connection_id` names it.
 
     Returns:
         The edited message.
@@ -58,4 +62,5 @@ async def edit_message_caption(
         entities=caption_entities,
         reply_markup=reply_markup,
         show_caption_above_media=show_caption_above_media,
+        business_connection_id=business_connection_id,
     )

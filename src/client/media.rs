@@ -23,7 +23,7 @@ use crate::client::context::Ctx;
 use crate::client::markup::{ReplyMarkupArg, tl_reply_markup};
 use crate::client::messaging::{
     Caption, Entity, SendOptions, generate_random_id, patch_short_sent_chat,
-    resolve_mention_entities, tl_entities,
+    resolve_mention_entities, tag_business, tl_entities,
 };
 use crate::convert::sent_message_json;
 use crate::file_id::{
@@ -609,16 +609,18 @@ pub(crate) fn external_media(
 }
 
 /// Upload `input` with `messages.uploadMedia` and reference the photo or
-/// document it returns (needed for edits and albums).
+/// document it returns (needed for edits and albums); `business` uploads
+/// it for a send through that business connection.
 pub(crate) async fn reupload_reference(
     client: &Client,
     peer: &tl::enums::InputPeer,
     input: tl::enums::InputMedia,
     spoiler: bool,
+    business: Option<&str>,
 ) -> Result<tl::enums::InputMedia, Value> {
     let reply = client
         .invoke(&tl::functions::messages::UploadMedia {
-            business_connection_id: None,
+            business_connection_id: business.map(str::to_string),
             peer: peer.clone(),
             media: input,
         })
@@ -675,33 +677,30 @@ pub(crate) async fn send_media_and_echo(
     let entities = resolve_mention_entities(&ctx.session, caption.entities).await;
 
     let random_id = generate_random_id();
-    let updates = ctx
-        .client
-        .invoke(&tl::functions::messages::SendMedia {
-            silent: options.silent,
-            background: false,
-            clear_draft: false,
-            noforwards: options.noforwards,
-            update_stickersets_order: false,
-            invert_media: options.invert_media,
-            allow_paid_floodskip: false,
-            peer: peer_ref.into(),
-            reply_to: options.input_reply_to(ctx).await?,
-            media,
-            message: caption.text.clone(),
-            random_id,
-            reply_markup,
-            entities,
-            schedule_date: options.schedule_date,
-            schedule_repeat_period: None,
-            send_as: None,
-            quick_reply_shortcut: None,
-            effect: options.effect,
-            allow_paid_stars: None,
-            suggested_post: None,
-        })
-        .await
-        .map_err(|e| invocation_payload(&e))?;
+    let request = tl::functions::messages::SendMedia {
+        silent: options.silent,
+        background: false,
+        clear_draft: false,
+        noforwards: options.noforwards,
+        update_stickersets_order: false,
+        invert_media: options.invert_media,
+        allow_paid_floodskip: false,
+        peer: peer_ref.into(),
+        reply_to: options.input_reply_to(ctx).await?,
+        media,
+        message: caption.text.clone(),
+        random_id,
+        reply_markup,
+        entities,
+        schedule_date: options.schedule_date,
+        schedule_repeat_period: None,
+        send_as: None,
+        quick_reply_shortcut: None,
+        effect: options.effect,
+        allow_paid_stars: None,
+        suggested_post: None,
+    };
+    let updates = ctx.invoke_as(options.business(), request).await?;
 
     // Short-sent private echoes carry no peer list; the patch fills the chat.
     ctx.ingest_updates(&updates).await;
@@ -714,6 +713,7 @@ pub(crate) async fn send_media_and_echo(
         Some(media_kind),
     );
     patch_short_sent_chat(ctx, chat_id, &mut message_value).await;
+    tag_business(&mut message_value, options.business());
 
     Ok(message_value)
 }

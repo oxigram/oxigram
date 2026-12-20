@@ -30,6 +30,9 @@ pub(crate) struct SendOptions {
     pub effect: Option<i64>,
     /// Show the caption above the media (`show_caption_above_media`).
     pub invert_media: bool,
+    /// The business connection to send through, on behalf of the business
+    /// account (`invokeWithBusinessConnection`).
+    pub business: Option<String>,
 }
 
 /// A send's options as the Python layer passes them (`send_options`),
@@ -43,6 +46,7 @@ pub(crate) struct SendOptionsArg {
     reply_to: Option<ReplyToArg>,
     effect_id: Option<i64>,
     invert_media: bool,
+    business_connection_id: Option<String>,
 }
 
 impl SendOptions {
@@ -56,6 +60,7 @@ impl SendOptions {
             reply_to: options.reply_to.map(ReplyTo::new).transpose()?.flatten(),
             effect: options.effect_id,
             invert_media: options.invert_media,
+            business: options.business_connection_id,
         })
     }
 
@@ -70,9 +75,22 @@ impl SendOptions {
         }
     }
 
+    /// The business connection the send goes through, if any.
+    pub(crate) fn business(&self) -> Option<&str> {
+        self.business.as_deref()
+    }
+
     /// The id of the message this one replies to (or of its topic).
     pub(crate) fn reply_to_message_id(&self) -> Option<i32> {
         self.reply_to.as_ref().and_then(ReplyTo::message_id)
+    }
+}
+
+/// Tag a message sent or edited through a business connection with it, as
+/// the business updates tag the account's messages.
+pub(crate) fn tag_business(message: &mut Value, business: Option<&str>) {
+    if let (Some(connection_id), Some(fields)) = (business, message.as_object_mut()) {
+        fields.insert("business_connection_id".into(), connection_id.into());
     }
 }
 
@@ -565,6 +583,16 @@ mod tests {
         assert_eq!(options.schedule_date, Some(9));
         assert_eq!(options.reply_to_message_id(), Some(3));
         assert_eq!(options.effect, Some(5_104_841_245_755_180_586));
+        assert!(options.business().is_none());
+        let arg = serde_json::from_value(serde_json::json!({"business_connection_id": "bc"}));
+        let options = SendOptions::new(Some(Arg(arg.unwrap()))).unwrap();
+        assert_eq!(options.business(), Some("bc"));
+        let mut message = serde_json::json!({"id": 1});
+        tag_business(&mut message, options.business());
+        assert_eq!(message["business_connection_id"], "bc");
+        let mut plain = serde_json::json!({"id": 1});
+        tag_business(&mut plain, None);
+        assert!(plain.get("business_connection_id").is_none());
         let soon = serde_json::json!({"schedule_date": "soon"});
         assert!(serde_json::from_value::<SendOptionsArg>(soon).is_err());
     }

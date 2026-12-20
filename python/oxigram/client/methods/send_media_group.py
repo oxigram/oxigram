@@ -28,6 +28,7 @@ async def send_media_group(
     message_thread_id: int | None = None,
     reply_parameters: ReplyParameters | None = None,
     message_effect_id: int | None = None,
+    business_connection_id: str | None = None,
 ) -> list[Message]:
     """Send photos, videos, audios or documents together as an album.
 
@@ -59,6 +60,10 @@ async def send_media_group(
             enough: a message in another chat, or a quote of part of it.
         message_effect_id: The id of a message effect (an animation played
             when the message is shown), in private chats only.
+        business_connection_id: The id of the business connection to send the message
+            through, on behalf of the business account it connects; bots only. A
+            business message's :attr:`~oxigram.types.Message.business_connection_id`
+            names it.
 
     Returns:
         The sent messages, one per item, in order.
@@ -116,6 +121,7 @@ async def send_media_group(
             message_thread_id,
             reply_parameters,
             message_effect_id=message_effect_id,
+            business_connection_id=business_connection_id,
             # one flag for the whole album
             invert_media=any(getattr(item, "show_caption_above_media", None) for item in media),
             disable_notification=disable_notification,

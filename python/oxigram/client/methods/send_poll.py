@@ -40,6 +40,7 @@ async def send_poll(
     message_thread_id: int | None = None,
     reply_parameters: ReplyParameters | None = None,
     message_effect_id: int | None = None,
+    business_connection_id: str | None = None,
 ) -> Message:
     """Send a poll, or a quiz with one correct answer.
 
@@ -85,6 +86,10 @@ async def send_poll(
             enough: a message in another chat, or a quote of part of it.
         message_effect_id: The id of a message effect (an animation played
             when the message is shown), in private chats only.
+        business_connection_id: The id of the business connection to send the message
+            through, on behalf of the business account it connects; bots only. A
+            business message's :attr:`~oxigram.types.Message.business_connection_id`
+            names it.
 
     Returns:
         The sent message.
@@ -136,6 +141,7 @@ async def send_poll(
             message_thread_id,
             reply_parameters,
             message_effect_id=message_effect_id,
+            business_connection_id=business_connection_id,
             disable_notification=disable_notification,
             schedule_date=schedule_date,
             protect_content=protect_content,

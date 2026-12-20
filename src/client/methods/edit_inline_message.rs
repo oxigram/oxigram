@@ -62,7 +62,7 @@ impl PyClient {
                             let upload =
                                 uploaded_media(&ctx.client, kind, payload, thumb, fields).await?;
                             let peer = tl::enums::InputPeer::PeerSelf;
-                            reupload_reference(&ctx.client, &peer, upload, spoiler).await?
+                            reupload_reference(&ctx.client, &peer, upload, spoiler, None).await?
                         }
                         MediaInput::Url(url) => external_media(kind, url, spoiler, None),
                         MediaInput::FileId(file_id) => file_id_media(&file_id, kind, false, None)?,

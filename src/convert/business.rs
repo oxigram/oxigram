@@ -287,6 +287,48 @@ mod tests {
         assert!(value["reply_to_message"].is_null());
     }
 
+    fn updates(update: tl::enums::Update) -> tl::enums::Updates {
+        tl::enums::Updates::Updates(tl::types::Updates {
+            updates: vec![update],
+            users: vec![user(42)],
+            chats: Vec::new(),
+            date: 0,
+            seq: 0,
+        })
+    }
+
+    /// A send or edit through a business connection is echoed as a business
+    /// update, which the reply readers take the message from.
+    #[test]
+    fn replies_through_a_business_connection_are_read() {
+        let sent = updates(tl::enums::Update::BotNewBusinessMessage(
+            tl::types::UpdateBotNewBusinessMessage {
+                connection_id: "abc".into(),
+                message: tl::enums::Message::Message(bare_message(9, 42, "sent", true)),
+                reply_to_message: None,
+                qts: 1,
+            },
+        ));
+        let value = sent_message_json(&sent, 42, "sent", None, 5, None);
+        assert_eq!(
+            (value["id"].clone(), value["text"].clone()),
+            (json!(9), json!("sent"))
+        );
+        assert_eq!(new_messages_json(&sent).len(), 1);
+        assert_eq!(first_new_message_json(&sent).unwrap()["id"], 9);
+
+        let edited = updates(tl::enums::Update::BotEditBusinessMessage(
+            tl::types::UpdateBotEditBusinessMessage {
+                connection_id: "abc".into(),
+                message: tl::enums::Message::Message(bare_message(9, 42, "edited", true)),
+                reply_to_message: None,
+                qts: 2,
+            },
+        ));
+        let value = edited_message_json(&edited, 42, 9, "fallback");
+        assert_eq!(value["text"], "edited");
+    }
+
     #[test]
     fn deleted_business_messages_name_the_chat() {
         let update = tl::types::UpdateBotDeleteBusinessMessage {

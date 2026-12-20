@@ -19,6 +19,8 @@ async def edit_message_media(
     media: InputMedia,
     reply_markup: ReplyMarkup | None = None,
     file_name: str | None = None,
+    *,
+    business_connection_id: str | None = None,
 ) -> Message:
     """Replace the media of a message.
 
@@ -42,6 +44,9 @@ async def edit_message_media(
             instruction to remove the reply keyboard or force a reply.
         file_name: The name to give an uploaded file. For a binary file object
             it overrides the object's ``.name``.
+        business_connection_id: The id of the business connection to edit the message
+            through, when it is a business account's message; bots only. A business
+            message's :attr:`~oxigram.types.Message.business_connection_id` names it.
 
     Returns:
         The edited message.
@@ -83,4 +88,5 @@ async def edit_message_media(
         caption,
         parsed_entities,
         await self._reply_markup(reply_markup),
+        business_connection_id,
     )

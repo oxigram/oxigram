@@ -25,6 +25,7 @@ async def edit_message_text(
     *,
     show_caption_above_media: bool | None = None,
     link_preview_options: LinkPreviewOptions | None = None,
+    business_connection_id: str | None = None,
 ) -> Message:
     """Edit the text of a message.
 
@@ -51,6 +52,9 @@ async def edit_message_text(
             goes below.
         link_preview_options: Which link to preview and how: its size, and
             whether it goes above the text.
+        business_connection_id: The id of the business connection to edit the message
+            through, when it is a business account's message; bots only. A business
+            message's :attr:`~oxigram.types.Message.business_connection_id` names it.
 
     Returns:
         The edited message.
@@ -83,4 +87,5 @@ async def edit_message_text(
         parsed_entities,
         bool(show_caption_above_media) or above_text,
         web_page,
+        business_connection_id,
     )

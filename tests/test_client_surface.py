@@ -725,6 +725,7 @@ def test_edit_message_caption_delegates_to_the_text_path():
             "entities",
             "invert_media",
             "web_page",
+            "business_connection_id",
         }
         assert (call["chat_id"], call["message_id"]) == (111, 5)
         assert call["invert_media"] is False
@@ -838,6 +839,7 @@ def test_edit_message_reply_markup_marshal():
             "chat_id": 111,
             "message_id": 5,
             "reply_markup": _KEYBOARD_JSON,
+            "business_connection_id": None,
         }
 
         # the echo's keyboard parses back into the markup type
@@ -851,7 +853,12 @@ def test_edit_message_reply_markup_marshal():
         # no markup argument clears the keyboard
         await app.edit_message_reply_markup(111, 5)
         assert native.calls[1].name == "edit_message_reply_markup"
-        assert native.calls[1].args == {"chat_id": 111, "message_id": 5, "reply_markup": None}
+        assert native.calls[1].args == {
+            "chat_id": 111,
+            "message_id": 5,
+            "reply_markup": None,
+            "business_connection_id": None,
+        }
 
     asyncio.run(main())
 
@@ -885,6 +892,7 @@ def test_message_bound_edit_methods():
             "chat_id": -100123,
             "message_id": 9,
             "reply_markup": None,
+            "business_connection_id": None,
         }
 
     asyncio.run(main())
@@ -921,6 +929,7 @@ def test_callback_query_bound_edits():
             "chat_id": -100123,
             "message_id": 5,
             "reply_markup": None,
+            "business_connection_id": None,
         }
 
         # an inline-mode callback carries no message to edit
@@ -952,7 +961,12 @@ def test_delete_messages_takes_any_iterable_and_returns_the_count(message_ids, s
     deleted = app.delete_messages(111, message_ids, revoke=False)
     assert deleted == len(sent)
     call = native.last("delete_messages")
-    assert call.args == {"chat_id": 111, "message_ids": sent, "revoke": False}
+    assert call.args == {
+        "chat_id": 111,
+        "message_ids": sent,
+        "revoke": False,
+        "business_connection_id": None,
+    }
 
 
 def test_pin_chat_message_follows_pyrogram():
@@ -973,6 +987,7 @@ def test_pin_chat_message_follows_pyrogram():
         "message_id": 5,
         "disable_notification": True,
         "both_sides": True,
+        "business_connection_id": None,
     }
 
     native.replies["pin_chat_message"] = None
@@ -983,7 +998,11 @@ def test_pin_chat_message_follows_pyrogram():
 def test_unpin_chat_message_defaults_to_the_latest_pin():
     app, native = _client()
     assert app.unpin_chat_message(111) is True
-    assert native.last("unpin_chat_message").args == {"chat_id": 111, "message_id": 0}
+    assert native.last("unpin_chat_message").args == {
+        "chat_id": 111,
+        "message_id": 0,
+        "business_connection_id": None,
+    }
 
 
 def test_get_chat_members_pages_through_the_core():

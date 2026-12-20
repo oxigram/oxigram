@@ -267,16 +267,28 @@ def test_send_chat_action_maps_the_enum():
     assert _run(app.send_chat_action(111, ChatAction.TYPING)) is True
     assert len(native.calls) == 1
     assert native.calls[0].name == "send_chat_action"
-    assert native.calls[0].args == {"chat_id": 111, "action": "typing"}
+    assert native.calls[0].args == {
+        "chat_id": 111,
+        "action": "typing",
+        "business_connection_id": None,
+    }
 
     # upload actions go by their plain names; the core adds progress=0
     _run(app.send_chat_action(111, ChatAction.UPLOAD_VIDEO))
     assert native.calls[1].name == "send_chat_action"
-    assert native.calls[1].args == {"chat_id": 111, "action": "upload_video"}
+    assert native.calls[1].args == {
+        "chat_id": 111,
+        "action": "upload_video",
+        "business_connection_id": None,
+    }
 
     _run(app.send_chat_action(111, ChatAction.CANCEL))
     assert native.calls[2].name == "send_chat_action"
-    assert native.calls[2].args == {"chat_id": 111, "action": "cancel"}
+    assert native.calls[2].args == {
+        "chat_id": 111,
+        "action": "cancel",
+        "business_connection_id": None,
+    }
 
 
 def test_send_chat_action_accepts_the_raw_strings():
@@ -286,11 +298,19 @@ def test_send_chat_action_accepts_the_raw_strings():
 
     _run(app.send_chat_action(111, "typing"))
     assert native.calls[0].name == "send_chat_action"
-    assert native.calls[0].args == {"chat_id": 111, "action": "typing"}
+    assert native.calls[0].args == {
+        "chat_id": 111,
+        "action": "typing",
+        "business_connection_id": None,
+    }
 
     _run(app.send_chat_action(111, "TYPING"))
     assert native.calls[1].name == "send_chat_action"
-    assert native.calls[1].args == {"chat_id": 111, "action": "typing"}
+    assert native.calls[1].args == {
+        "chat_id": 111,
+        "action": "typing",
+        "business_connection_id": None,
+    }
 
     with pytest.raises(ValueError, match="invalid chat action"):
         _run(app.send_chat_action(111, "flapping"))
@@ -486,7 +506,11 @@ def test_message_bound_reply_cached_media_media_group_and_action():
 
     assert _run(message.reply_chat_action(ChatAction.UPLOAD_PHOTO)) is True
     assert native.calls[2].name == "send_chat_action"
-    assert native.calls[2].args == {"chat_id": -100123, "action": "upload_photo"}
+    assert native.calls[2].args == {
+        "chat_id": -100123,
+        "action": "upload_photo",
+        "business_connection_id": None,
+    }
 
 
 # -- the geo, contact, dice and game types ---------------------------------------------

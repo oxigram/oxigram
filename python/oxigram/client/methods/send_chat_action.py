@@ -28,6 +28,8 @@ async def send_chat_action(
     self: Client,
     chat_id: int | str,
     action: Any,
+    *,
+    business_connection_id: str | None = None,
 ) -> bool:
     """Show a status such as "typing…" or "sending a photo…" in a chat.
 
@@ -42,6 +44,9 @@ async def send_chat_action(
             member, or its value or name as a string (``"typing"``,
             ``"UPLOAD_PHOTO"``). :attr:`~oxigram.enums.ChatAction.CANCEL` stops
             the current action.
+        business_connection_id: The id of the business connection to show the action
+            through, in a business account's chat; bots only. A business message's
+            :attr:`~oxigram.types.Message.business_connection_id` names it.
 
     Returns:
         ``True`` on success.
@@ -62,4 +67,8 @@ async def send_chat_action(
     """
     name = _action_name(action)
     resolved = await self._resolve_chat_id(chat_id)
-    return bool(await self._call(self._require_client().send_chat_action, resolved, name))
+    return bool(
+        await self._call(
+            self._require_client().send_chat_action, resolved, name, business_connection_id
+        )
+    )

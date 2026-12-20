@@ -222,7 +222,7 @@ use crate::client::media::{
 };
 use crate::client::messaging::{
     Caption, Entity, SendOptions, SendOptionsArg, WebPageArg, generate_random_id, messages_filter,
-    patch_short_sent_chat, resolve_mention_entities, tl_entities, web_page_media,
+    patch_short_sent_chat, resolve_mention_entities, tag_business, tl_entities, web_page_media,
 };
 use crate::client::peers::{decode_peer_lists, input_peer_json, updates_peer_lists};
 use crate::client::stories::{

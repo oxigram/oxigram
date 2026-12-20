@@ -20,18 +20,23 @@ struct GroupItem {
 async fn group_item_media(
     client: &Client,
     peer: &tl::enums::InputPeer,
-    kind: MediaKind,
-    input: MediaInput,
-    thumb: Option<MediaInput>,
-    fields: MediaFields,
+    item: GroupItem,
+    business: Option<&str>,
 ) -> Result<tl::enums::InputMedia, Value> {
+    let GroupItem {
+        input,
+        thumb,
+        kind,
+        fields,
+        ..
+    } = item;
     let spoiler = fields.spoiler;
     let upload = match input {
         MediaInput::FileId(file_id) => return file_id_media(&file_id, kind, false, None),
         MediaInput::Url(url) => external_media(kind, url, spoiler, None),
         MediaInput::Local(payload) => uploaded_media(client, kind, payload, thumb, fields).await?,
     };
-    reupload_reference(client, peer, upload, spoiler).await
+    reupload_reference(client, peer, upload, spoiler, business).await
 }
 
 #[pymethods]
@@ -74,48 +79,41 @@ impl PyClient {
             let peer: tl::enums::InputPeer = ctx.peer_ref(chat_id).await?.into();
 
             let mut multi_media = Vec::with_capacity(group_items.len());
-            for item in group_items {
-                let media = group_item_media(
-                    &ctx.client,
-                    &peer,
-                    item.kind,
-                    item.input,
-                    item.thumb,
-                    item.fields,
-                )
-                .await?;
-                let entities = resolve_mention_entities(&ctx.session, item.entities).await;
+            for mut item in group_items {
+                let (caption, entities) = (
+                    std::mem::take(&mut item.caption),
+                    std::mem::take(&mut item.entities),
+                );
+                let media = group_item_media(&ctx.client, &peer, item, options.business()).await?;
+                let entities = resolve_mention_entities(&ctx.session, entities).await;
                 multi_media.push(tl::enums::InputSingleMedia::Media(
                     tl::types::InputSingleMedia {
                         media,
                         random_id: generate_random_id(),
-                        message: item.caption,
+                        message: caption,
                         entities,
                     },
                 ));
             }
 
-            let updates = ctx
-                .client
-                .invoke(&tl::functions::messages::SendMultiMedia {
-                    silent: options.silent,
-                    background: false,
-                    clear_draft: false,
-                    noforwards: options.noforwards,
-                    update_stickersets_order: false,
-                    invert_media: options.invert_media,
-                    allow_paid_floodskip: false,
-                    peer,
-                    reply_to: options.input_reply_to(&ctx).await?,
-                    multi_media,
-                    schedule_date: options.schedule_date,
-                    send_as: None,
-                    quick_reply_shortcut: None,
-                    effect: options.effect,
-                    allow_paid_stars: None,
-                })
-                .await
-                .map_err(|e| invocation_payload(&e))?;
+            let request = tl::functions::messages::SendMultiMedia {
+                silent: options.silent,
+                background: false,
+                clear_draft: false,
+                noforwards: options.noforwards,
+                update_stickersets_order: false,
+                invert_media: options.invert_media,
+                allow_paid_floodskip: false,
+                peer,
+                reply_to: options.input_reply_to(&ctx).await?,
+                multi_media,
+                schedule_date: options.schedule_date,
+                send_as: None,
+                quick_reply_shortcut: None,
+                effect: options.effect,
+                allow_paid_stars: None,
+            };
+            let updates = ctx.invoke_as(options.business(), request).await?;
 
             ctx.ingest_updates(&updates).await;
             let (messages, users, chats): (
@@ -137,7 +135,11 @@ impl PyClient {
             };
             let list: Vec<Value> = messages
                 .iter()
-                .map(|message| raw_message_json(message, &users, &chats))
+                .map(|message| {
+                    let mut value = raw_message_json(message, &users, &chats);
+                    tag_business(&mut value, options.business());
+                    value
+                })
                 .collect();
             Ok(Value::Array(list).into())
         })
@@ -153,6 +155,8 @@ fn sent_group_messages(updates: &[tl::enums::Update]) -> Vec<tl::enums::Message>
             tl::enums::Update::NewMessage(u) => Some(u.message.clone()),
             tl::enums::Update::NewChannelMessage(u) => Some(u.message.clone()),
             tl::enums::Update::NewScheduledMessage(u) => Some(u.message.clone()),
+            // sent through a business connection
+            tl::enums::Update::BotNewBusinessMessage(u) => Some(u.message.clone()),
             _ => None,
         })
         .collect()

@@ -165,11 +165,12 @@ class PyClient:
         large topic in batches, so the request repeats until nothing is
         left.
         """
-    async def delete_messages(self, /, chat_id: SupportsIndex, message_ids: SupportsGetItem[int, SupportsIndex], revoke: bool = True) -> int:
+    async def delete_messages(self, /, chat_id: SupportsIndex, message_ids: SupportsGetItem[int, SupportsIndex], revoke: bool = True, business_connection_id: str | None = None) -> int:
         """
         Delete messages; returns the number actually deleted. `revoke`
         deletes them for everyone in private chats and basic groups;
-        channel and supergroup deletions always are.
+        channel and supergroup deletions always are. `business_connection_id`
+        deletes from a business account's chat.
         """
     async def delete_profile_photos(self, /, photo_ids: SupportsGetItem[int, str]) -> bool:
         """
@@ -221,7 +222,7 @@ class PyClient:
         `web_page` picks a text's link preview (see [`web_page_media`]).
         Returns whether Telegram applied the edit.
         """
-    async def edit_message_media(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, media: Any, media_meta: "dict[str, Any]", thumb: Any | None = None, caption: str | None = None, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> Any:
+    async def edit_message_media(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, media: Any, media_meta: "dict[str, Any]", thumb: Any | None = None, caption: str | None = None, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None, business_connection_id: str | None = None) -> Any:
         """
         Replace a message's media; returns the edited message.
 
@@ -230,17 +231,21 @@ class PyClient:
         duration, `has_spoiler`, `show_caption_above_media`, performer/title,
         `file_name`). A `caption`
         of `None` keeps the original caption; `""` clears it.
+        `business_connection_id` edits a business account's message.
         """
-    async def edit_message_reply_markup(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, reply_markup: "dict[str, Any] | None" = None) -> Any:
+    async def edit_message_reply_markup(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, reply_markup: "dict[str, Any] | None" = None, business_connection_id: str | None = None) -> Any:
         """
         Edit only the reply markup of a message; returns the edited message.
+        `business_connection_id` edits a business account's message.
         """
-    async def edit_message_text(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, text: str, link_preview: bool = True, reply_markup: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None, invert_media: bool = False, web_page: "dict[str, Any] | None" = None) -> Any:
+    async def edit_message_text(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, text: str, link_preview: bool = True, reply_markup: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None, invert_media: bool = False, web_page: "dict[str, Any] | None" = None, business_connection_id: str | None = None) -> Any:
         """
         Edit the text (or caption) of an existing message; `invert_media`
         shows a caption above the media (or the link preview above the
         text), and `web_page` picks the link preview (see
         [`web_page_media`]). Returns the edited message.
+        `business_connection_id` edits a business account's message through
+        its bot's connection.
         """
     async def edit_story(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, media: Any | None = None, thumb: Any | None = None, meta: "dict[str, Any] | None" = None, caption: str | None = None, entities: "list[dict[str, Any]] | None" = None, privacy: "dict[str, Any] | None" = None, areas: "list[dict[str, Any]] | None" = None, music_file_id: str | None = None) -> Any | None:
         """
@@ -580,12 +585,12 @@ class PyClient:
         serialized peers it arrived with). Without it those keys are absent
         and nothing is re-serialized.
         """
-    async def pin_chat_message(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, disable_notification: bool = False, both_sides: bool = False) -> Any | None:
+    async def pin_chat_message(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, disable_notification: bool = False, both_sides: bool = False, business_connection_id: str | None = None) -> Any | None:
         """
         Pin a message in a chat. In private chats it is pinned for both
         sides only with `both_sides`. Returns the service message announcing
         the pin (schema `message`), or `None` when Telegram sends
-        none.
+        none. `business_connection_id` pins in a business account's chat.
         """
     async def promote_chat_member(self, /, chat_id: SupportsIndex, user_id: SupportsIndex, privileges: "dict[str, Any]") -> None:
         """
@@ -682,10 +687,11 @@ class PyClient:
         type; thumbnail and chat-photo ids are refused as download-only.
         Returns the sent message.
         """
-    async def send_chat_action(self, /, chat_id: SupportsIndex, action: str) -> bool:
+    async def send_chat_action(self, /, chat_id: SupportsIndex, action: str, business_connection_id: str | None = None) -> bool:
         """
         Broadcast a chat action ("typing", "upload_photo", ...) named by a
-        `ChatAction`. Returns `True` on success.
+        `ChatAction`. Returns `True` on success. `business_connection_id`
+        shows it on behalf of a business account.
         """
     async def send_code(self, /, phone_number: str) -> Any:
         """
@@ -948,9 +954,10 @@ class PyClient:
         """
         Unpin every message in a chat.
         """
-    async def unpin_chat_message(self, /, chat_id: SupportsIndex, message_id: SupportsIndex = 0) -> None:
+    async def unpin_chat_message(self, /, chat_id: SupportsIndex, message_id: SupportsIndex = 0, business_connection_id: str | None = None) -> None:
         """
-        Unpin one message.
+        Unpin one message (in a business account's chat with
+        `business_connection_id`).
         """
     async def update_profile(self, /, first_name: str | None = None, last_name: str | None = None, bio: str | None = None) -> None:
         """

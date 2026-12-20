@@ -343,12 +343,16 @@ class ClientBase:
         disable_notification: bool | None = None,
         schedule_date: datetime | None = None,
         protect_content: bool | None = None,
+        business_connection_id: str | None = None,
     ) -> dict[str, Any] | None:
         """A send's options as the core's ``send_options`` (``None`` for a
         plain send): ``reply_to``, the reply target, ``effect_id``,
         the message effect, ``invert_media``, a caption shown above the
-        media (or a link preview above the text), and the delivery flags
-        ``disable_notification``, ``schedule_date`` and ``protect_content``."""
+        media (or a link preview above the text), the delivery flags
+        ``disable_notification``, ``schedule_date`` and ``protect_content``,
+        and ``business_connection_id``, the business connection to send
+        through. Options left out are not sent at all, so a Pyrogram-style
+        call sends what it always did."""
         options: dict[str, Any] = {}
         if disable_notification:
             options["disable_notification"] = True
@@ -363,6 +367,8 @@ class ClientBase:
             options["effect_id"] = int(message_effect_id)
         if invert_media:
             options["invert_media"] = True
+        if business_connection_id:
+            options["business_connection_id"] = business_connection_id
         return options or None
 
     async def _reply_to(

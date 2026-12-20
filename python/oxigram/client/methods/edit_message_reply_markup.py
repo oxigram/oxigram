@@ -16,6 +16,8 @@ async def edit_message_reply_markup(
     chat_id: int | str,
     message_id: int,
     reply_markup: ReplyMarkup | None = None,
+    *,
+    business_connection_id: str | None = None,
 ) -> Message:
     """Edit only the inline keyboard of a message.
 
@@ -26,6 +28,9 @@ async def edit_message_reply_markup(
             or without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
         message_id: The id of the message to edit.
         reply_markup: The new inline keyboard. ``None`` removes the keyboard.
+        business_connection_id: The id of the business connection to edit the message
+            through, when it is a business account's message; bots only. A business
+            message's :attr:`~oxigram.types.Message.business_connection_id` names it.
 
     Returns:
         The edited message.
@@ -49,4 +54,5 @@ async def edit_message_reply_markup(
         chat_id,
         message_id,
         await self._reply_markup(reply_markup),
+        business_connection_id,
     )

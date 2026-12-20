@@ -9,7 +9,8 @@ impl PyClient {
     /// duration, `has_spoiler`, `show_caption_above_media`, performer/title,
     /// `file_name`). A `caption`
     /// of `None` keeps the original caption; `""` clears it.
-    #[pyo3(signature = (chat_id, message_id, media, media_meta: "dict[str, Any]", thumb = None, caption = None, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None))]
+    /// `business_connection_id` edits a business account's message.
+    #[pyo3(signature = (chat_id, message_id, media, media_meta: "dict[str, Any]", thumb = None, caption = None, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None, business_connection_id = None))]
     #[allow(clippy::too_many_arguments)]
     async fn edit_message_media(
         &self,
@@ -21,6 +22,7 @@ impl PyClient {
         caption: Option<String>,
         entities: Option<Arg<Vec<Entity>>>,
         reply_markup: Option<Arg<ReplyMarkupArg>>,
+        business_connection_id: Option<String>,
     ) -> PyResult<Schema> {
         let Arg(meta) = media_meta;
         let kind = MediaKind::from_input_media(&meta)
@@ -33,13 +35,14 @@ impl PyClient {
         let reply_markup = tl_reply_markup(reply_markup)?;
 
         self.run(move |ctx| async move {
+            let business = business_connection_id.as_deref();
             let peer: tl::enums::InputPeer = ctx.peer_ref(chat_id).await?.into();
 
             let spoiler = fields.spoiler;
             let media = match input {
                 MediaInput::Local(payload) => {
                     let upload = uploaded_media(&ctx.client, kind, payload, thumb, fields).await?;
-                    reupload_reference(&ctx.client, &peer, upload, spoiler).await?
+                    reupload_reference(&ctx.client, &peer, upload, spoiler, business).await?
                 }
                 MediaInput::Url(url) => external_media(kind, url, spoiler, None),
                 // Pyrogram's file-id branches set no spoiler.
@@ -56,28 +59,27 @@ impl PyClient {
 
             let echo_text = message.clone().unwrap_or_default();
 
-            let updates = ctx
-                .client
-                .invoke(&tl::functions::messages::EditMessage {
-                    no_webpage: false,
-                    invert_media,
-                    peer,
-                    id: message_id,
-                    message,
-                    media: Some(media),
-                    reply_markup,
-                    entities,
-                    schedule_date: None,
-                    schedule_repeat_period: None,
-                    quick_reply_shortcut_id: None,
-                    rich_message: None,
-                })
-                .await
-                .map_err(|e| invocation_payload(&e))?;
+            let request = tl::functions::messages::EditMessage {
+                no_webpage: false,
+                invert_media,
+                peer,
+                id: message_id,
+                message,
+                media: Some(media),
+                reply_markup,
+                entities,
+                schedule_date: None,
+                schedule_repeat_period: None,
+                quick_reply_shortcut_id: None,
+                rich_message: None,
+            };
+            let updates = ctx.invoke_as(business, request).await?;
 
             ctx.ingest_updates(&updates).await;
 
-            Ok(edited_message_json(&updates, chat_id, message_id, &echo_text).into())
+            let mut edited = edited_message_json(&updates, chat_id, message_id, &echo_text);
+            tag_business(&mut edited, business);
+            Ok(edited.into())
         })
         .await
     }

@@ -897,8 +897,22 @@ class Message(Update):
             raise ValueError("this message has no id; it cannot be edited or deleted")
         return self.id
 
-    def _reply_args(self, quote: bool | None, reply_to_message_id: int | None) -> dict[str, Any]:
-        """Target chat and reply id for a ``reply_*`` call, applying the quote rule."""
+    def _business_args(self) -> dict[str, Any]:
+        """``business_connection_id`` for a bound call on a business message,
+        which goes through the same connection (empty for other messages)."""
+        if self.business_connection_id:
+            return {"business_connection_id": self.business_connection_id}
+        return {}
+
+    def _reply_args(
+        self,
+        quote: bool | None,
+        reply_to_message_id: int | None,
+        kwargs: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Target chat and reply id for a ``reply_*`` call, applying the quote
+        rule. With the call's other ``kwargs``, it also sends through the
+        message's business connection, unless the call names its own."""
         if reply_to_message_id is None:
             if quote is None:
                 quote = self.chat is not None and self.chat.type != ChatType.PRIVATE
@@ -912,6 +926,10 @@ class Message(Update):
         # quoting it land in the General topic: the reply stays in the topic.
         if self.is_topic_message and self.message_thread_id and not is_legacy(self._client):
             args["message_thread_id"] = self.message_thread_id
+        if kwargs is not None:
+            for key, value in self._business_args().items():
+                if key not in kwargs:
+                    args[key] = value
         return args
 
     async def reply_text(
@@ -932,6 +950,7 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_message` that sends to this message's
         chat and, outside private chats, replies to this message. ``reply`` is an alias.
+        On a business message the reply goes through its business connection.
 
         Args:
             text: The message text.
@@ -977,7 +996,7 @@ class Message(Update):
             ```
         """
         return await self.client.send_message(
-            **self._reply_args(quote, reply_to_message_id),
+            **self._reply_args(quote, reply_to_message_id, kwargs),
             text=text,
             parse_mode=parse_mode,
             entities=entities,
@@ -1011,6 +1030,7 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_photo` that sends to this message's
         chat and, outside private chats, replies to this message.
+        On a business message the reply goes through its business connection.
 
         Args:
             photo: The photo to send: a local file path, an HTTP(S) URL for Telegram
@@ -1062,7 +1082,7 @@ class Message(Update):
             ```
         """
         return await self.client.send_photo(
-            **self._reply_args(quote, reply_to_message_id),
+            **self._reply_args(quote, reply_to_message_id, kwargs),
             photo=photo,
             caption=caption,
             parse_mode=parse_mode,
@@ -1098,6 +1118,7 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_document` that sends to this message's
         chat and, outside private chats, replies to this message.
+        On a business message the reply goes through its business connection.
 
         Args:
             document: The document to send: a local file path, an HTTP(S) URL for Telegram
@@ -1148,7 +1169,7 @@ class Message(Update):
             ValueError: When the message has no chat (it was built by hand).
         """
         return await self.client.send_document(
-            **self._reply_args(quote, reply_to_message_id),
+            **self._reply_args(quote, reply_to_message_id, kwargs),
             document=document,
             thumb=thumb,
             caption=caption,
@@ -1189,6 +1210,7 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_video` that sends to this message's
         chat and, outside private chats, replies to this message.
+        On a business message the reply goes through its business connection.
 
         Args:
             video: The video to send: a local file path, an HTTP(S) URL for Telegram
@@ -1241,7 +1263,7 @@ class Message(Update):
             ValueError: When the message has no chat (it was built by hand).
         """
         return await self.client.send_video(
-            **self._reply_args(quote, reply_to_message_id),
+            **self._reply_args(quote, reply_to_message_id, kwargs),
             video=video,
             caption=caption,
             parse_mode=parse_mode,
@@ -1282,6 +1304,7 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_audio` that sends to this message's
         chat and, outside private chats, replies to this message.
+        On a business message the reply goes through its business connection.
 
         Args:
             audio: The audio file to send: a local file path, an HTTP(S) URL for Telegram
@@ -1329,7 +1352,7 @@ class Message(Update):
             ValueError: When the message has no chat (it was built by hand).
         """
         return await self.client.send_audio(
-            **self._reply_args(quote, reply_to_message_id),
+            **self._reply_args(quote, reply_to_message_id, kwargs),
             audio=audio,
             caption=caption,
             parse_mode=parse_mode,
@@ -1364,6 +1387,7 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_voice` that sends to this message's
         chat and, outside private chats, replies to this message.
+        On a business message the reply goes through its business connection.
 
         Args:
             voice: The voice note to send: a local file path, an HTTP(S) URL for Telegram
@@ -1407,7 +1431,7 @@ class Message(Update):
             ValueError: When the message has no chat (it was built by hand).
         """
         return await self.client.send_voice(
-            **self._reply_args(quote, reply_to_message_id),
+            **self._reply_args(quote, reply_to_message_id, kwargs),
             voice=voice,
             caption=caption,
             parse_mode=parse_mode,
@@ -1443,6 +1467,7 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_animation` that sends to this message's
         chat and, outside private chats, replies to this message.
+        On a business message the reply goes through its business connection.
 
         Args:
             animation: The animation to send: a local file path, an HTTP(S) URL for Telegram
@@ -1492,7 +1517,7 @@ class Message(Update):
             ValueError: When the message has no chat (it was built by hand).
         """
         return await self.client.send_animation(
-            **self._reply_args(quote, reply_to_message_id),
+            **self._reply_args(quote, reply_to_message_id, kwargs),
             animation=animation,
             caption=caption,
             parse_mode=parse_mode,
@@ -1535,6 +1560,7 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_poll` that sends to this message's
         chat and, outside private chats, replies to this message.
+        On a business message the reply goes through its business connection.
 
         Args:
             question: The poll's question.
@@ -1580,7 +1606,7 @@ class Message(Update):
             ValueError: When the message has no chat (it was built by hand).
         """
         return await self.client.send_poll(
-            **self._reply_args(quote, reply_to_message_id),
+            **self._reply_args(quote, reply_to_message_id, kwargs),
             question=question,
             options=options,
             is_anonymous=is_anonymous,
@@ -1615,6 +1641,7 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_sticker` that sends to this message's
         chat and, outside private chats, replies to this message.
+        On a business message the reply goes through its business connection.
 
         Args:
             sticker: The sticker to send: a local file path, an HTTP(S) URL for Telegram
@@ -1651,7 +1678,7 @@ class Message(Update):
             ValueError: When the message has no chat (it was built by hand).
         """
         return await self.client.send_sticker(
-            **self._reply_args(quote, reply_to_message_id),
+            **self._reply_args(quote, reply_to_message_id, kwargs),
             sticker=sticker,
             disable_notification=disable_notification,
             reply_markup=reply_markup,
@@ -1678,6 +1705,7 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_video_note` that sends to this message's
         chat and, outside private chats, replies to this message.
+        On a business message the reply goes through its business connection.
 
         Args:
             video_note: The video note to send: a local file path, the ``file_id`` of a video note
@@ -1717,7 +1745,7 @@ class Message(Update):
             ValueError: When the message has no chat (it was built by hand).
         """
         return await self.client.send_video_note(
-            **self._reply_args(quote, reply_to_message_id),
+            **self._reply_args(quote, reply_to_message_id, kwargs),
             video_note=video_note,
             duration=duration,
             length=length,
@@ -1743,6 +1771,7 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_location` that sends to this message's
         chat and, outside private chats, replies to this message.
+        On a business message the reply goes through its business connection.
 
         Args:
             latitude: The location's latitude.
@@ -1771,7 +1800,7 @@ class Message(Update):
             ValueError: When the message has no chat (it was built by hand).
         """
         return await self.client.send_location(
-            **self._reply_args(quote, reply_to_message_id),
+            **self._reply_args(quote, reply_to_message_id, kwargs),
             latitude=latitude,
             longitude=longitude,
             disable_notification=disable_notification,
@@ -1797,6 +1826,7 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_venue` that sends to this message's
         chat and, outside private chats, replies to this message.
+        On a business message the reply goes through its business connection.
 
         Args:
             latitude: The venue's latitude.
@@ -1829,7 +1859,7 @@ class Message(Update):
             ValueError: When the message has no chat (it was built by hand).
         """
         return await self.client.send_venue(
-            **self._reply_args(quote, reply_to_message_id),
+            **self._reply_args(quote, reply_to_message_id, kwargs),
             latitude=latitude,
             longitude=longitude,
             title=title,
@@ -1857,6 +1887,7 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_contact` that sends to this message's
         chat and, outside private chats, replies to this message.
+        On a business message the reply goes through its business connection.
 
         Args:
             phone_number: The contact's phone number.
@@ -1887,7 +1918,7 @@ class Message(Update):
             ValueError: When the message has no chat (it was built by hand).
         """
         return await self.client.send_contact(
-            **self._reply_args(quote, reply_to_message_id),
+            **self._reply_args(quote, reply_to_message_id, kwargs),
             phone_number=phone_number,
             first_name=first_name,
             last_name=last_name,
@@ -1909,6 +1940,7 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_media_group` that sends to this message's
         chat and, outside private chats, replies to this message.
+        On a business message the reply goes through its business connection.
 
         Args:
             media: The album's items: :class:`~oxigram.types.InputMediaPhoto`,
@@ -1937,7 +1969,7 @@ class Message(Update):
             ValueError: When the message has no chat (it was built by hand).
         """
         return await self.client.send_media_group(
-            **self._reply_args(quote, reply_to_message_id),
+            **self._reply_args(quote, reply_to_message_id, kwargs),
             media=media,
             disable_notification=disable_notification,
             **kwargs,
@@ -1959,6 +1991,7 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_cached_media` that sends to this message's
         chat and, outside private chats, replies to this message.
+        On a business message the reply goes through its business connection.
 
         Args:
             file_id: The ``file_id`` of the media to send, of any kind (a photo, a
@@ -1993,7 +2026,7 @@ class Message(Update):
             ValueError: When the message has no chat (it was built by hand).
         """
         return await self.client.send_cached_media(
-            **self._reply_args(quote, reply_to_message_id),
+            **self._reply_args(quote, reply_to_message_id, kwargs),
             file_id=file_id,
             caption=caption,
             parse_mode=parse_mode,
@@ -2007,7 +2040,8 @@ class Message(Update):
         """Show a chat action, such as typing, in this message's chat.
 
         A shortcut for :meth:`Client.send_chat_action` with
-        ``chat_id`` filled in.
+        ``chat_id`` filled in. On a business
+        message it goes through the message's business connection.
 
         Args:
             action: The action to show, a :class:`~oxigram.enums.ChatAction`;
@@ -2019,7 +2053,9 @@ class Message(Update):
         Raises:
             ValueError: When the message has no chat (it was built by hand).
         """
-        return await self.client.send_chat_action(chat_id=self._bound_chat_id(), action=action)
+        return await self.client.send_chat_action(
+            chat_id=self._bound_chat_id(), action=action, **self._business_args()
+        )
 
     async def reply_game(
         self,
@@ -2034,6 +2070,7 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_game` that sends to this message's
         chat and, outside private chats, replies to this message. Bots only.
+        On a business message the reply goes through its business connection.
 
         Args:
             game_short_name: The game's short name, as set up with @BotFather.
@@ -2061,7 +2098,7 @@ class Message(Update):
             ValueError: When the message has no chat (it was built by hand).
         """
         return await self.client.send_game(
-            **self._reply_args(quote, reply_to_message_id),
+            **self._reply_args(quote, reply_to_message_id, kwargs),
             game_short_name=game_short_name,
             disable_notification=disable_notification,
             reply_markup=reply_markup,
@@ -2141,7 +2178,8 @@ class Message(Update):
         """Edit this message's text.
 
         A shortcut for :meth:`Client.edit_message_text` with
-        ``chat_id`` and ``message_id`` filled in. ``edit`` is an alias.
+        ``chat_id`` and ``message_id`` filled in. ``edit`` is an alias. On a business
+        message it goes through the message's business connection.
 
         Args:
             text: The new text.
@@ -2173,6 +2211,7 @@ class Message(Update):
         return await self.client.edit_message_text(
             chat_id=self._bound_chat_id(),
             message_id=self._bound_message_id(),
+            **self._business_args(),
             text=text,
             parse_mode=parse_mode,
             entities=entities,
@@ -2195,7 +2234,8 @@ class Message(Update):
         """Edit this media message's caption.
 
         A shortcut for :meth:`Client.edit_message_caption` with
-        ``chat_id`` and ``message_id`` filled in.
+        ``chat_id`` and ``message_id`` filled in. On a business
+        message it goes through the message's business connection.
 
         Args:
             caption: The new caption.
@@ -2218,6 +2258,7 @@ class Message(Update):
         return await self.client.edit_message_caption(
             chat_id=self._bound_chat_id(),
             message_id=self._bound_message_id(),
+            **self._business_args(),
             caption=caption,
             parse_mode=parse_mode,
             caption_entities=caption_entities,
@@ -2229,7 +2270,8 @@ class Message(Update):
         """Replace this message's media with a new photo, video, animation, audio file or document.
 
         A shortcut for :meth:`Client.edit_message_media` with
-        ``chat_id`` and ``message_id`` filled in.
+        ``chat_id`` and ``message_id`` filled in. On a business
+        message it goes through the message's business connection.
 
         Args:
             media: The new media, as an :class:`~oxigram.types.InputMedia`
@@ -2247,6 +2289,7 @@ class Message(Update):
         return await self.client.edit_message_media(
             chat_id=self._bound_chat_id(),
             message_id=self._bound_message_id(),
+            **self._business_args(),
             media=media,
             reply_markup=reply_markup,
         )
@@ -2255,7 +2298,8 @@ class Message(Update):
         """Edit this message's inline keyboard, leaving its text and media as they are.
 
         A shortcut for :meth:`Client.edit_message_reply_markup` with
-        ``chat_id`` and ``message_id`` filled in.
+        ``chat_id`` and ``message_id`` filled in. On a business
+        message it goes through the message's business connection.
 
         Args:
             reply_markup: The new inline keyboard. ``None``, the default, removes
@@ -2271,6 +2315,7 @@ class Message(Update):
         return await self.client.edit_message_reply_markup(
             chat_id=self._bound_chat_id(),
             message_id=self._bound_message_id(),
+            **self._business_args(),
             reply_markup=reply_markup,
         )
 
@@ -2280,7 +2325,8 @@ class Message(Update):
         """Pin this message in its chat.
 
         A shortcut for :meth:`Client.pin_chat_message` with
-        ``chat_id`` and ``message_id`` filled in.
+        ``chat_id`` and ``message_id`` filled in. On a business
+        message it goes through the message's business connection.
 
         Args:
             disable_notification: Pin it silently, without notifying the chat's
@@ -2298,6 +2344,7 @@ class Message(Update):
         return await self.client.pin_chat_message(
             chat_id=self._bound_chat_id(),
             message_id=self._bound_message_id(),
+            **self._business_args(),
             disable_notification=disable_notification,
             both_sides=both_sides,
         )
@@ -2306,7 +2353,8 @@ class Message(Update):
         """Unpin this message.
 
         A shortcut for :meth:`Client.unpin_chat_message` with
-        ``chat_id`` and ``message_id`` filled in.
+        ``chat_id`` and ``message_id`` filled in. On a business
+        message it goes through the message's business connection.
 
         Returns:
             ``True`` on success.
@@ -2316,14 +2364,17 @@ class Message(Update):
                 hand).
         """
         return await self.client.unpin_chat_message(
-            chat_id=self._bound_chat_id(), message_id=self._bound_message_id()
+            chat_id=self._bound_chat_id(),
+            message_id=self._bound_message_id(),
+            **self._business_args(),
         )
 
     async def delete(self, revoke: bool = True) -> int:
         """Delete this message.
 
         A shortcut for :meth:`Client.delete_messages` with
-        ``chat_id`` and ``message_ids`` filled in.
+        ``chat_id`` and ``message_ids`` filled in. On a business
+        message it goes through the message's business connection.
 
         Args:
             revoke: Delete it for everyone. ``False`` deletes it only for
@@ -2345,6 +2396,7 @@ class Message(Update):
             chat_id=self._bound_chat_id(),
             message_ids=self._bound_message_id(),
             revoke=revoke,
+            **self._business_args(),
         )
 
     async def forward(

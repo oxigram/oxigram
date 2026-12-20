@@ -31,6 +31,7 @@ async def send_message(
     reply_parameters: ReplyParameters | None = None,
     message_effect_id: int | None = None,
     link_preview_options: LinkPreviewOptions | None = None,
+    business_connection_id: str | None = None,
 ) -> Message:
     """Send a text message.
 
@@ -65,6 +66,10 @@ async def send_message(
             when the message is shown), in private chats only.
         link_preview_options: Which link to preview and how: its size, and
             whether it goes above the text.
+        business_connection_id: The id of the business connection to send the message
+            through, on behalf of the business account it connects; bots only. A
+            business message's :attr:`~oxigram.types.Message.business_connection_id`
+            names it.
 
     Returns:
         The sent message.
@@ -102,6 +107,7 @@ async def send_message(
             message_thread_id,
             reply_parameters,
             message_effect_id=message_effect_id,
+            business_connection_id=business_connection_id,
             invert_media=above_text,
             disable_notification=disable_notification,
             schedule_date=schedule_date,

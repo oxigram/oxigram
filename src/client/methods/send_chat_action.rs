@@ -45,8 +45,15 @@ fn chat_action(name: &str) -> Option<tl::enums::SendMessageAction> {
 #[pymethods]
 impl PyClient {
     /// Broadcast a chat action ("typing", "upload_photo", ...) named by a
-    /// `ChatAction`. Returns `True` on success.
-    async fn send_chat_action(&self, chat_id: i64, action: String) -> PyResult<bool> {
+    /// `ChatAction`. Returns `True` on success. `business_connection_id`
+    /// shows it on behalf of a business account.
+    #[pyo3(signature = (chat_id, action, business_connection_id = None))]
+    async fn send_chat_action(
+        &self,
+        chat_id: i64,
+        action: String,
+        business_connection_id: Option<String>,
+    ) -> PyResult<bool> {
         let action_name = action.to_lowercase();
         let wire_action = chat_action(&action_name)
             .ok_or_else(|| config_err(format!("invalid chat action {action_name:?}")))?;
@@ -54,14 +61,13 @@ impl PyClient {
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
 
-            ctx.client
-                .invoke(&tl::functions::messages::SetTyping {
-                    peer: peer_ref.into(),
-                    top_msg_id: None,
-                    action: wire_action,
-                })
+            let request = tl::functions::messages::SetTyping {
+                peer: peer_ref.into(),
+                top_msg_id: None,
+                action: wire_action,
+            };
+            ctx.invoke_as(business_connection_id.as_deref(), request)
                 .await
-                .map_err(|e| invocation_payload(&e))
         })
         .await
     }

@@ -41,6 +41,7 @@ async def send_animation(
     reply_parameters: ReplyParameters | None = None,
     message_effect_id: int | None = None,
     show_caption_above_media: bool | None = None,
+    business_connection_id: str | None = None,
 ) -> Message | None:
     """Send an animation: a GIF, or a short silent video that plays like one.
 
@@ -97,6 +98,10 @@ async def send_animation(
             when the message is shown), in private chats only.
         show_caption_above_media: Show the caption above the media instead of
             below it.
+        business_connection_id: The id of the business connection to send the message
+            through, on behalf of the business account it connects; bots only. A
+            business message's :attr:`~oxigram.types.Message.business_connection_id`
+            names it.
 
     Returns:
         The sent message, or ``None`` if ``progress`` stopped the upload.
@@ -139,6 +144,7 @@ async def send_animation(
             message_thread_id,
             reply_parameters,
             message_effect_id=message_effect_id,
+            business_connection_id=business_connection_id,
             invert_media=show_caption_above_media,
             disable_notification=disable_notification,
             schedule_date=schedule_date,

@@ -43,34 +43,31 @@ impl PyClient {
             let entities = resolve_mention_entities(&ctx.session, entities).await;
 
             let random_id = generate_random_id();
-            let updates = ctx
-                .client
-                .invoke(&tl::functions::messages::SendMessage {
-                    no_webpage: !link_preview,
-                    silent: options.silent,
-                    background: false,
-                    clear_draft: false,
-                    peer: peer_ref.into(),
-                    reply_to: options.input_reply_to(&ctx).await?,
-                    message: text.clone(),
-                    random_id,
-                    reply_markup,
-                    entities,
-                    schedule_date: options.schedule_date,
-                    schedule_repeat_period: None,
-                    send_as: None,
-                    noforwards: options.noforwards,
-                    update_stickersets_order: false,
-                    invert_media: options.invert_media,
-                    quick_reply_shortcut: None,
-                    effect: options.effect,
-                    allow_paid_floodskip: false,
-                    allow_paid_stars: None,
-                    suggested_post: None,
-                    rich_message: None,
-                })
-                .await
-                .map_err(|e| invocation_payload(&e))?;
+            let request = tl::functions::messages::SendMessage {
+                no_webpage: !link_preview,
+                silent: options.silent,
+                background: false,
+                clear_draft: false,
+                peer: peer_ref.into(),
+                reply_to: options.input_reply_to(&ctx).await?,
+                message: text.clone(),
+                random_id,
+                reply_markup,
+                entities,
+                schedule_date: options.schedule_date,
+                schedule_repeat_period: None,
+                send_as: None,
+                noforwards: options.noforwards,
+                update_stickersets_order: false,
+                invert_media: options.invert_media,
+                quick_reply_shortcut: None,
+                effect: options.effect,
+                allow_paid_floodskip: false,
+                allow_paid_stars: None,
+                suggested_post: None,
+                rich_message: None,
+            };
+            let updates = ctx.invoke_as(options.business(), request).await?;
 
             ctx.ingest_updates(&updates).await;
             let mut message_value = sent_message_json(
@@ -83,6 +80,7 @@ impl PyClient {
             );
             // Short-sent replies carry no peers; fill the chat from the cache.
             patch_short_sent_chat(&ctx, chat_id, &mut message_value).await;
+            tag_business(&mut message_value, options.business());
             Ok(message_value.into())
         })
         .await

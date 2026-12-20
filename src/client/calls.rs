@@ -22,6 +22,26 @@ impl Ctx {
             .map_err(|e| invocation_payload(&e))
     }
 
+    /// Invoke a request on behalf of a business account when `business`
+    /// names one of its bot's connections (`invokeWithBusinessConnection`,
+    /// which answers as the inner request does), else as is.
+    pub(crate) async fn invoke_as<R: tl::RemoteCall>(
+        &self,
+        business: Option<&str>,
+        request: R,
+    ) -> CoreResult<R::Return> {
+        match business {
+            Some(connection_id) => {
+                self.invoke(&tl::functions::InvokeWithBusinessConnection {
+                    connection_id: connection_id.to_string(),
+                    query: request,
+                })
+                .await
+            }
+            None => self.invoke(&request).await,
+        }
+    }
+
     /// Invoke a request that answers with `Updates` and feed the users and
     /// chats it carries to the peer caches.
     pub(crate) async fn invoke_updates<R>(&self, request: &R) -> CoreResult<tl::enums::Updates>

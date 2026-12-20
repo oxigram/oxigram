@@ -593,6 +593,8 @@ pub(crate) fn edited_message_json(
         updates.iter().find_map(|update| match update {
             tl::enums::Update::EditMessage(u) => Some(&u.message),
             tl::enums::Update::EditChannelMessage(u) => Some(&u.message),
+            // edited through a business connection
+            tl::enums::Update::BotEditBusinessMessage(u) => Some(&u.message),
             _ => None,
         })
     }) {
@@ -620,12 +622,14 @@ pub(crate) fn updates_parts(
     }
 }
 
-/// The message of a new-message update.
+/// The message of a new-message update, one sent through a business
+/// connection included (the reply readers' view of an `Updates` reply).
 pub(crate) fn new_message(update: &tl::enums::Update) -> Option<&tl::enums::Message> {
     match update {
         tl::enums::Update::NewMessage(u) => Some(&u.message),
         tl::enums::Update::NewChannelMessage(u) => Some(&u.message),
         tl::enums::Update::NewScheduledMessage(u) => Some(&u.message),
+        tl::enums::Update::BotNewBusinessMessage(u) => Some(&u.message),
         _ => None,
     }
 }
