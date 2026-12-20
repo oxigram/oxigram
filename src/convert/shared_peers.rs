@@ -9,10 +9,11 @@ use super::{
     admin_rights_json, marked_channel_id, marked_chat_id, photo_json_from_photo, raw_peer_marked_id,
 };
 
-/// A peer-request button as `request_users` or `request_chat` (the Bot
+/// A peer-request button as `request_users`, `request_chat` (the Bot
 /// API's `KeyboardButtonRequestUsers` / `KeyboardButtonRequestChat`, the
-/// requested fields aside, which received buttons do not carry); `None`
-/// for kinds the Bot API has no button for.
+/// requested fields aside, which received buttons do not carry) or
+/// `request_managed_bot` (`KeyboardButtonRequestManagedBot`); `None` for
+/// kinds the Bot API has no button for.
 pub(crate) fn request_button_json(
     button_id: i32,
     peer_type: &tl::enums::RequestPeerType,
@@ -54,6 +55,14 @@ pub(crate) fn request_button_json(
                 "chat_is_created": t.creator,
                 "user_administrator_rights": rights(&t.user_admin_rights),
                 "bot_administrator_rights": rights(&t.bot_admin_rights),
+            }),
+        ),
+        R::CreateBot(t) if t.bot_managed => (
+            "request_managed_bot",
+            json!({
+                "request_id": button_id,
+                "suggested_name": t.suggested_name,
+                "suggested_username": t.suggested_username,
             }),
         ),
         R::CreateBot(_) => return None,
@@ -181,5 +190,24 @@ mod tests {
             (kind, &value["chat_is_channel"]),
             ("request_chat", &json!(true))
         );
+        let managed = tl::enums::RequestPeerType::CreateBot(tl::types::RequestPeerTypeCreateBot {
+            bot_managed: true,
+            suggested_name: Some("Helper".into()),
+            suggested_username: None,
+        });
+        let (kind, value) = request_button_json(6, &managed, 1).unwrap();
+        assert_eq!(kind, "request_managed_bot");
+        assert_eq!(
+            value,
+            json!({"request_id": 6, "suggested_name": "Helper", "suggested_username": null})
+        );
+        // Creating a bot the requester won't manage has no Bot API button.
+        let unmanaged =
+            tl::enums::RequestPeerType::CreateBot(tl::types::RequestPeerTypeCreateBot {
+                bot_managed: false,
+                suggested_name: None,
+                suggested_username: None,
+            });
+        assert!(request_button_json(7, &unmanaged, 1).is_none());
     }
 }

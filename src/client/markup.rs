@@ -3,9 +3,15 @@
 //! represent is an error, never a silently dropped keyboard.
 //!
 //! ```text
-//! {"type": "inline", "rows": [[button, …], …]}
+//! {"type": "inline", "rows": [[button, …], …], "force_reply"}
 //! {"type": "reply", "rows": [[button, …], …], "resize", "single_use",
-//!  "selective", "persistent", "placeholder"}
+//!  "selective", "persistent", "placeholder", "force_reply"}
+//! ```
+//!
+//! Every button may also carry a `style` (`"primary"`, `"danger"` or
+//! `"success"`) and an `icon_custom_emoji_id`:
+//!
+//! ```text
 //! {"type": "remove", "selective"}
 //! {"type": "force_reply", "selective", "placeholder"}
 //! ```
@@ -24,6 +30,8 @@ use crate::file_id::b64_urlsafe_decode;
 pub(crate) enum ReplyMarkupArg {
     Inline {
         rows: Vec<Vec<InlineButtonArg>>,
+        #[serde(default, deserialize_with = "flag")]
+        force_reply: bool,
     },
     Reply {
         rows: Vec<Vec<ReplyButtonArg>>,
@@ -37,6 +45,8 @@ pub(crate) enum ReplyMarkupArg {
         persistent: bool,
         #[serde(default)]
         placeholder: Option<String>,
+        #[serde(default, deserialize_with = "flag")]
+        force_reply: bool,
     },
     Remove {
         #[serde(default, deserialize_with = "flag")]
@@ -61,21 +71,23 @@ impl ReplyMarkupArg {
     fn into_tl(self) -> PyResult<tl::enums::ReplyMarkup> {
         use tl::enums::ReplyMarkup as M;
         Ok(match self {
-            Self::Inline { rows } => M::ReplyInlineMarkup(tl::types::ReplyInlineMarkup {
-                force_reply: false,
-                rows: rows
-                    .into_iter()
-                    .map(|row| {
-                        let buttons = row
-                            .into_iter()
-                            .map(InlineButtonArg::into_tl)
-                            .collect::<PyResult<_>>()?;
-                        Ok(tl::enums::KeyboardInlineButtonRow::Row(
-                            tl::types::KeyboardInlineButtonRow { buttons },
-                        ))
-                    })
-                    .collect::<PyResult<_>>()?,
-            }),
+            Self::Inline { rows, force_reply } => {
+                M::ReplyInlineMarkup(tl::types::ReplyInlineMarkup {
+                    force_reply,
+                    rows: rows
+                        .into_iter()
+                        .map(|row| {
+                            let buttons = row
+                                .into_iter()
+                                .map(InlineButtonArg::into_tl)
+                                .collect::<PyResult<_>>()?;
+                            Ok(tl::enums::KeyboardInlineButtonRow::Row(
+                                tl::types::KeyboardInlineButtonRow { buttons },
+                            ))
+                        })
+                        .collect::<PyResult<_>>()?,
+                })
+            }
             Self::Reply {
                 rows,
                 resize,
@@ -83,12 +95,13 @@ impl ReplyMarkupArg {
                 selective,
                 persistent,
                 placeholder,
+                force_reply,
             } => M::ReplyKeyboardMarkup(tl::types::ReplyKeyboardMarkup {
                 resize,
                 single_use,
                 selective,
                 persistent,
-                force_reply: false,
+                force_reply,
                 rows: rows
                     .into_iter()
                     .map(|row| {
@@ -118,11 +131,52 @@ impl ReplyMarkupArg {
     }
 }
 
+/// A button's look: its color and the custom emoji shown before its text.
+#[derive(Deserialize)]
+struct ButtonStyleArg {
+    #[serde(default)]
+    style: Option<String>,
+    #[serde(default)]
+    icon_custom_emoji_id: Option<String>,
+}
+
+impl ButtonStyleArg {
+    /// The raw style; `None` for a button with neither.
+    fn into_tl(self) -> PyResult<Option<tl::enums::KeyboardButtonStyle>> {
+        if self.style.is_none() && self.icon_custom_emoji_id.is_none() {
+            return Ok(None);
+        }
+        let style = self.style.as_deref();
+        if let Some(other) = style.filter(|s| !matches!(*s, "primary" | "danger" | "success")) {
+            return Err(config_err(format!(
+                "unknown button style {other:?}: use \"primary\", \"danger\" or \"success\""
+            )));
+        }
+        let icon = self
+            .icon_custom_emoji_id
+            .map(|id| {
+                id.parse::<i64>()
+                    .map_err(|_| config_err(format!("invalid custom emoji id {id:?}")))
+            })
+            .transpose()?;
+        Ok(Some(tl::enums::KeyboardButtonStyle::Style(
+            tl::types::KeyboardButtonStyle {
+                bg_primary: style == Some("primary"),
+                bg_danger: style == Some("danger"),
+                bg_success: style == Some("success"),
+                icon,
+            },
+        )))
+    }
+}
+
 /// An inline keyboard button: its text and the one field that says what it
 /// does (the first of them present wins, in the order `into_tl` checks).
 #[derive(Deserialize)]
 pub(crate) struct InlineButtonArg {
     text: String,
+    #[serde(flatten)]
+    style: ButtonStyleArg,
     #[serde(default)]
     callback_data: Option<String>,
     /// Binary callback data, URL-safe base64 without padding.
@@ -148,6 +202,8 @@ pub(crate) struct InlineButtonArg {
     callback_game: bool,
     #[serde(default)]
     web_app_url: Option<String>,
+    #[serde(default, deserialize_with = "flag")]
+    disabled: bool,
 }
 
 /// A login-URL button. Without `bot_id` the bot to log in with is the
@@ -205,7 +261,7 @@ impl InlineButtonArg {
         let r#type = self.button_type()?;
         Ok(tl::enums::KeyboardInlineButton::Button(
             tl::types::KeyboardInlineButton {
-                style: None,
+                style: self.style.into_tl()?,
                 text: self.text,
                 r#type,
             },
@@ -270,6 +326,9 @@ impl InlineButtonArg {
                 url: url.clone(),
             }));
         }
+        if self.disabled {
+            return Ok(T::Disabled);
+        }
         Err(config_err(format!(
             "unsupported inline button {:?}: it does nothing",
             self.text
@@ -308,6 +367,8 @@ fn callback_type(data: Vec<u8>) -> tl::enums::InlineButtonType {
 #[derive(Deserialize)]
 pub(crate) struct ReplyButtonArg {
     text: String,
+    #[serde(flatten)]
+    style: ButtonStyleArg,
     #[serde(default, deserialize_with = "flag")]
     request_contact: bool,
     #[serde(default, deserialize_with = "flag")]
@@ -318,6 +379,19 @@ pub(crate) struct ReplyButtonArg {
     request_users: Option<PeerRequestArg>,
     #[serde(default)]
     request_chat: Option<PeerRequestArg>,
+    #[serde(default)]
+    request_managed_bot: Option<ManagedBotRequestArg>,
+}
+
+/// A `request_managed_bot` button's request (the Bot API's
+/// `KeyboardButtonRequestManagedBot`).
+#[derive(Deserialize)]
+struct ManagedBotRequestArg {
+    request_id: i32,
+    #[serde(default)]
+    suggested_name: Option<String>,
+    #[serde(default)]
+    suggested_username: Option<String>,
 }
 
 impl ReplyButtonArg {
@@ -332,12 +406,29 @@ impl ReplyButtonArg {
             request.button_type(request.users_peer_type())
         } else if let Some(request) = &self.request_chat {
             request.button_type(request.chat_peer_type())
+        } else if let Some(request) = self.request_managed_bot {
+            tl::enums::ButtonType::InputButtonTypeRequestPeer(
+                tl::types::InputButtonTypeRequestPeer {
+                    name_requested: false,
+                    username_requested: false,
+                    photo_requested: false,
+                    button_id: request.request_id,
+                    peer_type: tl::enums::RequestPeerType::CreateBot(
+                        tl::types::RequestPeerTypeCreateBot {
+                            bot_managed: true,
+                            suggested_name: request.suggested_name,
+                            suggested_username: request.suggested_username,
+                        },
+                    ),
+                    max_quantity: 1,
+                },
+            )
         } else {
             tl::enums::ButtonType::Default
         };
         Ok(tl::enums::KeyboardButton::Button(
             tl::types::KeyboardButton {
-                style: None,
+                style: self.style.into_tl()?,
                 text: self.text,
                 r#type,
             },
@@ -530,6 +621,74 @@ mod tests {
         let json = r#"{"type": "inline", "rows": [[{"text": "idle"}]]}"#;
         assert!(decode(json).is_err());
         assert!(decode(r#"{"type": "carousel"}"#).is_err());
+    }
+
+    #[test]
+    fn styles_disabled_buttons_and_force_reply_decode() {
+        let json = r#"{"type": "inline", "force_reply": true, "rows": [[
+            {"text": "a", "callback_data": "x", "style": "danger",
+                "icon_custom_emoji_id": "5368324170671202286"},
+            {"text": "b", "disabled": true}
+        ]]}"#;
+        let Some(tl::enums::ReplyMarkup::ReplyInlineMarkup(markup)) = decode(json).unwrap() else {
+            panic!("not an inline markup");
+        };
+        assert!(markup.force_reply);
+        let tl::enums::KeyboardInlineButtonRow::Row(row) = &markup.rows[0];
+        let tl::enums::KeyboardInlineButton::Button(styled) = &row.buttons[0];
+        assert!(matches!(
+            &styled.style,
+            Some(tl::enums::KeyboardButtonStyle::Style(s))
+                if s.bg_danger && !s.bg_primary && s.icon == Some(5_368_324_170_671_202_286)
+        ));
+        let tl::enums::KeyboardInlineButton::Button(disabled) = &row.buttons[1];
+        assert!(disabled.style.is_none());
+        assert!(matches!(
+            disabled.r#type,
+            tl::enums::InlineButtonType::Disabled
+        ));
+
+        assert!(
+            decode(
+                r#"{"type": "inline", "rows": [[{"text": "a", "callback_data": "x",
+            "style": "pink"}]]}"#
+            )
+            .is_err()
+        );
+        assert!(
+            decode(
+                r#"{"type": "inline", "rows": [[{"text": "a", "callback_data": "x",
+            "icon_custom_emoji_id": "smile"}]]}"#
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn managed_bot_request_buttons_decode() {
+        let json = r#"{"type": "reply", "force_reply": true, "rows": [[
+            {"text": "new bot", "style": "success", "request_managed_bot":
+                {"request_id": 8, "suggested_name": "Helper", "suggested_username": "helperbot"}}
+        ]]}"#;
+        let Some(tl::enums::ReplyMarkup::ReplyKeyboardMarkup(markup)) = decode(json).unwrap()
+        else {
+            panic!("not a reply keyboard");
+        };
+        assert!(markup.force_reply);
+        let tl::enums::KeyboardButtonRow::Row(row) = &markup.rows[0];
+        let tl::enums::KeyboardButton::Button(button) = &row.buttons[0];
+        assert!(matches!(
+            &button.style,
+            Some(tl::enums::KeyboardButtonStyle::Style(s)) if s.bg_success && s.icon.is_none()
+        ));
+        assert!(matches!(
+            &button.r#type,
+            tl::enums::ButtonType::InputButtonTypeRequestPeer(b)
+                if b.button_id == 8 && b.max_quantity == 1
+                    && matches!(&b.peer_type, tl::enums::RequestPeerType::CreateBot(c)
+                        if c.bot_managed && c.suggested_name.as_deref() == Some("Helper")
+                            && c.suggested_username.as_deref() == Some("helperbot"))
+        ));
     }
 
     #[test]

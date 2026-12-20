@@ -28,6 +28,15 @@ class CallbackGame(Object):
     """
 
 
+class DisabledButton(Object):
+    """A placeholder marking a button that is disabled and does nothing.
+
+    It holds nothing: pass ``DisabledButton()`` as an
+    :class:`InlineKeyboardButton`'s ``disabled``. New in oxigram, past
+    Pyrogram 2.0.106.
+    """
+
+
 class LoginUrl(Object):
     """The target of a login-URL button.
 
@@ -151,11 +160,14 @@ class InlineKeyboardButton(Object):
     order is sent: ``callback_data``, ``url``, ``login_url``, ``user_id``,
     ``switch_inline_query_chosen_chat``, ``switch_inline_query``,
     ``switch_inline_query_current_chat``, ``callback_game``, ``web_app``,
-    ``copy_text``. A button with none of them raises ``ValueError`` when the
-    message is sent.
+    ``copy_text``, ``disabled``. A button with none of them raises
+    ``ValueError`` when the message is sent. ``style`` and
+    ``icon_custom_emoji_id`` change only how the button looks, and go with any
+    of them.
 
-    ``copy_text`` and ``switch_inline_query_chosen_chat`` are new past
-    Pyrogram 2.0.106 and keyword-only. On received buttons, a
+    ``copy_text``, ``switch_inline_query_chosen_chat``, ``disabled``,
+    ``style`` and ``icon_custom_emoji_id`` are new past Pyrogram 2.0.106 and
+    keyword-only. On received buttons, a
     ``switch_inline_query_chosen_chat`` button also carries its query as
     ``switch_inline_query``, as Pyrogram read it.
 
@@ -180,6 +192,12 @@ class InlineKeyboardButton(Object):
         switch_inline_query_chosen_chat (SwitchInlineQueryChosenChat): Let
             the user pick a chat, of the kinds it allows, and start the bot's
             inline mode there.
+        disabled (DisabledButton): Show the button disabled: pressing it does
+            nothing.
+        style (str): The button's color: ``"primary"`` (blue), ``"danger"``
+            (red) or ``"success"`` (green). ``None`` for the app's own style.
+        icon_custom_emoji_id (str): The id of a custom emoji shown before the
+            button's text. ``None`` for none.
 
     Example:
         ```python
@@ -207,6 +225,9 @@ class InlineKeyboardButton(Object):
         *,
         copy_text: CopyTextButton | None = None,
         switch_inline_query_chosen_chat: SwitchInlineQueryChosenChat | None = None,
+        disabled: DisabledButton | None = None,
+        style: str | None = None,
+        icon_custom_emoji_id: str | None = None,
     ) -> None:
         self.text = text
         self.callback_data = callback_data
@@ -219,6 +240,9 @@ class InlineKeyboardButton(Object):
         self.callback_game = callback_game
         self.copy_text = copy_text
         self.switch_inline_query_chosen_chat = switch_inline_query_chosen_chat
+        self.disabled = disabled
+        self.style = style
+        self.icon_custom_emoji_id = icon_custom_emoji_id
 
     @classmethod
     def _from_dict(cls, data: dict[str, Any]) -> InlineKeyboardButton:
@@ -242,6 +266,9 @@ class InlineKeyboardButton(Object):
                 if "switch_inline_query_chosen_chat" in data
                 else None
             ),
+            disabled=DisabledButton() if data.get("disabled") else None,
+            style=data.get("style"),
+            icon_custom_emoji_id=data.get("icon_custom_emoji_id"),
         )
 
     def _to_native(self) -> dict[str, Any]:
@@ -272,8 +299,11 @@ class InlineKeyboardButton(Object):
             button["web_app_url"] = self.web_app.url
         elif self.copy_text is not None:
             button["copy_text"] = self.copy_text.text
+        elif self.disabled is not None:
+            button["disabled"] = True
         else:
             raise ValueError(f"inline button {self.text!r} does nothing: give it an action")
+        _add_style(button, self.style, self.icon_custom_emoji_id)
         return button
 
     def __repr__(self) -> str:
@@ -290,6 +320,9 @@ class InlineKeyboardMarkup(Object):
         inline_keyboard (list[list[InlineKeyboardButton]]): The rows of
             buttons. Any sequence of sequences is accepted and stored as
             lists.
+        force_reply (bool): Also show the reply interface, as if the user
+            tapped "Reply" on the message. It can't be changed by editing the
+            keyboard. New past Pyrogram 2.0.106, and keyword-only.
 
     Example:
         ```python
@@ -308,8 +341,14 @@ class InlineKeyboardMarkup(Object):
         ```
     """
 
-    def __init__(self, inline_keyboard: Sequence[Sequence[InlineKeyboardButton]]) -> None:
+    def __init__(
+        self,
+        inline_keyboard: Sequence[Sequence[InlineKeyboardButton]],
+        *,
+        force_reply: bool | None = None,
+    ) -> None:
         self.inline_keyboard = [list(row) for row in inline_keyboard]
+        self.force_reply = force_reply
 
     @classmethod
     def _from_dict(cls, data: dict[str, Any]) -> InlineKeyboardMarkup:
@@ -317,17 +356,29 @@ class InlineKeyboardMarkup(Object):
             [
                 [InlineKeyboardButton._from_dict(button) for button in row]
                 for row in data.get("inline_keyboard", [])
-            ]
+            ],
+            force_reply=data.get("force_reply"),
         )
 
     def _to_native(self) -> dict[str, Any]:
-        return {
+        markup: dict[str, Any] = {
             "type": "inline",
             "rows": [[button._to_native() for button in row] for row in self.inline_keyboard],
         }
+        if self.force_reply:
+            markup["force_reply"] = True
+        return markup
 
     def __repr__(self) -> str:
         return f"InlineKeyboardMarkup(rows={len(self.inline_keyboard)})"
+
+
+def _add_style(button: dict[str, Any], style: str | None, icon_custom_emoji_id: str | None) -> None:
+    """Add a button's look to its core JSON, when it has one."""
+    if style is not None:
+        button["style"] = style
+    if icon_custom_emoji_id is not None:
+        button["icon_custom_emoji_id"] = str(icon_custom_emoji_id)
 
 
 def _b64encode(data: bytes) -> str:
@@ -341,6 +392,7 @@ def _b64decode(text: str) -> bytes:
 __all__ = [
     "CallbackGame",
     "CopyTextButton",
+    "DisabledButton",
     "InlineKeyboardButton",
     "InlineKeyboardMarkup",
     "LoginUrl",

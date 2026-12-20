@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from .chat import ChatPrivileges
-from .inline_keyboard import InlineKeyboardMarkup, WebAppInfo
+from .inline_keyboard import InlineKeyboardMarkup, WebAppInfo, _add_style
 from .object import Object
 
 
@@ -169,15 +169,58 @@ class KeyboardButtonRequestChat(Object):
         }
 
 
+class KeyboardButtonRequestManagedBot(Object):
+    """What a ``request_managed_bot`` button of a reply keyboard asks for.
+
+    Pressing the button asks the user to create a bot that the bot sending
+    the keyboard will manage; the new bot comes back as a message whose
+    ``managed_bot_created`` is set. New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        request_id (int): An id you choose, unique within the message.
+        suggested_name (str): A name to suggest for the new bot. ``None`` for
+            none.
+        suggested_username (str): A username to suggest for the new bot ending
+            in ``bot``. ``None`` for none.
+    """
+
+    def __init__(
+        self,
+        request_id: int,
+        suggested_name: str | None = None,
+        suggested_username: str | None = None,
+    ) -> None:
+        self.request_id = request_id
+        self.suggested_name = suggested_name
+        self.suggested_username = suggested_username
+
+    @classmethod
+    def _from_dict(cls, data: dict[str, Any]) -> KeyboardButtonRequestManagedBot:
+        return cls(
+            request_id=data["request_id"],
+            suggested_name=data.get("suggested_name"),
+            suggested_username=data.get("suggested_username"),
+        )
+
+    def _to_native(self) -> dict[str, Any]:
+        return {
+            "request_id": self.request_id,
+            "suggested_name": self.suggested_name,
+            "suggested_username": self.suggested_username,
+        }
+
+
 class KeyboardButton(Object):
     """One button of a reply keyboard.
 
     Pressing a plain button sends its text as a message. Give at most one of
     the other arguments to make it do something else; if several are given,
     only the first in this order is sent: ``request_contact``,
-    ``request_location``, ``web_app``, ``request_users``, ``request_chat``.
-    ``request_users`` and ``request_chat`` are new past Pyrogram 2.0.106 and
-    keyword-only.
+    ``request_location``, ``web_app``, ``request_users``, ``request_chat``,
+    ``request_managed_bot``. ``style`` and ``icon_custom_emoji_id`` change
+    only how the button looks. ``request_users``, ``request_chat``,
+    ``request_managed_bot``, ``style`` and ``icon_custom_emoji_id`` are new
+    past Pyrogram 2.0.106 and keyword-only.
 
     Attributes:
         text (str): The label on the button, and the text sent when it's
@@ -191,6 +234,12 @@ class KeyboardButton(Object):
             to share with the bot.
         request_chat (KeyboardButtonRequestChat): Let the user pick a chat to
             share with the bot.
+        request_managed_bot (KeyboardButtonRequestManagedBot): Ask the user to
+            create a bot for the bot to manage. Private chats only.
+        style (str): The button's color: ``"primary"`` (blue), ``"danger"``
+            (red) or ``"success"`` (green). ``None`` for the app's own style.
+        icon_custom_emoji_id (str): The id of a custom emoji shown before the
+            button's text. ``None`` for none.
     """
 
     def __init__(
@@ -202,6 +251,9 @@ class KeyboardButton(Object):
         *,
         request_users: KeyboardButtonRequestUsers | None = None,
         request_chat: KeyboardButtonRequestChat | None = None,
+        request_managed_bot: KeyboardButtonRequestManagedBot | None = None,
+        style: str | None = None,
+        icon_custom_emoji_id: str | None = None,
     ) -> None:
         self.text = text
         self.request_contact = request_contact
@@ -209,10 +261,14 @@ class KeyboardButton(Object):
         self.web_app = web_app
         self.request_users = request_users
         self.request_chat = request_chat
+        self.request_managed_bot = request_managed_bot
+        self.style = style
+        self.icon_custom_emoji_id = icon_custom_emoji_id
 
     @classmethod
     def _from_dict(cls, data: dict[str, Any]) -> KeyboardButton:
         users, chat = data.get("request_users"), data.get("request_chat")
+        managed_bot = data.get("request_managed_bot")
         return cls(
             text=data.get("text", ""),
             request_contact=data.get("request_contact"),
@@ -220,6 +276,11 @@ class KeyboardButton(Object):
             web_app=WebAppInfo(data["web_app_url"]) if "web_app_url" in data else None,
             request_users=KeyboardButtonRequestUsers._from_dict(users) if users else None,
             request_chat=KeyboardButtonRequestChat._from_dict(chat) if chat else None,
+            request_managed_bot=(
+                KeyboardButtonRequestManagedBot._from_dict(managed_bot) if managed_bot else None
+            ),
+            style=data.get("style"),
+            icon_custom_emoji_id=data.get("icon_custom_emoji_id"),
         )
 
     def _to_native(self) -> dict[str, Any]:
@@ -234,6 +295,9 @@ class KeyboardButton(Object):
             button["request_users"] = self.request_users._to_native()
         elif self.request_chat is not None:
             button["request_chat"] = self.request_chat._to_native()
+        elif self.request_managed_bot is not None:
+            button["request_managed_bot"] = self.request_managed_bot._to_native()
+        _add_style(button, self.style, self.icon_custom_emoji_id)
         return button
 
     def __repr__(self) -> str:
@@ -260,6 +324,9 @@ class ReplyKeyboardMarkup(Object):
             mentions, and to the sender of the message it replies to.
         placeholder (str): The text shown in the input field while the
             keyboard is open.
+        force_reply (bool): Also show the reply interface, as if the user
+            tapped "Reply" on the message. New past Pyrogram 2.0.106, and
+            keyword-only.
 
     Example:
         ```python
@@ -284,6 +351,8 @@ class ReplyKeyboardMarkup(Object):
         one_time_keyboard: bool | None = None,
         selective: bool | None = None,
         placeholder: str | None = None,
+        *,
+        force_reply: bool | None = None,
     ) -> None:
         self.keyboard = [list(row) for row in keyboard]
         self.is_persistent = is_persistent
@@ -291,6 +360,7 @@ class ReplyKeyboardMarkup(Object):
         self.one_time_keyboard = one_time_keyboard
         self.selective = selective
         self.placeholder = placeholder
+        self.force_reply = force_reply
 
     @classmethod
     def _from_dict(cls, data: dict[str, Any]) -> ReplyKeyboardMarkup:
@@ -304,13 +374,14 @@ class ReplyKeyboardMarkup(Object):
             one_time_keyboard=data.get("one_time_keyboard"),
             selective=data.get("selective"),
             placeholder=data.get("placeholder"),
+            force_reply=data.get("force_reply"),
         )
 
     def _to_native(self) -> dict[str, Any]:
         def button(value: KeyboardButton | str) -> dict[str, Any]:
             return (KeyboardButton(value) if isinstance(value, str) else value)._to_native()
 
-        return {
+        markup: dict[str, Any] = {
             "type": "reply",
             "rows": [[button(value) for value in row] for row in self.keyboard],
             "persistent": bool(self.is_persistent),
@@ -319,6 +390,9 @@ class ReplyKeyboardMarkup(Object):
             "selective": bool(self.selective),
             "placeholder": self.placeholder,
         }
+        if self.force_reply:
+            markup["force_reply"] = True
+        return markup
 
 
 class ReplyKeyboardRemove(Object):
@@ -388,6 +462,7 @@ __all__ = [
     "ForceReply",
     "KeyboardButton",
     "KeyboardButtonRequestChat",
+    "KeyboardButtonRequestManagedBot",
     "KeyboardButtonRequestUsers",
     "ReplyKeyboardMarkup",
     "ReplyKeyboardRemove",
