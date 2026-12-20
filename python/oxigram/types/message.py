@@ -30,6 +30,7 @@ from .link_preview import LinkPreviewOptions
 from .location import Location
 from .media import MEDIA_KIND_TYPES
 from .message_entity import MessageEntity
+from .message_origin import MessageOrigin
 from .object import pyrogram_dump
 from .photo import Photo
 from .poll import Poll
@@ -168,6 +169,11 @@ class Message(Update):
         mentioned (bool): Whether the message mentions this account.
         via_bot (User): The bot whose inline result was sent as this message.
             ``None`` otherwise.
+        forward_origin (MessageOrigin): For a forwarded message, where the
+            original came from: a user, a user who hides their account, a group's
+            anonymous admin or a channel post, with when it was sent. ``None``
+            unless the message is a forward. It holds what the ``forward_*``
+            attributes split up.
         forward_date (datetime): For a forwarded message, when the original was
             sent, in local time. ``None`` unless the message is a forward.
         forward_from (User): For a forwarded message, the user who sent the
@@ -315,6 +321,7 @@ class Message(Update):
         self.has_media_spoiler: bool | None = None
         self.mentioned: bool | None = None
         self.via_bot: User | None = None
+        self.forward_origin: MessageOrigin | None = None
         self.forward_date: datetime | None = None
         self.forward_from: User | None = None
         self.forward_sender_name: str | None = None
@@ -409,6 +416,7 @@ class Message(Update):
         self.forward_from_message_id = data.get("forward_from_message_id")
         self.forward_signature = data.get("forward_signature")
         self.forward_date = timestamp_to_datetime(data.get("forward_date"))
+        self.forward_origin = MessageOrigin._from_dict(client, data.get("forward_origin"))
         self.new_chat_members = [
             user
             for member in data.get("new_chat_members") or []

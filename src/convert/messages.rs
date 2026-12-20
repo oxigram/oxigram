@@ -190,6 +190,12 @@ pub(crate) fn message_extra_fields(
             None => {}
         }
     }
+    set(
+        "forward_origin",
+        m.fwd_from.as_ref().map_or(Value::Null, |fwd| {
+            origin::message_origin_json(fwd, users, chats)
+        }),
+    );
     set("forward_from", from);
     set("forward_sender_name", sender_name);
     set("forward_from_chat", from_chat);

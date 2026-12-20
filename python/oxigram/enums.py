@@ -208,6 +208,23 @@ class StoryPrivacy(AutoName):
     """Only the users you list (``allowed_users``, which is then required)."""
 
 
+class MessageOriginType(AutoName):
+    """Where a message came from (``MessageOrigin.type``). New in oxigram (not in Pyrogram
+    2.0.106)."""
+
+    USER = auto()
+    """Sent by a user who allows linking to their account
+    (:class:`~oxigram.types.MessageOriginUser`)."""
+    HIDDEN_USER = auto()
+    """Sent by a user who hides their account in forwards
+    (:class:`~oxigram.types.MessageOriginHiddenUser`)."""
+    CHAT = auto()
+    """Sent on behalf of a group by an anonymous admin
+    (:class:`~oxigram.types.MessageOriginChat`)."""
+    CHANNEL = auto()
+    """Posted in a channel (:class:`~oxigram.types.MessageOriginChannel`)."""
+
+
 class PollType(AutoName):
     """The kind of a poll (``Poll.type``)."""
 
@@ -479,6 +496,7 @@ __all__ = [
     "ChatType",
     "MessageEntityType",
     "MessageMediaType",
+    "MessageOriginType",
     "MessageServiceType",
     "MessagesFilter",
     "NextCodeType",

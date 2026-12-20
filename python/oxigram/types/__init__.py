@@ -93,6 +93,13 @@ from .media import (
 )
 from .message import Message
 from .message_entity import MessageEntity
+from .message_origin import (
+    MessageOrigin,
+    MessageOriginChannel,
+    MessageOriginChat,
+    MessageOriginHiddenUser,
+    MessageOriginUser,
+)
 from .message_reaction import MessageReactionCountUpdated, MessageReactionUpdated
 from .object import List, Object
 from .photo import Photo, Thumbnail
@@ -245,6 +252,11 @@ __all__ = [
     "MenuButtonWebApp",
     "Message",
     "MessageEntity",
+    "MessageOrigin",
+    "MessageOriginChannel",
+    "MessageOriginChat",
+    "MessageOriginHiddenUser",
+    "MessageOriginUser",
     "MessageReactionCountUpdated",
     "MessageReactionUpdated",
     "MessageReactions",
