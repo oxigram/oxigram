@@ -4,6 +4,7 @@ core emits reaches its handler (and decorator) as the Pyrogram type."""
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 
 import pytest
 from oxigram import Client, enums, filters, types
@@ -82,7 +83,7 @@ def test_user_status_updates_carry_the_status_and_dates():
     (user,) = seen
     assert isinstance(user, types.User)
     assert user.status == enums.UserStatus.OFFLINE
-    assert user.last_online_date.timestamp() == 100
+    assert user.last_online_date == datetime.fromtimestamp(100)
     assert user.next_offline_date is None
 
 

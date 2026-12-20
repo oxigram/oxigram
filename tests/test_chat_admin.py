@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import json
+from datetime import datetime
 
 import pytest
 from conftest import NativeRecorder
@@ -340,8 +341,8 @@ def test_chat_members_carry_pyrogram_fields():
         }
     )
     assert member.status == enums.ChatMemberStatus.RESTRICTED
-    assert member.until_date.timestamp() == 100
-    assert member.joined_date.timestamp() == 50
+    assert member.until_date == datetime.fromtimestamp(100)
+    assert member.joined_date == datetime.fromtimestamp(50)
     assert member.restricted_by.first_name == "Bo"
     assert member.permissions.can_send_messages is True
     assert member.banned_rights is member.permissions

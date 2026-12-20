@@ -6,7 +6,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from ..utils import timestamp_to_datetime
+from ..utils import datetime_to_timestamp, timestamp_to_datetime
 from ._from_dict import FromDict
 
 
@@ -64,7 +64,7 @@ class EmojiStatus(FromDict):
         until = self.until_date
         return {
             "custom_emoji_id": self.custom_emoji_id,
-            "until_date": int(until.timestamp()) if until else None,
+            "until_date": datetime_to_timestamp(until),
         }
 
     def __repr__(self) -> str:

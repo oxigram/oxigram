@@ -7,13 +7,34 @@ from __future__ import annotations
 import base64
 import hashlib
 import struct
-from datetime import UTC, datetime
-from typing import Any
+from datetime import UTC, datetime, timedelta
+from typing import Any, overload
 
 
+@overload
+def datetime_to_timestamp(value: datetime) -> int: ...
+@overload
+def datetime_to_timestamp(value: None) -> None: ...
+@overload
+def datetime_to_timestamp(value: datetime | None) -> int | None: ...
 def datetime_to_timestamp(value: datetime | None) -> int | None:
     """A ``datetime`` argument as the unix time the wire wants."""
-    return int(value.timestamp()) if value is not None else None
+    if value is None:
+        return None
+    try:
+        return int(value.timestamp())
+    except OSError:
+        # Windows can't convert a naive local datetime within a day of the
+        # epoch (CPython probes the local time a day earlier, before 1970).
+        return _naive_local_to_timestamp(value)
+
+
+def _naive_local_to_timestamp(value: datetime) -> int:
+    """``value.timestamp()`` for a naive local time near the epoch, taking
+    the local UTC offset from two days after it."""
+    probe = 2 * 86400
+    offset = datetime.fromtimestamp(probe) - datetime.fromtimestamp(probe, UTC).replace(tzinfo=None)
+    return int((value - offset - datetime(1970, 1, 1)) / timedelta(seconds=1))
 
 
 def timestamp_to_datetime(value: int | None) -> datetime | None:

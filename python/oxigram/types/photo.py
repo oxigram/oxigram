@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
+from ..utils import datetime_to_timestamp
 from ._from_dict import FromDict
 
 
@@ -87,7 +88,7 @@ class Photo(FromDict):
             "width": self.width,
             "height": self.height,
             "file_size": self.file_size,
-            "date": int(self.date.timestamp()) if self.date else None,
+            "date": datetime_to_timestamp(self.date),
             "ttl_seconds": self.ttl_seconds,
             "thumbs": [thumb.json() for thumb in self.thumbs] if self.thumbs else None,
         }

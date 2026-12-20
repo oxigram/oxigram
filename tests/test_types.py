@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+from datetime import datetime
 from typing import ClassVar
 
 import pytest
@@ -336,8 +337,6 @@ def test_reply_methods_forward_extra_send_kwargs():
 
 
 def test_reply_text_takes_schedule_date_and_protect_content():
-    from datetime import datetime
-
     when = datetime(2030, 1, 1)
     client = RecordingClient()
     _msg(client).reply_text("later", schedule_date=when, protect_content=True)
@@ -727,7 +726,7 @@ def test_service_payloads_reactions_and_thread_ids():
     assert isinstance(ended, VideoChatEnded) and ended.duration == 30
     scheduled = message(video_chat_scheduled={"start_date": 100}).video_chat_scheduled
     assert isinstance(scheduled, VideoChatScheduled)
-    assert scheduled.start_date.timestamp() == 100
+    assert scheduled.start_date == datetime.fromtimestamp(100)
     invited = message(video_chat_members_invited={"users": [{"id": 5}]}).video_chat_members_invited
     assert isinstance(invited, VideoChatMembersInvited)
     assert invited.users[0].id == 5

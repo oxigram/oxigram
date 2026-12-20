@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 from .._compat import PYROGRAM_MEDIA_TYPES, PYROGRAM_SERVICE_TYPES, is_legacy, legacy_entities
 from ..enums import ChatType, MessageMediaType, MessageServiceType, ParseMode, PollType
 from ..errors import MessageIdsEmpty
-from ..utils import get_channel_id, timestamp_to_datetime
+from ..utils import datetime_to_timestamp, get_channel_id, timestamp_to_datetime
 from .chat import Chat
 from .contact import Contact
 from .dice import Dice
@@ -1285,7 +1285,7 @@ class Message(Update):
             "from": _obj_json(self.from_user),
             "text": self.text,
             "caption": self.caption,
-            "date": int(self.date.timestamp()) if self.date else None,
+            "date": datetime_to_timestamp(self.date),
             "outgoing": self.outgoing,
             "service": self.service,
             "reply_to_message_id": self.reply_to_message_id,

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+from datetime import datetime
 
 import pytest
 from conftest import NativeRecorder
@@ -52,7 +53,7 @@ def test_users_carry_pyrogram_profile_fields():
     assert user.is_premium is True
     assert user.phone_number == "123"
     assert user.status == enums.UserStatus.ONLINE
-    assert user.next_offline_date.timestamp() == 100
+    assert user.next_offline_date == datetime.fromtimestamp(100)
     assert isinstance(user.emoji_status, types.EmojiStatus)
     assert user.emoji_status.custom_emoji_id == 9
     assert isinstance(user.photo, types.ChatPhoto)

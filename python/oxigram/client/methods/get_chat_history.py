@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from ...types import Message
+from ...utils import datetime_to_timestamp
 
 if TYPE_CHECKING:
     from .. import Client
@@ -28,7 +29,7 @@ async def _get_chunk(
         limit,
         offset,
         from_message_id,
-        int(from_date.timestamp()) if from_date is not None else 0,
+        datetime_to_timestamp(from_date) or 0,
     )
     return [await Message._parse(client, m, replies=0) for m in payload]
 

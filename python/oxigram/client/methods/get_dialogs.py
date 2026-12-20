@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING
 
 from ...types import Dialog
+from ...utils import datetime_to_timestamp
 
 if TYPE_CHECKING:
     from .. import Client
@@ -25,7 +26,7 @@ def _next_position(dialog: Dialog) -> tuple[int, int, int] | None:
         or dialog.chat.id is None
     ):
         return None
-    return int(top.date.timestamp()), top.id, dialog.chat.id
+    return datetime_to_timestamp(top.date), top.id, dialog.chat.id
 
 
 async def get_dialogs(self: Client, limit: int = 0) -> AsyncIterator[Dialog]:

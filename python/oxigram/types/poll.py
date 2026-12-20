@@ -15,6 +15,7 @@ from datetime import datetime
 from typing import Any
 
 from ..enums import PollType
+from ..utils import datetime_to_timestamp
 from ._from_dict import FromDict
 from .message_entity import MessageEntity
 
@@ -120,7 +121,7 @@ class Poll(FromDict):
             if self.explanation_entities
             else None,
             "open_period": self.open_period,
-            "close_date": int(self.close_date.timestamp()) if self.close_date else None,
+            "close_date": datetime_to_timestamp(self.close_date),
         }
 
     def __repr__(self) -> str:

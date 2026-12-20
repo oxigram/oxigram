@@ -13,6 +13,7 @@ import base64
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, ClassVar
 
+from ..utils import datetime_to_timestamp
 from .object import Object
 from .photo import Thumbnail
 
@@ -52,7 +53,7 @@ class _DocumentMedia(Object):
             "file_name": self.file_name,
             "mime_type": self.mime_type,
             "file_size": self.file_size,
-            "date": int(self.date.timestamp()) if self.date else None,
+            "date": datetime_to_timestamp(self.date),
             "thumbs": [thumb.json() for thumb in self.thumbs] if self.thumbs else None,
         }
 
