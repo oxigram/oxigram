@@ -117,6 +117,7 @@ from .methods.forward_messages import forward_messages
 from .methods.forward_story import forward_story
 from .methods.get_album_stories import get_album_stories
 from .methods.get_all_stories import get_all_stories
+from .methods.get_available_gifts import get_available_gifts
 from .methods.get_available_reactions import get_available_reactions
 from .methods.get_bot_commands import get_bot_commands
 from .methods.get_bot_default_privileges import get_bot_default_privileges
@@ -126,6 +127,7 @@ from .methods.get_chat_admin_invite_links import get_chat_admin_invite_links
 from .methods.get_chat_admin_invite_links_count import get_chat_admin_invite_links_count
 from .methods.get_chat_admins_with_invite_links import get_chat_admins_with_invite_links
 from .methods.get_chat_event_log import get_chat_event_log
+from .methods.get_chat_gifts import get_chat_gifts
 from .methods.get_chat_history import get_chat_history
 from .methods.get_chat_history_count import get_chat_history_count
 from .methods.get_chat_invite_link import get_chat_invite_link
@@ -172,8 +174,11 @@ from .methods.get_stories_views import get_stories_views
 from .methods.get_story_albums import get_story_albums
 from .methods.get_story_reactions import get_story_reactions
 from .methods.get_story_viewers import get_story_viewers
+from .methods.get_unique_gift import get_unique_gift
 from .methods.get_user_chat_boosts import get_user_chat_boosts
+from .methods.get_user_gifts import get_user_gifts
 from .methods.get_users import get_users
+from .methods.gift_premium_subscription import gift_premium_subscription
 from .methods.guess_extension import guess_extension
 from .methods.guess_mime_type import guess_mime_type
 from .methods.hide_all_stories import hide_all_stories
@@ -196,7 +201,9 @@ from .methods.read_chat_history import read_chat_history
 from .methods.read_stories import read_stories
 from .methods.recover_password import recover_password
 from .methods.refund_star_payment import refund_star_payment
+from .methods.remove_chat_verification import remove_chat_verification
 from .methods.remove_cloud_password import remove_cloud_password
+from .methods.remove_user_verification import remove_user_verification
 from .methods.reopen_forum_topic import reopen_forum_topic
 from .methods.reorder_story_albums import reorder_story_albums
 from .methods.report_stories import report_stories
@@ -224,6 +231,7 @@ from .methods.send_contact import send_contact
 from .methods.send_dice import send_dice
 from .methods.send_document import send_document
 from .methods.send_game import send_game
+from .methods.send_gift import send_gift
 from .methods.send_inline_bot_result import send_inline_bot_result
 from .methods.send_invoice import send_invoice
 from .methods.send_location import send_location
@@ -256,6 +264,7 @@ from .methods.set_game_score import set_game_score
 from .methods.set_profile_photo import set_profile_photo
 from .methods.set_send_as_chat import set_send_as_chat
 from .methods.set_slow_mode import set_slow_mode
+from .methods.set_user_emoji_status import set_user_emoji_status
 from .methods.set_username import set_username
 from .methods.show_all_stories import show_all_stories
 from .methods.show_chat_stories import show_chat_stories
@@ -277,6 +286,8 @@ from .methods.unpin_all_chat_messages import unpin_all_chat_messages
 from .methods.unpin_chat_message import unpin_chat_message
 from .methods.unpin_stories import unpin_stories
 from .methods.update_profile import update_profile
+from .methods.verify_chat import verify_chat
+from .methods.verify_user import verify_user
 from .methods.vote_poll import vote_poll
 
 __all__ = ["WORKERS", "Client", "ainput", "compose", "idle", "random_id"]
@@ -628,6 +639,17 @@ class Client(ClientBase):
     get_my_star_balance = get_my_star_balance
     get_star_transactions = get_star_transactions
     edit_user_star_subscription = edit_user_star_subscription
+    get_available_gifts = get_available_gifts
+    send_gift = send_gift
+    gift_premium_subscription = gift_premium_subscription
+    get_user_gifts = get_user_gifts
+    get_chat_gifts = get_chat_gifts
+    get_unique_gift = get_unique_gift
+    verify_user = verify_user
+    verify_chat = verify_chat
+    remove_user_verification = remove_user_verification
+    remove_chat_verification = remove_chat_verification
+    set_user_emoji_status = set_user_emoji_status
     set_game_score = set_game_score
     get_game_high_scores = get_game_high_scores
     get_inline_bot_results = get_inline_bot_results

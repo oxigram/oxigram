@@ -53,6 +53,7 @@ mod export_story_link;
 mod forward_messages;
 mod get_album_stories_page;
 mod get_all_stories_page;
+mod get_available_gifts;
 mod get_available_reactions;
 mod get_bot_commands;
 mod get_bot_default_privileges;
@@ -87,6 +88,7 @@ mod get_me;
 mod get_messages;
 mod get_my_star_balance;
 mod get_nearby_chats;
+mod get_owned_gifts;
 mod get_password_hint;
 mod get_peer_stories;
 mod get_send_as_chats;
@@ -99,9 +101,11 @@ mod get_stories_views;
 mod get_story_albums;
 mod get_story_reactions_page;
 mod get_story_views_page;
+mod get_unique_gift;
 mod get_user_chat_boosts;
 mod get_user_photos;
 mod get_users;
+mod gift_premium_subscription;
 mod hide_all_chat_join_requests;
 mod hide_chat_join_request;
 mod increment_story_views;
@@ -138,6 +142,7 @@ mod send_contact;
 mod send_dice;
 mod send_document;
 mod send_game;
+mod send_gift;
 mod send_invoice;
 mod send_location;
 mod send_media_group;
@@ -167,11 +172,13 @@ mod set_chat_protected_content;
 mod set_chat_title;
 mod set_chat_username;
 mod set_chats_folder;
+mod set_custom_verification;
 mod set_emoji_status;
 mod set_game_score;
 mod set_profile_photo;
 mod set_send_as_chat;
 mod set_slow_mode;
+mod set_user_emoji_status;
 mod set_username;
 mod sign_in_bot;
 mod sign_in_user;
@@ -224,6 +231,7 @@ use crate::client::bridge::{
     to_py_err,
 };
 use crate::client::downloads::{DownloadOutcome, download_location};
+use crate::client::gifts::{GiftFilters, text_with_entities};
 use crate::client::inline_results::{InlineResultArg, ResultSpec};
 use crate::client::markup::{ReplyMarkupArg, tl_reply_markup};
 use crate::client::media::{
@@ -243,15 +251,16 @@ use crate::client::stories::{
 use crate::client::updates::{StreamGuard, peer_map_lists};
 use crate::convert::{
     MEDIA_KIND_WEB_PAGE, admin_rights_json, admin_with_invites_json, all_stories_json,
-    business_connection_from_updates, channel_full_info_fields, channel_member_json,
-    chat_event_json, chat_full_info_fields, chat_joiner_json, chat_member_json,
-    chat_reactions_json, custom_emoji_sticker_json, dialog_json, edited_message_json,
-    emoji_status_json, entities_value, exported_invite_json, first_new_message_json,
-    forum_topics_page_json, found_stories_json, invite_link_json, messages_envelope_parts,
-    messages_page_json, new_messages_json, pack_inline_message_id, peer_from_marked, peer_json,
-    peer_stories_json, photo_json_from_photo, raw_message_json, raw_user_json, report_result_json,
-    sent_message_json, stories_page_json, stories_views_json, story_album_json, story_albums_json,
-    story_reactions_page_json, story_views_page_json, unpack_inline_message_id, update_json,
+    available_gifts_json, business_connection_from_updates, channel_full_info_fields,
+    channel_member_json, chat_event_json, chat_full_info_fields, chat_joiner_json,
+    chat_member_json, chat_reactions_json, custom_emoji_sticker_json, dialog_json,
+    edited_message_json, emoji_status_json, entities_value, exported_invite_json,
+    first_new_message_json, forum_topics_page_json, found_stories_json, invite_link_json,
+    messages_envelope_parts, messages_page_json, new_messages_json, owned_gifts_json,
+    pack_inline_message_id, peer_from_marked, peer_json, peer_stories_json, photo_json_from_photo,
+    raw_message_json, raw_user_json, report_result_json, sent_message_json, stories_page_json,
+    stories_views_json, story_album_json, story_albums_json, story_reactions_page_json,
+    story_views_page_json, unique_star_gift_json, unpack_inline_message_id, update_json,
     updates_edited_message_json, updates_poll_json, updates_stealth_mode_json, updates_story_json,
     user_chat_boosts_json, user_full_info_fields, user_json, value_to_pyobject,
 };

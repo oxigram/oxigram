@@ -310,6 +310,136 @@ pub(crate) fn action_fields(
     }
 }
 
+/// Whether a regular gift can be sent now: not sold out, not used up by
+/// the sender, not sold by auction and not locked. Premium-only gifts stay:
+/// premium accounts can send them (`Gift.is_premium` tells them apart).
+fn sendable(gift: &tl::types::StarGift, now: i32) -> bool {
+    let sold_out =
+        positive(gift.availability_total).is_some() && gift.availability_remains.unwrap_or(0) == 0;
+    let used_up =
+        positive(gift.per_user_total).is_some() && gift.per_user_remains.unwrap_or(0) == 0;
+    let locked = gift.locked_until_date.is_some_and(|until| until > now);
+    !(sold_out || used_up || gift.auction || locked)
+}
+
+/// A `payments.starGifts` as schema `gifts` (the Bot API's `Gifts`): the
+/// regular gifts that can be sent at `now`.
+pub(crate) fn available_gifts_json(gifts: &tl::enums::payments::StarGifts, now: i32) -> Value {
+    let tl::enums::payments::StarGifts::Gifts(list) = gifts else {
+        return json!({"gifts": []});
+    };
+    let gifts: Vec<Value> = list
+        .gifts
+        .iter()
+        .filter_map(|gift| match gift {
+            tl::enums::StarGift::Gift(gift) if sendable(gift, now) => {
+                Some(gift_json(gift, &list.users, &list.chats))
+            }
+            _ => None,
+        })
+        .collect();
+    json!({"gifts": gifts})
+}
+
+/// A `payments.uniqueStarGift` as schema `unique_gift`.
+pub(crate) fn unique_star_gift_json(reply: &tl::enums::payments::UniqueStarGift) -> Option<Value> {
+    let tl::enums::payments::UniqueStarGift::Gift(reply) = reply;
+    match &reply.gift {
+        tl::enums::StarGift::Unique(gift) => {
+            Some(unique_gift_json(gift, &reply.users, &reply.chats))
+        }
+        tl::enums::StarGift::Gift(_) => None,
+    }
+}
+
+/// One `savedStarGift` as schema `owned_gift` (the Bot API's
+/// `OwnedGiftRegular` or `OwnedGiftUnique`). `owner_chat` is the owner's
+/// marked id when a chat owns it; `managed` (a business account's gifts)
+/// adds the `owned_gift_id` the gift methods take.
+fn owned_gift_json(
+    saved: &tl::types::SavedStarGift,
+    owner_chat: Option<i64>,
+    managed: bool,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
+    let mut map = serde_json::Map::new();
+    match &saved.gift {
+        tl::enums::StarGift::Gift(gift) => {
+            map.insert("type".into(), json!("regular"));
+            map.insert("gift".into(), gift_json(gift, users, chats));
+            map.insert("can_be_upgraded".into(), json!(saved.can_upgrade));
+            map.insert("was_refunded".into(), json!(saved.refunded));
+            map.insert(
+                "convert_star_count".into(),
+                json!(positive(saved.convert_stars)),
+            );
+            let upgrade = positive(saved.upgrade_stars);
+            map.insert("prepaid_upgrade_star_count".into(), json!(upgrade));
+            map.insert(
+                "is_upgrade_separate".into(),
+                json!(saved.upgrade_separate && upgrade.is_some()),
+            );
+            map.insert("unique_gift_number".into(), json!(positive(saved.gift_num)));
+            insert_text(&mut map, saved.message.as_ref());
+            map.insert("is_private".into(), json!(saved.name_hidden));
+        }
+        tl::enums::StarGift::Unique(gift) => {
+            map.insert("type".into(), json!("unique"));
+            map.insert("gift".into(), unique_gift_json(gift, users, chats));
+            map.insert(
+                "can_be_transferred".into(),
+                json!(saved.transfer_stars.is_some()),
+            );
+            map.insert(
+                "transfer_star_count".into(),
+                json!(positive(saved.transfer_stars)),
+            );
+            map.insert(
+                "next_transfer_date".into(),
+                json!(positive(saved.can_transfer_at)),
+            );
+        }
+    }
+    let owned_id = match owner_chat {
+        Some(chat_id) => saved
+            .saved_id
+            .map(|saved_id| format!("{chat_id}_{saved_id}")),
+        None => saved.msg_id.map(|msg_id| msg_id.to_string()),
+    };
+    map.insert("owned_gift_id".into(), json!(owned_id.filter(|_| managed)));
+    let sender = match &saved.from_id {
+        Some(tl::enums::Peer::User(p)) => user_or_stub(users, p.user_id),
+        _ => Value::Null,
+    };
+    map.insert("sender_user".into(), sender);
+    map.insert("send_date".into(), json!(saved.date));
+    map.insert("is_saved".into(), json!(!saved.unsaved));
+    Value::Object(map)
+}
+
+/// A `payments.savedStarGifts` page as schema `owned_gifts` (the Bot API's
+/// `OwnedGifts`); `owner_chat` and `managed` as in `owned_gift_json`.
+pub(crate) fn owned_gifts_json(
+    page: &tl::enums::payments::SavedStarGifts,
+    owner_chat: Option<i64>,
+    managed: bool,
+) -> Value {
+    let tl::enums::payments::SavedStarGifts::Gifts(page) = page;
+    let gifts: Vec<Value> = page
+        .gifts
+        .iter()
+        .map(|tl::enums::SavedStarGift::Gift(saved)| {
+            owned_gift_json(saved, owner_chat, managed, &page.users, &page.chats)
+        })
+        .collect();
+    json!({
+        "total_count": page.count.max(gifts.len() as i32),
+        "gifts": gifts,
+        "next_offset": page.next_offset.as_ref().filter(|offset| !offset.is_empty()),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -675,5 +805,164 @@ mod tests {
         let (kind, value) = action_fields(&m, &[], &[]).unwrap();
         assert_eq!(kind, "gift");
         assert_eq!(value["gift"]["star_count"], 50);
+    }
+
+    #[test]
+    fn available_gifts_leave_out_what_cannot_be_sent() {
+        let sold_out = tl::types::StarGift {
+            availability_remains: Some(0),
+            id: 2,
+            ..tl_gift()
+        };
+        let used_up = tl::types::StarGift {
+            per_user_remains: Some(0),
+            id: 3,
+            ..tl_gift()
+        };
+        let locked = tl::types::StarGift {
+            locked_until_date: Some(200),
+            id: 4,
+            ..tl_gift()
+        };
+        let auction = tl::types::StarGift {
+            auction: true,
+            id: 5,
+            ..tl_gift()
+        };
+        let reply = tl::enums::payments::StarGifts::Gifts(tl::types::payments::StarGifts {
+            hash: 0,
+            gifts: [tl_gift(), sold_out, used_up, locked, auction]
+                .into_iter()
+                .map(tl::enums::StarGift::Gift)
+                .chain([tl::enums::StarGift::Unique(tl_unique_gift())])
+                .collect(),
+            chats: vec![tl_channel(9, "Pub", false)],
+            users: Vec::new(),
+        });
+        let value = available_gifts_json(&reply, 100);
+        let ids: Vec<&str> = value["gifts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|gift| gift["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids, ["5170145012310081615"]);
+        assert_eq!(value["gifts"][0]["publisher_chat"]["title"], "Pub");
+        // unlocked by now
+        assert_eq!(
+            available_gifts_json(&reply, 300)["gifts"]
+                .as_array()
+                .unwrap()
+                .len(),
+            2
+        );
+        let empty = available_gifts_json(&tl::enums::payments::StarGifts::NotModified, 0);
+        assert_eq!(empty["gifts"], json!([]));
+    }
+
+    fn saved(gift: tl::enums::StarGift) -> tl::types::SavedStarGift {
+        tl::types::SavedStarGift {
+            name_hidden: true,
+            unsaved: false,
+            refunded: false,
+            can_upgrade: true,
+            pinned_to_top: false,
+            upgrade_separate: true,
+            from_id: Some(tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 })),
+            date: 1000,
+            gift,
+            message: Some(tl::enums::TextWithEntities::Entities(
+                tl::types::TextWithEntities {
+                    text: "hi".into(),
+                    entities: Vec::new(),
+                },
+            )),
+            msg_id: Some(77),
+            saved_id: Some(5),
+            convert_stars: Some(40),
+            upgrade_stars: Some(25),
+            can_export_at: None,
+            transfer_stars: Some(10),
+            can_transfer_at: Some(2000),
+            can_resell_at: None,
+            collection_id: None,
+            prepaid_upgrade_hash: None,
+            drop_original_details_stars: None,
+            gift_num: Some(3),
+            can_craft_at: None,
+        }
+    }
+
+    fn page(gifts: Vec<tl::types::SavedStarGift>) -> tl::enums::payments::SavedStarGifts {
+        tl::enums::payments::SavedStarGifts::Gifts(tl::types::payments::SavedStarGifts {
+            count: 1,
+            chat_notifications_enabled: None,
+            gifts: gifts
+                .into_iter()
+                .map(tl::enums::SavedStarGift::Gift)
+                .collect(),
+            next_offset: Some("next".into()),
+            chats: Vec::new(),
+            users: Vec::new(),
+        })
+    }
+
+    #[test]
+    fn owned_gifts_of_a_business_account_carry_their_ids() {
+        let page = page(vec![
+            saved(tl::enums::StarGift::Gift(tl_gift())),
+            saved(tl::enums::StarGift::Unique(tl_unique_gift())),
+        ]);
+        let value = owned_gifts_json(&page, None, true);
+        // the count never falls below the gifts listed
+        assert_eq!(value["total_count"], 2);
+        assert_eq!(value["next_offset"], "next");
+        let regular = &value["gifts"][0];
+        assert_eq!(regular["type"], "regular");
+        assert_eq!(regular["gift"]["star_count"], 50);
+        assert_eq!(regular["owned_gift_id"], "77");
+        assert_eq!(regular["sender_user"]["id"], 42);
+        assert_eq!(regular["send_date"], 1000);
+        assert_eq!(regular["text"], "hi");
+        assert_eq!(regular["is_private"], true);
+        assert_eq!(regular["is_saved"], true);
+        assert_eq!(regular["can_be_upgraded"], true);
+        assert_eq!(regular["convert_star_count"], 40);
+        assert_eq!(regular["prepaid_upgrade_star_count"], 25);
+        assert_eq!(regular["is_upgrade_separate"], true);
+        assert_eq!(regular["unique_gift_number"], 3);
+        let unique = &value["gifts"][1];
+        assert_eq!(unique["type"], "unique");
+        assert_eq!(unique["gift"]["name"], "PlushPepe-12");
+        assert_eq!(unique["can_be_transferred"], true);
+        assert_eq!(unique["transfer_star_count"], 10);
+        assert_eq!(unique["next_transfer_date"], 2000);
+    }
+
+    #[test]
+    fn owned_gifts_of_others_have_no_ids() {
+        let value = owned_gifts_json(
+            &page(vec![saved(tl::enums::StarGift::Gift(tl_gift()))]),
+            None,
+            false,
+        );
+        assert!(value["gifts"][0]["owned_gift_id"].is_null());
+        let channel = owned_gifts_json(
+            &page(vec![saved(tl::enums::StarGift::Gift(tl_gift()))]),
+            Some(-1_000_000_000_009),
+            true,
+        );
+        assert_eq!(channel["gifts"][0]["owned_gift_id"], "-1000000000009_5");
+    }
+
+    #[test]
+    fn a_unique_gift_by_name() {
+        let reply =
+            tl::enums::payments::UniqueStarGift::Gift(tl::types::payments::UniqueStarGift {
+                gift: tl::enums::StarGift::Unique(tl_unique_gift()),
+                chats: Vec::new(),
+                users: Vec::new(),
+            });
+        assert_eq!(unique_star_gift_json(&reply).unwrap()["number"], 12);
     }
 }

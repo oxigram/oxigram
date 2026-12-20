@@ -326,6 +326,11 @@ class PyClient:
         "has_more", "count", "chats", "stealth_mode"}`. The next page
         passes `next` with the previous `state`.
         """
+    async def get_available_gifts(self, /) -> Any:
+        """
+        The regular gifts that can be sent now (`payments.getStarGifts`), as
+        schema `gifts`.
+        """
     async def get_available_reactions(self, /) -> Any:
         """
         Every emoji reaction Telegram offers, as a list of
@@ -507,6 +512,14 @@ class PyClient:
         The groups near a location, as a list of `chat` objects with
         their `distance` in meters.
         """
+    async def get_owned_gifts(self, /, chat_id: SupportsIndex | None, filters: "dict[str, Any]", offset: str, limit: SupportsIndex, business_connection_id: str | None = None) -> Any:
+        """
+        A page of the gifts a user or chat owns (`payments.getSavedStarGifts`),
+        as schema `owned_gifts`; `filters` has the Bot API's `exclude_*` and
+        `sort_by_price` flags. With `business_connection_id` the page is the
+        business account's, read through the connection, and its gifts carry
+        their `owned_gift_id` (`chat_id` is then ignored).
+        """
     async def get_password_hint(self, /) -> str | None:
         """
         The hint of the pending 2FA password, if any.
@@ -570,6 +583,11 @@ class PyClient:
         "reactions_count", "interactions", "next_offset"}`. `query`
         filters by name; the next page starts at `next_offset`.
         """
+    async def get_unique_gift(self, /, name: str) -> Any:
+        """
+        A unique gift by its name (`payments.getUniqueStarGift`), as schema
+        `unique_gift`.
+        """
     async def get_user_chat_boosts(self, /, chat_id: SupportsIndex, user_id: SupportsIndex) -> Any:
         """
         The boosts a user gave a chat, as schema `user_chat_boosts`.
@@ -582,6 +600,13 @@ class PyClient:
     async def get_users(self, /, user_ids: SupportsGetItem[int, SupportsIndex]) -> Any:
         """
         Fetch one or more users by marked id; returns a list of `user`.
+        """
+    async def gift_premium_subscription(self, /, user_id: SupportsIndex, month_count: SupportsIndex, star_count: SupportsIndex, text: str | None = None, entities: "list[dict[str, Any]] | None" = None) -> None:
+        """
+        Gift a user Telegram Premium for `month_count` months, paid with
+        `star_count` Telegram Stars (`inputInvoicePremiumGiftStars` through
+        `payments.getPaymentForm` and `payments.sendStarsForm`); a price above
+        `star_count` is refused. `text` with `entities` goes along with it.
         """
     async def hide_all_chat_join_requests(self, /, chat_id: SupportsIndex, approved: bool, invite_link: str | None = None) -> None:
         """
@@ -770,6 +795,13 @@ class PyClient:
         Send one of this bot's games by short name (bots only). Returns the
         sent message.
         """
+    async def send_gift(self, /, chat_id: SupportsIndex, gift_id: SupportsIndex, pay_for_upgrade: bool = False, text: str | None = None, entities: "list[dict[str, Any]] | None" = None) -> None:
+        """
+        Send a regular gift to a user or channel, paid in Telegram Stars
+        (`inputInvoiceStarGift` through `payments.getPaymentForm` and
+        `payments.sendStarsForm`). `pay_for_upgrade` also pays its upgrade;
+        `text` with `entities` goes along with it.
+        """
     async def send_invoice(self, /, chat_id: SupportsIndex, invoice: "dict[str, Any]", send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> Any:
         """
         Send an invoice (`inputMediaInvoice`): `invoice` carries the Bot
@@ -937,6 +969,12 @@ class PyClient:
         """
         Move dialogs to a folder: 1 is the archive, 0 the main list.
         """
+    async def set_custom_verification(self, /, chat_id: SupportsIndex, enabled: bool, custom_description: str | None = None, entities: "list[dict[str, Any]] | None" = None) -> bool:
+        """
+        Verify a user or chat on behalf of the bot's organization, with an
+        optional `custom_description` and its `entities`, or with `enabled`
+        false remove the verification (`bots.setCustomVerification`).
+        """
     async def set_emoji_status(self, /, custom_emoji_id: SupportsIndex | None = None, until_date: SupportsIndex | None = None) -> None:
         """
         Set the account's emoji status (a custom emoji id, optionally until
@@ -960,6 +998,12 @@ class PyClient:
     async def set_slow_mode(self, /, chat_id: SupportsIndex, seconds: SupportsIndex) -> None:
         """
         Set a supergroup's slow-mode delay in seconds (0 turns it off).
+        """
+    async def set_user_emoji_status(self, /, user_id: SupportsIndex, custom_emoji_id: SupportsIndex | None = None, until: SupportsIndex | None = None) -> bool:
+        """
+        Set the emoji status of a user who let the bot manage it
+        (`bots.updateUserEmojiStatus`): the custom emoji `custom_emoji_id`
+        until `until` (a Unix time), or none without an emoji.
         """
     async def set_username(self, /, username: str) -> None:
         """

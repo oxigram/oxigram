@@ -1,5 +1,6 @@
-"""Gifts, past Pyrogram 2.0.106: `Gift`, `UniqueGift` and their parts, and
-the `GiftInfo` and `UniqueGiftInfo` service messages."""
+"""Gifts, past Pyrogram 2.0.106: `Gift`, `UniqueGift` and their parts, the
+`GiftInfo` and `UniqueGiftInfo` service messages, and the gifts a user or
+chat owns (`OwnedGifts`)."""
 
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ from .chat import Chat
 from .media import Sticker
 from .message_entity import MessageEntity
 from .object import Object
+from .user import User
 
 if TYPE_CHECKING:
     from ..client import Client
@@ -546,4 +548,220 @@ class UniqueGiftInfo(Object):
             text=data.get("text"),
             entities=_entities(client, data.get("entities")),
             is_private=bool(data.get("is_private")),
+        )
+
+
+class Gifts(Object):
+    """The gifts that can be sent (:meth:`Client.get_available_gifts`).
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        gifts (list[Gift]): The gifts.
+    """
+
+    def __init__(self, *, gifts: list[Gift]) -> None:
+        self.gifts = gifts
+
+    @classmethod
+    def _from_dict(cls, client: Client | None, data: dict[str, Any]) -> Gifts:
+        gifts = (Gift._from_dict(client, gift) for gift in data.get("gifts") or [])
+        return cls(gifts=[gift for gift in gifts if gift is not None])
+
+
+class OwnedGift(Object):
+    """A gift a user or chat owns: an :class:`OwnedGiftRegular` or an
+    :class:`OwnedGiftUnique`.
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        type (str): ``"regular"`` or ``"unique"``.
+    """
+
+    type: str
+
+    @staticmethod
+    def _from_dict(client: Client | None, data: dict[str, Any]) -> OwnedGift | None:
+        kind = data.get("type")
+        sender = User._parse(client, data.get("sender_user"))
+        send_date = timestamp_to_datetime(data.get("send_date"))
+        if kind == "regular":
+            gift = Gift._from_dict(client, data.get("gift"))
+            if gift is None:
+                return None
+            return OwnedGiftRegular(
+                gift=gift,
+                owned_gift_id=data.get("owned_gift_id"),
+                sender_user=sender,
+                send_date=send_date,
+                text=data.get("text"),
+                entities=_entities(client, data.get("entities")),
+                is_private=bool(data.get("is_private")),
+                is_saved=bool(data.get("is_saved")),
+                can_be_upgraded=bool(data.get("can_be_upgraded")),
+                was_refunded=bool(data.get("was_refunded")),
+                convert_star_count=data.get("convert_star_count"),
+                prepaid_upgrade_star_count=data.get("prepaid_upgrade_star_count"),
+                is_upgrade_separate=bool(data.get("is_upgrade_separate")),
+                unique_gift_number=data.get("unique_gift_number"),
+            )
+        if kind == "unique":
+            unique = UniqueGift._from_dict(client, data.get("gift"))
+            if unique is None:
+                return None
+            return OwnedGiftUnique(
+                gift=unique,
+                owned_gift_id=data.get("owned_gift_id"),
+                sender_user=sender,
+                send_date=send_date,
+                is_saved=bool(data.get("is_saved")),
+                can_be_transferred=bool(data.get("can_be_transferred")),
+                transfer_star_count=data.get("transfer_star_count"),
+                next_transfer_date=timestamp_to_datetime(data.get("next_transfer_date")),
+            )
+        return None
+
+
+class OwnedGiftRegular(OwnedGift):
+    """A regular gift a user or chat owns.
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        type (str): Always ``"regular"``.
+        gift (Gift): The gift.
+        owned_gift_id (str): The gift's identifier, for the methods that
+            manage a business account's gifts (such as
+            :meth:`Client.convert_gift_to_stars`). Only for a business
+            account's gifts; ``None`` otherwise.
+        sender_user (User): Who sent the gift, if known. ``None`` otherwise.
+        send_date (datetime): When the gift was sent.
+        text (str): The message sent with the gift. ``None`` without one.
+        entities (list[MessageEntity]): The formatting of ``text``. ``None``
+            without any.
+        is_private (bool): Whether the sender and the text are shown only to
+            the receiver.
+        is_saved (bool): Whether the gift is shown on the owner's profile.
+        can_be_upgraded (bool): Whether the gift can be upgraded to a unique
+            one.
+        was_refunded (bool): Whether the gift was refunded and is gone.
+        convert_star_count (int): How many Telegram Stars the owner can get
+            by converting the gift. ``None`` if it can't be converted.
+        prepaid_upgrade_star_count (int): How many Stars were prepaid for
+            upgrading the gift. ``None`` for none.
+        is_upgrade_separate (bool): Whether the upgrade was bought after the
+            gift was sent.
+        unique_gift_number (int): The number reserved for the gift once
+            upgraded (see ``UniqueGift.number``). ``None`` if not reserved.
+    """
+
+    def __init__(
+        self,
+        *,
+        gift: Gift,
+        owned_gift_id: str | None = None,
+        sender_user: User | None = None,
+        send_date: datetime | None = None,
+        text: str | None = None,
+        entities: list[MessageEntity] | None = None,
+        is_private: bool = False,
+        is_saved: bool = False,
+        can_be_upgraded: bool = False,
+        was_refunded: bool = False,
+        convert_star_count: int | None = None,
+        prepaid_upgrade_star_count: int | None = None,
+        is_upgrade_separate: bool = False,
+        unique_gift_number: int | None = None,
+    ) -> None:
+        self.type = "regular"
+        self.gift = gift
+        self.owned_gift_id = owned_gift_id
+        self.sender_user = sender_user
+        self.send_date = send_date
+        self.text = text
+        self.entities = entities
+        self.is_private = is_private
+        self.is_saved = is_saved
+        self.can_be_upgraded = can_be_upgraded
+        self.was_refunded = was_refunded
+        self.convert_star_count = convert_star_count
+        self.prepaid_upgrade_star_count = prepaid_upgrade_star_count
+        self.is_upgrade_separate = is_upgrade_separate
+        self.unique_gift_number = unique_gift_number
+
+
+class OwnedGiftUnique(OwnedGift):
+    """A unique gift a user or chat owns.
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        type (str): Always ``"unique"``.
+        gift (UniqueGift): The gift.
+        owned_gift_id (str): The gift's identifier, for the methods that
+            manage a business account's gifts (such as
+            :meth:`Client.transfer_gift`). Only for a business account's
+            gifts; ``None`` otherwise.
+        sender_user (User): Who sent the gift, if known. ``None`` otherwise.
+        send_date (datetime): When the gift was sent.
+        is_saved (bool): Whether the gift is shown on the owner's profile.
+        can_be_transferred (bool): Whether the gift can be transferred to
+            another owner.
+        transfer_star_count (int): How many Telegram Stars a transfer costs.
+            ``None`` if it can't be transferred, or for free.
+        next_transfer_date (datetime): When the gift can next be
+            transferred; a time in the past means now. ``None`` if unknown.
+    """
+
+    def __init__(
+        self,
+        *,
+        gift: UniqueGift,
+        owned_gift_id: str | None = None,
+        sender_user: User | None = None,
+        send_date: datetime | None = None,
+        is_saved: bool = False,
+        can_be_transferred: bool = False,
+        transfer_star_count: int | None = None,
+        next_transfer_date: datetime | None = None,
+    ) -> None:
+        self.type = "unique"
+        self.gift = gift
+        self.owned_gift_id = owned_gift_id
+        self.sender_user = sender_user
+        self.send_date = send_date
+        self.is_saved = is_saved
+        self.can_be_transferred = can_be_transferred
+        self.transfer_star_count = transfer_star_count
+        self.next_transfer_date = next_transfer_date
+
+
+class OwnedGifts(Object):
+    """A page of the gifts a user or chat owns.
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        total_count (int): How many gifts the user or chat owns in all.
+        gifts (list[OwnedGift]): This page's gifts: each an
+            :class:`OwnedGiftRegular` or an :class:`OwnedGiftUnique`.
+        next_offset (str): The ``offset`` of the next page. ``None`` on the
+            last page.
+    """
+
+    def __init__(
+        self, *, total_count: int, gifts: list[OwnedGift], next_offset: str | None = None
+    ) -> None:
+        self.total_count = total_count
+        self.gifts = gifts
+        self.next_offset = next_offset
+
+    @classmethod
+    def _from_dict(cls, client: Client | None, data: dict[str, Any]) -> OwnedGifts:
+        gifts = (OwnedGift._from_dict(client, gift) for gift in data.get("gifts") or [])
+        return cls(
+            total_count=data.get("total_count") or 0,
+            gifts=[gift for gift in gifts if gift is not None],
+            next_offset=data.get("next_offset") or None,
         )
