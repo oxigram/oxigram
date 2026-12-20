@@ -137,6 +137,9 @@ NEW_IN_OXIGRAM = {
         "paid_media",
         "successful_payment",
         "refunded_payment",
+        "gift",
+        "unique_gift",
+        "gift_upgrade_sent",
     },
     "handlers": {
         "MessageReactionCountUpdatedHandler",

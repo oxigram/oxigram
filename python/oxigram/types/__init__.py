@@ -34,6 +34,18 @@ from .forum_topic import (
     GeneralForumTopicUnhidden,
 )
 from .game import Game
+from .gifts import (
+    Gift,
+    GiftBackground,
+    GiftInfo,
+    UniqueGift,
+    UniqueGiftBackdrop,
+    UniqueGiftBackdropColors,
+    UniqueGiftColors,
+    UniqueGiftInfo,
+    UniqueGiftModel,
+    UniqueGiftSymbol,
+)
 from .giveaway import (
     ChatBoostAdded,
     Giveaway,
@@ -229,6 +241,9 @@ __all__ = [
     "GameHighScore",
     "GeneralForumTopicHidden",
     "GeneralForumTopicUnhidden",
+    "Gift",
+    "GiftBackground",
+    "GiftInfo",
     "Giveaway",
     "GiveawayCompleted",
     "GiveawayCreated",
@@ -332,6 +347,13 @@ __all__ = [
     "TermsOfService",
     "TextQuote",
     "Thumbnail",
+    "UniqueGift",
+    "UniqueGiftBackdrop",
+    "UniqueGiftBackdropColors",
+    "UniqueGiftColors",
+    "UniqueGiftInfo",
+    "UniqueGiftModel",
+    "UniqueGiftSymbol",
     "Update",
     "User",
     "UsersShared",

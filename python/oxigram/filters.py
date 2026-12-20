@@ -485,6 +485,26 @@ refunded_payment = _bool_filter("refunded_payment")
 New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
 """
 
+gift = _bool_filter("gift")
+"""Match service messages for a regular gift sent or received (``Message.gift``).
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+unique_gift = _bool_filter("unique_gift")
+"""Match service messages for a unique gift sent or received
+(``Message.unique_gift``).
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+gift_upgrade_sent = _bool_filter("gift_upgrade_sent")
+"""Match service messages for an upgrade paid for a gift sent earlier
+(``Message.gift_upgrade_sent``).
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
 scheduled = _bool_filter("scheduled")
 """Match messages that were just scheduled, rather than sent
 (``Message.scheduled``).
@@ -792,6 +812,8 @@ __all__ = [
     "game_high_score",
     "general_forum_topic_hidden",
     "general_forum_topic_unhidden",
+    "gift",
+    "gift_upgrade_sent",
     "giveaway",
     "giveaway_completed",
     "giveaway_created",
@@ -832,6 +854,7 @@ __all__ = [
     "supergroup_chat_created",
     "text",
     "topic_message",
+    "unique_gift",
     "user",
     "users_shared",
     "venue",

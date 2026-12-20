@@ -26,6 +26,7 @@ from .forum_topic import (
     GeneralForumTopicUnhidden,
 )
 from .game import Game
+from .gifts import GiftInfo, UniqueGiftInfo
 from .giveaway import (
     ChatBoostAdded,
     Giveaway,
@@ -81,6 +82,9 @@ SERVICE_PARSERS: dict[str, Callable[[Client | None, dict[str, Any]], Any]] = {
     "boost_added": ChatBoostAdded._from_dict,
     "successful_payment": SuccessfulPayment._from_dict,
     "refunded_payment": RefundedPayment._from_dict,
+    "gift": GiftInfo._from_dict,
+    "unique_gift": UniqueGiftInfo._from_dict,
+    "gift_upgrade_sent": GiftInfo._from_dict,
 }
 
 
@@ -331,6 +335,12 @@ class Message(Update):
             went through. ``None`` otherwise.
         refunded_payment (RefundedPayment): For a service message, the payment that was
             refunded. ``None`` otherwise.
+        gift (GiftInfo): For a service message, the regular gift that was sent or
+            received. ``None`` otherwise.
+        unique_gift (UniqueGiftInfo): For a service message, the unique gift that was
+            sent or received. ``None`` otherwise.
+        gift_upgrade_sent (GiftInfo): For a service message, the gift whose upgrade was
+            paid for after it was sent. ``None`` otherwise.
         media_group_id (str): The id of the album the message is part of, the
             same on every message of the album. ``None`` outside albums.
         scheduled (bool): Whether the message is scheduled and not sent yet:
@@ -446,6 +456,9 @@ class Message(Update):
         self.paid_media: PaidMediaInfo | None = None
         self.successful_payment: SuccessfulPayment | None = None
         self.refunded_payment: RefundedPayment | None = None
+        self.gift: GiftInfo | None = None
+        self.unique_gift: UniqueGiftInfo | None = None
+        self.gift_upgrade_sent: GiftInfo | None = None
         self.media_group_id: str | None = None
         self.scheduled: bool | None = None
         self.from_scheduled: bool | None = None

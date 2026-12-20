@@ -173,6 +173,18 @@ class MessageServiceType(AutoName):
     """A payment was refunded (``Message.refunded_payment``). New in oxigram: the
     ``pyrogram`` and ``hydrogram`` shims never produce it.
     """
+    GIFT = auto()
+    """A regular gift was sent or received (``Message.gift``). New in oxigram: the
+    ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
+    UNIQUE_GIFT = auto()
+    """A unique gift was sent or received (``Message.unique_gift``). New in oxigram: the
+    ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
+    GIFT_UPGRADE_SENT = auto()
+    """An upgrade was paid for a gift sent earlier (``Message.gift_upgrade_sent``). New in
+    oxigram: the ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
 
 
 class MessageMediaType(AutoName):

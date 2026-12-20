@@ -81,7 +81,7 @@ pub(crate) fn raw_message_json(
                 chats,
             );
             map.insert("mentioned".into(), json!(m.mentioned));
-            map.extend(service_action_fields(m, users));
+            map.extend(service_action_fields(m, users, chats));
             (map, "", None, None, None)
         }
         // A deleted message: Pyrogram's `Message.empty`.
@@ -223,6 +223,7 @@ pub(crate) fn message_extra_fields(
 pub(crate) fn service_action_fields(
     m: &tl::types::MessageService,
     users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
 ) -> serde_json::Map<String, Value> {
     use tl::enums::MessageAction as A;
     let sender_id = match &m.from_id {
@@ -322,7 +323,8 @@ pub(crate) fn service_action_fields(
             // Kinds past Pyrogram 2.0.106, each family in its own module.
             let found = forum::topic_action_fields(action)
                 .or_else(|| giveaways::action_fields(action))
-                .or_else(|| payments::action_fields(action));
+                .or_else(|| payments::action_fields(action))
+                .or_else(|| gifts::action_fields(m, users, chats));
             if let Some((kind, value)) = found {
                 map.insert("service".into(), json!(kind));
                 map.insert(kind.into(), value);
