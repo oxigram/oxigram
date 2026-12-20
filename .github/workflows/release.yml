@@ -166,7 +166,9 @@ jobs:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v7
       - name: Extract the API with griffe
+        # griffe doesn't create the output's directory
         run: >-
+          mkdir -p api &&
           uvx --from 'griffe>=2.4,<3' griffe dump -f -d google
           -s python -e scripts/griffe_client_methods.py
           oxigram -o api/oxigram-api.json
