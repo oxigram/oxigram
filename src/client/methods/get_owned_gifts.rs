@@ -6,8 +6,9 @@ impl PyClient {
     /// as schema `owned_gifts`; `filters` has the Bot API's `exclude_*` and
     /// `sort_by_price` flags. With `business_connection_id` the page is the
     /// business account's, read through the connection, and its gifts carry
-    /// their `owned_gift_id` (`chat_id` is then ignored).
-    #[pyo3(signature = (chat_id, filters: "dict[str, Any]", offset, limit, business_connection_id = None))]
+    /// their `owned_gift_id` (`chat_id` is then ignored); so do they with
+    /// `with_ids` (a user account's own gifts, or a chat's it manages).
+    #[pyo3(signature = (chat_id, filters: "dict[str, Any]", offset, limit, business_connection_id = None, with_ids = false))]
     async fn get_owned_gifts(
         &self,
         chat_id: Option<i64>,
@@ -15,6 +16,7 @@ impl PyClient {
         offset: String,
         limit: i32,
         business_connection_id: Option<String>,
+        with_ids: bool,
     ) -> PyResult<Schema> {
         let Arg(filters) = filters;
         self.run(move |ctx| async move {
@@ -34,7 +36,7 @@ impl PyClient {
             let tl::enums::payments::SavedStarGifts::Gifts(reply) = &page;
             ctx.ingest_wire(reply.users.clone(), reply.chats.clone())
                 .await;
-            Ok(owned_gifts_json(&page, owner_chat, business.is_some()).into())
+            Ok(owned_gifts_json(&page, owner_chat, business.is_some() || with_ids).into())
         })
         .await
     }

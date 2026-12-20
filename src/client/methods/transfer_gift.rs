@@ -2,20 +2,20 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Transfer a business account's unique gift to another chat, through
-    /// the connection: for free (`payments.transferStarGift`), or paying up
+    /// Transfer a unique gift to another chat, a business account's through
+    /// the connection (else the account's own): for free (`payments.transferStarGift`), or paying up
     /// to `star_count` Telegram Stars from the account
     /// (`inputInvoiceStarGiftTransfer`).
     #[pyo3(signature = (business_connection_id, owned_gift_id, new_owner_chat_id, star_count = None))]
     async fn transfer_gift(
         &self,
-        business_connection_id: String,
+        business_connection_id: Option<String>,
         owned_gift_id: String,
         new_owner_chat_id: i64,
         star_count: Option<i64>,
     ) -> PyResult<bool> {
         self.run(move |ctx| async move {
-            let business = Some(business_connection_id.as_str());
+            let business = business_connection_id.as_deref();
             let stargift = ctx.input_saved_gift(&owned_gift_id).await?;
             let to_id: tl::enums::InputPeer = ctx.peer_ref(new_owner_chat_id).await?.into();
             match star_count.filter(|&stars| stars > 0) {

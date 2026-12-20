@@ -419,3 +419,79 @@ class StarTransactions(Object):
 
     def __init__(self, *, transactions: list[StarTransaction]) -> None:
         self.transactions = transactions
+
+
+class StarSubscription(Object):
+    """A Telegram Stars subscription of a user account: to a channel, paid
+    through its invite link, or to a bot's service, paid through an invoice
+    (:meth:`Client.get_star_subscriptions`).
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        id (str): The subscription's id, as
+            :meth:`Client.edit_star_subscription` takes it.
+        chat (Chat): The channel or bot subscribed to.
+        expiration_date (datetime): When the current period ends.
+        period (int): How long each period lasts, in seconds.
+        star_count (int): How many Telegram Stars each period costs.
+        is_canceled (bool): Whether you canceled it; it then ends with the
+            current period.
+        is_canceled_by_bot (bool): Whether the bot canceled it.
+        is_expiring (bool): Whether it ends soon and your balance can't
+            renew it.
+        can_reuse (bool): Whether you can rejoin the channel without paying
+            again, until the period ends.
+        invite_link (str): The channel invite link it was bought through.
+            ``None`` for a bot's subscription.
+        title (str): The bot's name for the subscription. ``None`` for a
+            channel's.
+        invoice_link (str): The bot's invoice link it was bought through.
+            ``None`` for a channel's subscription.
+    """
+
+    def __init__(
+        self,
+        *,
+        id: str,
+        chat: Chat | None = None,
+        expiration_date: datetime | None = None,
+        period: int = 0,
+        star_count: int = 0,
+        is_canceled: bool = False,
+        is_canceled_by_bot: bool = False,
+        is_expiring: bool = False,
+        can_reuse: bool = False,
+        invite_link: str | None = None,
+        title: str | None = None,
+        invoice_link: str | None = None,
+    ) -> None:
+        self.id = id
+        self.chat = chat
+        self.expiration_date = expiration_date
+        self.period = period
+        self.star_count = star_count
+        self.is_canceled = is_canceled
+        self.is_canceled_by_bot = is_canceled_by_bot
+        self.is_expiring = is_expiring
+        self.can_reuse = can_reuse
+        self.invite_link = invite_link
+        self.title = title
+        self.invoice_link = invoice_link
+
+    @classmethod
+    def _parse(cls, client: Client | None, data: dict[str, Any]) -> StarSubscription:
+        return cls(
+            id=data.get("id") or "",
+            chat=_chat(client, data.get("chat")),
+            expiration_date=_date(data.get("expiration_date")),
+            period=data.get("period") or 0,
+            star_count=data.get("star_count") or 0,
+            is_canceled=bool(data.get("is_canceled")),
+            is_canceled_by_bot=bool(data.get("is_canceled_by_bot")),
+            is_expiring=bool(data.get("is_expiring")),
+            can_reuse=bool(data.get("can_reuse")),
+            invite_link=data.get("invite_link"),
+            title=data.get("title"),
+            invoice_link=data.get("invoice_link"),
+        )

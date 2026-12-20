@@ -229,6 +229,49 @@ fn affiliate_json(
     })
 }
 
+/// One `starsSubscription` as schema `star_subscription` (TDLib's
+/// `starSubscription`): a channel's invite link or a bot's invoice link.
+fn star_subscription_json(
+    subscription: &tl::types::StarsSubscription,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
+    let tl::enums::StarsSubscriptionPricing::Pricing(pricing) = &subscription.pricing;
+    versioned(json!({
+        "id": subscription.id,
+        "chat": raw_peer_chat_json(&subscription.peer, users, chats),
+        "expiration_date": subscription.until_date,
+        "period": pricing.period,
+        "star_count": pricing.amount,
+        "is_canceled": subscription.canceled,
+        "is_canceled_by_bot": subscription.bot_canceled,
+        "is_expiring": subscription.missing_balance,
+        "can_reuse": subscription.can_refulfill,
+        "invite_link": subscription.chat_invite_hash.as_ref().map(|hash| format!("https://t.me/+{hash}")),
+        "title": subscription.title,
+        "invoice_link": subscription.invoice_slug.as_ref().map(|slug| format!("https://t.me/${slug}")),
+    }))
+}
+
+/// A `payments.starsStatus` page of the account's subscriptions as schema
+/// `star_subscriptions`: the subscriptions and the next page's offset,
+/// `None` on the last.
+pub(crate) fn star_subscriptions_json(status: &tl::enums::payments::StarsStatus) -> Value {
+    let tl::enums::payments::StarsStatus::Status(status) = status;
+    let subscriptions: Vec<Value> = status
+        .subscriptions
+        .iter()
+        .flatten()
+        .map(|tl::enums::StarsSubscription::Subscription(s)| {
+            star_subscription_json(s, &status.users, &status.chats)
+        })
+        .collect();
+    json!({
+        "subscriptions": subscriptions,
+        "next_offset": status.subscriptions_next_offset.as_ref().filter(|offset| !offset.is_empty()),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -408,5 +451,51 @@ mod tests {
             star_amount_json(&stars(10)),
             Some(json!({"amount": 10, "nanostar_amount": 0}))
         );
+    }
+
+    #[test]
+    fn star_subscriptions_link_their_chat_or_invoice() {
+        let status = tl::enums::payments::StarsStatus::Status(tl::types::payments::StarsStatus {
+            balance: tl::enums::StarsAmount::Amount(tl::types::StarsAmount {
+                amount: 0,
+                nanos: 0,
+            }),
+            subscriptions: Some(vec![tl::enums::StarsSubscription::Subscription(
+                tl::types::StarsSubscription {
+                    canceled: false,
+                    can_refulfill: true,
+                    missing_balance: true,
+                    bot_canceled: false,
+                    id: "sub1".into(),
+                    peer: tl::enums::Peer::Channel(tl::types::PeerChannel { channel_id: 9 }),
+                    until_date: 2000,
+                    pricing: tl::enums::StarsSubscriptionPricing::Pricing(
+                        tl::types::StarsSubscriptionPricing {
+                            period: 2592000,
+                            amount: 50,
+                        },
+                    ),
+                    chat_invite_hash: Some("abc".into()),
+                    title: None,
+                    photo: None,
+                    invoice_slug: None,
+                },
+            )]),
+            subscriptions_next_offset: Some("next".into()),
+            subscriptions_missing_balance: None,
+            history: None,
+            next_offset: None,
+            chats: vec![],
+            users: vec![],
+        });
+        let value = star_subscriptions_json(&status);
+        let sub = &value["subscriptions"][0];
+        assert_eq!(sub["id"], "sub1");
+        assert_eq!(sub["chat"]["id"], -1_000_000_000_009_i64);
+        assert_eq!(sub["star_count"], 50);
+        assert_eq!(sub["is_expiring"], true);
+        assert_eq!(sub["invite_link"], "https://t.me/+abc");
+        assert!(sub["invoice_link"].is_null());
+        assert_eq!(value["next_offset"], "next");
     }
 }

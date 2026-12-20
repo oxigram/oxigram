@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .. import Client
 
 
 def gift_filters(
@@ -32,3 +35,10 @@ def gift_filters(
 def page_limit(limit: int) -> int:
     """A page size Telegram accepts: 1 to 100."""
     return max(1, min(limit, 100))
+
+
+def gift_ids(client: Client) -> dict[str, Any]:
+    """The ``get_owned_gifts`` keyword that adds ``owned_gift_id`` to the gifts
+    a user account (not a bot) can manage: its own, and its channels'."""
+    me = client.me
+    return {"with_ids": True} if me is not None and not me.is_bot else {}

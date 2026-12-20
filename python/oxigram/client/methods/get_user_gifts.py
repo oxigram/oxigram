@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ...types import OwnedGifts
-from ._gifts import gift_filters, page_limit
+from ._gifts import gift_filters, gift_ids, page_limit
 
 if TYPE_CHECKING:
     from .. import Client
@@ -70,5 +70,6 @@ async def get_user_gifts(
         ),
         offset,
         page_limit(limit),
+        **gift_ids(self),
     )
     return OwnedGifts._from_dict(self, payload)

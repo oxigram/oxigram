@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ...types import OwnedGifts
-from ._gifts import gift_filters, page_limit
+from ._gifts import gift_filters, gift_ids, page_limit
 
 if TYPE_CHECKING:
     from .. import Client
@@ -27,7 +27,9 @@ async def get_chat_gifts(
 ) -> OwnedGifts:
     """Get a page of the gifts a channel owns.
 
-    New in oxigram, past Pyrogram 2.0.106.
+    A user account may also pass ``"me"`` to list its own gifts, hidden ones
+    included; its gifts and those of the channels it manages then carry
+    their ``owned_gift_id``. New in oxigram, past Pyrogram 2.0.106.
 
     Args:
         chat_id: The channel: a numeric chat id or a username (with or
@@ -76,5 +78,6 @@ async def get_chat_gifts(
         ),
         offset,
         page_limit(limit),
+        **gift_ids(self),
     )
     return OwnedGifts._from_dict(self, payload)

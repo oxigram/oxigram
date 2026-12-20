@@ -1,6 +1,6 @@
 """Gifts, past Pyrogram 2.0.106: `Gift`, `UniqueGift` and their parts, the
 `GiftInfo` and `UniqueGiftInfo` service messages, and the gifts a user or
-chat owns (`OwnedGifts`)."""
+chat owns (`OwnedGifts`), and unique gifts for sale (`GiftForResale`)."""
 
 from __future__ import annotations
 
@@ -632,9 +632,9 @@ class OwnedGiftRegular(OwnedGift):
         type (str): Always ``"regular"``.
         gift (Gift): The gift.
         owned_gift_id (str): The gift's identifier, for the methods that
-            manage a business account's gifts (such as
-            :meth:`Client.convert_gift_to_stars`). Only for a business
-            account's gifts; ``None`` otherwise.
+            manage gifts (such as :meth:`Client.convert_gift_to_stars`). Only for the gifts
+            of a business account the bot manages, or of a user account or
+            a chat it administers; ``None`` otherwise.
         sender_user (User): Who sent the gift, if known. ``None`` otherwise.
         send_date (datetime): When the gift was sent.
         text (str): The message sent with the gift. ``None`` without one.
@@ -700,9 +700,9 @@ class OwnedGiftUnique(OwnedGift):
         type (str): Always ``"unique"``.
         gift (UniqueGift): The gift.
         owned_gift_id (str): The gift's identifier, for the methods that
-            manage a business account's gifts (such as
-            :meth:`Client.transfer_gift`). Only for a business account's
-            gifts; ``None`` otherwise.
+            manage gifts (such as :meth:`Client.transfer_gift`). Only for the gifts
+            of a business account the bot manages, or of a user account or
+            a chat it administers; ``None`` otherwise.
         sender_user (User): Who sent the gift, if known. ``None`` otherwise.
         send_date (datetime): When the gift was sent.
         is_saved (bool): Whether the gift is shown on the owner's profile.
@@ -764,4 +764,37 @@ class OwnedGifts(Object):
             total_count=data.get("total_count") or 0,
             gifts=[gift for gift in gifts if gift is not None],
             next_offset=data.get("next_offset") or None,
+        )
+
+
+class GiftForResale(Object):
+    """A unique gift for sale by its owner
+    (:meth:`Client.search_gifts_for_resale`).
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        gift (UniqueGift): The gift.
+        star_count (int): Its price in Telegram Stars, as
+            :meth:`Client.send_resold_gift` pays it. ``None`` when it sells
+            for TON only.
+        is_ton_only (bool): Whether it sells for TON only.
+    """
+
+    def __init__(
+        self, *, gift: UniqueGift, star_count: int | None = None, is_ton_only: bool = False
+    ) -> None:
+        self.gift = gift
+        self.star_count = star_count
+        self.is_ton_only = is_ton_only
+
+    @classmethod
+    def _parse(cls, client: Client | None, data: dict[str, Any]) -> GiftForResale | None:
+        gift = UniqueGift._from_dict(client, data.get("gift"))
+        if gift is None:
+            return None
+        return cls(
+            gift=gift,
+            star_count=data.get("star_count"),
+            is_ton_only=bool(data.get("is_ton_only")),
         )

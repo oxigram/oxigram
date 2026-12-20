@@ -440,6 +440,41 @@ pub(crate) fn owned_gifts_json(
     })
 }
 
+/// A `payments.resaleStarGifts` page as schema `gifts_for_resale`: each
+/// unique gift with its price in Telegram Stars (`None` when it sells for
+/// TON only), and the next page's offset, `None` on the last.
+pub(crate) fn resale_gifts_json(page: &tl::enums::payments::ResaleStarGifts) -> Value {
+    let tl::enums::payments::ResaleStarGifts::Gifts(page) = page;
+    let gifts: Vec<Value> = page
+        .gifts
+        .iter()
+        .filter_map(|gift| match gift {
+            tl::enums::StarGift::Unique(gift) => Some(gift),
+            tl::enums::StarGift::Gift(_) => None,
+        })
+        .map(|gift| {
+            let star_count = gift
+                .resell_amount
+                .iter()
+                .flatten()
+                .find_map(|amount| match amount {
+                    tl::enums::StarsAmount::Amount(a) => Some(a.amount),
+                    tl::enums::StarsAmount::StarsTonAmount(_) => None,
+                });
+            versioned(json!({
+                "gift": unique_gift_json(gift, &page.users, &page.chats),
+                "star_count": star_count.filter(|_| !gift.resale_ton_only),
+                "is_ton_only": gift.resale_ton_only,
+            }))
+        })
+        .collect();
+    json!({
+        "total_count": page.count.max(gifts.len() as i32),
+        "gifts": gifts,
+        "next_offset": page.next_offset.as_ref().filter(|offset| !offset.is_empty()),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -964,5 +999,33 @@ mod tests {
                 users: Vec::new(),
             });
         assert_eq!(unique_star_gift_json(&reply).unwrap()["number"], 12);
+    }
+
+    #[test]
+    fn resale_gifts_carry_their_star_price() {
+        let mut gift = tl_unique_gift();
+        gift.resell_amount = Some(vec![
+            tl::enums::StarsAmount::StarsTonAmount(tl::types::StarsTonAmount { amount: 5 }),
+            tl::enums::StarsAmount::Amount(tl::types::StarsAmount {
+                amount: 900,
+                nanos: 0,
+            }),
+        ]);
+        let page =
+            tl::enums::payments::ResaleStarGifts::Gifts(tl::types::payments::ResaleStarGifts {
+                count: 1,
+                gifts: vec![tl::enums::StarGift::Unique(gift)],
+                next_offset: Some(String::new()),
+                attributes: None,
+                attributes_hash: None,
+                chats: vec![],
+                counters: None,
+                users: vec![],
+            });
+        let value = resale_gifts_json(&page);
+        assert_eq!(value["gifts"][0]["star_count"], 900);
+        assert_eq!(value["gifts"][0]["is_ton_only"], false);
+        assert_eq!(value["gifts"][0]["gift"]["name"], "PlushPepe-12");
+        assert!(value["next_offset"].is_null());
     }
 }

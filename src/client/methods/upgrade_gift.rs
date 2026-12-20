@@ -2,21 +2,21 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Upgrade a business account's regular gift to a unique one, through
-    /// the connection: for free when its upgrade was prepaid
+    /// Upgrade a regular gift to a unique one, a business account's through
+    /// the connection (else the account's own): for free when its upgrade was prepaid
     /// (`payments.upgradeStarGift`), else paying up to `star_count` Telegram
     /// Stars from the account (`inputInvoiceStarGiftUpgrade`).
     /// `keep_original_details` keeps the gift's text, sender and receiver.
     #[pyo3(signature = (business_connection_id, owned_gift_id, keep_original_details = false, star_count = None))]
     async fn upgrade_gift(
         &self,
-        business_connection_id: String,
+        business_connection_id: Option<String>,
         owned_gift_id: String,
         keep_original_details: bool,
         star_count: Option<i64>,
     ) -> PyResult<bool> {
         self.run(move |ctx| async move {
-            let business = Some(business_connection_id.as_str());
+            let business = business_connection_id.as_deref();
             let stargift = ctx.input_saved_gift(&owned_gift_id).await?;
             match star_count.filter(|&stars| stars > 0) {
                 None => {

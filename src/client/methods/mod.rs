@@ -66,6 +66,7 @@ mod edit_message_live_location;
 mod edit_message_media;
 mod edit_message_reply_markup;
 mod edit_message_text;
+mod edit_star_subscription;
 mod edit_story;
 mod edit_user_star_subscription;
 mod export_bot_token;
@@ -115,6 +116,7 @@ mod get_folders;
 mod get_forum_topics;
 mod get_forum_topics_by_id;
 mod get_game_high_scores;
+mod get_giveaway_info;
 mod get_global_privacy_settings;
 mod get_me;
 mod get_message_reactors;
@@ -129,11 +131,13 @@ mod get_peer_stories;
 mod get_privacy;
 mod get_quick_replies;
 mod get_quick_reply_messages;
+mod get_resale_gifts;
 mod get_saved_dialogs;
 mod get_saved_history;
 mod get_saved_reaction_tags;
 mod get_send_as_chats;
 mod get_similar_channels;
+mod get_star_subscriptions;
 mod get_star_transactions;
 mod get_sticker_set;
 mod get_sticker_set_name;
@@ -183,6 +187,7 @@ mod resolve_peer;
 mod resolve_username;
 mod restrict_chat_member;
 mod save_file;
+mod save_gift;
 mod save_prepared_inline_message;
 mod search_global;
 mod search_messages;
@@ -204,10 +209,12 @@ mod send_location;
 mod send_media_group;
 mod send_message;
 mod send_paid_media;
+mod send_paid_reaction;
 mod send_photo;
 mod send_poll;
 mod send_reaction;
 mod send_recovery_code;
+mod send_resold_gift;
 mod send_sticker;
 mod send_story;
 mod send_story_message;
@@ -245,6 +252,7 @@ mod set_custom_emoji_sticker_set_thumbnail;
 mod set_custom_verification;
 mod set_emoji_status;
 mod set_game_score;
+mod set_gift_resale_price;
 mod set_global_privacy_settings;
 mod set_join_chat_results;
 mod set_my_profile_photo;
@@ -357,17 +365,18 @@ use crate::convert::{
     contact_birthdays_json, custom_emoji_sticker_json, dialog_json, edited_message_json,
     emoji_status_json, entities_value, exported_invite_json, fact_check_json,
     first_new_message_json, folder_input_peers, folder_invite_json, folder_invite_link_json,
-    folders_json, forum_topics_page_json, found_stories_json, global_privacy_settings_json,
-    invite_link_json, message_reactors_json, messages_envelope_parts, messages_page_json,
-    my_boosts_json, new_messages_json, owned_gifts_json, pack_inline_message_id, peer_from_marked,
-    peer_json, peer_stories_json, photo_json_from_photo, privacy_rules_json, quick_replies_json,
-    raw_message_json, raw_user_json, report_result_json, saved_dialogs_json,
-    saved_reaction_tags_json, sent_message_json, sticker_file_json, sticker_set_json,
-    stories_page_json, stories_views_json, story_album_json, story_albums_json,
-    story_reactions_page_json, story_views_page_json, transcribed_audio_json,
-    translated_texts_json, unique_star_gift_json, unpack_inline_message_id, update_json,
-    updates_edited_message_json, updates_poll_json, updates_stealth_mode_json, updates_story_json,
-    user_chat_boosts_json, user_full_info_fields, user_json, value_to_pyobject,
+    folders_json, forum_topics_page_json, found_stories_json, giveaway_info_json,
+    global_privacy_settings_json, invite_link_json, message_reactors_json, messages_envelope_parts,
+    messages_page_json, my_boosts_json, new_messages_json, owned_gifts_json,
+    pack_inline_message_id, peer_from_marked, peer_json, peer_stories_json, photo_json_from_photo,
+    privacy_rules_json, quick_replies_json, raw_message_json, raw_user_json, report_result_json,
+    resale_gifts_json, saved_dialogs_json, saved_reaction_tags_json, sent_message_json,
+    star_subscriptions_json, sticker_file_json, sticker_set_json, stories_page_json,
+    stories_views_json, story_album_json, story_albums_json, story_reactions_page_json,
+    story_views_page_json, transcribed_audio_json, translated_texts_json, unique_star_gift_json,
+    unpack_inline_message_id, update_json, updates_edited_message_json, updates_poll_json,
+    updates_stealth_mode_json, updates_story_json, user_chat_boosts_json, user_full_info_fields,
+    user_json, value_to_pyobject,
 };
 use crate::file_id::{
     FILE_TYPE_ANIMATION, FILE_TYPE_PHOTO, unpack_file_id_of_type, unpack_sendable_file_id,

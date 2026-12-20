@@ -131,6 +131,7 @@ from .methods.edit_message_live_location import edit_message_live_location
 from .methods.edit_message_media import edit_message_media
 from .methods.edit_message_reply_markup import edit_message_reply_markup
 from .methods.edit_message_text import edit_message_text
+from .methods.edit_star_subscription import edit_star_subscription
 from .methods.edit_story import edit_story
 from .methods.edit_story_album import edit_story_album
 from .methods.edit_user_star_subscription import edit_user_star_subscription
@@ -191,6 +192,7 @@ from .methods.get_folders import get_folders
 from .methods.get_forum_topics import get_forum_topics
 from .methods.get_forum_topics_by_id import get_forum_topics_by_id
 from .methods.get_game_high_scores import get_game_high_scores
+from .methods.get_giveaway_info import get_giveaway_info
 from .methods.get_global_privacy_settings import get_global_privacy_settings
 from .methods.get_inline_bot_results import get_inline_bot_results
 from .methods.get_managed_bot_access_settings import get_managed_bot_access_settings
@@ -216,6 +218,7 @@ from .methods.get_saved_history import get_saved_history
 from .methods.get_saved_reaction_tags import get_saved_reaction_tags
 from .methods.get_send_as_chats import get_send_as_chats
 from .methods.get_similar_channels import get_similar_channels
+from .methods.get_star_subscriptions import get_star_subscriptions
 from .methods.get_star_transactions import get_star_transactions
 from .methods.get_sticker_set import get_sticker_set
 from .methods.get_stories import get_stories
@@ -235,6 +238,7 @@ from .methods.guess_mime_type import guess_mime_type
 from .methods.hide_all_stories import hide_all_stories
 from .methods.hide_chat_stories import hide_chat_stories
 from .methods.hide_general_forum_topic import hide_general_forum_topic
+from .methods.hide_gift import hide_gift
 from .methods.import_contacts import import_contacts
 from .methods.increment_story_views import increment_story_views
 from .methods.initialize import initialize
@@ -282,6 +286,7 @@ from .methods.run import _run_idle, run
 from .methods.save_file import save_file
 from .methods.save_prepared_inline_message import save_prepared_inline_message
 from .methods.save_prepared_keyboard_button import save_prepared_keyboard_button
+from .methods.search_gifts_for_resale import search_gifts_for_resale
 from .methods.search_global import search_global
 from .methods.search_global_count import search_global_count
 from .methods.search_messages import search_messages
@@ -306,10 +311,12 @@ from .methods.send_location import send_location
 from .methods.send_media_group import send_media_group
 from .methods.send_message import send_message
 from .methods.send_paid_media import send_paid_media
+from .methods.send_paid_reaction import send_paid_reaction
 from .methods.send_photo import send_photo
 from .methods.send_poll import send_poll
 from .methods.send_reaction import send_reaction
 from .methods.send_recovery_code import send_recovery_code
+from .methods.send_resold_gift import send_resold_gift
 from .methods.send_sticker import send_sticker
 from .methods.send_story import send_story
 from .methods.send_story_reaction import send_story_reaction
@@ -343,6 +350,7 @@ from .methods.set_chat_username import set_chat_username
 from .methods.set_custom_emoji_sticker_set_thumbnail import set_custom_emoji_sticker_set_thumbnail
 from .methods.set_emoji_status import set_emoji_status
 from .methods.set_game_score import set_game_score
+from .methods.set_gift_resale_price import set_gift_resale_price
 from .methods.set_global_privacy_settings import set_global_privacy_settings
 from .methods.set_managed_bot_access_settings import set_managed_bot_access_settings
 from .methods.set_my_description import set_my_description
@@ -365,6 +373,7 @@ from .methods.set_user_emoji_status import set_user_emoji_status
 from .methods.set_username import set_username
 from .methods.show_all_stories import show_all_stories
 from .methods.show_chat_stories import show_chat_stories
+from .methods.show_gift import show_gift
 from .methods.sign_in import sign_in
 from .methods.sign_in_bot import sign_in_bot
 from .methods.sign_up import sign_up
@@ -817,6 +826,15 @@ class Client(ClientBase):
     set_privacy = set_privacy
     get_global_privacy_settings = get_global_privacy_settings
     set_global_privacy_settings = set_global_privacy_settings
+    send_paid_reaction = send_paid_reaction
+    get_star_subscriptions = get_star_subscriptions
+    edit_star_subscription = edit_star_subscription
+    show_gift = show_gift
+    hide_gift = hide_gift
+    set_gift_resale_price = set_gift_resale_price
+    search_gifts_for_resale = search_gifts_for_resale
+    send_resold_gift = send_resold_gift
+    get_giveaway_info = get_giveaway_info
     answer_web_app_query = answer_web_app_query
     get_managed_bot_token = get_managed_bot_token
     replace_managed_bot_token = replace_managed_bot_token

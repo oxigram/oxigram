@@ -145,10 +145,10 @@ class PyClient:
         Answer the 2FA password challenge; returns the signed-in user.
         A wrong password raises `PASSWORD_HASH_INVALID`.
         """
-    async def convert_gift_to_stars(self, /, business_connection_id: str, owned_gift_id: str) -> bool:
+    async def convert_gift_to_stars(self, /, business_connection_id: str | None, owned_gift_id: str) -> bool:
         """
-        Convert a business account's regular gift to Telegram Stars
-        (`payments.convertStarGift` through the connection).
+        Convert a regular gift to Telegram Stars (`payments.convertStarGift`):
+        a business account's through the connection, else the account's own.
         """
     async def create_channel(self, /, title: str, description: str, megagroup: bool) -> Any:
         """
@@ -393,6 +393,12 @@ class PyClient:
         [`web_page_media`]). Returns the edited message.
         `business_connection_id` edits a business account's message through
         its bot's connection.
+        """
+    async def edit_star_subscription(self, /, subscription_id: str, is_canceled: bool) -> bool:
+        """
+        Cancel the account's Telegram Stars subscription `subscription_id`
+        (`is_canceled`), or renew a canceled one before it ends
+        (`payments.changeStarsSubscription`).
         """
     async def edit_story(self, /, chat_id: SupportsIndex, story_id: SupportsIndex, media: Any | None = None, thumb: Any | None = None, meta: "dict[str, Any] | None" = None, caption: str | None = None, entities: "list[dict[str, Any]] | None" = None, privacy: "dict[str, Any] | None" = None, areas: "list[dict[str, Any]] | None" = None, music_file_id: str | None = None) -> Any | None:
         """
@@ -668,6 +674,11 @@ class PyClient:
         The high scores around a user's in the game of a message, as a
         array of `{"user", "score", "position"}`.
         """
+    async def get_giveaway_info(self, /, chat_id: SupportsIndex, message_id: SupportsIndex) -> Any:
+        """
+        What the account knows of the giveaway in message `message_id`, as
+        schema `giveaway_info` (`payments.getGiveawayInfo`).
+        """
     async def get_global_privacy_settings(self, /) -> Any:
         """
         The account's global privacy settings as schema
@@ -709,13 +720,14 @@ class PyClient:
         The groups near a location, as a list of `chat` objects with
         their `distance` in meters.
         """
-    async def get_owned_gifts(self, /, chat_id: SupportsIndex | None, filters: "dict[str, Any]", offset: str, limit: SupportsIndex, business_connection_id: str | None = None) -> Any:
+    async def get_owned_gifts(self, /, chat_id: SupportsIndex | None, filters: "dict[str, Any]", offset: str, limit: SupportsIndex, business_connection_id: str | None = None, with_ids: bool = False) -> Any:
         """
         A page of the gifts a user or chat owns (`payments.getSavedStarGifts`),
         as schema `owned_gifts`; `filters` has the Bot API's `exclude_*` and
         `sort_by_price` flags. With `business_connection_id` the page is the
         business account's, read through the connection, and its gifts carry
-        their `owned_gift_id` (`chat_id` is then ignored).
+        their `owned_gift_id` (`chat_id` is then ignored); so do they with
+        `with_ids` (a user account's own gifts, or a chat's it manages).
         """
     async def get_password_hint(self, /) -> str | None:
         """
@@ -741,6 +753,13 @@ class PyClient:
         The messages of the quick reply `shortcut_id` (only `message_ids`
         when given) as a list of schema `message`
         (`messages.getQuickReplyMessages`).
+        """
+    async def get_resale_gifts(self, /, gift_id: SupportsIndex, offset: str = ..., limit: SupportsIndex = 100, sort_by_price: bool = False, sort_by_number: bool = False) -> Any:
+        """
+        A page of the unique gifts upgraded from the regular gift `gift_id`
+        that are for sale, as schema `gifts_for_resale`
+        (`payments.getResaleStarGifts`); newest listings first unless sorted
+        by price or by number.
         """
     async def get_saved_dialogs(self, /, offset_date: SupportsIndex = 0, offset_id: SupportsIndex = 0, offset_peer_id: SupportsIndex | None = None, limit: SupportsIndex = 100, exclude_pinned: bool = False) -> Any:
         """
@@ -771,6 +790,12 @@ class PyClient:
         Channels like `chat_id`, or like the channels the account joined
         when none (`channels.getChannelRecommendations`), as a list of
         schema chats.
+        """
+    async def get_star_subscriptions(self, /, offset: str = ..., expiring_only: bool = False) -> Any:
+        """
+        A page of the account's Telegram Stars subscriptions, from `offset`,
+        as schema `star_subscriptions`; `expiring_only` keeps those the
+        balance can't renew (`payments.getStarsSubscriptions`).
         """
     async def get_star_transactions(self, /, offset: str, limit: SupportsIndex) -> Any:
         """
@@ -1032,6 +1057,11 @@ class PyClient:
         `progress(read, total)` is called once per part (see
         `ProgressReader`).
         """
+    async def save_gift(self, /, owned_gift_id: str, is_saved: bool) -> bool:
+        """
+        Show (`is_saved`) or hide a gift on its owner's profile
+        (`payments.saveStarGift`).
+        """
     async def save_prepared_inline_message(self, /, user_id: SupportsIndex, result: "dict[str, Any]", chat_types: SupportsGetItem[int, str]) -> Any:
         """
         Store an inline result (see `inline_results`) for the user
@@ -1159,6 +1189,13 @@ class PyClient:
         message, and `payload` comes back with each purchase. Returns the sent
         message.
         """
+    async def send_paid_reaction(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, star_count: SupportsIndex, anonymous: bool | None = None) -> bool:
+        """
+        Add `star_count` Telegram Stars of paid reaction to a channel post
+        (`messages.sendPaidReaction`). `anonymous` hides the sender from
+        the post's top reactors (`False` shows it); `None` keeps the
+        account's last choice.
+        """
     async def send_photo(self, /, chat_id: SupportsIndex, photo: Any, file_name: str | None = None, caption: str = "", has_spoiler: bool = False, ttl_seconds: SupportsIndex | None = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None, progress: Any | None = None) -> Any:
         """
         Send a photo from a local path, raw bytes (uploaded as `file_name`),
@@ -1185,6 +1222,12 @@ class PyClient:
         """
         E-mail a 2FA recovery code; returns the e-mail address pattern it
         went to.
+        """
+    async def send_resold_gift(self, /, name: str, new_owner_chat_id: SupportsIndex, star_count: SupportsIndex | None = None) -> bool:
+        """
+        Buy the unique gift named `name` from its seller for the chat
+        `new_owner_chat_id`, paying up to `star_count` Telegram Stars
+        (`inputInvoiceStarGiftResale`).
         """
     async def send_sticker(self, /, chat_id: SupportsIndex, sticker: Any, file_name: str | None = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, progress: Any | None = None) -> Any:
         """
@@ -1389,6 +1432,11 @@ class PyClient:
         Set a user's score in the game of a message. Returns the edited game
         message as `message`, or `None` when the message was not edited.
         """
+    async def set_gift_resale_price(self, /, owned_gift_id: str, star_count: SupportsIndex) -> bool:
+        """
+        Put a unique gift up for resale at `star_count` Telegram Stars, or
+        with 0 take it off sale (`payments.updateStarGiftPrice`).
+        """
     async def set_global_privacy_settings(self, /, settings: "dict[str, Any]") -> Any:
         """
         Change some of the account's global privacy settings: the current
@@ -1548,10 +1596,10 @@ class PyClient:
         (`inputInvoiceBusinessBotTransferStars` through the connection's
         payment form).
         """
-    async def transfer_gift(self, /, business_connection_id: str, owned_gift_id: str, new_owner_chat_id: SupportsIndex, star_count: SupportsIndex | None = None) -> bool:
+    async def transfer_gift(self, /, business_connection_id: str | None, owned_gift_id: str, new_owner_chat_id: SupportsIndex, star_count: SupportsIndex | None = None) -> bool:
         """
-        Transfer a business account's unique gift to another chat, through
-        the connection: for free (`payments.transferStarGift`), or paying up
+        Transfer a unique gift to another chat, a business account's through
+        the connection (else the account's own): for free (`payments.transferStarGift`), or paying up
         to `star_count` Telegram Stars from the account
         (`inputInvoiceStarGiftTransfer`).
         """
@@ -1615,10 +1663,10 @@ class PyClient:
         what is left `None` stays. Returns the album as schema
         `story_album`.
         """
-    async def upgrade_gift(self, /, business_connection_id: str, owned_gift_id: str, keep_original_details: bool = False, star_count: SupportsIndex | None = None) -> bool:
+    async def upgrade_gift(self, /, business_connection_id: str | None, owned_gift_id: str, keep_original_details: bool = False, star_count: SupportsIndex | None = None) -> bool:
         """
-        Upgrade a business account's regular gift to a unique one, through
-        the connection: for free when its upgrade was prepaid
+        Upgrade a regular gift to a unique one, a business account's through
+        the connection (else the account's own): for free when its upgrade was prepaid
         (`payments.upgradeStarGift`), else paying up to `star_count` Telegram
         Stars from the account (`inputInvoiceStarGiftUpgrade`).
         `keep_original_details` keeps the gift's text, sender and receiver.

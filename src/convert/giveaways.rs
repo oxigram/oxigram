@@ -82,6 +82,34 @@ pub(crate) fn action_fields(action: &tl::enums::MessageAction) -> Option<(&'stat
     })
 }
 
+/// A `payments.giveawayInfo` as schema `giveaway_info`: an ongoing
+/// giveaway and whether the account takes part, or a finished one and
+/// whether it won.
+pub(crate) fn giveaway_info_json(info: &tl::enums::payments::GiveawayInfo) -> Value {
+    match info {
+        tl::enums::payments::GiveawayInfo::Info(i) => versioned(json!({
+            "is_completed": false,
+            "creation_date": i.start_date,
+            "is_participating": i.participating,
+            "is_preparing_results": i.preparing_results,
+            "joined_too_early_date": i.joined_too_early_date,
+            "admin_disallowed_chat_id": i.admin_disallowed_chat_id.map(marked_channel_id),
+            "disallowed_country": i.disallowed_country,
+        })),
+        tl::enums::payments::GiveawayInfo::Results(r) => versioned(json!({
+            "is_completed": true,
+            "creation_date": r.start_date,
+            "actual_winners_selection_date": r.finish_date,
+            "is_winner": r.winner,
+            "was_refunded": r.refunded,
+            "gift_code": r.gift_code_slug,
+            "prize_star_count": r.stars_prize,
+            "winner_count": r.winners_count,
+            "activation_count": r.activated_count,
+        })),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -146,5 +174,36 @@ mod tests {
         .unwrap();
         assert_eq!(kind, "giveaway_completed");
         assert_eq!(value["is_star_giveaway"], true);
+    }
+
+    #[test]
+    fn giveaway_info_tells_ongoing_from_completed() {
+        let ongoing = tl::enums::payments::GiveawayInfo::Info(tl::types::payments::GiveawayInfo {
+            participating: true,
+            preparing_results: false,
+            start_date: 100,
+            joined_too_early_date: None,
+            admin_disallowed_chat_id: Some(9),
+            disallowed_country: None,
+        });
+        let value = giveaway_info_json(&ongoing);
+        assert_eq!(value["is_completed"], false);
+        assert_eq!(value["is_participating"], true);
+        assert_eq!(value["admin_disallowed_chat_id"], -1_000_000_000_009_i64);
+        let done =
+            tl::enums::payments::GiveawayInfo::Results(tl::types::payments::GiveawayInfoResults {
+                winner: true,
+                refunded: false,
+                start_date: 100,
+                gift_code_slug: Some("code".into()),
+                stars_prize: None,
+                finish_date: 200,
+                winners_count: 3,
+                activated_count: Some(1),
+            });
+        let value = giveaway_info_json(&done);
+        assert_eq!(value["is_completed"], true);
+        assert_eq!(value["gift_code"], "code");
+        assert_eq!(value["actual_winners_selection_date"], 200);
     }
 }
