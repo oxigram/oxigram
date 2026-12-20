@@ -29,6 +29,8 @@ async def send_media_group(
     reply_parameters: ReplyParameters | None = None,
     message_effect_id: int | None = None,
     business_connection_id: str | None = None,
+    allow_paid_broadcast: bool | None = None,
+    paid_message_star_count: int | None = None,
 ) -> list[Message]:
     """Send photos, videos, audios or documents together as an album.
 
@@ -64,6 +66,12 @@ async def send_media_group(
             through, on behalf of the business account it connects; bots only. A
             business message's :attr:`~oxigram.types.Message.business_connection_id`
             names it.
+        allow_paid_broadcast: Pay to send the messages past the broadcast limit of 30
+            messages a second, 0.1 Telegram Stars a message from the bot's balance; bots
+            only.
+        paid_message_star_count: The Telegram Stars to pay for sending the messages, in
+            total, in a chat that charges for messages
+            (:attr:`~oxigram.types.Chat.paid_message_star_count`); user accounts only.
 
     Returns:
         The sent messages, one per item, in order.
@@ -122,6 +130,8 @@ async def send_media_group(
             reply_parameters,
             message_effect_id=message_effect_id,
             business_connection_id=business_connection_id,
+            allow_paid_broadcast=allow_paid_broadcast,
+            paid_message_star_count=paid_message_star_count,
             # one flag for the whole album
             invert_media=any(getattr(item, "show_caption_above_media", None) for item in media),
             disable_notification=disable_notification,

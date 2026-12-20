@@ -30,6 +30,8 @@ async def send_contact(
     reply_parameters: ReplyParameters | None = None,
     message_effect_id: int | None = None,
     business_connection_id: str | None = None,
+    allow_paid_broadcast: bool | None = None,
+    paid_message_star_count: int | None = None,
 ) -> Message:
     """Send a phone contact.
 
@@ -59,6 +61,12 @@ async def send_contact(
             through, on behalf of the business account it connects; bots only. A
             business message's :attr:`~oxigram.types.Message.business_connection_id`
             names it.
+        allow_paid_broadcast: Pay to send the message past the broadcast limit of 30
+            messages a second, 0.1 Telegram Stars a message from the bot's balance; bots
+            only.
+        paid_message_star_count: The Telegram Stars to pay for sending the message, in a
+            chat that charges for messages
+            (:attr:`~oxigram.types.Chat.paid_message_star_count`); user accounts only.
 
     Returns:
         The sent message.
@@ -85,6 +93,8 @@ async def send_contact(
             reply_parameters,
             message_effect_id=message_effect_id,
             business_connection_id=business_connection_id,
+            allow_paid_broadcast=allow_paid_broadcast,
+            paid_message_star_count=paid_message_star_count,
             disable_notification=disable_notification,
             schedule_date=schedule_date,
             protect_content=protect_content,

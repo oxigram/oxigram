@@ -33,6 +33,11 @@ pub(crate) struct SendOptions {
     /// The business connection to send through, on behalf of the business
     /// account (`invokeWithBusinessConnection`).
     pub business: Option<String>,
+    /// Pay to send past the broadcast limit (`allow_paid_broadcast`).
+    pub paid_floodskip: bool,
+    /// The Telegram Stars paid to message a chat that charges for messages
+    /// (`paid_message_star_count`).
+    pub paid_stars: Option<i64>,
 }
 
 /// A send's options as the Python layer passes them (`send_options`),
@@ -47,6 +52,8 @@ pub(crate) struct SendOptionsArg {
     effect_id: Option<i64>,
     invert_media: bool,
     business_connection_id: Option<String>,
+    allow_paid_broadcast: bool,
+    paid_message_star_count: Option<i64>,
 }
 
 impl SendOptions {
@@ -61,6 +68,8 @@ impl SendOptions {
             effect: options.effect_id,
             invert_media: options.invert_media,
             business: options.business_connection_id,
+            paid_floodskip: options.allow_paid_broadcast,
+            paid_stars: options.paid_message_star_count,
         })
     }
 
@@ -584,6 +593,11 @@ mod tests {
         assert_eq!(options.reply_to_message_id(), Some(3));
         assert_eq!(options.effect, Some(5_104_841_245_755_180_586));
         assert!(options.business().is_none());
+        assert!(!options.paid_floodskip && options.paid_stars.is_none());
+        let paid = serde_json::json!({"allow_paid_broadcast": true, "paid_message_star_count": 25});
+        let paid = SendOptions::new(Some(Arg(serde_json::from_value(paid).unwrap()))).unwrap();
+        assert!(paid.paid_floodskip);
+        assert_eq!(paid.paid_stars, Some(25));
         let arg = serde_json::from_value(serde_json::json!({"business_connection_id": "bc"}));
         let options = SendOptions::new(Some(Arg(arg.unwrap()))).unwrap();
         assert_eq!(options.business(), Some("bc"));

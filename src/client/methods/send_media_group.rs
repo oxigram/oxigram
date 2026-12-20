@@ -103,7 +103,7 @@ impl PyClient {
                 noforwards: options.noforwards,
                 update_stickersets_order: false,
                 invert_media: options.invert_media,
-                allow_paid_floodskip: false,
+                allow_paid_floodskip: options.paid_floodskip,
                 peer,
                 reply_to: options.input_reply_to(&ctx).await?,
                 multi_media,
@@ -111,7 +111,7 @@ impl PyClient {
                 send_as: None,
                 quick_reply_shortcut: None,
                 effect: options.effect,
-                allow_paid_stars: None,
+                allow_paid_stars: options.paid_stars,
             };
             let updates = ctx.invoke_as(options.business(), request).await?;
 

@@ -24,6 +24,8 @@ async def forward_messages(
     protect_content: bool | None = None,
     *,
     message_thread_id: int | None = None,
+    allow_paid_broadcast: bool | None = None,
+    paid_message_star_count: int | None = None,
 ) -> Message: ...
 
 
@@ -38,6 +40,8 @@ async def forward_messages(
     protect_content: bool | None = None,
     *,
     message_thread_id: int | None = None,
+    allow_paid_broadcast: bool | None = None,
+    paid_message_star_count: int | None = None,
 ) -> list[Message]: ...
 
 
@@ -51,6 +55,8 @@ async def forward_messages(
     protect_content: bool | None = None,
     *,
     message_thread_id: int | None = None,
+    allow_paid_broadcast: bool | None = None,
+    paid_message_star_count: int | None = None,
 ) -> Message | list[Message]:
     """Forward messages from one chat to another.
 
@@ -69,6 +75,12 @@ async def forward_messages(
         protect_content: Keep the messages from being forwarded or saved.
         message_thread_id: The forum topic to send to, by the id of its first
             message.
+        allow_paid_broadcast: Pay to send the messages past the broadcast limit of 30
+            messages a second, 0.1 Telegram Stars a message from the bot's balance; bots
+            only.
+        paid_message_star_count: The Telegram Stars to pay for sending the messages, in
+            total, in a chat that charges for messages
+            (:attr:`~oxigram.types.Chat.paid_message_star_count`); user accounts only.
 
     Returns:
         The forwarded message when ``message_ids`` is a single id, otherwise
@@ -95,6 +107,11 @@ async def forward_messages(
         datetime_to_timestamp(schedule_date),
         bool(protect_content),
         message_thread_id,
+        await self._send_options(
+            None,
+            allow_paid_broadcast=allow_paid_broadcast,
+            paid_message_star_count=paid_message_star_count,
+        ),
     )
     messages = [await Message._parse(self, data) for data in payload]
     return messages[0] if single else messages

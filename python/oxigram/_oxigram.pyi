@@ -270,11 +270,13 @@ class PyClient:
         """
         The t.me link of a public story.
         """
-    async def forward_messages(self, /, chat_id: SupportsIndex, from_chat_id: SupportsIndex, message_ids: SupportsGetItem[int, SupportsIndex], disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, message_thread_id: SupportsIndex | None = None) -> Any:
+    async def forward_messages(self, /, chat_id: SupportsIndex, from_chat_id: SupportsIndex, message_ids: SupportsGetItem[int, SupportsIndex], disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, message_thread_id: SupportsIndex | None = None, send_options: "dict[str, Any] | None" = None) -> Any:
         """
         Forward messages from one chat to another. Returns the forwarded
         messages as a list of `message`; `message_thread_id` posts
-        them in a forum topic.
+        them in a forum topic. `send_options` carries the send options
+        Pyrogram's forwards lacked (paid sends); the delivery flags stay the
+        arguments before it.
         """
     async def get_album_stories_page(self, /, chat_id: SupportsIndex, album_id: SupportsIndex, offset: SupportsIndex = 0, limit: SupportsIndex = 100) -> Any:
         """

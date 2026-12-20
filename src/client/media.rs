@@ -684,7 +684,7 @@ pub(crate) async fn send_media_and_echo(
         noforwards: options.noforwards,
         update_stickersets_order: false,
         invert_media: options.invert_media,
-        allow_paid_floodskip: false,
+        allow_paid_floodskip: options.paid_floodskip,
         peer: peer_ref.into(),
         reply_to: options.input_reply_to(ctx).await?,
         media,
@@ -697,7 +697,7 @@ pub(crate) async fn send_media_and_echo(
         send_as: None,
         quick_reply_shortcut: None,
         effect: options.effect,
-        allow_paid_stars: None,
+        allow_paid_stars: options.paid_stars,
         suggested_post: None,
     };
     let updates = ctx.invoke_as(options.business(), request).await?;

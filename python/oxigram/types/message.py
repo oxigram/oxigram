@@ -2455,6 +2455,8 @@ class Message(Update):
         *,
         message_thread_id: int | None = None,
         reply_parameters: ReplyParameters | None = None,
+        allow_paid_broadcast: bool | None = None,
+        paid_message_star_count: int | None = None,
     ) -> Message | None:
         """Send a copy of this message to a chat, without the forward header.
 
@@ -2497,6 +2499,13 @@ class Message(Update):
                 message.
             reply_parameters: What to reply to, when ``reply_to_message_id`` is not
                 enough: a message in another chat, or a quote of part of it.
+            allow_paid_broadcast: Pay to send the message past the broadcast limit of 30
+                messages a second, 0.1 Telegram Stars a message from the bot's balance;
+                bots only.
+            paid_message_star_count: The Telegram Stars to pay for sending the message,
+                in a chat that charges for messages
+                (:attr:`~oxigram.types.Chat.paid_message_star_count`); user accounts
+                only.
 
         Returns:
             The copy, or ``None`` when the message can't be copied (see above).
@@ -2523,6 +2532,10 @@ class Message(Update):
             common["message_thread_id"] = message_thread_id
         if reply_parameters is not None:
             common["reply_parameters"] = reply_parameters
+        if allow_paid_broadcast:
+            common["allow_paid_broadcast"] = allow_paid_broadcast
+        if paid_message_star_count:
+            common["paid_message_star_count"] = paid_message_star_count
         sent: dict[str, Any] = {
             **common,
             "reply_to_message_id": reply_to_message_id,

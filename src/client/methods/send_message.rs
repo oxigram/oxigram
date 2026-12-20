@@ -62,8 +62,8 @@ impl PyClient {
                 invert_media: options.invert_media,
                 quick_reply_shortcut: None,
                 effect: options.effect,
-                allow_paid_floodskip: false,
-                allow_paid_stars: None,
+                allow_paid_floodskip: options.paid_floodskip,
+                allow_paid_stars: options.paid_stars,
                 suggested_post: None,
                 rich_message: None,
             };
