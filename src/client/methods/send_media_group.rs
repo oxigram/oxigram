@@ -1,4 +1,6 @@
 use super::*;
+use crate::client::bridge::CoreResult;
+use crate::client::context::Ctx;
 
 /// One album member as the Python layer passes it: the media, its thumb,
 /// and its `InputMedia*` descriptor.
@@ -7,6 +9,7 @@ type AlbumItem = (Py<PyAny>, Option<Py<PyAny>>, Arg<InputMediaArg>);
 /// One album member, its descriptor parsed out of the `InputMedia*`.
 struct GroupItem {
     input: MediaInput,
+    video_start: VideoStart,
     thumb: Option<MediaInput>,
     kind: MediaKind,
     fields: MediaFields,
@@ -16,27 +19,40 @@ struct GroupItem {
 
 /// Resolve one album member to sendable media. Albums need server-side
 /// media, so files, bytes and URLs go through `messages.uploadMedia` first;
-/// file ids are sent as-is, without a spoiler.
+/// file ids are sent as-is, without a spoiler. A video's cover and start
+/// go on the media sent.
 async fn group_item_media(
-    client: &Client,
+    ctx: &Ctx,
+    chat_id: i64,
     peer: &tl::enums::InputPeer,
     item: GroupItem,
     business: Option<&str>,
-) -> Result<tl::enums::InputMedia, Value> {
+) -> CoreResult<tl::enums::InputMedia> {
     let GroupItem {
         input,
+        video_start,
         thumb,
         kind,
         fields,
         ..
     } = item;
+    let client = &ctx.client;
     let spoiler = fields.spoiler;
-    let upload = match input {
-        MediaInput::FileId(file_id) => return file_id_media(&file_id, kind, false, None),
-        MediaInput::Url(url) => external_media(kind, url, spoiler, None),
-        MediaInput::Local(payload) => uploaded_media(client, kind, payload, thumb, fields).await?,
+    let mut media = match input {
+        MediaInput::FileId(file_id) => file_id_media(&file_id, kind, false, None)?,
+        MediaInput::Url(url) => {
+            let external = external_media(kind, url, spoiler, None);
+            reupload_reference(client, peer, external, spoiler, business).await?
+        }
+        MediaInput::Local(payload) => {
+            let upload = uploaded_media(client, kind, payload, thumb, fields).await?;
+            reupload_reference(client, peer, upload, spoiler, business).await?
+        }
     };
-    reupload_reference(client, peer, upload, spoiler, business).await
+    video_start
+        .apply(ctx, chat_id, &mut media, business)
+        .await?;
+    Ok(media)
 }
 
 #[pymethods]
@@ -45,17 +61,25 @@ impl PyClient {
     /// per member; `meta` is the `InputMedia*` descriptor (`kind` of
     /// photo/video/audio/document, `has_spoiler`, dimensions/duration,
     /// `supports_streaming`, performer/title, `file_name`, `caption`,
-    /// `entities`). Returns the sent messages as a list, in order.
-    #[pyo3(signature = (chat_id, items, send_options: "dict[str, Any] | None" = None))]
+    /// `entities`, `start_timestamp`); `covers`, when given, holds each
+    /// member's video cover (or `None`), in order. Returns the sent messages
+    /// as a list, in order.
+    #[pyo3(signature = (chat_id, items, send_options: "dict[str, Any] | None" = None, covers = None))]
     async fn send_media_group(
         &self,
         chat_id: i64,
         items: Vec<AlbumItem>,
         send_options: Option<Arg<SendOptionsArg>>,
+        covers: Option<Vec<Option<Py<PyAny>>>>,
     ) -> PyResult<Schema> {
         let options = SendOptions::new(send_options)?;
+        let mut covers = covers.unwrap_or_default().into_iter();
         let mut group_items = Vec::with_capacity(items.len());
         for (media, thumb, Arg(meta)) in items {
+            let video_start = VideoStart {
+                cover: MediaInput::classify_opt(covers.next().flatten(), "cover")?,
+                timestamp: meta.start_timestamp,
+            };
             // Animations cannot be album members.
             let kind = MediaKind::from_input_media(&meta)
                 .filter(|kind| !matches!(kind, MediaKind::Animation))
@@ -67,6 +91,7 @@ impl PyClient {
                 })?;
             group_items.push(GroupItem {
                 input: MediaInput::classify(&media, kind.kind_string())?,
+                video_start,
                 thumb: MediaInput::classify_opt(thumb, "thumb")?,
                 kind,
                 fields: MediaFields::from_descriptor(&meta, kind),
@@ -84,7 +109,8 @@ impl PyClient {
                     std::mem::take(&mut item.caption),
                     std::mem::take(&mut item.entities),
                 );
-                let media = group_item_media(&ctx.client, &peer, item, options.business()).await?;
+                let media =
+                    group_item_media(&ctx, chat_id, &peer, item, options.business()).await?;
                 let entities = resolve_mention_entities(&ctx.session, entities).await;
                 multi_media.push(tl::enums::InputSingleMedia::Media(
                     tl::types::InputSingleMedia {

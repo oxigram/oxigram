@@ -218,9 +218,9 @@ use crate::client::downloads::{DownloadOutcome, download_location};
 use crate::client::inline_results::{InlineResultArg, ResultSpec};
 use crate::client::markup::{ReplyMarkupArg, tl_reply_markup};
 use crate::client::media::{
-    InputMediaArg, MediaFields, MediaInput, MediaKind, MediaSend, external_media, file_id_media,
-    input_document_media, input_photo_media, reupload_reference, send_media_and_echo, upload_local,
-    uploaded_media,
+    InputMediaArg, MediaFields, MediaInput, MediaKind, MediaSend, VideoStart, external_media,
+    file_id_media, input_document_media, input_photo_media, reupload_reference,
+    send_media_and_echo, upload_local, uploaded_media,
 };
 use crate::client::messaging::{
     Caption, Entity, SendOptions, SendOptionsArg, WebPageArg, generate_random_id, messages_filter,

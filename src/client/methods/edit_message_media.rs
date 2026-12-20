@@ -9,8 +9,10 @@ impl PyClient {
     /// duration, `has_spoiler`, `show_caption_above_media`, performer/title,
     /// `file_name`). A `caption`
     /// of `None` keeps the original caption; `""` clears it.
-    /// `business_connection_id` edits a business account's message.
-    #[pyo3(signature = (chat_id, message_id, media, media_meta: "dict[str, Any]", thumb = None, caption = None, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None, business_connection_id = None))]
+    /// `business_connection_id` edits a business account's message. A
+    /// video's `cover` (a photo, in any of the media input forms) and its
+    /// `start_timestamp` (in `media_meta`) go on the new video.
+    #[pyo3(signature = (chat_id, message_id, media, media_meta: "dict[str, Any]", thumb = None, caption = None, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None, business_connection_id = None, cover = None))]
     #[allow(clippy::too_many_arguments)]
     async fn edit_message_media(
         &self,
@@ -23,12 +25,17 @@ impl PyClient {
         entities: Option<Arg<Vec<Entity>>>,
         reply_markup: Option<Arg<ReplyMarkupArg>>,
         business_connection_id: Option<String>,
+        cover: Option<Py<PyAny>>,
     ) -> PyResult<Schema> {
         let Arg(meta) = media_meta;
         let kind = MediaKind::from_input_media(&meta)
             .ok_or_else(|| config_err(format!("unknown InputMedia kind {:?}", meta.kind)))?;
         let fields = MediaFields::from_descriptor(&meta, kind);
         let invert_media = meta.show_caption_above_media;
+        let video_start = VideoStart {
+            cover: MediaInput::classify_opt(cover, "cover")?,
+            timestamp: meta.start_timestamp,
+        };
         let input = MediaInput::classify(&media, kind.kind_string())?;
         let thumb = MediaInput::classify_opt(thumb, "thumb")?;
         let entities = tl_entities(entities)?;
@@ -39,7 +46,7 @@ impl PyClient {
             let peer: tl::enums::InputPeer = ctx.peer_ref(chat_id).await?.into();
 
             let spoiler = fields.spoiler;
-            let media = match input {
+            let mut media = match input {
                 MediaInput::Local(payload) => {
                     let upload = uploaded_media(&ctx.client, kind, payload, thumb, fields).await?;
                     reupload_reference(&ctx.client, &peer, upload, spoiler, business).await?
@@ -48,6 +55,9 @@ impl PyClient {
                 // Pyrogram's file-id branches set no spoiler.
                 MediaInput::FileId(file_id) => file_id_media(&file_id, kind, false, None)?,
             };
+            video_start
+                .apply(&ctx, chat_id, &mut media, business)
+                .await?;
 
             let (message, entities) = match caption {
                 Some(caption) => (

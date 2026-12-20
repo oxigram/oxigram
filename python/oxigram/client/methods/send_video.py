@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from ...enums import ParseMode
@@ -47,6 +48,8 @@ async def send_video(
     paid_message_star_count: int | None = None,
     direct_messages_topic_id: int | None = None,
     suggested_post_parameters: SuggestedPostParameters | None = None,
+    cover: Any | None = None,
+    start_timestamp: int | None = None,
 ) -> Message | None:
     """Send a video.
 
@@ -120,6 +123,10 @@ async def send_video(
             must name one there.
         suggested_post_parameters: Send the message as a post suggested to the channel,
             on these terms; in a channel's direct messages chat only.
+        cover: A cover for the video, shown before it plays: a path to a local file, an
+            HTTP(S) URL, the ``file_id`` of a photo already on Telegram, or raw bytes or
+            a binary file object.
+        start_timestamp: Where the video starts playing, in seconds from its beginning.
 
     Returns:
         The sent message, or ``None`` if ``progress`` stopped the upload.
@@ -147,7 +154,11 @@ async def send_video(
         caption or "", parse_mode, caption_entities
     )
     return await self._send_upload(
-        self._require_client().send_video,
+        partial(
+            self._require_client().send_video,
+            cover=_normalize_thumb(cover),
+            start_timestamp=start_timestamp,
+        ),
         chat_id,
         video,
         caption,

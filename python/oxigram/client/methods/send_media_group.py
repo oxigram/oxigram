@@ -105,6 +105,7 @@ async def send_media_group(
         ```
     """
     items: list[tuple[Any, Any | None, dict[str, Any]]] = []
+    covers: list[Any] = []
     for descriptor in media:
         kind = getattr(descriptor, "_kind", "")
         if kind not in _GROUP_KINDS:
@@ -123,6 +124,7 @@ async def send_media_group(
             "entities": parsed_entities,
         }
         items.append((value, thumb, meta))
+        covers.append(_normalize_thumb(getattr(descriptor, "cover", None)))
 
     resolved = await self._resolve_chat_id(chat_id)
     payload = await self._call(
@@ -144,5 +146,7 @@ async def send_media_group(
             schedule_date=schedule_date,
             protect_content=protect_content,
         ),
+        # past Pyrogram 2.0.106: only sent when a video has a cover
+        covers if any(cover is not None for cover in covers) else None,
     )
     return [await Message._parse(self, message) for message in payload]

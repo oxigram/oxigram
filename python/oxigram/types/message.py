@@ -2483,6 +2483,8 @@ class Message(Update):
         paid_message_star_count: int | None = None,
         direct_messages_topic_id: int | None = None,
         suggested_post_parameters: SuggestedPostParameters | None = None,
+        message_effect_id: int | None = None,
+        video_start_timestamp: int | None = None,
     ) -> Message | None:
         """Send a copy of this message to a chat, without the forward header.
 
@@ -2539,6 +2541,10 @@ class Message(Update):
             suggested_post_parameters: Send the message as a post suggested to the
                 channel, on these terms; in a channel's direct messages chat only. Polls
                 can't be suggested.
+            message_effect_id: The id of a message effect (an animation played when the
+                message is shown), in private chats only.
+            video_start_timestamp: Where a copied video starts playing, in seconds from
+                its beginning.
 
         Returns:
             The copy, or ``None`` when the message can't be copied (see above).
@@ -2573,6 +2579,8 @@ class Message(Update):
             common["direct_messages_topic_id"] = direct_messages_topic_id
         if suggested_post_parameters is not None:
             common["suggested_post_parameters"] = suggested_post_parameters
+        if message_effect_id:
+            common["message_effect_id"] = message_effect_id
         sent: dict[str, Any] = {
             **common,
             "reply_to_message_id": reply_to_message_id,
@@ -2614,6 +2622,17 @@ class Message(Update):
                 if caption is None:
                     caption, parse_mode = self.caption or "", ParseMode.DISABLED
                     caption_entities = self.caption_entities
+                if kind == "video" and video_start_timestamp is not None:
+                    # a new start needs the video sender
+                    return await client.send_video(
+                        chat_id,
+                        item.file_id,
+                        caption=caption,
+                        parse_mode=parse_mode,
+                        caption_entities=caption_entities,
+                        start_timestamp=video_start_timestamp,
+                        **sent,
+                    )
                 return await client.send_cached_media(
                     chat_id,
                     item.file_id,

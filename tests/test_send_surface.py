@@ -342,7 +342,9 @@ def test_send_media_group_marshal():
         "chat_id",
         "items",
         "send_options",
+        "covers",
     }
+    assert call["covers"] is None  # no video has a cover
     assert (call["chat_id"], call.options) == (111, {"disable_notification": True})
     items = call["items"]
     assert len(items) == 3

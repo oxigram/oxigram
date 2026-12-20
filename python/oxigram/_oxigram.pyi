@@ -232,7 +232,7 @@ class PyClient:
         `web_page` picks a text's link preview (see [`web_page_media`]).
         Returns whether Telegram applied the edit.
         """
-    async def edit_message_media(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, media: Any, media_meta: "dict[str, Any]", thumb: Any | None = None, caption: str | None = None, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None, business_connection_id: str | None = None) -> Any:
+    async def edit_message_media(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, media: Any, media_meta: "dict[str, Any]", thumb: Any | None = None, caption: str | None = None, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None, business_connection_id: str | None = None, cover: Any | None = None) -> Any:
         """
         Replace a message's media; returns the edited message.
 
@@ -241,7 +241,9 @@ class PyClient:
         duration, `has_spoiler`, `show_caption_above_media`, performer/title,
         `file_name`). A `caption`
         of `None` keeps the original caption; `""` clears it.
-        `business_connection_id` edits a business account's message.
+        `business_connection_id` edits a business account's message. A
+        video's `cover` (a photo, in any of the media input forms) and its
+        `start_timestamp` (in `media_meta`) go on the new video.
         """
     async def edit_message_reply_markup(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, reply_markup: "dict[str, Any] | None" = None, business_connection_id: str | None = None) -> Any:
         """
@@ -280,13 +282,17 @@ class PyClient:
         """
         The t.me link of a public story.
         """
-    async def forward_messages(self, /, chat_id: SupportsIndex, from_chat_id: SupportsIndex, message_ids: SupportsGetItem[int, SupportsIndex], disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, message_thread_id: SupportsIndex | None = None, send_options: "dict[str, Any] | None" = None) -> Any:
+    async def forward_messages(self, /, chat_id: SupportsIndex, from_chat_id: SupportsIndex, message_ids: SupportsGetItem[int, SupportsIndex], disable_notification: bool = False, schedule_date: SupportsIndex | None = None, protect_content: bool = False, message_thread_id: SupportsIndex | None = None, send_options: "dict[str, Any] | None" = None, video_start_timestamp: SupportsIndex | None = None, drop_author: bool = False, drop_media_captions: bool = False) -> Any:
         """
         Forward messages from one chat to another. Returns the forwarded
         messages as a list of `message`; `message_thread_id` posts
         them in a forum topic. `send_options` carries the send options
         Pyrogram's forwards lacked (paid sends, a direct messages topic, a
-        suggested post); the delivery flags stay the arguments before it.
+        suggested post, an effect); the delivery flags stay the arguments
+        before it. `video_start_timestamp` changes where a forwarded video
+        starts playing. `drop_author` sends copies, without the forward
+        header (`Client.copy_messages`), and `drop_media_captions` copies
+        media without their captions.
         """
     async def get_album_stories_page(self, /, chat_id: SupportsIndex, album_id: SupportsIndex, offset: SupportsIndex = 0, limit: SupportsIndex = 100) -> Any:
         """
@@ -733,13 +739,15 @@ class PyClient:
         """
         Send a point on the map. Returns the sent message.
         """
-    async def send_media_group(self, /, chat_id: SupportsIndex, items: SupportsGetItem[int, tuple[Any, Any | None, Any]], send_options: "dict[str, Any] | None" = None) -> Any:
+    async def send_media_group(self, /, chat_id: SupportsIndex, items: SupportsGetItem[int, tuple[Any, Any | None, Any]], send_options: "dict[str, Any] | None" = None, covers: SupportsGetItem[int, Any | None] | None = None) -> Any:
         """
         Send an album. `items` holds one `(media, thumb, meta)` tuple
         per member; `meta` is the `InputMedia*` descriptor (`kind` of
         photo/video/audio/document, `has_spoiler`, dimensions/duration,
         `supports_streaming`, performer/title, `file_name`, `caption`,
-        `entities`). Returns the sent messages as a list, in order.
+        `entities`, `start_timestamp`); `covers`, when given, holds each
+        member's video cover (or `None`), in order. Returns the sent messages
+        as a list, in order.
         """
     async def send_message(self, /, chat_id: SupportsIndex, text: str, send_options: "dict[str, Any] | None" = None, link_preview: bool = True, reply_markup: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None, web_page: "dict[str, Any] | None" = None) -> Any:
         """
@@ -802,9 +810,11 @@ class PyClient:
         """
         Send a venue. Returns the sent message.
         """
-    async def send_video(self, /, chat_id: SupportsIndex, video: Any, caption: str = "", entities: "list[dict[str, Any]] | None" = None, has_spoiler: bool = False, ttl_seconds: SupportsIndex | None = None, duration: SupportsFloat | SupportsIndex = 0.0, width: SupportsIndex = 0, height: SupportsIndex = 0, thumb: Any | None = None, file_name: str | None = None, supports_streaming: bool = True, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, progress: Any | None = None) -> Any:
+    async def send_video(self, /, chat_id: SupportsIndex, video: Any, caption: str = "", entities: "list[dict[str, Any]] | None" = None, has_spoiler: bool = False, ttl_seconds: SupportsIndex | None = None, duration: SupportsFloat | SupportsIndex = 0.0, width: SupportsIndex = 0, height: SupportsIndex = 0, thumb: Any | None = None, file_name: str | None = None, supports_streaming: bool = True, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, progress: Any | None = None, cover: Any | None = None, start_timestamp: SupportsIndex | None = None) -> Any:
         """
-        Send a video. Returns the sent message (schema `message`).
+        Send a video. Returns the sent message (schema `message`). `cover`
+        (a photo, in any of the media input forms) shows before it plays, and
+        it starts playing at `start_timestamp` seconds.
         """
     async def send_video_note(self, /, chat_id: SupportsIndex, video_note: Any, duration: SupportsIndex = 0, length: SupportsIndex = 1, thumb: Any | None = None, file_name: str | None = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, progress: Any | None = None) -> Any:
         """

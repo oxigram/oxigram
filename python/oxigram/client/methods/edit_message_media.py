@@ -89,4 +89,5 @@ async def edit_message_media(
         parsed_entities,
         await self._reply_markup(reply_markup),
         business_connection_id,
+        _normalize_thumb(getattr(media, "cover", None)),
     )

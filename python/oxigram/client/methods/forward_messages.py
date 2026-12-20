@@ -29,6 +29,8 @@ async def forward_messages(
     paid_message_star_count: int | None = None,
     direct_messages_topic_id: int | None = None,
     suggested_post_parameters: SuggestedPostParameters | None = None,
+    message_effect_id: int | None = None,
+    video_start_timestamp: int | None = None,
 ) -> Message: ...
 
 
@@ -47,6 +49,8 @@ async def forward_messages(
     paid_message_star_count: int | None = None,
     direct_messages_topic_id: int | None = None,
     suggested_post_parameters: SuggestedPostParameters | None = None,
+    message_effect_id: int | None = None,
+    video_start_timestamp: int | None = None,
 ) -> list[Message]: ...
 
 
@@ -64,6 +68,8 @@ async def forward_messages(
     paid_message_star_count: int | None = None,
     direct_messages_topic_id: int | None = None,
     suggested_post_parameters: SuggestedPostParameters | None = None,
+    message_effect_id: int | None = None,
+    video_start_timestamp: int | None = None,
 ) -> Message | list[Message]:
     """Forward messages from one chat to another.
 
@@ -94,6 +100,10 @@ async def forward_messages(
             must name one there.
         suggested_post_parameters: Forward the message as a post suggested to the
             channel, on these terms; in a channel's direct messages chat only.
+        message_effect_id: The id of a message effect (an animation played when the
+            message is shown), in private chats only.
+        video_start_timestamp: Where a forwarded video starts playing, in seconds from
+            its beginning.
 
     Returns:
         The forwarded message when ``message_ids`` is a single id, otherwise
@@ -126,7 +136,9 @@ async def forward_messages(
             paid_message_star_count=paid_message_star_count,
             direct_messages_topic_id=direct_messages_topic_id,
             suggested_post_parameters=suggested_post_parameters,
+            message_effect_id=message_effect_id,
         ),
+        video_start_timestamp,
     )
     messages = [await Message._parse(self, data) for data in payload]
     return messages[0] if single else messages

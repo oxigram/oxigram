@@ -160,6 +160,12 @@ class InputMediaVideo(InputMedia):
         show_caption_above_media (bool): Show the caption above the media
             instead of below it. In an album, one item asking for it puts every
             caption above. New past Pyrogram 2.0.106 and keyword-only.
+        cover (str | BinaryIO): A cover for the video, shown before it plays: a
+            local file path, an HTTP(S) URL, the ``file_id`` of a photo already
+            on Telegram, or raw bytes or a binary file object. New past Pyrogram
+            2.0.106 and keyword-only.
+        start_timestamp (int): Where the video starts playing, in seconds from
+            its beginning. New past Pyrogram 2.0.106 and keyword-only.
     """
 
     _kind: ClassVar[str] = "video"
@@ -178,6 +184,8 @@ class InputMediaVideo(InputMedia):
         has_spoiler: bool | None = None,
         *,
         show_caption_above_media: bool | None = None,
+        cover: str | BinaryIO | Any = None,
+        start_timestamp: int | None = None,
     ) -> None:
         super().__init__(media, caption, parse_mode, caption_entities)
         self.thumb = thumb
@@ -187,9 +195,11 @@ class InputMediaVideo(InputMedia):
         self.supports_streaming = supports_streaming
         self.has_spoiler = has_spoiler
         self.show_caption_above_media = show_caption_above_media
+        self.cover = cover
+        self.start_timestamp = start_timestamp
 
     def _to_native_meta(self) -> dict[str, Any]:
-        return {
+        meta = {
             "kind": self._kind,
             "has_spoiler": bool(self.has_spoiler),
             "show_caption_above_media": bool(self.show_caption_above_media),
@@ -198,6 +208,10 @@ class InputMediaVideo(InputMedia):
             "duration": int(self.duration or 0),
             "supports_streaming": bool(self.supports_streaming),
         }
+        # past Pyrogram 2.0.106: only sent when given
+        if self.start_timestamp is not None:
+            meta["start_timestamp"] = int(self.start_timestamp)
+        return meta
 
 
 class InputMediaAudio(InputMedia):

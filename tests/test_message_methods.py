@@ -48,6 +48,9 @@ def test_forward_messages_returns_one_message_or_a_list():
         "protect_content": False,
         "message_thread_id": None,
         "send_options": None,
+        "video_start_timestamp": None,
+        "drop_author": False,
+        "drop_media_captions": False,
     }
     one = run(app.forward_messages(-1001, 42, 3))
     assert isinstance(one, types.Message)

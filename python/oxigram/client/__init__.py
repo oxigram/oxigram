@@ -67,6 +67,7 @@ from .methods.close_forum_topic import close_forum_topic
 from .methods.connect import connect
 from .methods.copy_media_group import copy_media_group
 from .methods.copy_message import copy_message
+from .methods.copy_messages import copy_messages
 from .methods.create_channel import create_channel
 from .methods.create_chat_invite_link import create_chat_invite_link
 from .methods.create_forum_topic import create_forum_topic
@@ -459,6 +460,7 @@ class Client(ClientBase):
     delete_messages = delete_messages
     forward_messages = forward_messages
     copy_message = copy_message
+    copy_messages = copy_messages
     approve_suggested_post = approve_suggested_post
     decline_suggested_post = decline_suggested_post
     copy_media_group = copy_media_group

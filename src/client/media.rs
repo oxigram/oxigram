@@ -317,6 +317,9 @@ pub(crate) struct InputMediaArg {
     pub(crate) entities: Option<Vec<Entity>>,
     #[serde(default, deserialize_with = "flag")]
     pub(crate) show_caption_above_media: bool,
+    /// Where a video starts playing, in seconds (`start_timestamp`).
+    #[serde(default)]
+    pub(crate) start_timestamp: Option<i32>,
 }
 
 /// Map an `upload_stream` failure: RPC faults arrive wrapped in
@@ -661,6 +664,89 @@ pub(crate) async fn reupload_reference(
     }
 }
 
+/// A video's cover and start, past Pyrogram 2.0.106: the photo shown
+/// before it plays (`cover`) and where it starts playing, in seconds
+/// (`start_timestamp`).
+#[derive(Default)]
+pub(crate) struct VideoStart {
+    pub cover: Option<MediaInput>,
+    pub timestamp: Option<i32>,
+}
+
+impl VideoStart {
+    /// Set the cover and start on the video `media` sends, uploading the
+    /// cover first (a photo file_id needs no upload). Nothing to set costs
+    /// nothing.
+    pub(crate) async fn apply(
+        self,
+        ctx: &Ctx,
+        chat_id: i64,
+        media: &mut tl::enums::InputMedia,
+        business: Option<&str>,
+    ) -> CoreResult<()> {
+        if self.cover.is_none() && self.timestamp.is_none() {
+            return Ok(());
+        }
+        let cover = match self.cover {
+            Some(cover) => {
+                let peer: tl::enums::InputPeer = ctx.peer_ref(chat_id).await?.into();
+                Some(cover_photo(&ctx.client, &peer, cover, business).await?)
+            }
+            None => None,
+        };
+        set_video_start(media, cover, self.timestamp);
+        Ok(())
+    }
+}
+
+/// A video cover as the `InputPhoto` the wire wants: a photo file_id as
+/// is, an upload or a URL through `messages.uploadMedia`.
+async fn cover_photo(
+    client: &Client,
+    peer: &tl::enums::InputPeer,
+    cover: MediaInput,
+    business: Option<&str>,
+) -> Result<tl::enums::InputPhoto, Value> {
+    let photo = MediaKind::Photo;
+    let media = match cover {
+        MediaInput::FileId(file_id) => file_id_media(&file_id, photo, false, None)?,
+        MediaInput::Url(url) => {
+            let external = external_media(photo, url, false, None);
+            reupload_reference(client, peer, external, false, business).await?
+        }
+        MediaInput::Local(payload) => {
+            let fields = MediaFields::default();
+            let upload = uploaded_media(client, photo, payload, None, fields).await?;
+            reupload_reference(client, peer, upload, false, business).await?
+        }
+    };
+    match media {
+        tl::enums::InputMedia::Photo(photo) => Ok(photo.id),
+        _ => Err(err_payload(
+            "media_invalid",
+            "the video cover is not a photo",
+        )),
+    }
+}
+
+/// Put a cover and a start on a video's input media (no other media take
+/// them).
+pub(crate) fn set_video_start(
+    media: &mut tl::enums::InputMedia,
+    cover: Option<tl::enums::InputPhoto>,
+    timestamp: Option<i32>,
+) {
+    use tl::enums::InputMedia as M;
+    let (video_cover, video_timestamp) = match media {
+        M::UploadedDocument(d) => (&mut d.video_cover, &mut d.video_timestamp),
+        M::Document(d) => (&mut d.video_cover, &mut d.video_timestamp),
+        M::DocumentExternal(d) => (&mut d.video_cover, &mut d.video_timestamp),
+        _ => return,
+    };
+    *video_cover = cover;
+    *video_timestamp = timestamp;
+}
+
 /// Send media with `messages.sendMedia` and build the schema message from the
 /// echo.
 pub(crate) async fn send_media_and_echo(
@@ -725,6 +811,8 @@ pub(crate) struct MediaSend {
     pub caption: String,
     pub entities: Option<Arg<Vec<Entity>>>,
     pub fields: MediaFields,
+    /// A video's cover and start (`send_video`).
+    pub video_start: VideoStart,
 }
 
 impl MediaSend {
@@ -735,6 +823,7 @@ impl MediaSend {
             caption: String::new(),
             entities: None,
             fields: MediaFields::default(),
+            video_start: VideoStart::default(),
         }
     }
 }
@@ -756,6 +845,7 @@ impl PyClient {
             caption,
             entities,
             fields,
+            video_start,
         } = doc;
         let what = kind.kind_string();
         let input = MediaInput::classify(&media, what)?;
@@ -774,13 +864,16 @@ impl PyClient {
 
         self.run(move |ctx| async move {
             let (spoiler, ttl_seconds) = (fields.spoiler, fields.ttl_seconds);
-            let media = match input {
+            let mut media = match input {
                 MediaInput::Local(payload) => {
                     uploaded_media(&ctx.client, kind, payload, thumb, fields).await?
                 }
                 MediaInput::Url(url) => external_media(kind, url, spoiler, ttl_seconds),
                 MediaInput::FileId(file_id) => file_id_media(&file_id, kind, spoiler, ttl_seconds)?,
             };
+            video_start
+                .apply(&ctx, chat_id, &mut media, options.business())
+                .await?;
 
             send_media_and_echo(
                 &ctx,
@@ -918,6 +1011,47 @@ mod tests {
             MediaKind::from_file_type(-1).map(MediaKind::kind_string),
             None
         );
+    }
+
+    /// A cover and a start go on video documents of every input form, and
+    /// on nothing else.
+    #[test]
+    fn video_starts_go_on_video_documents_only() {
+        let cover = || {
+            Some(tl::enums::InputPhoto::Photo(tl::types::InputPhoto {
+                id: 1,
+                access_hash: 2,
+                file_reference: Vec::new(),
+            }))
+        };
+        let mut by_id = input_document_media(5, 6, Vec::new(), false, None);
+        set_video_start(&mut by_id, cover(), Some(30));
+        let tl::enums::InputMedia::Document(document) = by_id else {
+            panic!("not a document");
+        };
+        assert!(document.video_cover.is_some());
+        assert_eq!(document.video_timestamp, Some(30));
+
+        let video = MediaKind::Video {
+            supports_streaming: true,
+        };
+        let mut by_url = external_media(video, "https://a.example/v.mp4".into(), false, None);
+        set_video_start(&mut by_url, None, Some(4));
+        let tl::enums::InputMedia::DocumentExternal(external) = by_url else {
+            panic!("not an external document");
+        };
+        assert!(external.video_cover.is_none());
+        assert_eq!(external.video_timestamp, Some(4));
+
+        let mut photo = input_photo_media(5, 6, Vec::new(), false, None);
+        set_video_start(&mut photo, cover(), Some(30));
+        assert!(matches!(photo, tl::enums::InputMedia::Photo(_)));
+
+        let meta = serde_json::from_value::<InputMediaArg>(
+            serde_json::json!({"kind": "video", "start_timestamp": 12}),
+        )
+        .unwrap();
+        assert_eq!(meta.start_timestamp, Some(12));
     }
 
     #[test]

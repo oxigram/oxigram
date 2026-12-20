@@ -33,6 +33,8 @@ async def copy_message(
     paid_message_star_count: int | None = None,
     direct_messages_topic_id: int | None = None,
     suggested_post_parameters: SuggestedPostParameters | None = None,
+    message_effect_id: int | None = None,
+    video_start_timestamp: int | None = None,
 ) -> Message | None:
     """Send a copy of a message, without the forward header.
 
@@ -81,6 +83,10 @@ async def copy_message(
             must name one there.
         suggested_post_parameters: Send the message as a post suggested to the channel,
             on these terms; in a channel's direct messages chat only.
+        message_effect_id: The id of a message effect (an animation played when the
+            message is shown), in private chats only.
+        video_start_timestamp: Where a copied video starts playing, in seconds from its
+            beginning.
 
     Returns:
         The sent copy, or ``None`` if the message can't be copied.
@@ -111,6 +117,8 @@ async def copy_message(
         paid_message_star_count=paid_message_star_count,
         direct_messages_topic_id=direct_messages_topic_id,
         suggested_post_parameters=suggested_post_parameters,
+        message_effect_id=message_effect_id,
+        video_start_timestamp=video_start_timestamp,
         schedule_date=schedule_date,
         protect_content=protect_content,
         reply_markup=reply_markup,
