@@ -797,6 +797,15 @@ class PyClient:
         `web_page` picks its link preview (see [`web_page_media`]).
         Returns the sent message.
         """
+    async def send_paid_media(self, /, chat_id: SupportsIndex, star_count: SupportsIndex, items: SupportsGetItem[int, tuple[Any, Any | None, Any]], caption: str, entities: "list[dict[str, Any]] | None" = None, payload: str | None = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, covers: SupportsGetItem[int, Any | None] | None = None) -> Any:
+        """
+        Send photos and videos that users pay `star_count` Telegram Stars to
+        see (`inputMediaPaidMedia`). `items` holds one `(media, thumb, meta)`
+        tuple per photo or video, as `send_media_group` takes them, with the
+        video covers in `covers`; `caption` and `entities` caption the whole
+        message, and `payload` comes back with each purchase. Returns the sent
+        message.
+        """
     async def send_photo(self, /, chat_id: SupportsIndex, photo: Any, file_name: str | None = None, caption: str = "", has_spoiler: bool = False, ttl_seconds: SupportsIndex | None = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None, progress: Any | None = None) -> Any:
         """
         Send a photo from a local path, raw bytes (uploaded as `file_name`),

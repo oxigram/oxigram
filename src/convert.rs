@@ -60,7 +60,7 @@ pub(crate) use stories::{
     story_views_page_json, updates_stealth_mode_json, updates_story_json,
 };
 
-pub(crate) use payments::MEDIA_KIND_INVOICE;
+pub(crate) use payments::{MEDIA_KIND_INVOICE, MEDIA_KIND_PAID_MEDIA};
 pub(crate) use stars::{star_amount_json, star_transactions_json};
 
 pub(crate) use invites::{

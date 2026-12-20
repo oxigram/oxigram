@@ -1,59 +1,5 @@
 use super::*;
-use crate::client::bridge::CoreResult;
-use crate::client::context::Ctx;
-
-/// One album member as the Python layer passes it: the media, its thumb,
-/// and its `InputMedia*` descriptor.
-type AlbumItem = (Py<PyAny>, Option<Py<PyAny>>, Arg<InputMediaArg>);
-
-/// One album member, its descriptor parsed out of the `InputMedia*`.
-struct GroupItem {
-    input: MediaInput,
-    video_start: VideoStart,
-    thumb: Option<MediaInput>,
-    kind: MediaKind,
-    fields: MediaFields,
-    caption: String,
-    entities: Vec<tl::enums::MessageEntity>,
-}
-
-/// Resolve one album member to sendable media. Albums need server-side
-/// media, so files, bytes and URLs go through `messages.uploadMedia` first;
-/// file ids are sent as-is, without a spoiler. A video's cover and start
-/// go on the media sent.
-async fn group_item_media(
-    ctx: &Ctx,
-    chat_id: i64,
-    peer: &tl::enums::InputPeer,
-    item: GroupItem,
-    business: Option<&str>,
-) -> CoreResult<tl::enums::InputMedia> {
-    let GroupItem {
-        input,
-        video_start,
-        thumb,
-        kind,
-        fields,
-        ..
-    } = item;
-    let client = &ctx.client;
-    let spoiler = fields.spoiler;
-    let mut media = match input {
-        MediaInput::FileId(file_id) => file_id_media(&file_id, kind, false, None)?,
-        MediaInput::Url(url) => {
-            let external = external_media(kind, url, spoiler, None);
-            reupload_reference(client, peer, external, spoiler, business).await?
-        }
-        MediaInput::Local(payload) => {
-            let upload = uploaded_media(client, kind, payload, thumb, fields).await?;
-            reupload_reference(client, peer, upload, spoiler, business).await?
-        }
-    };
-    video_start
-        .apply(ctx, chat_id, &mut media, business)
-        .await?;
-    Ok(media)
-}
+use crate::client::media::{AlbumItem, GroupItem, group_item_media};
 
 #[pymethods]
 impl PyClient {
@@ -73,32 +19,10 @@ impl PyClient {
         covers: Option<Vec<Option<Py<PyAny>>>>,
     ) -> PyResult<Schema> {
         let options = SendOptions::new(send_options)?;
-        let mut covers = covers.unwrap_or_default().into_iter();
-        let mut group_items = Vec::with_capacity(items.len());
-        for (media, thumb, Arg(meta)) in items {
-            let video_start = VideoStart {
-                cover: MediaInput::classify_opt(covers.next().flatten(), "cover")?,
-                timestamp: meta.start_timestamp,
-            };
-            // Animations cannot be album members.
-            let kind = MediaKind::from_input_media(&meta)
-                .filter(|kind| !matches!(kind, MediaKind::Animation))
-                .ok_or_else(|| {
-                    config_err(format!(
-                        "{:?} is not a supported type for send_media_group",
-                        meta.kind
-                    ))
-                })?;
-            group_items.push(GroupItem {
-                input: MediaInput::classify(&media, kind.kind_string())?,
-                video_start,
-                thumb: MediaInput::classify_opt(thumb, "thumb")?,
-                kind,
-                fields: MediaFields::from_descriptor(&meta, kind),
-                caption: meta.caption.unwrap_or_default(),
-                entities: tl_entities(meta.entities.map(Arg))?,
-            });
-        }
+        // Animations cannot be album members.
+        let group_items = GroupItem::parse_all(items, covers, "send_media_group", |kind| {
+            !matches!(kind, MediaKind::Animation)
+        })?;
 
         self.run(move |ctx| async move {
             let peer: tl::enums::InputPeer = ctx.peer_ref(chat_id).await?.into();

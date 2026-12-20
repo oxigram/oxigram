@@ -370,3 +370,107 @@ class InputMediaDocument(InputMedia):
     ) -> None:
         super().__init__(media, caption, parse_mode, caption_entities)
         self.thumb = thumb
+
+
+class InputPaidMedia(Object):
+    """A photo or video to send as paid media, with
+    :meth:`Client.send_paid_media`: :class:`InputPaidMediaPhoto` or
+    :class:`InputPaidMediaVideo`.
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        media (str | BinaryIO): The file: a local file path (a ``str`` naming a
+            file that exists, or a :class:`~pathlib.Path`), an HTTP(S) URL for
+            Telegram to download, the ``file_id`` of a file already on
+            Telegram, or raw bytes or a binary file object (its ``.name``, if
+            any, names the upload).
+    """
+
+    _kind: ClassVar[str] = ""
+
+    def __init__(self, media: str | BinaryIO | Any) -> None:
+        self.media = media
+
+    def _to_native_meta(self) -> dict[str, Any]:
+        return {"kind": self._kind}
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}(media={self.media!r})"
+
+
+class InputPaidMediaPhoto(InputPaidMedia):
+    """A photo to send as paid media.
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        media (str | BinaryIO): The photo: a local file path (a ``str`` naming a
+            file that exists, or a :class:`~pathlib.Path`), an HTTP(S) URL for
+            Telegram to download, the ``file_id`` of a file already on
+            Telegram, or raw bytes or a binary file object (its ``.name``, if
+            any, names the upload).
+    """
+
+    _kind: ClassVar[str] = "photo"
+
+
+class InputPaidMediaVideo(InputPaidMedia):
+    """A video to send as paid media.
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        media (str | BinaryIO): The video: a local file path (a ``str`` naming a
+            file that exists, or a :class:`~pathlib.Path`), an HTTP(S) URL for
+            Telegram to download, the ``file_id`` of a file already on
+            Telegram, or raw bytes or a binary file object (its ``.name``, if
+            any, names the upload).
+        thumbnail (str | BinaryIO): A thumbnail for the file: a local file path,
+            raw bytes or a binary file object.
+        cover (str | BinaryIO): A cover for the video, shown before it plays: a
+            local file path, an HTTP(S) URL, the ``file_id`` of a photo already
+            on Telegram, or raw bytes or a binary file object.
+        start_timestamp (int): Where the video starts playing, in seconds from
+            its beginning.
+        width (int): The video's width in pixels.
+        height (int): The video's height in pixels.
+        duration (int): The video's length in seconds.
+        supports_streaming (bool): Let the video play while it's still
+            downloading. On by default.
+    """
+
+    _kind: ClassVar[str] = "video"
+
+    def __init__(
+        self,
+        media: str | BinaryIO | Any,
+        *,
+        thumbnail: str | BinaryIO | Any = None,
+        cover: str | BinaryIO | Any = None,
+        start_timestamp: int | None = None,
+        width: int = 0,
+        height: int = 0,
+        duration: int = 0,
+        supports_streaming: bool = True,
+    ) -> None:
+        super().__init__(media)
+        self.thumbnail = thumbnail
+        self.cover = cover
+        self.start_timestamp = start_timestamp
+        self.width = width
+        self.height = height
+        self.duration = duration
+        self.supports_streaming = supports_streaming
+
+    def _to_native_meta(self) -> dict[str, Any]:
+        meta: dict[str, Any] = {
+            "kind": self._kind,
+            "width": int(self.width or 0),
+            "height": int(self.height or 0),
+            "duration": int(self.duration or 0),
+            "supports_streaming": bool(self.supports_streaming),
+        }
+        if self.start_timestamp is not None:
+            meta["start_timestamp"] = int(self.start_timestamp)
+        return meta

@@ -747,6 +747,99 @@ pub(crate) fn set_video_start(
     *video_timestamp = timestamp;
 }
 
+/// One album member as the Python layer passes it: the media, its thumb,
+/// and its `InputMedia*` descriptor.
+pub(crate) type AlbumItem = (Py<PyAny>, Option<Py<PyAny>>, Arg<InputMediaArg>);
+
+/// One album member, its descriptor parsed out of the `InputMedia*`.
+pub(crate) struct GroupItem {
+    pub input: MediaInput,
+    pub video_start: VideoStart,
+    pub thumb: Option<MediaInput>,
+    pub kind: MediaKind,
+    pub fields: MediaFields,
+    pub caption: String,
+    pub entities: Vec<tl::enums::MessageEntity>,
+}
+
+impl GroupItem {
+    /// Parse the members of an album (or of paid media) out of their
+    /// `(media, thumb, meta)` tuples; `covers`, when given, holds each
+    /// member's video cover (or `None`), in order. A member of a kind
+    /// `allowed` refuses is an error naming `method`.
+    pub(crate) fn parse_all(
+        items: Vec<AlbumItem>,
+        covers: Option<Vec<Option<Py<PyAny>>>>,
+        method: &str,
+        allowed: impl Fn(MediaKind) -> bool,
+    ) -> PyResult<Vec<Self>> {
+        let mut covers = covers.unwrap_or_default().into_iter();
+        let mut members = Vec::with_capacity(items.len());
+        for (media, thumb, Arg(meta)) in items {
+            let video_start = VideoStart {
+                cover: MediaInput::classify_opt(covers.next().flatten(), "cover")?,
+                timestamp: meta.start_timestamp,
+            };
+            let kind = MediaKind::from_input_media(&meta)
+                .filter(|&kind| allowed(kind))
+                .ok_or_else(|| {
+                    config_err(format!(
+                        "{:?} is not a supported type for {method}",
+                        meta.kind
+                    ))
+                })?;
+            members.push(Self {
+                input: MediaInput::classify(&media, kind.kind_string())?,
+                video_start,
+                thumb: MediaInput::classify_opt(thumb, "thumb")?,
+                kind,
+                fields: MediaFields::from_descriptor(&meta, kind),
+                caption: meta.caption.unwrap_or_default(),
+                entities: tl_entities(meta.entities.map(Arg))?,
+            });
+        }
+        Ok(members)
+    }
+}
+
+/// Resolve one album member to sendable media. Albums need server-side
+/// media, so files, bytes and URLs go through `messages.uploadMedia` first;
+/// file ids are sent as-is, without a spoiler. A video's cover and start
+/// go on the media sent.
+pub(crate) async fn group_item_media(
+    ctx: &Ctx,
+    chat_id: i64,
+    peer: &tl::enums::InputPeer,
+    item: GroupItem,
+    business: Option<&str>,
+) -> CoreResult<tl::enums::InputMedia> {
+    let GroupItem {
+        input,
+        video_start,
+        thumb,
+        kind,
+        fields,
+        ..
+    } = item;
+    let client = &ctx.client;
+    let spoiler = fields.spoiler;
+    let mut media = match input {
+        MediaInput::FileId(file_id) => file_id_media(&file_id, kind, false, None)?,
+        MediaInput::Url(url) => {
+            let external = external_media(kind, url, spoiler, None);
+            reupload_reference(client, peer, external, spoiler, business).await?
+        }
+        MediaInput::Local(payload) => {
+            let upload = uploaded_media(client, kind, payload, thumb, fields).await?;
+            reupload_reference(client, peer, upload, spoiler, business).await?
+        }
+    };
+    video_start
+        .apply(ctx, chat_id, &mut media, business)
+        .await?;
+    Ok(media)
+}
+
 /// Send media with `messages.sendMedia` and build the schema message from the
 /// echo.
 pub(crate) async fn send_media_and_echo(

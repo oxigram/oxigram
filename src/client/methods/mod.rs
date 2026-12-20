@@ -142,6 +142,7 @@ mod send_invoice;
 mod send_location;
 mod send_media_group;
 mod send_message;
+mod send_paid_media;
 mod send_photo;
 mod send_poll;
 mod send_reaction;

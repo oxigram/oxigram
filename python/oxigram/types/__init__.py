@@ -156,6 +156,9 @@ from .input_media import (
     InputMediaDocument,
     InputMediaPhoto,
     InputMediaVideo,
+    InputPaidMedia,
+    InputPaidMediaPhoto,
+    InputPaidMediaVideo,
 )
 from .invite_link import (
     ChatAdminWithInviteLinks,
@@ -423,6 +426,9 @@ __all__ = [
     "InputMediaPhoto",
     "InputMediaVideo",
     "InputMessageContent",
+    "InputPaidMedia",
+    "InputPaidMediaPhoto",
+    "InputPaidMediaVideo",
     "InputPhoneContact",
     "InputTextMessageContent",
     "InviteLinkImporter",

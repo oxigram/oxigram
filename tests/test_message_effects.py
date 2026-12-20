@@ -49,6 +49,10 @@ SENDS = [
     ("send_dice", lambda app, **kw: app.send_dice(111, **kw)),
     ("send_game", lambda app, **kw: app.send_game(111, "game", **kw)),
     (
+        "send_paid_media",
+        lambda app, **kw: app.send_paid_media(111, 5, [types.InputPaidMediaPhoto("p.jpg")], **kw),
+    ),
+    (
         "send_invoice",
         lambda app, **kw: app.send_invoice(
             111, "T", "D", "p", "XTR", [types.LabeledPrice("Item", 5)], **kw

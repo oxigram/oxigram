@@ -227,6 +227,7 @@ from .methods.send_invoice import send_invoice
 from .methods.send_location import send_location
 from .methods.send_media_group import send_media_group
 from .methods.send_message import send_message
+from .methods.send_paid_media import send_paid_media
 from .methods.send_photo import send_photo
 from .methods.send_poll import send_poll
 from .methods.send_reaction import send_reaction
@@ -459,6 +460,7 @@ class Client(ClientBase):
     send_chat_action = send_chat_action
     send_game = send_game
     send_invoice = send_invoice
+    send_paid_media = send_paid_media
     send_reaction = send_reaction
     get_available_reactions = get_available_reactions
     send_poll = send_poll
