@@ -32,6 +32,10 @@ pub(crate) fn admin_rights_json(rights: &tl::enums::ChatAdminRights) -> Value {
         "can_post_stories": rights.post_stories,
         "can_edit_stories": rights.edit_stories,
         "can_delete_stories": rights.delete_stories,
+        // past Pyrogram 2.0.106
+        "can_manage_direct_messages": rights.manage_direct_messages,
+        "can_manage_tags": rights.manage_ranks,
+        "can_send_welcome_messages": rights.manage_welcome_messages,
     })
 }
 
@@ -61,6 +65,8 @@ pub(crate) fn banned_rights_json(rights: &tl::enums::ChatBannedRights) -> Value 
         "can_send_voice_notes": !(rights.send_media || rights.send_voices),
         "can_send_documents": !(rights.send_media || rights.send_docs),
         "can_manage_topics": !rights.manage_topics,
+        "can_react_to_messages": !rights.send_reactions,
+        "can_edit_tag": !rights.edit_rank,
     })
 }
 
@@ -98,12 +104,18 @@ pub(crate) fn channel_member_json(
             "status": MEMBER_STATUS_MEMBER,
             "user": user(p.user_id),
             "joined_date": p.date,
+            // past Pyrogram 2.0.106
+            "tag": p.rank,
+            "subscription_until_date": p.subscription_until_date,
         }),
         tl::enums::ChannelParticipant::ParticipantSelf(p) => json!({
             "status": MEMBER_STATUS_MEMBER,
             "user": user(p.user_id),
             "joined_date": p.date,
             "invited_by": user(p.inviter_id),
+            // past Pyrogram 2.0.106
+            "tag": p.rank,
+            "subscription_until_date": p.subscription_until_date,
         }),
         tl::enums::ChannelParticipant::Banned(p) => {
             let tl::enums::ChatBannedRights::Rights(rights) = &p.banned_rights;
@@ -123,6 +135,8 @@ pub(crate) fn channel_member_json(
                 "restricted_by": user(p.kicked_by),
                 "permissions": permissions,
                 "banned_rights": permissions,
+                // past Pyrogram 2.0.106: a restricted member's tag
+                "tag": if rights.view_messages { None } else { p.rank.as_ref() },
             })
         }
         tl::enums::ChannelParticipant::Left(p) => {
@@ -155,6 +169,8 @@ pub(crate) fn chat_member_json(
             "user": user(p.user_id),
             "joined_date": p.date,
             "invited_by": user(p.inviter_id),
+            // past Pyrogram 2.0.106
+            "tag": p.rank,
         }),
     };
     versioned(fields)

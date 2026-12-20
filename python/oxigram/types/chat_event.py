@@ -168,7 +168,7 @@ class ChatEvent(Object):
         for key in _MESSAGES:
             setattr(self, key, await Message._parse(client, value(key)) if value(key) else None)
         for key in _MEMBERS:
-            setattr(self, key, ChatMember._from_dict(value(key)) if value(key) else None)
+            setattr(self, key, ChatMember._from_dict(value(key), client) if value(key) else None)
         for key in _LINKS:
             setattr(self, key, ChatInviteLink(**value(key)) if value(key) else None)
         for key in _CHATS:

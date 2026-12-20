@@ -58,6 +58,8 @@ pub(crate) struct Permissions {
     can_send_audios: Option<bool>,
     can_send_voice_notes: Option<bool>,
     can_send_documents: Option<bool>,
+    can_react_to_messages: Option<bool>,
+    can_edit_tag: Option<bool>,
 }
 
 impl Permissions {
@@ -78,8 +80,8 @@ impl Permissions {
 /// Banned rights from a Pyrogram `ChatPermissions` (a permission not given
 /// counts as not allowed). The media kinds given one by one fall back to
 /// `can_send_media_messages` when left out; with none given, the wire is
-/// Pyrogram's. `can_manage_topics` denies topics only when it is given as
-/// false.
+/// Pyrogram's. `can_manage_topics`, `can_react_to_messages` and
+/// `can_edit_tag` deny only when given as false.
 pub(crate) fn banned_rights_from_permissions(
     permissions: &Permissions,
 ) -> tl::types::ChatBannedRights {
@@ -114,6 +116,8 @@ pub(crate) fn banned_rights_from_permissions(
         send_voices,
         send_docs,
         manage_topics: permissions.can_manage_topics == Some(false),
+        send_reactions: permissions.can_react_to_messages == Some(false),
+        edit_rank: permissions.can_edit_tag == Some(false),
         send_stickers: other,
         send_gifs: other,
         send_games: other,
@@ -147,6 +151,9 @@ pub(crate) struct Privileges {
     can_post_stories: Option<bool>,
     can_edit_stories: Option<bool>,
     can_delete_stories: Option<bool>,
+    can_manage_direct_messages: Option<bool>,
+    can_manage_tags: Option<bool>,
+    can_send_welcome_messages: Option<bool>,
 }
 
 /// Admin rights from a Pyrogram `ChatPrivileges`.
@@ -168,6 +175,9 @@ pub(crate) fn admin_rights_from_privileges(privileges: &Privileges) -> tl::types
         post_stories: on(privileges.can_post_stories),
         edit_stories: on(privileges.can_edit_stories),
         delete_stories: on(privileges.can_delete_stories),
+        manage_direct_messages: on(privileges.can_manage_direct_messages),
+        manage_ranks: on(privileges.can_manage_tags),
+        manage_welcome_messages: on(privileges.can_send_welcome_messages),
         ..no_admin_rights()
     }
 }
@@ -319,8 +329,25 @@ mod tests {
         // never a ban, never expiring
         assert!(!rights.view_messages);
         assert_eq!(rights.until_date, 0);
-        // Pyrogram's wire: no media kind flags, and topics left alone
+        // Pyrogram's wire: no media kind flags, and topics, reactions and
+        // tags left alone
         assert!(!rights.send_photos && !rights.send_docs && !rights.manage_topics);
+        assert!(!rights.send_reactions && !rights.edit_rank);
+    }
+
+    #[test]
+    fn reactions_and_tags_are_denied_only_when_given_as_false() {
+        let rights = banned(json!({"can_react_to_messages": false, "can_edit_tag": true}));
+        assert!(rights.send_reactions && !rights.edit_rank);
+        let privileges: Privileges = serde_json::from_value(json!({
+            "can_manage_direct_messages": true,
+            "can_manage_tags": true,
+            "can_send_welcome_messages": false,
+        }))
+        .unwrap();
+        let rights = admin_rights_from_privileges(&privileges);
+        assert!(rights.manage_direct_messages && rights.manage_ranks);
+        assert!(!rights.manage_welcome_messages);
     }
 
     #[test]

@@ -75,7 +75,7 @@ async def get_chat_members(
         if not members:
             return
         for member in members:
-            yield ChatMember._from_dict(member)
+            yield ChatMember._from_dict(member, self)
             served += 1
             if served >= total:
                 return

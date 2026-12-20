@@ -251,7 +251,7 @@ pub(crate) fn chat_member_updated_json(
     users: &[tl::enums::User],
     chats: &[tl::enums::Chat],
 ) -> Option<Value> {
-    let (peer, date, actor_id, old, new, invite) = match update {
+    let (peer, date, actor_id, old, new, invite, via_chatlist) = match update {
         tl::enums::Update::ChatParticipant(u) => (
             tl::enums::Peer::Chat(tl::types::PeerChat { chat_id: u.chat_id }),
             u.date,
@@ -263,6 +263,7 @@ pub(crate) fn chat_member_updated_json(
                 .as_ref()
                 .map(|p| chat_member_json(p, users)),
             u.invite.as_ref(),
+            false,
         ),
         tl::enums::Update::ChannelParticipant(u) => (
             tl::enums::Peer::Channel(tl::types::PeerChannel {
@@ -277,6 +278,7 @@ pub(crate) fn chat_member_updated_json(
                 .as_ref()
                 .map(|p| channel_member_json(p, users, chats)),
             u.invite.as_ref(),
+            u.via_chatlist,
         ),
         _ => return None,
     };
@@ -289,6 +291,13 @@ pub(crate) fn chat_member_updated_json(
             "old_chat_member": old,
             "new_chat_member": new,
             "invite_link": invite.and_then(|invite| invite_link_json(invite, Some(users))),
+            // past Pyrogram 2.0.106: a join approved without an invite link
+            // comes with the public-join-requests placeholder
+            "via_join_request": matches!(
+                invite,
+                Some(tl::enums::ExportedChatInvite::ChatInvitePublicJoinRequests)
+            ),
+            "via_chat_folder_invite_link": via_chatlist,
         },
     })))
 }
@@ -481,6 +490,9 @@ mod tests {
         assert!(updated["old_chat_member"].is_null());
         assert_eq!(updated["new_chat_member"]["status"], "member");
         assert_eq!(updated["new_chat_member"]["user"]["id"], 43);
+        assert_eq!(updated["via_join_request"], false);
+        assert_eq!(updated["via_chat_folder_invite_link"], false);
+        assert!(updated["new_chat_member"]["tag"].is_null());
 
         let request = tl::types::UpdateBotChatInviteRequester {
             peer: tl::enums::Peer::Channel(tl::types::PeerChannel { channel_id: 1234 }),

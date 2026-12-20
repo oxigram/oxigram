@@ -746,7 +746,24 @@ class ChatPrivileges(FromDict):
             Keyword-only, past Pyrogram 2.0.106.
         can_delete_stories (bool): Can delete other users' stories of the
             chat. Keyword-only, past Pyrogram 2.0.106.
+        can_manage_direct_messages (bool): Can manage the channel's direct
+            messages and decline suggested posts (channels only).
+            Keyword-only, new in oxigram, past Pyrogram 2.0.106.
+        can_manage_tags (bool): Can edit the tags of regular members (groups
+            and supergroups). Keyword-only, new in oxigram, past Pyrogram
+            2.0.106.
+        can_send_welcome_messages (bool): Can manage the chat's welcome
+            messages, or send them, for bots. Keyword-only, new in oxigram,
+            past Pyrogram 2.0.106.
     """
+
+    # rights past Pyrogram 2.0.106 that travel only when granted, so code
+    # written for Pyrogram sends what it did
+    _GRANTED_ONLY = (
+        "can_manage_direct_messages",
+        "can_manage_tags",
+        "can_send_welcome_messages",
+    )
 
     def __init__(
         self,
@@ -766,6 +783,9 @@ class ChatPrivileges(FromDict):
         can_post_stories: bool = False,
         can_edit_stories: bool = False,
         can_delete_stories: bool = False,
+        can_manage_direct_messages: bool = False,
+        can_manage_tags: bool = False,
+        can_send_welcome_messages: bool = False,
         **_extra: Any,
     ) -> None:
         self.can_manage_chat = can_manage_chat
@@ -784,10 +804,13 @@ class ChatPrivileges(FromDict):
         self.can_post_stories = can_post_stories
         self.can_edit_stories = can_edit_stories
         self.can_delete_stories = can_delete_stories
+        self.can_manage_direct_messages = can_manage_direct_messages
+        self.can_manage_tags = can_manage_tags
+        self.can_send_welcome_messages = can_send_welcome_messages
         self.__dict__.update(_extra)
 
     def _to_dict(self) -> dict[str, bool]:
-        return {
+        rights = {
             k: bool(getattr(self, k))
             for k in (
                 "can_manage_chat",
@@ -807,6 +830,10 @@ class ChatPrivileges(FromDict):
                 "can_delete_stories",
             )
         }
+        for key in self._GRANTED_ONLY:
+            if getattr(self, key, False):
+                rights[key] = True
+        return rights
 
     def __repr__(self) -> str:
         granted = [k for k, v in self._to_dict().items() if v]
@@ -824,7 +851,9 @@ class ChatPermissions(FromDict):
 
     Past Pyrogram 2.0.106, the keyword-only media kinds grant media one by
     one; a kind left out follows ``can_send_media_messages``.
-    ``can_manage_topics`` left out stays as it was.
+    ``can_manage_topics``, ``can_react_to_messages`` and ``can_edit_tag`` are
+    taken away only when given as ``False``, so code written for Pyrogram
+    sends what it did.
 
     Attributes:
         can_send_messages (bool): Can send text messages.
@@ -846,6 +875,10 @@ class ChatPermissions(FromDict):
         can_send_voice_notes (bool): Can send voice notes. Keyword-only.
         can_send_documents (bool): Can send documents. Keyword-only.
         can_manage_topics (bool): Can create forum topics. Keyword-only.
+        can_react_to_messages (bool): Can react to messages. Keyword-only, new
+            in oxigram, past Pyrogram 2.0.106.
+        can_edit_tag (bool): Can edit their own tag. Keyword-only, new in
+            oxigram, past Pyrogram 2.0.106.
     """
 
     def __init__(
@@ -866,6 +899,8 @@ class ChatPermissions(FromDict):
         can_send_voice_notes: bool | None = None,
         can_send_documents: bool | None = None,
         can_manage_topics: bool | None = None,
+        can_react_to_messages: bool | None = None,
+        can_edit_tag: bool | None = None,
         **_extra: Any,
     ) -> None:
         self.can_send_messages = can_send_messages
@@ -883,6 +918,8 @@ class ChatPermissions(FromDict):
         self.can_send_voice_notes = can_send_voice_notes
         self.can_send_documents = can_send_documents
         self.can_manage_topics = can_manage_topics
+        self.can_react_to_messages = can_react_to_messages
+        self.can_edit_tag = can_edit_tag
         self.__dict__.update(_extra)
 
     # rights past Pyrogram 2.0.106; None (left out) travels as nothing
@@ -894,6 +931,8 @@ class ChatPermissions(FromDict):
         "can_send_voice_notes",
         "can_send_documents",
         "can_manage_topics",
+        "can_react_to_messages",
+        "can_edit_tag",
     )
 
     _RIGHTS = (

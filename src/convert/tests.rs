@@ -2126,8 +2126,8 @@ fn banned_rights(denied: &[&str]) -> tl::enums::ChatBannedRights {
         send_voices: false,
         send_docs: false,
         send_plain: false,
-        edit_rank: false,
-        send_reactions: false,
+        edit_rank: d("edit_rank"),
+        send_reactions: d("send_reactions"),
         manage_linked_peers: false,
         until_date: 0,
     })
@@ -2149,6 +2149,10 @@ fn banned_rights_json_follows_pyrogram_permissions() {
     let value = banned_rights_json(&banned_rights(&["send_messages"]));
     assert_eq!(value["can_send_messages"], json!(false));
     assert_eq!(value["can_send_polls"], json!(true));
+    assert_eq!(value["can_react_to_messages"], json!(true));
+    let value = banned_rights_json(&banned_rights(&["send_reactions", "edit_rank"]));
+    assert_eq!(value["can_react_to_messages"], json!(false));
+    assert_eq!(value["can_edit_tag"], json!(false));
 }
 
 #[test]
@@ -2170,11 +2174,13 @@ fn admin_rights_json_maps_other_to_can_manage_chat() {
         edit_stories: false,
         delete_stories: false,
         manage_direct_messages: false,
-        manage_ranks: false,
+        manage_ranks: true,
         manage_linked_peers: false,
         manage_welcome_messages: false,
     });
     let value = admin_rights_json(&rights);
+    assert_eq!(value["can_manage_tags"], json!(true));
+    assert_eq!(value["can_manage_direct_messages"], json!(false));
     assert_eq!(value["can_manage_chat"], json!(true));
     assert_eq!(value["can_delete_messages"], json!(true));
     assert_eq!(value["can_change_info"], json!(false));
@@ -2366,4 +2372,20 @@ fn raw_users_carry_bot_capabilities_and_colors() {
     assert_eq!(value["can_manage_bots"], false);
     assert_eq!(value["accent_color_id"], 6);
     assert_eq!(value["background_custom_emoji_id"], "5");
+}
+
+/// Members carry their tag, and subscribers when their subscription ends
+/// (past Pyrogram 2.0.106).
+#[test]
+fn channel_members_carry_their_tag_and_subscription() {
+    let member = tl::enums::ChannelParticipant::Participant(tl::types::ChannelParticipant {
+        user_id: 42,
+        date: 10,
+        subscription_until_date: Some(2000),
+        rank: Some("vip".into()),
+    });
+    let value = channel_member_json(&member, &[raw_user(None)], &[]);
+    assert_eq!(value["tag"], "vip");
+    assert_eq!(value["subscription_until_date"], 2000);
+    assert!(value["until_date"].is_null());
 }

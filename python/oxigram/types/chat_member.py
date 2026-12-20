@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from .._compat import is_legacy
 from ..enums import ChatMemberStatus
 from ..utils import timestamp_to_datetime
 from .object import Object
@@ -38,7 +39,10 @@ class ChatMember(Object):
             chat rather than a user.
         joined_date (datetime): When the member joined.
         custom_title (str): An owner's or administrator's custom title.
-        until_date (datetime): When a ban or restriction ends.
+        until_date (datetime): When a ban or restriction ends. Past Pyrogram
+            2.0.106, for a member who pays a subscription to the chat, when the
+            subscription ends (not under the ``pyrogram`` and ``hydrogram``
+            shims, where it stays ``None`` as in Pyrogram).
         invited_by (User): Who added the member to the chat.
         promoted_by (User): Who made the member an administrator.
         restricted_by (User): Who banned or restricted the member.
@@ -48,6 +52,9 @@ class ChatMember(Object):
             change their rights.
         permissions (ChatPermissions): What a restricted or banned member may
             still do.
+        tag (str): The tag of a member or restricted member: a title shown
+            next to their name, as administrators have ``custom_title``. New
+            in oxigram, past Pyrogram 2.0.106.
     """
 
     def __init__(
@@ -66,6 +73,9 @@ class ChatMember(Object):
         is_member: bool | None = None,
         can_be_edited: bool | None = None,
         permissions: dict[str, Any] | None = None,
+        *,
+        tag: str | None = None,
+        client: Client | None = None,
         **_extra: Any,
     ) -> None:
         from .chat import Chat, ChatPermissions, ChatPrivileges
@@ -79,6 +89,11 @@ class ChatMember(Object):
         self.joined_date = timestamp_to_datetime(joined_date)
         self.custom_title = custom_title
         self.until_date = timestamp_to_datetime(until_date)
+        subscription_until_date = _extra.get("subscription_until_date")
+        if subscription_until_date and self.until_date is None and not is_legacy(client):
+            # past Pyrogram 2.0.106: when a subscriber's subscription ends
+            self.until_date = timestamp_to_datetime(subscription_until_date)
+        self.tag = tag
         self.invited_by: User | None = User._from_dict(invited_by)
         self.promoted_by: User | None = User._from_dict(promoted_by)
         self.restricted_by: User | None = User._from_dict(restricted_by)
@@ -98,8 +113,8 @@ class ChatMember(Object):
         self._user: User | None = None
 
     @classmethod
-    def _from_dict(cls, data: dict[str, Any]) -> ChatMember:
-        return cls(**data)
+    def _from_dict(cls, data: dict[str, Any], client: Client | None = None) -> ChatMember:
+        return cls(**data, client=client)
 
     @property
     def user(self) -> User:
@@ -144,6 +159,11 @@ class ChatMemberUpdated(Update):
             when the user is no longer in the chat.
         invite_link (ChatInviteLink): The invite link the user joined by, if
             any.
+        via_join_request (bool): Whether the user joined after a join request
+            sent without an invite link was approved. New in oxigram, past
+            Pyrogram 2.0.106.
+        via_chat_folder_invite_link (bool): Whether the user joined through a
+            chat folder's invite link. New in oxigram, past Pyrogram 2.0.106.
     """
 
     def __init__(
@@ -155,6 +175,8 @@ class ChatMemberUpdated(Update):
         old_chat_member: ChatMember | None = None,
         new_chat_member: ChatMember | None = None,
         invite_link: ChatInviteLink | None = None,
+        via_join_request: bool = False,
+        via_chat_folder_invite_link: bool = False,
         client: Client | None = None,
     ) -> None:
         self.chat = chat
@@ -163,6 +185,8 @@ class ChatMemberUpdated(Update):
         self.old_chat_member = old_chat_member
         self.new_chat_member = new_chat_member
         self.invite_link = invite_link
+        self.via_join_request = via_join_request
+        self.via_chat_folder_invite_link = via_chat_folder_invite_link
         self._client = client
 
     @classmethod
@@ -172,7 +196,7 @@ class ChatMemberUpdated(Update):
         from .user import User
 
         def member(value: dict[str, Any] | None) -> ChatMember | None:
-            return ChatMember._from_dict(value) if value else None
+            return ChatMember._from_dict(value, client) if value else None
 
         chat = Chat._from_dict(data.get("chat"))
         return cls(
@@ -184,6 +208,8 @@ class ChatMemberUpdated(Update):
             invite_link=(
                 ChatInviteLink(**data["invite_link"]) if data.get("invite_link") else None
             ),
+            via_join_request=bool(data.get("via_join_request")),
+            via_chat_folder_invite_link=bool(data.get("via_chat_folder_invite_link")),
             client=client,
         )
 

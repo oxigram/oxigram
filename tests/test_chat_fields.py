@@ -162,3 +162,131 @@ def test_users_carry_bot_capabilities_and_colors():
     assert isinstance(bot.unique_gift_colors, UniqueGiftColors)
     user = User._from_dict({"v": 1, "id": 8, "first_name": "U"})
     assert user is not None and user.can_join_groups is None and user.unique_gift_colors is None
+
+
+# -- members and rights --------------------------------------------------------
+
+# What the rights dicts held before the rights past Bot API 7.0 (the wire
+# Pyrogram-style calls must keep sending).
+PRIVILEGES_BEFORE = {
+    "can_manage_chat",
+    "can_delete_messages",
+    "can_manage_video_chats",
+    "can_restrict_members",
+    "can_promote_members",
+    "can_change_info",
+    "can_invite_users",
+    "can_post_messages",
+    "can_edit_messages",
+    "can_pin_messages",
+    "is_anonymous",
+    "can_manage_topics",
+    "can_post_stories",
+    "can_edit_stories",
+    "can_delete_stories",
+}
+PERMISSIONS_BEFORE = {
+    "can_send_messages",
+    "can_send_media_messages",
+    "can_send_other_messages",
+    "can_send_polls",
+    "can_add_web_page_previews",
+    "can_change_info",
+    "can_invite_users",
+    "can_pin_messages",
+}
+
+
+def _rights_client(cls):
+    from conftest import NativeRecorder
+
+    app = cls("t_chat_fields", api_id=1, api_hash="h", workers=1)
+    chat = {"v": 1, "id": -1007, "type": "supergroup", "title": "T"}
+    native = NativeRecorder(default=chat)
+    object.__setattr__(app, "_client", native)
+    return app, native
+
+
+def test_pyrogram_style_rights_send_what_they_did():
+    import pyrogram
+
+    app, native = _rights_client(pyrogram.Client)
+    privileges = pyrogram.types.ChatPrivileges(can_delete_messages=True, can_pin_messages=True)
+    run(app.promote_chat_member(-1007, 42, privileges))
+    sent = native.last("promote_chat_member")["privileges"]
+    assert set(sent) == PRIVILEGES_BEFORE
+    assert sent["can_delete_messages"] and sent["can_pin_messages"]
+    assert not sent["can_post_stories"]
+
+    permissions = pyrogram.types.ChatPermissions(can_send_messages=True)
+    run(app.set_chat_permissions(-1007, permissions))
+    assert set(native.last("set_chat_permissions")["permissions"]) == PERMISSIONS_BEFORE
+    run(app.restrict_chat_member(-1007, 42, permissions))
+    assert set(native.last("restrict_chat_member")["permissions"]) == PERMISSIONS_BEFORE
+
+
+def test_new_rights_travel_when_given():
+    from oxigram.types import ChatPermissions, ChatPrivileges
+
+    app, native = _rights_client(oxigram.Client)
+    run(
+        app.promote_chat_member(
+            -1007, 42, ChatPrivileges(can_manage_tags=True, can_manage_direct_messages=True)
+        )
+    )
+    sent = native.last("promote_chat_member")["privileges"]
+    assert sent["can_manage_tags"] is True
+    assert sent["can_manage_direct_messages"] is True
+    assert "can_send_welcome_messages" not in sent
+
+    permissions = ChatPermissions(can_send_messages=True, can_react_to_messages=False)
+    run(app.set_chat_permissions(-1007, permissions))
+    sent = native.last("set_chat_permissions")["permissions"]
+    assert sent["can_react_to_messages"] is False
+    assert "can_edit_tag" not in sent
+
+    received = ChatPermissions._from_dict({"can_react_to_messages": True, "can_edit_tag": False})
+    assert received is not None
+    assert (received.can_react_to_messages, received.can_edit_tag) == (True, False)
+    granted = ChatPrivileges._from_dict({"can_send_welcome_messages": True})
+    assert granted is not None and granted.can_send_welcome_messages is True
+
+
+def test_members_carry_their_tag_and_subscription():
+    import pyrogram
+
+    member = {
+        "v": 1,
+        "status": "member",
+        "user": {"v": 1, "id": 42, "first_name": "A"},
+        "joined_date": 1750000000,
+        "tag": "vip",
+        "subscription_until_date": 1760000000,
+    }
+    for cls, subscribed in ((oxigram.Client, True), (pyrogram.Client, False)):
+        app, native = _rights_client(cls)
+        native.default = member
+        got = run(app.get_chat_member(-1007, 42))
+        assert got.tag == "vip"
+        assert (got.until_date is not None) is subscribed
+
+
+def test_member_updates_say_how_the_user_joined():
+    from oxigram.types import ChatMemberUpdated
+
+    app = oxigram.Client("t_chat_fields", api_id=1, api_hash="h", workers=1)
+    updated = ChatMemberUpdated._parse(
+        app,
+        {
+            "chat": {"v": 1, "id": -1007, "type": "supergroup", "title": "T"},
+            "from_user": {"v": 1, "id": 42},
+            "date": 1750000000,
+            "old_chat_member": None,
+            "new_chat_member": None,
+            "invite_link": None,
+            "via_join_request": True,
+            "via_chat_folder_invite_link": False,
+        },
+    )
+    assert updated.via_join_request is True
+    assert updated.via_chat_folder_invite_link is False
