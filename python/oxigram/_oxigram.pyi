@@ -203,6 +203,16 @@ class PyClient:
         channel and supergroup deletions always are. `business_connection_id`
         deletes from a business account's chat.
         """
+    async def delete_participant_reaction(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, participant_id: SupportsIndex) -> bool:
+        """
+        Remove the reaction `participant_id` (a user or a chat) put on a
+        message (`messages.deleteParticipantReaction`).
+        """
+    async def delete_participant_reactions(self, /, chat_id: SupportsIndex, participant_id: SupportsIndex) -> bool:
+        """
+        Remove the recent reactions `participant_id` (a user or a chat) put
+        on the messages of a chat (`messages.deleteParticipantReactions`).
+        """
     async def delete_profile_photos(self, /, photo_ids: SupportsGetItem[int, str]) -> bool:
         """
         Delete the account's profile photos by their photo file ids.

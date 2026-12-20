@@ -80,6 +80,7 @@ from .methods.create_supergroup import create_supergroup
 from .methods.decline_all_chat_join_requests import decline_all_chat_join_requests
 from .methods.decline_chat_join_request import decline_chat_join_request
 from .methods.decline_suggested_post import decline_suggested_post
+from .methods.delete_all_message_reactions import delete_all_message_reactions
 from .methods.delete_bot_commands import delete_bot_commands
 from .methods.delete_business_account_gift import delete_business_account_gift
 from .methods.delete_business_messages import delete_business_messages
@@ -89,6 +90,7 @@ from .methods.delete_chat_invite_link import delete_chat_invite_link
 from .methods.delete_chat_photo import delete_chat_photo
 from .methods.delete_contacts import delete_contacts
 from .methods.delete_forum_topic import delete_forum_topic
+from .methods.delete_message_reaction import delete_message_reaction
 from .methods.delete_messages import delete_messages
 from .methods.delete_profile_photos import delete_profile_photos
 from .methods.delete_stories import delete_stories
@@ -500,6 +502,8 @@ class Client(ClientBase):
     send_invoice = send_invoice
     send_paid_media = send_paid_media
     send_reaction = send_reaction
+    delete_message_reaction = delete_message_reaction
+    delete_all_message_reactions = delete_all_message_reactions
     get_available_reactions = get_available_reactions
     send_poll = send_poll
     edit_message_text = edit_message_text

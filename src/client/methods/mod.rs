@@ -35,6 +35,8 @@ mod delete_chat_photo;
 mod delete_contacts;
 mod delete_forum_topic;
 mod delete_messages;
+mod delete_participant_reaction;
+mod delete_participant_reactions;
 mod delete_profile_photos;
 mod delete_stories;
 mod delete_story_album;
