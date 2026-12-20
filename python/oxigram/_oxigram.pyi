@@ -267,6 +267,13 @@ class PyClient:
         """
         Delete the account's profile photos by their photo file ids.
         """
+    async def delete_saved_history(self, /, chat_id: SupportsIndex, min_date: SupportsIndex | None = None, max_date: SupportsIndex | None = None) -> bool:
+        """
+        Delete the Saved Messages that came from `chat_id`, only those sent
+        from `min_date` and up to `max_date` when given
+        (`messages.deleteSavedHistory`, repeated until done). True when
+        anything was deleted.
+        """
     async def delete_sticker_from_set(self, /, sticker: str) -> bool:
         """
         Remove the sticker `sticker` (a file_id) from its set
@@ -681,6 +688,25 @@ class PyClient:
         """
         The stories a chat has up right now, as `{"max_read_id",
         "stories"}` (`stories` of schema `story`).
+        """
+    async def get_saved_dialogs(self, /, offset_date: SupportsIndex = 0, offset_id: SupportsIndex = 0, offset_peer_id: SupportsIndex | None = None, limit: SupportsIndex = 100, exclude_pinned: bool = False) -> Any:
+        """
+        One page of the chats Saved Messages came from as a list of schema
+        `saved_dialog`, newest first (`messages.getSavedDialogs`); the
+        Python layer does the paging. `offset_peer_id` is the marked id of
+        the chat the page starts at (`None`: the beginning).
+        """
+    async def get_saved_history(self, /, chat_id: SupportsIndex, limit: SupportsIndex = 100, offset_id: SupportsIndex = 0, offset_date: SupportsIndex = 0) -> Any:
+        """
+        One page of the Saved Messages that came from `chat_id` as a list
+        of schema `message`, newest first (`messages.getSavedHistory`); the
+        Python layer does the paging.
+        """
+    async def get_saved_reaction_tags(self, /, chat_id: SupportsIndex | None = None) -> Any:
+        """
+        The reaction tags of the account's Saved Messages, or of the ones
+        from `chat_id`, as a list of schema `saved_reaction_tag`
+        (`messages.getSavedReactionTags`).
         """
     async def get_send_as_chats(self, /, chat_id: SupportsIndex) -> Any:
         """
@@ -1271,6 +1297,12 @@ class PyClient:
         """
         Upload a new profile photo (or animated video) for the account; each
         is a local path or bytes.
+        """
+    async def set_saved_reaction_tag_title(self, /, reaction: "dict[str, Any]", title: str | None = None) -> bool:
+        """
+        Name the Saved Messages tag of `reaction` (`{"emoji"}` or
+        `{"custom_emoji_id"}`) `title`, or remove its name when `None`
+        (`messages.updateSavedReactionTag`).
         """
     async def set_send_as_chat(self, /, chat_id: SupportsIndex, send_as_chat_id: SupportsIndex) -> bool:
         """

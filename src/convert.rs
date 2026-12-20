@@ -29,6 +29,7 @@ mod polls;
 mod profile;
 mod queries;
 mod reactions;
+mod saved;
 mod shared_peers;
 mod stars;
 mod stickers;
@@ -61,6 +62,7 @@ pub(crate) use full_chat::{
 };
 pub(crate) use profile::emoji_status_json;
 pub(crate) use reactions::chat_reactions_json;
+pub(crate) use saved::{saved_dialogs_json, saved_reaction_tags_json};
 pub(crate) use stories::{
     all_stories_json, found_stories_json, peer_stories_json, report_result_json, stories_page_json,
     stories_views_json, story_album_json, story_albums_json, story_reactions_page_json,

@@ -46,6 +46,7 @@ mod delete_messages;
 mod delete_participant_reaction;
 mod delete_participant_reactions;
 mod delete_profile_photos;
+mod delete_saved_history;
 mod delete_sticker_from_set;
 mod delete_sticker_set;
 mod delete_stories;
@@ -118,6 +119,9 @@ mod get_nearby_chats;
 mod get_owned_gifts;
 mod get_password_hint;
 mod get_peer_stories;
+mod get_saved_dialogs;
+mod get_saved_history;
+mod get_saved_reaction_tags;
 mod get_send_as_chats;
 mod get_similar_channels;
 mod get_star_transactions;
@@ -224,6 +228,7 @@ mod set_game_score;
 mod set_join_chat_results;
 mod set_my_profile_photo;
 mod set_profile_photo;
+mod set_saved_reaction_tag_title;
 mod set_send_as_chat;
 mod set_slow_mode;
 mod set_sticker_position_in_set;
@@ -320,9 +325,10 @@ use crate::convert::{
     folders_json, forum_topics_page_json, found_stories_json, invite_link_json,
     messages_envelope_parts, messages_page_json, my_boosts_json, new_messages_json,
     owned_gifts_json, pack_inline_message_id, peer_from_marked, peer_json, peer_stories_json,
-    photo_json_from_photo, raw_message_json, raw_user_json, report_result_json, sent_message_json,
-    sticker_file_json, sticker_set_json, stories_page_json, stories_views_json, story_album_json,
-    story_albums_json, story_reactions_page_json, story_views_page_json, unique_star_gift_json,
+    photo_json_from_photo, raw_message_json, raw_user_json, report_result_json, saved_dialogs_json,
+    saved_reaction_tags_json, sent_message_json, sticker_file_json, sticker_set_json,
+    stories_page_json, stories_views_json, story_album_json, story_albums_json,
+    story_reactions_page_json, story_views_page_json, unique_star_gift_json,
     unpack_inline_message_id, update_json, updates_edited_message_json, updates_poll_json,
     updates_stealth_mode_json, updates_story_json, user_chat_boosts_json, user_full_info_fields,
     user_json, value_to_pyobject,

@@ -103,6 +103,7 @@ from .methods.delete_forum_topic import delete_forum_topic
 from .methods.delete_message_reaction import delete_message_reaction
 from .methods.delete_messages import delete_messages
 from .methods.delete_profile_photos import delete_profile_photos
+from .methods.delete_saved_history import delete_saved_history
 from .methods.delete_sticker_from_set import delete_sticker_from_set
 from .methods.delete_sticker_set import delete_sticker_set
 from .methods.delete_stories import delete_stories
@@ -198,6 +199,9 @@ from .methods.get_my_star_balance import get_my_star_balance
 from .methods.get_nearby_chats import get_nearby_chats
 from .methods.get_password_hint import get_password_hint
 from .methods.get_pinned_stories import get_pinned_stories
+from .methods.get_saved_dialogs import get_saved_dialogs
+from .methods.get_saved_history import get_saved_history
+from .methods.get_saved_reaction_tags import get_saved_reaction_tags
 from .methods.get_send_as_chats import get_send_as_chats
 from .methods.get_similar_channels import get_similar_channels
 from .methods.get_star_transactions import get_star_transactions
@@ -323,6 +327,7 @@ from .methods.set_my_name import set_my_name
 from .methods.set_my_profile_photo import set_my_profile_photo
 from .methods.set_my_short_description import set_my_short_description
 from .methods.set_profile_photo import set_profile_photo
+from .methods.set_saved_reaction_tag_title import set_saved_reaction_tag_title
 from .methods.set_send_as_chat import set_send_as_chat
 from .methods.set_slow_mode import set_slow_mode
 from .methods.set_sticker_emoji_list import set_sticker_emoji_list
@@ -745,6 +750,11 @@ class Client(ClientBase):
     check_folder_invite_link = check_folder_invite_link
     join_folder = join_folder
     leave_folder = leave_folder
+    get_saved_dialogs = get_saved_dialogs
+    get_saved_history = get_saved_history
+    delete_saved_history = delete_saved_history
+    get_saved_reaction_tags = get_saved_reaction_tags
+    set_saved_reaction_tag_title = set_saved_reaction_tag_title
     answer_web_app_query = answer_web_app_query
     get_managed_bot_token = get_managed_bot_token
     replace_managed_bot_token = replace_managed_bot_token

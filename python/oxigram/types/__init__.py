@@ -261,6 +261,10 @@ from .reply_keyboard import (
     ReplyKeyboardMarkup,
     ReplyKeyboardRemove,
 )
+from .saved import (
+    SavedDialog,
+    SavedReactionTag,
+)
 from .sent_code import SentCode, TermsOfService
 from .service import (
     AvailableReaction,
@@ -562,6 +566,8 @@ __all__ = [
     "RevenueWithdrawalStateFailed",
     "RevenueWithdrawalStatePending",
     "RevenueWithdrawalStateSucceeded",
+    "SavedDialog",
+    "SavedReactionTag",
     "SentCode",
     "SentWebAppMessage",
     "SharedUser",
