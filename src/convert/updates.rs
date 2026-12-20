@@ -128,6 +128,16 @@ pub(crate) fn raw_update_json(
         tl::enums::Update::BotPurchasedPaidMedia(update) => {
             payments::purchased_paid_media_json(update, users)
         }
+        tl::enums::Update::ManagedBot(update) => updates::managed_bot_json(update, users),
+        tl::enums::Update::BotStarsSubscription(update) => {
+            updates::bot_subscription_json(update, users)
+        }
+        update @ (tl::enums::Update::UserTyping(_)
+        | tl::enums::Update::ChatUserTyping(_)
+        | tl::enums::Update::ChannelUserTyping(_)) => {
+            updates::stopped_message_generation_json(update, users, chats)
+                .unwrap_or_else(raw_envelope)
+        }
         tl::enums::Update::BotBusinessConnect(update) => {
             business::business_connection_update_json(update, users)
         }
@@ -273,6 +283,87 @@ pub(crate) fn poll_answer_json(
             "option_persistent_ids": persistent_ids,
         },
     }))
+}
+
+/// A user creating a bot for the bot to manage, or a managed bot's token
+/// or owner changing, as envelope `managed_bot` (the Bot API's
+/// `ManagedBotUpdated`).
+pub(crate) fn managed_bot_json(
+    update: &tl::types::UpdateManagedBot,
+    users: &[tl::enums::User],
+) -> Value {
+    versioned(json!({
+        "type": "managed_bot",
+        "managed_bot": {
+            "user": user_or_stub(users, update.user_id),
+            "bot": user_or_stub(users, update.bot_id),
+        },
+    }))
+}
+
+/// A change to a user's Telegram Star subscription to the bot, as envelope
+/// `subscription` (the Bot API's `BotSubscriptionUpdated`): its `state` is
+/// `canceled`, `failed` (a payment failed) or `active` (re-enabled).
+pub(crate) fn bot_subscription_json(
+    update: &tl::types::UpdateBotStarsSubscription,
+    users: &[tl::enums::User],
+) -> Value {
+    let state = if update.canceled {
+        "canceled"
+    } else if update.payment_failed {
+        "failed"
+    } else {
+        "active"
+    };
+    versioned(json!({
+        "type": "subscription",
+        "subscription": {
+            "user": user_or_stub(users, update.user_id),
+            "invoice_payload": String::from_utf8_lossy(&update.payload),
+            "state": state,
+        },
+    }))
+}
+
+/// A user asking the bot to stop generating a message (a typing update
+/// whose action stops a draft), as envelope `stopped_message_generation`
+/// (the Bot API's `MessageGenerationStopped`); `None` for other typing.
+pub(crate) fn stopped_message_generation_json(
+    update: &tl::enums::Update,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Option<Value> {
+    let (peer, thread, action) = match update {
+        tl::enums::Update::UserTyping(u) => (
+            tl::enums::Peer::User(tl::types::PeerUser { user_id: u.user_id }),
+            u.top_msg_id,
+            &u.action,
+        ),
+        tl::enums::Update::ChatUserTyping(u) => (
+            tl::enums::Peer::Chat(tl::types::PeerChat { chat_id: u.chat_id }),
+            None,
+            &u.action,
+        ),
+        tl::enums::Update::ChannelUserTyping(u) => (
+            tl::enums::Peer::Channel(tl::types::PeerChannel {
+                channel_id: u.channel_id,
+            }),
+            u.top_msg_id,
+            &u.action,
+        ),
+        _ => return None,
+    };
+    let tl::enums::SendMessageAction::SendMessageStopDraftAction(stop) = action else {
+        return None;
+    };
+    Some(versioned(json!({
+        "type": "stopped_message_generation",
+        "stopped_message_generation": {
+            "chat": raw_peer_chat_json(&peer, users, chats),
+            "message_thread_id": thread,
+            "draft_id": stop.random_id,
+        },
+    })))
 }
 
 /// The inline result a user picked, as envelope `chosen_inline_result`.
@@ -640,6 +731,72 @@ mod tests {
         assert!(answer["user"].is_null());
         assert_eq!(answer["voter_chat"]["id"], -1000000000007i64);
         assert_eq!(answer["option_ids"], json!([]));
+    }
+
+    #[test]
+    fn managed_bots_name_the_creator_and_the_bot() {
+        let update = tl::types::UpdateManagedBot {
+            user_id: 42,
+            bot_id: 43,
+            qts: 1,
+        };
+        let value = managed_bot_json(&update, &[user(42), user(43)]);
+        assert_eq!(value["type"], "managed_bot");
+        assert_eq!(value["managed_bot"]["user"]["id"], 42);
+        assert_eq!(value["managed_bot"]["bot"]["id"], 43);
+    }
+
+    #[test]
+    fn subscription_changes_carry_their_state() {
+        let mut update = tl::types::UpdateBotStarsSubscription {
+            canceled: true,
+            payment_failed: false,
+            restored: false,
+            user_id: 42,
+            payload: b"plan-1".to_vec(),
+            qts: 1,
+        };
+        let value = bot_subscription_json(&update, &[]);
+        assert_eq!(value["type"], "subscription");
+        assert_eq!(value["subscription"]["state"], "canceled");
+        assert_eq!(value["subscription"]["invoice_payload"], "plan-1");
+        assert_eq!(value["subscription"]["user"]["id"], 42);
+        update.canceled = false;
+        update.payment_failed = true;
+        assert_eq!(
+            bot_subscription_json(&update, &[])["subscription"]["state"],
+            "failed"
+        );
+        update.payment_failed = false;
+        update.restored = true;
+        assert_eq!(
+            bot_subscription_json(&update, &[])["subscription"]["state"],
+            "active"
+        );
+    }
+
+    #[test]
+    fn stopped_drafts_are_stopped_message_generations() {
+        let update = tl::enums::Update::UserTyping(tl::types::UpdateUserTyping {
+            user_id: 42,
+            top_msg_id: Some(5),
+            action: tl::enums::SendMessageAction::SendMessageStopDraftAction(
+                tl::types::SendMessageStopDraftAction { random_id: 77 },
+            ),
+        });
+        let value = stopped_message_generation_json(&update, &[user(42)], &[]).unwrap();
+        assert_eq!(value["type"], "stopped_message_generation");
+        let stopped = &value["stopped_message_generation"];
+        assert_eq!(stopped["chat"]["id"], 42);
+        assert_eq!(stopped["message_thread_id"], 5);
+        assert_eq!(stopped["draft_id"], 77);
+
+        let typing = tl::enums::Update::UserTyping(tl::types::UpdateUserTyping {
+            user_id: 42,
+            top_msg_id: None,
+            action: tl::enums::SendMessageAction::SendMessageTypingAction,
+        });
+        assert!(stopped_message_generation_json(&typing, &[], &[]).is_none());
     }
 
     #[test]

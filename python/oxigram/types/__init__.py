@@ -16,6 +16,11 @@ from .bot_services import (
     ManagedBotCreated,
     TonWalletTransfer,
 )
+from .bot_updates import (
+    BotSubscriptionUpdated,
+    ManagedBotUpdated,
+    MessageGenerationStopped,
+)
 from .bots import (
     BotCommand,
     BotCommandScope,
@@ -298,6 +303,7 @@ __all__ = [
     "BotCommandScopeChatAdministrators",
     "BotCommandScopeChatMember",
     "BotCommandScopeDefault",
+    "BotSubscriptionUpdated",
     "BusinessBotRights",
     "BusinessConnection",
     "BusinessIntro",
@@ -414,6 +420,7 @@ __all__ = [
     "LocationAddress",
     "LoginUrl",
     "ManagedBotCreated",
+    "ManagedBotUpdated",
     "MenuButton",
     "MenuButtonCommands",
     "MenuButtonDefault",
@@ -421,6 +428,7 @@ __all__ = [
     "Message",
     "MessageAutoDeleteTimerChanged",
     "MessageEntity",
+    "MessageGenerationStopped",
     "MessageOrigin",
     "MessageOriginChannel",
     "MessageOriginChat",

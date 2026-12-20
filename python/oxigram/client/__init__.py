@@ -23,6 +23,7 @@ from ..handlers import (
     EditedBusinessMessageHandler,
     EditedMessageHandler,
     InlineQueryHandler,
+    ManagedBotHandler,
     MessageHandler,
     MessageReactionCountUpdatedHandler,
     MessageReactionUpdatedHandler,
@@ -33,9 +34,11 @@ from ..handlers import (
     RemovedChatBoostHandler,
     ShippingQueryHandler,
     StealthModeHandler,
+    StoppedMessageGenerationHandler,
     StoriesReadHandler,
     StoryHandler,
     StoryReactionHandler,
+    SubscriptionHandler,
     UserStatusHandler,
 )
 from ..sync import resolve
@@ -1489,6 +1492,100 @@ class Client(ClientBase):
         @app.on_poll_answer()
         async def voted(client, answer):
             print(answer.user.id, answer.option_ids)
+        ```
+    """
+
+    on_managed_bot = _HybridDecorator(ManagedBotHandler)
+    """Register a handler for new managed bots and changes to their token or owner.
+
+    The handler is called as ``async def handler(client, update)`` with a
+    :class:`~oxigram.types.ManagedBotUpdated` naming the user who created
+    the bot and the bot.
+
+    New in oxigram (not in Pyrogram 2.0.106).
+
+    Use it on a client (``@app.on_managed_bot(...)``) to register the handler at
+    once, or on the class (``@Client.on_managed_bot(...)``) in a plugin module,
+    where :meth:`Client.load_plugins` finds it. The handler may also be a plain
+    function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_managed_bot()
+        async def managed(client, update):
+            print(update.user.id, update.bot.username)
+        ```
+    """
+
+    on_subscription = _HybridDecorator(SubscriptionHandler)
+    """Register a handler for changes to users' paid subscriptions to the bot.
+
+    The handler is called as ``async def handler(client, update)`` with a
+    :class:`~oxigram.types.BotSubscriptionUpdated` with the subscription's
+    new ``state``.
+
+    New in oxigram (not in Pyrogram 2.0.106).
+
+    Use it on a client (``@app.on_subscription(...)``) to register the handler
+    at once, or on the class (``@Client.on_subscription(...)``) in a plugin
+    module, where :meth:`Client.load_plugins` finds it. The handler may also be
+    a plain function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_subscription()
+        async def subscription(client, update):
+            print(update.user.id, update.state)
+        ```
+    """
+
+    on_stopped_message_generation = _HybridDecorator(StoppedMessageGenerationHandler)
+    """Register a handler for users asking the bot to stop generating a message.
+
+    The handler is called as ``async def handler(client, update)`` with a
+    :class:`~oxigram.types.MessageGenerationStopped` naming the chat and the
+    draft to stop streaming.
+
+    New in oxigram (not in Pyrogram 2.0.106).
+
+    Use it on a client (``@app.on_stopped_message_generation(...)``) to register
+    the handler at once, or on the class
+    (``@Client.on_stopped_message_generation(...)``) in a plugin module, where
+    :meth:`Client.load_plugins` finds it. The handler may also be a plain
+    function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_stopped_message_generation()
+        async def stop(client, update):
+            print(update.chat.id, update.draft_id)
         ```
     """
 

@@ -22,6 +22,7 @@ from .handlers import (
     EditedMessageHandler,
     Handler,
     InlineQueryHandler,
+    ManagedBotHandler,
     MessageHandler,
     MessageReactionCountUpdatedHandler,
     MessageReactionUpdatedHandler,
@@ -33,12 +34,15 @@ from .handlers import (
     RemovedChatBoostHandler,
     ShippingQueryHandler,
     StealthModeHandler,
+    StoppedMessageGenerationHandler,
     StoriesReadHandler,
     StoryHandler,
     StoryReactionHandler,
+    SubscriptionHandler,
     UserStatusHandler,
 )
 from .types import (
+    BotSubscriptionUpdated,
     BusinessConnection,
     BusinessMessagesDeleted,
     CallbackQuery,
@@ -49,7 +53,9 @@ from .types import (
     ChatMemberUpdated,
     ChosenInlineResult,
     InlineQuery,
+    ManagedBotUpdated,
     Message,
+    MessageGenerationStopped,
     MessageReactionCountUpdated,
     MessageReactionUpdated,
     PaidMediaPurchased,
@@ -349,6 +355,14 @@ class Dispatcher:
             return purchase, PurchasedPaidMediaHandler
         if update_type == "poll_answer":
             return PollAnswer._parse(client, raw["poll_answer"]), PollAnswerHandler
+        if update_type == "managed_bot":
+            return ManagedBotUpdated._parse(client, raw["managed_bot"]), ManagedBotHandler
+        if update_type == "subscription":
+            subscription = BotSubscriptionUpdated._parse(client, raw["subscription"])
+            return subscription, SubscriptionHandler
+        if update_type == "stopped_message_generation":
+            stopped = MessageGenerationStopped._parse(client, raw["stopped_message_generation"])
+            return stopped, StoppedMessageGenerationHandler
         if update_type == "story":
             return Story._parse(client, raw["story"]), StoryHandler
         if update_type == "stories_read":

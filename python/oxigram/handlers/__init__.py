@@ -12,6 +12,7 @@ from .edited_business_message_handler import EditedBusinessMessageHandler
 from .edited_message_handler import EditedMessageHandler
 from .handler import Handler
 from .inline_query_handler import InlineQueryHandler
+from .managed_bot_handler import ManagedBotHandler
 from .message_handler import MessageHandler
 from .message_reaction_count_updated_handler import MessageReactionCountUpdatedHandler
 from .message_reaction_updated_handler import MessageReactionUpdatedHandler
@@ -23,9 +24,11 @@ from .raw_update_handler import RawUpdateHandler
 from .removed_chat_boost_handler import RemovedChatBoostHandler
 from .shipping_query_handler import ShippingQueryHandler
 from .stealth_mode_handler import StealthModeHandler
+from .stopped_message_generation_handler import StoppedMessageGenerationHandler
 from .stories_read_handler import StoriesReadHandler
 from .story_handler import StoryHandler
 from .story_reaction_handler import StoryReactionHandler
+from .subscription_handler import SubscriptionHandler
 from .user_status_handler import UserStatusHandler
 
 __all__ = [
@@ -43,6 +46,7 @@ __all__ = [
     "EditedMessageHandler",
     "Handler",
     "InlineQueryHandler",
+    "ManagedBotHandler",
     "MessageHandler",
     "MessageReactionCountUpdatedHandler",
     "MessageReactionUpdatedHandler",
@@ -54,8 +58,10 @@ __all__ = [
     "RemovedChatBoostHandler",
     "ShippingQueryHandler",
     "StealthModeHandler",
+    "StoppedMessageGenerationHandler",
     "StoriesReadHandler",
     "StoryHandler",
     "StoryReactionHandler",
+    "SubscriptionHandler",
     "UserStatusHandler",
 ]
