@@ -1,8 +1,4 @@
-"""Contact message media.
-
-Pyrogram's ``Contact`` — built from the native schema dicts, the fields
-Pyrogram's ``Contact._parse`` sets.
-"""
+"""Contact message media, and the contacts `Client.import_contacts` takes."""
 
 from __future__ import annotations
 
@@ -13,23 +9,16 @@ from .object import Object
 
 
 class Contact(FromDict):
-    """A phone contact.
+    """A phone contact shared in a message (``Message.contact``).
 
-    Parameters:
-        phone_number (``str``):
-            Contact's phone number.
-
-        first_name (``str``):
-            Contact's first name.
-
-        last_name (``str``, *optional*):
-            Contact's last name.
-
-        user_id (``int``, *optional*):
-            Contact's user identifier in Telegram.
-
-        vcard (``str``, *optional*):
-            Additional data about the contact in the form of a vCard.
+    Attributes:
+        phone_number (str): The contact's phone number.
+        first_name (str): The contact's first name.
+        last_name (str): The contact's last name. ``None`` when it is empty.
+        user_id (int): The contact's Telegram user id, when the number
+            belongs to a Telegram account. ``None`` otherwise.
+        vcard (str): Extra details about the contact, as a vCard. ``None``
+            when there are none.
     """
 
     def __init__(
@@ -49,6 +38,11 @@ class Contact(FromDict):
         self.vcard = vcard
 
     def json(self) -> dict[str, Any]:
+        """This contact as a plain dict.
+
+        Returns:
+            A dict with every attribute.
+        """
         return {
             "phone_number": self.phone_number,
             "first_name": self.first_name,
@@ -65,8 +59,22 @@ __all__ = ["Contact"]
 
 
 class InputPhoneContact(Object):
-    """A phone contact for :meth:`Client.import_contacts`. Like Pyrogram's,
-    constructing one gives the raw ``InputPhoneContact`` it describes."""
+    """A phone contact to add with :meth:`Client.import_contacts`.
+
+    Like Pyrogram's, constructing one gives the raw
+    ``raw.types.InputPhoneContact`` it describes, with a random
+    ``client_id``, rather than an instance of this class.
+
+    It takes ``phone``, the contact's phone number (with or without a
+    leading ``+``), then ``first_name`` and, optionally, ``last_name``.
+
+    Example:
+        ```python
+        from oxigram.types import InputPhoneContact
+
+        await app.import_contacts([InputPhoneContact("+15551234567", "Alice")])
+        ```
+    """
 
     def __new__(cls, phone: str, first_name: str, last_name: str = "") -> Any:  # type: ignore[misc]
         from .. import raw

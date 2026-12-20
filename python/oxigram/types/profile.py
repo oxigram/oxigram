@@ -11,9 +11,27 @@ from ._from_dict import FromDict
 
 
 class ChatPhoto(FromDict):
-    """A user's or chat's profile photo, in two sizes. The file ids only
-    download it (``Client.download_media``), and only while it is the
-    current photo."""
+    """A user's or chat's current profile photo, in two sizes.
+
+    The file ids only work for downloading (:meth:`Client.download_media`),
+    and only while this is still the current photo.
+
+    Attributes:
+        small_file_id (str): The file id of the small version.
+        small_photo_unique_id (str): The photo's unique id, the same across
+            clients and over time; it can't be used to download. Both sizes
+            share it.
+        big_file_id (str): The file id of the big version.
+        big_photo_unique_id (str): The photo's unique id, the same as
+            ``small_photo_unique_id``.
+
+    Example:
+        ```python
+        chat = await app.get_chat(chat_id)
+        if chat.photo:
+            await app.download_media(chat.photo.big_file_id)
+        ```
+    """
 
     def __init__(
         self,
@@ -34,7 +52,14 @@ class ChatPhoto(FromDict):
 
 
 class Restriction(FromDict):
-    """Why a user or chat is restricted, and on which platforms."""
+    """Why a user or chat is restricted, and on which platforms.
+
+    Attributes:
+        platform (str): The platform the restriction applies to, such as
+            ``"all"``, ``"ios"`` or ``"android"``.
+        reason (str): A short code for the reason.
+        text (str): The explanation Telegram shows to users.
+    """
 
     def __init__(self, *, platform: str, reason: str, text: str, **_extra: Any) -> None:
         self.platform = platform
@@ -46,7 +71,12 @@ class Restriction(FromDict):
 
 
 class EmojiStatus(FromDict):
-    """A premium user's emoji status: a custom emoji, until a date."""
+    """A premium user's emoji status: a custom emoji shown next to their name.
+
+    Attributes:
+        custom_emoji_id (int): The id of the custom emoji.
+        until_date (datetime): When the status expires, if it does.
+    """
 
     def __init__(
         self,

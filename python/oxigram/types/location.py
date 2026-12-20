@@ -1,8 +1,4 @@
-"""Location message media.
-
-Pyrogram's ``Location`` — built from the native schema dicts, the fields
-Pyrogram's ``Location._parse`` sets.
-"""
+"""Location message media."""
 
 from __future__ import annotations
 
@@ -12,14 +8,11 @@ from ._from_dict import FromDict
 
 
 class Location(FromDict):
-    """A point on the map.
+    """A point on the map, as a message (``Message.location``) or a venue carries it.
 
-    Parameters:
-        longitude (``float``):
-            Longitude as defined by sender.
-
-        latitude (``float``):
-            Latitude as defined by sender.
+    Attributes:
+        longitude (float): The point's longitude, in degrees.
+        latitude (float): The point's latitude, in degrees.
     """
 
     def __init__(
@@ -33,6 +26,11 @@ class Location(FromDict):
         self.latitude = latitude
 
     def json(self) -> dict[str, Any]:
+        """This location as a plain dict.
+
+        Returns:
+            A dict with ``longitude`` and ``latitude``.
+        """
         return {"longitude": self.longitude, "latitude": self.latitude}
 
     def __repr__(self) -> str:

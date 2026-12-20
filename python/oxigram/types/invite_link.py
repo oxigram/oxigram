@@ -23,8 +23,31 @@ def _date(value: int | datetime | None) -> datetime | None:
 
 
 class ChatInviteLink(Object):
-    """An invite link of a chat; ``is_primary`` marks the chat's permanent
-    one."""
+    """An invite link of a chat.
+
+    Returned by the invite link methods, such as
+    :meth:`Client.create_chat_invite_link` and
+    :meth:`Client.get_chat_invite_link`, and carried by join updates.
+
+    Attributes:
+        invite_link (str): The link itself.
+        date (datetime): When the link was created.
+        is_primary (bool): Whether this is the chat's primary (permanent)
+            link.
+        is_revoked (bool): Whether the link was revoked and no longer works.
+        creator (User): The administrator who created the link. ``None`` when
+            Telegram didn't say.
+        name (str): The link's name, if it has one.
+        creates_join_request (bool): Whether users who open the link must be
+            approved by an administrator before they join.
+        start_date (datetime): The link's start date, as Telegram reports it.
+        expire_date (datetime): When the link expires, if it does.
+        member_limit (int): How many users may join through the link, if
+            limited.
+        member_count (int): How many users joined through the link.
+        pending_join_request_count (int): How many join requests made through
+            the link are waiting for approval.
+    """
 
     def __init__(
         self,
@@ -61,7 +84,20 @@ class ChatInviteLink(Object):
 
 
 class ChatJoiner(Object):
-    """A user who joined a chat by an invite link, or (``pending``) asked to."""
+    """A user who joined a chat through an invite link, or asked to.
+
+    Returned by :meth:`Client.get_chat_invite_link_joiners` and
+    :meth:`Client.get_chat_join_requests`.
+
+    Attributes:
+        user (User): The user.
+        date (datetime): When they joined, or asked to.
+        bio (str): The user's bio, as their join request shows it.
+        pending (bool): Whether this is a join request still waiting for
+            approval.
+        approved_by (User): The administrator who approved the user's
+            request, if one did.
+    """
 
     def __init__(
         self,
@@ -84,7 +120,16 @@ class ChatJoiner(Object):
 
 
 class ChatAdminWithInviteLinks(Object):
-    """An administrator and how many invite links they made."""
+    """An administrator and how many invite links they made in a chat.
+
+    Returned by :meth:`Client.get_chat_admins_with_invite_links`.
+
+    Attributes:
+        admin (User): The administrator.
+        chat_invite_links_count (int): How many of their links still work.
+        revoked_chat_invite_links_count (int): How many of their links were
+            revoked.
+    """
 
     def __init__(
         self,
@@ -103,7 +148,15 @@ class ChatAdminWithInviteLinks(Object):
 
 
 class InviteLinkImporter(Object):
-    """A user who joined by an invite link, and when."""
+    """A user who joined by an invite link, and when.
+
+    oxigram's own methods return :class:`ChatJoiner` instead; this type is
+    here so code that names it still imports.
+
+    Attributes:
+        date (datetime): When the user joined.
+        user (User): The user.
+    """
 
     def __init__(self, *, date: int | datetime | None = None, user: User | None = None) -> None:
         self.date = _date(date)
@@ -114,8 +167,22 @@ class InviteLinkImporter(Object):
 
 
 class ChatJoinRequest(Object):
-    """A user's request to join a chat the bot administers; approve or
-    decline it with the bound methods."""
+    """A user's request to join a chat the bot administers.
+
+    Handled by :class:`~oxigram.handlers.ChatJoinRequestHandler`
+    (``@app.on_chat_join_request()``). Approve or decline it with the bound
+    methods, which raise ``ConnectionError`` when the request isn't bound to
+    a client.
+
+    Attributes:
+        chat (Chat): The chat the user asked to join, bound to the client.
+        from_user (User): The user who asked.
+        date (datetime): When they asked.
+        bio (str): The user's bio, as the request shows it. ``None`` when
+            it is empty.
+        invite_link (ChatInviteLink): The invite link the request came
+            through, if any.
+    """
 
     def __init__(
         self,
@@ -140,12 +207,33 @@ class ChatJoinRequest(Object):
         return self._client, self.chat.id, self.from_user.id
 
     async def approve(self) -> bool:
-        """Let the user in."""
+        """Approve the request, letting the user in.
+
+        A shortcut for :meth:`Client.approve_chat_join_request` with
+        ``chat_id`` and ``user_id`` filled in.
+
+        Returns:
+            ``True`` on success.
+
+        Example:
+            ```python
+            @app.on_chat_join_request()
+            async def approve(client, request):
+                await request.approve()
+            ```
+        """
         client, chat_id, user_id = self._ids()
         return await client.approve_chat_join_request(chat_id, user_id)
 
     async def decline(self) -> bool:
-        """Turn the user away."""
+        """Decline the request, turning the user away.
+
+        A shortcut for :meth:`Client.decline_chat_join_request` with
+        ``chat_id`` and ``user_id`` filled in.
+
+        Returns:
+            ``True`` on success.
+        """
         client, chat_id, user_id = self._ids()
         return await client.decline_chat_join_request(chat_id, user_id)
 

@@ -16,12 +16,36 @@ if TYPE_CHECKING:
 
 
 class ForumTopic(Object):
-    """A topic of a forum.
+    """A topic of a forum supergroup.
 
-    ``message_thread_id`` is the topic's id: the id of its first message,
-    and what sends take to post into it. The General topic is
-    ``message_thread_id`` 1. A deleted topic keeps only its id and
-    ``is_deleted``.
+    Returned by :meth:`Client.get_forum_topics` and
+    :meth:`Client.get_forum_topics_by_id`. A deleted topic keeps only
+    ``message_thread_id`` and ``is_deleted``; its other fields are ``None``.
+
+    Attributes:
+        message_thread_id (int): The topic's id: the id of its first message,
+            and what the send methods' ``message_thread_id`` takes to post
+            into it. The General topic's is ``1``.
+        name (str): The topic's name.
+        icon_color (int): The color of the topic's icon, as an RGB integer.
+        icon_custom_emoji_id (int): The custom emoji shown as the topic's
+            icon, if any.
+        date (datetime): When the topic was created.
+        creator (User): The user who created the topic.
+        creator_chat (Chat): The chat that created the topic, when it was
+            created on behalf of a chat rather than by a user.
+        is_general (bool): Whether this is the General topic.
+        is_closed (bool): Whether the topic is closed to new messages.
+        is_pinned (bool): Whether the topic is pinned.
+        is_hidden (bool): Whether the topic (the General one) is hidden.
+        is_my (bool): Whether the account created the topic.
+        is_deleted (bool): Whether the topic was deleted.
+        top_message (Message): The topic's last message.
+        unread_count (int): How many messages in the topic are unread.
+        unread_mentions_count (int): How many unread messages in the topic
+            mention the account.
+        unread_reactions_count (int): How many unread reactions there are to
+            the account's messages in the topic.
     """
 
     def __init__(
@@ -95,7 +119,16 @@ class ForumTopic(Object):
 
 
 class ForumTopicCreated(Object):
-    """A forum topic was created (``Message.forum_topic_created``)."""
+    """A service message's details of a forum topic being created.
+
+    Found in ``Message.forum_topic_created``.
+
+    Attributes:
+        name (str): The new topic's name.
+        icon_color (int): The color of the topic's icon, as an RGB integer.
+        icon_custom_emoji_id (int): The custom emoji shown as the topic's
+            icon, if any.
+    """
 
     def __init__(
         self,
@@ -110,8 +143,16 @@ class ForumTopicCreated(Object):
 
 
 class ForumTopicEdited(Object):
-    """A forum topic was renamed or got a new icon; the fields that did not
-    change are None (``Message.forum_topic_edited``)."""
+    """A service message's details of a forum topic being renamed or given a new icon.
+
+    Found in ``Message.forum_topic_edited``. The fields that didn't change
+    are ``None``.
+
+    Attributes:
+        name (str): The topic's new name.
+        icon_custom_emoji_id (int): The custom emoji now shown as the topic's
+            icon.
+    """
 
     def __init__(self, *, name: str | None = None, icon_custom_emoji_id: int | None = None) -> None:
         self.name = name
@@ -119,19 +160,31 @@ class ForumTopicEdited(Object):
 
 
 class ForumTopicClosed(Object):
-    """A forum topic was closed (``Message.forum_topic_closed``)."""
+    """A service message's marker of a forum topic being closed.
+
+    Found in ``Message.forum_topic_closed``.
+    """
 
 
 class ForumTopicReopened(Object):
-    """A forum topic was reopened (``Message.forum_topic_reopened``)."""
+    """A service message's marker of a forum topic being reopened.
+
+    Found in ``Message.forum_topic_reopened``.
+    """
 
 
 class GeneralForumTopicHidden(Object):
-    """The General topic was hidden (``Message.general_forum_topic_hidden``)."""
+    """A service message's marker of the General topic being hidden.
+
+    Found in ``Message.general_forum_topic_hidden``.
+    """
 
 
 class GeneralForumTopicUnhidden(Object):
-    """The General topic was unhidden (``Message.general_forum_topic_unhidden``)."""
+    """A service message's marker of the General topic being unhidden.
+
+    Found in ``Message.general_forum_topic_unhidden``.
+    """
 
 
 # The service-message fields these fill, by the schema key the core sends.

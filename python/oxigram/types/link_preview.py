@@ -8,16 +8,32 @@ from .object import Object
 
 
 class LinkPreviewOptions(Object):
-    """How a text message's link preview is built (the
-    ``link_preview_options`` of `send_message` and the text edits, and
-    ``Message.link_preview_options`` on received messages).
+    """How a text message's link preview is built.
 
-    Parameters:
-        is_disabled: Send no link preview.
-        url: The URL to preview, instead of the first one in the text.
-        prefer_small_media: Shrink the preview's media, if it can be.
-        prefer_large_media: Enlarge the preview's media, if it can be.
-        show_above_text: Show the preview above the text.
+    Pass one as the ``link_preview_options`` of :meth:`Client.send_message`
+    and the text edits; received messages carry theirs in
+    ``Message.link_preview_options``. New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        is_disabled (bool): Send no link preview.
+        url (str): The URL to preview, instead of the first one in the text.
+        prefer_small_media (bool): Shrink the preview's media, if it can be.
+            Without ``url``, applies to the text's first link.
+        prefer_large_media (bool): Enlarge the preview's media, if it can be.
+            Without ``url``, applies to the text's first link.
+        show_above_text (bool): Show the preview above the text instead of
+            below it.
+
+    Example:
+        ```python
+        from oxigram.types import LinkPreviewOptions
+
+        await app.send_message(
+            chat_id,
+            "Read https://example.com",
+            link_preview_options=LinkPreviewOptions(show_above_text=True),
+        )
+        ```
     """
 
     def __init__(

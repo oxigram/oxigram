@@ -1,11 +1,7 @@
-"""Poll message media.
+"""Poll message media."""
 
-Pyrogram's poll types — built from the native schema dicts. The poll's own
-lifetime (voting, state updates) stays Telegram's; the fields here are the
-ones Pyrogram's ``Poll._parse`` sets, layer-233 shapes flattened to
-Pyrogram's (the question and answer texts are ``TextWithEntities`` on the
-wire, plain strings in Pyrogram's type).
-"""
+# The question and answer texts are ``TextWithEntities`` on the wire; the
+# core flattens them to plain strings, as Pyrogram's type has them.
 
 from __future__ import annotations
 
@@ -23,8 +19,13 @@ from .message_entity import MessageEntity
 class PollOption(FromDict):
     """One answer option of a poll.
 
-    ``data`` is the option's raw payload bytes (the 0-based index a poll is
-    created with); the native core ships them URL-safe base64-encoded.
+    Attributes:
+        text (str): The option's text. Empty in poll updates that carry only
+            the new vote counts.
+        voter_count (int): How many users chose the option.
+        data (bytes): The option's raw identifier bytes; for polls sent with
+            :meth:`Client.send_poll`, the option's 0-based index. A string
+            passed in is decoded from URL-safe base64.
     """
 
     def __init__(
@@ -42,6 +43,12 @@ class PollOption(FromDict):
         self.data: bytes | None = data
 
     def json(self) -> dict[str, Any]:
+        """This option as a plain dict.
+
+        Returns:
+            A dict with ``text``, ``voter_count`` and ``data`` (URL-safe
+            base64 without padding, or ``None``).
+        """
         return {
             "text": self.text,
             "voter_count": self.voter_count,
@@ -53,11 +60,32 @@ class PollOption(FromDict):
 
 
 class Poll(FromDict):
-    """A native Telegram poll (Pyrogram-compatible subset).
+    """A poll or quiz (``Message.poll``), or its new state in a poll update.
 
-    ``id`` is a string, like the Bot API's (and Pyrogram's) poll ids.
-    ``chosen_option_id``/``correct_option_id`` are 0-based option indices,
-    ``None`` until you vote and until the quiz is answered respectively.
+    Poll updates (``@app.on_poll()``) that carry only the new vote counts
+    leave ``question`` and the options' texts empty.
+
+    Attributes:
+        id (str): The poll's id, a string as in Pyrogram.
+        question (str): The poll's question.
+        options (list[PollOption]): The answer options, in order.
+        total_voter_count (int): How many users voted.
+        is_closed (bool): Whether the poll is closed to new votes.
+        is_anonymous (bool): Whether the voters are hidden.
+        type (PollType): A regular poll or a quiz. A type oxigram doesn't
+            know stays a string.
+        allows_multiple_answers (bool): Whether voters may choose several
+            options.
+        chosen_option_id (int): The 0-based index of the option the account
+            chose. ``None`` until it votes.
+        correct_option_id (int): The 0-based index of a quiz's correct option.
+            ``None`` until the quiz is answered.
+        explanation (str): The explanation a quiz shows with its answer.
+        explanation_entities (list[MessageEntity]): The formatting of
+            ``explanation``.
+        open_period (int): How many seconds the poll stays open after it is
+            created.
+        close_date (datetime): When the poll closes on its own.
     """
 
     def __init__(
@@ -105,6 +133,12 @@ class Poll(FromDict):
         self.close_date = datetime.fromtimestamp(close_date) if close_date else None
 
     def json(self) -> dict[str, Any]:
+        """This poll as a plain dict.
+
+        Returns:
+            A dict with every attribute: options and entities as dicts,
+            ``type`` as its string value and ``close_date`` as a unix time.
+        """
         return {
             "id": self.id,
             "question": self.question,

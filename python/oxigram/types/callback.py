@@ -19,7 +19,29 @@ log = logging.getLogger(__name__)
 
 
 class CallbackQuery(Update):
-    """An inline keyboard button press (Pyrogram-compatible subset)."""
+    """A press of an inline keyboard button that carries ``callback_data``.
+
+    Bots receive these through :meth:`Client.on_callback_query` handlers.
+    Answer every one with :meth:`answer`, even with no text, or the user's
+    app keeps showing a loading indicator on the button. It holds the subset
+    of Pyrogram's fields that oxigram fills.
+
+    Attributes:
+        id (str): The query's id, which answering it needs.
+        from_user (User): The user who pressed the button.
+        chat_instance (str): An identifier of the chat the button's message
+            is in, the same for every press there.
+        chat (Chat): The chat of the message with the button; ``None`` for
+            messages sent through inline mode.
+        message_id (int): The id of the message with the button, read back
+            as ``message.id``; ``None`` for messages sent through inline mode.
+        inline_message_id (str): The id of the message with the button, for
+            messages sent through inline mode; ``None`` otherwise.
+        data (str | bytes): The button's ``callback_data``: a ``str``, or
+            ``bytes`` when the data isn't valid UTF-8 text.
+        game_short_name (str): The short name of the game to launch, when a
+            game button was pressed.
+    """
 
     def __init__(
         self,
@@ -71,6 +93,7 @@ class CallbackQuery(Update):
 
     @property
     def client(self) -> Client:
+        """The client that received this query; raises ``ConnectionError`` when there is none."""
         if self._client is None:
             raise ConnectionError("this CallbackQuery is not bound to a client")
         return self._client
@@ -105,8 +128,13 @@ class CallbackQuery(Update):
 
     @property
     def message(self) -> Message:
-        """The message carrying the pressed button: the full message when it
-        was cached or could be fetched, else a stub holding chat + id."""
+        """The message with the pressed button.
+
+        The full message when the client had it cached or could fetch it,
+        else a stub holding only its chat and id, which can still be edited
+        and replied to. Raises ``ValueError`` for messages sent through
+        inline mode, which have no chat and id.
+        """
         if self._message is None:
             if self.chat is None or self.chat.id is None or self._message_id is None:
                 raise ValueError("this callback query did not come from a message")
@@ -123,7 +151,38 @@ class CallbackQuery(Update):
         url: str | None = None,
         cache_time: int = 0,
     ) -> bool:
-        """Answer this callback query (stop the client's loading spinner)."""
+        """Answer this callback query, optionally showing the user a notification.
+
+        A shortcut for :meth:`Client.answer_callback_query` with
+        ``callback_query_id`` filled in. Answering stops the loading
+        indicator on the button.
+
+        Args:
+            text: A notification to show the user; nothing is shown without
+                it.
+            show_alert: Show ``text`` as an alert the user has to dismiss,
+                instead of a notification at the top of the chat.
+            url: A URL for the user's app to open, such as the game's URL
+                when a game button was pressed.
+            cache_time: How many seconds the user's app may cache this
+                answer and reuse it for presses of the same button.
+
+        Returns:
+            ``True`` on success.
+
+        Raises:
+            ValueError: When the query has no ``id``.
+
+        Example:
+            ```python
+            @app.on_callback_query()
+            async def on_press(client, callback_query):
+                await callback_query.answer(f"You pressed {callback_query.data}")
+
+                # or an alert the user has to close
+                await callback_query.answer("Not allowed", show_alert=True)
+            ```
+        """
         await self.client.answer_callback_query(
             callback_query_id=self._bound_id(),
             text=text,
@@ -143,10 +202,38 @@ class CallbackQuery(Update):
         *,
         link_preview_options: LinkPreviewOptions | None = None,
     ) -> Message | bool:
-        """Edit the text of the message that carried the pressed button.
+        """Edit the text of the message with the pressed button.
 
-        Returns the edited Message, or for a message sent through inline mode
-        whether the edit was applied.
+        A shortcut for :meth:`Client.edit_message_text` with ``chat_id`` and
+        ``message_id`` filled in, or for :meth:`Client.edit_inline_text` when
+        the message was sent through inline mode.
+
+        Args:
+            text: The new message text.
+            parse_mode: How to parse ``text``;
+                :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML)
+                unless :meth:`Client.set_parse_mode` changed it.
+            disable_web_page_preview: Show no link preview. Can't be combined
+                with ``link_preview_options``.
+            reply_markup: An inline keyboard to attach to the message.
+            entities: Formatting entities to send with ``text``, instead of
+                parsing it. ``text`` is then sent verbatim. Not used for
+                messages sent through inline mode.
+            link_preview_options: Which link to preview and how: its size,
+                and whether it goes above the text.
+
+        Returns:
+            The edited message or, for a message sent through inline mode,
+            whether Telegram applied the edit.
+
+        Raises:
+            ValueError: When the query came with neither a chat message nor
+                an inline message to edit.
+
+        Example:
+            ```python
+            await callback_query.edit_message_text("Thanks for voting!")
+            ```
         """
         if self.inline_message_id is not None:
             return await self.client.edit_inline_text(
@@ -179,10 +266,28 @@ class CallbackQuery(Update):
         *,
         show_caption_above_media: bool | None = None,
     ) -> Message | bool:
-        """Edit the caption of the media message that carried the pressed
-        button.
+        """Edit the caption of the media message with the pressed button.
 
-        Returns the edited Message (a bool for inline-mode messages).
+        A shortcut for :meth:`Client.edit_message_caption` with ``chat_id`` and
+        ``message_id`` filled in, or for :meth:`Client.edit_inline_caption`
+        when the message was sent through inline mode.
+
+        Args:
+            caption: The new caption.
+            parse_mode: How to parse ``caption``;
+                :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML)
+                unless :meth:`Client.set_parse_mode` changed it.
+            reply_markup: An inline keyboard to attach to the message.
+            show_caption_above_media: Show the caption above the media instead
+                of below it.
+
+        Returns:
+            The edited message or, for a message sent through inline mode,
+            whether Telegram applied the edit.
+
+        Raises:
+            ValueError: When the query came with neither a chat message nor
+                an inline message to edit.
         """
         if self.inline_message_id is not None:
             return await self.client.edit_inline_caption(
@@ -209,10 +314,27 @@ class CallbackQuery(Update):
         media: Any,
         reply_markup: ReplyMarkup | None = None,
     ) -> Message | bool:
-        """Replace the media of the message that carried the pressed button
-        (an :class:`~oxigram.types.InputMedia` descriptor).
+        """Replace the media of the message with the pressed button.
 
-        Returns the edited Message (a bool for inline-mode messages).
+        A shortcut for :meth:`Client.edit_message_media` with ``chat_id`` and
+        ``message_id`` filled in, or for :meth:`Client.edit_inline_media`
+        when the message was sent through inline mode.
+
+        Args:
+            media: The new media: an :class:`~oxigram.types.InputMediaPhoto`,
+                :class:`~oxigram.types.InputMediaVideo`,
+                :class:`~oxigram.types.InputMediaAnimation`,
+                :class:`~oxigram.types.InputMediaAudio` or
+                :class:`~oxigram.types.InputMediaDocument`, with its caption.
+            reply_markup: An inline keyboard to attach to the message.
+
+        Returns:
+            The edited message or, for a message sent through inline mode,
+            whether Telegram applied the edit.
+
+        Raises:
+            ValueError: When the query came with neither a chat message nor
+                an inline message to edit.
         """
         if self.inline_message_id is not None:
             return await self.client.edit_inline_media(
@@ -233,10 +355,23 @@ class CallbackQuery(Update):
     async def edit_message_reply_markup(
         self, reply_markup: ReplyMarkup | None = None
     ) -> Message | bool:
-        """Edit only the inline keyboard of the message that carried the
-        pressed button.
+        """Edit only the inline keyboard of the message with the pressed button.
 
-        Returns the edited Message (a bool for inline-mode messages).
+        A shortcut for :meth:`Client.edit_message_reply_markup` with
+        ``chat_id`` and ``message_id`` filled in, or for
+        :meth:`Client.edit_inline_reply_markup` when the message was sent
+        through inline mode.
+
+        Args:
+            reply_markup: The new inline keyboard; ``None`` removes it.
+
+        Returns:
+            The edited message or, for a message sent through inline mode,
+            whether Telegram applied the edit.
+
+        Raises:
+            ValueError: When the query came with neither a chat message nor
+                an inline message to edit.
         """
         if self.inline_message_id is not None:
             return await self.client.edit_inline_reply_markup(

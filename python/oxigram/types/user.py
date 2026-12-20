@@ -17,7 +17,51 @@ if TYPE_CHECKING:
 
 
 class User(FromDict):
-    """A Telegram user (Pyrogram-compatible subset)."""
+    """A Telegram user or bot.
+
+    Users that come from updates and client methods are bound to the client
+    that received them, so the bound methods (:meth:`block`,
+    :meth:`archive`, ...) work. On a user that isn't bound they raise
+    ``ConnectionError``.
+
+    Attributes:
+        id (int): The user's id.
+        is_bot (bool): Whether the user is a bot.
+        first_name (str): The user's first name. ``None`` for deleted
+            accounts.
+        last_name (str): The user's last name.
+        username (str): The user's public username, without ``@``.
+        is_self (bool): Whether this is the account itself.
+        language_code (str): The language code of the user's Telegram app,
+            when Telegram shares it.
+        dc_id (int): The data center that stores the user's profile photo.
+            ``None`` when the user has no photo.
+        is_verified (bool): Whether Telegram verified the user.
+        is_deleted (bool): Whether the account was deleted.
+        status (UserStatus): When the user was last seen, as precisely as
+            their privacy settings allow. ``None`` for bots.
+        last_online_date (datetime): When the user was last online, with the
+            ``OFFLINE`` status.
+        next_offline_date (datetime): When the user's online status runs
+            out, with the ``ONLINE`` status.
+        is_contact (bool): Whether the user is in the account's contacts.
+        is_mutual_contact (bool): Whether the user and the account have each
+            other in their contacts.
+        is_restricted (bool): Whether the user is restricted; see
+            ``restrictions`` for why.
+        is_scam (bool): Whether Telegram flagged the user as a scam.
+        is_fake (bool): Whether Telegram flagged the user as impersonating
+            someone.
+        is_support (bool): Whether the user is official Telegram support.
+        is_premium (bool): Whether the user has Telegram Premium.
+        emoji_status (EmojiStatus): The custom emoji the user shows next to
+            their name, if any.
+        phone_number (str): The user's phone number, when the account can see
+            it.
+        photo (ChatPhoto): The user's current profile photo.
+        restrictions (list[Restriction]): Why the user is restricted, and on
+            which platforms. ``None`` when they aren't.
+    """
 
     def __init__(
         self,
@@ -99,33 +143,65 @@ class User(FromDict):
         return self._client, self.id
 
     async def archive(self) -> bool:
-        """Move the chat with this user to the archive."""
+        """Move the chat with this user to the archive: a shortcut for :meth:`Client.archive_chats`.
+
+        Returns:
+            ``True`` on success.
+        """
         client, user_id = self._bound()
         return await client.archive_chats(user_id)
 
     async def unarchive(self) -> bool:
-        """Move the chat with this user out of the archive."""
+        """Move the chat with this user out of the archive: a shortcut for
+        :meth:`Client.unarchive_chats`.
+
+        Returns:
+            ``True`` on success.
+        """
         client, user_id = self._bound()
         return await client.unarchive_chats(user_id)
 
     async def block(self) -> bool:
-        """Block this user."""
+        """Block this user: a shortcut for :meth:`Client.block_user`.
+
+        Returns:
+            ``True`` on success.
+
+        Example:
+            ```python
+            await message.from_user.block()
+            ```
+        """
         client, user_id = self._bound()
         return await client.block_user(user_id)
 
     async def unblock(self) -> bool:
-        """Unblock this user."""
+        """Unblock this user: a shortcut for :meth:`Client.unblock_user`.
+
+        Returns:
+            ``True`` on success.
+        """
         client, user_id = self._bound()
         return await client.unblock_user(user_id)
 
     async def get_common_chats(self) -> list[Chat]:
-        """The groups and channels the account shares with this user."""
+        """Get the groups and channels the account shares with this user.
+
+        A shortcut for :meth:`Client.get_common_chats`.
+
+        Returns:
+            The chats both the account and this user are in.
+
+        Raises:
+            ValueError: When this user's id isn't a user's (for instance, a
+                ``User`` built by hand with a chat id).
+        """
         client, user_id = self._bound()
         return await client.get_common_chats(user_id)
 
     @property
     def name(self) -> str:
-        """The user's display name (first + last)."""
+        """The user's display name: the first and last name, either one alone, or ``""``."""
         if not self.first_name:
             return self.last_name or ""
         if self.last_name:
@@ -134,8 +210,14 @@ class User(FromDict):
 
     @property
     def mention(self) -> Link:
-        """A mention of this user by first name, in the client's parse mode;
-        call it for other text: ``user.mention("you")``."""
+        """A link that mentions this user, with their first name as the text.
+
+        It is an HTML link, or a Markdown one when the client's parse mode
+        is :attr:`~oxigram.enums.ParseMode.MARKDOWN`, so it can go straight
+        into a message. Call it for other text or another mode:
+        ``user.mention("you")``, ``user.mention(style=ParseMode.MARKDOWN)``.
+        Deleted accounts are mentioned as ``"Deleted Account"``.
+        """
         return Link(
             f"tg://user?id={self.id}",
             self.first_name or "Deleted Account",
@@ -143,7 +225,13 @@ class User(FromDict):
         )
 
     def json(self) -> dict[str, Any]:
-        """This user as a plain dict."""
+        """This user's basic fields as a plain dict.
+
+        Returns:
+            A dict with ``id``, ``is_bot``, ``first_name``, ``last_name``,
+            ``username`` and ``language_code``, plus ``dc_id`` when it is
+            known.
+        """
         out: dict[str, Any] = {
             "id": self.id,
             "is_bot": self.is_bot,

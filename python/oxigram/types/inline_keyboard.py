@@ -10,20 +10,44 @@ from .object import Object
 
 
 class WebAppInfo(Object):
-    """A Web App a button opens."""
+    """A Web App that a button opens.
+
+    Attributes:
+        url (str): The HTTPS address of the Web App.
+    """
 
     def __init__(self, url: str) -> None:
         self.url = url
 
 
 class CallbackGame(Object):
-    """Placeholder marking a button that launches the message's game."""
+    """A placeholder marking a button that launches the message's game.
+
+    It holds nothing: pass ``CallbackGame()`` as an
+    :class:`InlineKeyboardButton`'s ``callback_game``.
+    """
 
 
 class LoginUrl(Object):
-    """A login-URL button's target: Telegram logs the user in to ``url`` as
-    the bot ``bot_username`` (the client's own bot by default).
-    ``button_id`` is set on buttons of received messages."""
+    """The target of a login-URL button.
+
+    Pressing the button opens ``url`` with the user already logged in to the
+    site through Telegram, on behalf of the bot ``bot_username`` (the
+    client's own bot by default).
+
+    Attributes:
+        url (str): The address to open, with the user's login data added.
+        forward_text (str): The text the button gets when the message is
+            forwarded.
+        bot_username (str): The username of the bot that logs the user in,
+            when it isn't the client's own bot. Only read when sending; on
+            received buttons it is ``None``.
+        request_write_access (bool): Also ask the user to let the bot send
+            them messages. Only read when sending; on received buttons it is
+            ``None``.
+        button_id (int): The button's id, set on buttons of received
+            messages and ``None`` on buttons you build.
+    """
 
     def __init__(
         self,
@@ -60,15 +84,30 @@ class LoginUrl(Object):
 
 
 class CopyTextButton(Object):
-    """What a ``copy_text`` button copies to the clipboard."""
+    """What a ``copy_text`` button copies to the clipboard.
+
+    Attributes:
+        text (str): The text to copy.
+    """
 
     def __init__(self, text: str) -> None:
         self.text = text
 
 
 class SwitchInlineQueryChosenChat(Object):
-    """An inline-mode button that lets the user pick a chat (of the kinds
-    allowed) and starts the bot's inline query there with ``query``."""
+    """What a button that starts an inline query in a chat the user picks does.
+
+    Pressing the button lets the user choose a chat of the allowed kinds,
+    then opens the bot's inline mode there with ``query`` typed in. Kinds
+    left as ``None`` are not allowed.
+
+    Attributes:
+        query (str): The query to put in the input field; may be empty.
+        allow_user_chats (bool): Let the user pick private chats with users.
+        allow_bot_chats (bool): Let the user pick private chats with bots.
+        allow_group_chats (bool): Let the user pick groups and supergroups.
+        allow_channel_chats (bool): Let the user pick channels.
+    """
 
     def __init__(
         self,
@@ -105,13 +144,54 @@ class SwitchInlineQueryChosenChat(Object):
 
 
 class InlineKeyboardButton(Object):
-    """One button of an inline keyboard; exactly one of the optional fields
-    says what pressing it does.
+    """One button of an inline keyboard.
 
-    Past Pyrogram 2.0.106 (keyword-only): ``copy_text`` copies a text, and
-    ``switch_inline_query_chosen_chat`` starts an inline query in a chat the
-    user picks. On received buttons, such a button also carries its query
-    as ``switch_inline_query``, as Pyrogram read it."""
+    Besides ``text``, give exactly one of the other arguments: it says what
+    pressing the button does. If several are given, only the first in this
+    order is sent: ``callback_data``, ``url``, ``login_url``, ``user_id``,
+    ``switch_inline_query_chosen_chat``, ``switch_inline_query``,
+    ``switch_inline_query_current_chat``, ``callback_game``, ``web_app``,
+    ``copy_text``. A button with none of them raises ``ValueError`` when the
+    message is sent.
+
+    ``copy_text`` and ``switch_inline_query_chosen_chat`` are new past
+    Pyrogram 2.0.106 and keyword-only. On received buttons, a
+    ``switch_inline_query_chosen_chat`` button also carries its query as
+    ``switch_inline_query``, as Pyrogram read it.
+
+    Attributes:
+        text (str): The label on the button.
+        callback_data (str | bytes): Data sent back to the bot in a
+            :class:`~oxigram.types.CallbackQuery` when the button is pressed,
+            up to 64 bytes. Bytes are sent as they are; received buttons hold
+            ``bytes`` when the data isn't valid UTF-8 text.
+        url (str): A link to open.
+        web_app (WebAppInfo): A Web App to open.
+        login_url (LoginUrl): A site to open with the user logged in to it
+            through Telegram.
+        user_id (int): A user whose profile the button opens. The user must
+            be known to the client, which looks them up when sending.
+        switch_inline_query (str): Let the user pick a chat and start the
+            bot's inline mode there with this query typed in (may be empty).
+        switch_inline_query_current_chat (str): Start the bot's inline mode
+            in the current chat with this query typed in (may be empty).
+        callback_game (CallbackGame): Launch the game the message carries.
+        copy_text (CopyTextButton): Copy a text to the user's clipboard.
+        switch_inline_query_chosen_chat (SwitchInlineQueryChosenChat): Let
+            the user pick a chat, of the kinds it allows, and start the bot's
+            inline mode there.
+
+    Example:
+        ```python
+        from oxigram.types import InlineKeyboardButton, InlineKeyboardMarkup
+
+        buttons = [
+            InlineKeyboardButton("Yes", callback_data="vote:yes"),
+            InlineKeyboardButton("Website", url="https://oxigram.dev"),
+        ]
+        await app.send_message(chat_id, "Hi", reply_markup=InlineKeyboardMarkup([buttons]))
+        ```
+    """
 
     def __init__(
         self,
@@ -201,8 +281,32 @@ class InlineKeyboardButton(Object):
 
 
 class InlineKeyboardMarkup(Object):
-    """An inline keyboard attached to a message: rows of
-    :class:`InlineKeyboardButton`."""
+    """An inline keyboard attached to a message.
+
+    Pass it as ``reply_markup`` when sending or editing a message. Buttons
+    are laid out in rows, top to bottom.
+
+    Attributes:
+        inline_keyboard (list[list[InlineKeyboardButton]]): The rows of
+            buttons. Any sequence of sequences is accepted and stored as
+            lists.
+
+    Example:
+        ```python
+        from oxigram.types import InlineKeyboardButton, InlineKeyboardMarkup
+
+        markup = InlineKeyboardMarkup(
+            [
+                [  # first row
+                    InlineKeyboardButton("Like", callback_data="like"),
+                    InlineKeyboardButton("Dislike", callback_data="dislike"),
+                ],
+                [InlineKeyboardButton("Docs", url="https://oxigram.dev/docs/")],
+            ]
+        )
+        await app.send_message(chat_id, "Rate it", reply_markup=markup)
+        ```
+    """
 
     def __init__(self, inline_keyboard: Sequence[Sequence[InlineKeyboardButton]]) -> None:
         self.inline_keyboard = [list(row) for row in inline_keyboard]

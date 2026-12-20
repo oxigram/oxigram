@@ -10,10 +10,21 @@ from ._from_dict import FromDict
 
 
 class Thumbnail(FromDict):
-    """One size of a photo.
+    """One smaller size of a photo, or a preview image of a document.
 
-    Every thumbnail carries its own re-usable ``file_id`` (the size rides
-    inside it, so it differs from its photo's).
+    Found in the ``thumbs`` of :class:`Photo` and of the document types
+    (videos, audio files, stickers, ...).
+
+    Attributes:
+        file_id (str): An id for this size alone, to download it or send it
+            again. Every thumbnail carries its own ``file_id`` (the size is
+            packed inside it), so it differs from its photo's.
+        file_unique_id (str): An id that stays the same for this file across
+            accounts and over time, to tell files apart. It can't be used to
+            download or send the file.
+        width (int): The width, in pixels.
+        height (int): The height, in pixels.
+        file_size (int): The size, in bytes.
     """
 
     def __init__(
@@ -33,6 +44,11 @@ class Thumbnail(FromDict):
         self.file_size = file_size
 
     def json(self) -> dict[str, Any]:
+        """Return this thumbnail as a plain dict.
+
+        Returns:
+            The attributes, keyed by name.
+        """
         return {
             "file_id": self.file_id,
             "file_unique_id": self.file_unique_id,
@@ -48,12 +64,28 @@ class Thumbnail(FromDict):
 
 
 class Photo(FromDict):
-    """A photo (Pyrogram-compatible subset: the file ids, the main size's
-    dimensions and the thumbnails).
+    """A photo: its largest size, plus the smaller ones as thumbnails.
 
-    ``file_id`` is packed in the Bot API / TDLib wire format by the native
-    core, so it can be passed straight back to :meth:`~Client.send_photo`
-    (and is interchangeable with Bot API photo file ids).
+    It covers what Pyrogram's ``Photo`` has: the file ids, the dimensions of
+    the main size and the thumbnails. ``file_id`` uses the Bot API's format,
+    so it can be passed straight back to
+    :meth:`~oxigram.Client.send_photo` and is interchangeable with Bot API
+    photo file ids.
+
+    Attributes:
+        file_id (str): An id for the photo's largest size, to download it or
+            send it again.
+        file_unique_id (str): An id that stays the same for this photo
+            across accounts and over time, to tell photos apart. It can't be
+            used to download or send the photo.
+        width (int): The width of the largest size, in pixels.
+        height (int): The height of the largest size, in pixels.
+        file_size (int): The size of the largest size, in bytes.
+        date (datetime): When the photo was uploaded, in local time.
+        ttl_seconds (int): For a self-destructing photo, how many seconds it
+            stays viewable once opened. ``None`` for ordinary photos.
+        thumbs (list[Thumbnail]): The smaller sizes, each with its own
+            ``file_id``. ``None`` when there are none.
     """
 
     def __init__(
@@ -82,6 +114,12 @@ class Photo(FromDict):
         )
 
     def json(self) -> dict[str, Any]:
+        """Return this photo as a plain dict.
+
+        Returns:
+            The attributes, keyed by name: ``date`` as a Unix timestamp and
+            ``thumbs`` as a list of dicts.
+        """
         return {
             "file_id": self.file_id,
             "file_unique_id": self.file_unique_id,

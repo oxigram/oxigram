@@ -11,7 +11,19 @@ from .user import User
 
 
 class ChatPreview(Object):
-    """What an invite link shows of a chat the account has not joined."""
+    """What an invite link shows of a chat the account hasn't joined.
+
+    :meth:`Client.get_chat` returns one when given the invite link of such
+    a chat.
+
+    Attributes:
+        title (str): The chat's title.
+        type (ChatType): What kind of chat it is.
+        members_count (int): How many members the chat has.
+        photo (Photo): The chat's photo, if it has one.
+        members (list[User]): Some of the chat's members, as the preview
+            shows them. ``None`` when there are none to show.
+    """
 
     def __init__(
         self,

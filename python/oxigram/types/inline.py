@@ -12,7 +12,24 @@ if TYPE_CHECKING:
 
 
 class InlineQuery(Update):
-    """A user typing ``@botname query`` in any chat (Pyrogram-compatible subset)."""
+    """An inline query: a user typing ``@botname query`` in a chat.
+
+    Bots receive these through :meth:`Client.on_inline_query` handlers and
+    answer them with :meth:`answer`. It holds the subset of Pyrogram's
+    fields that oxigram fills.
+
+    Attributes:
+        id (str): The query's id, which answering it needs.
+        from_user (User): The user who typed the query.
+        query (str): The text typed after the bot's username; may be empty.
+        offset (str): Where to continue the results from: the
+            ``next_offset`` the bot gave in its previous answer to this
+            query, or empty for the first page.
+        chat_type (ChatType): The kind of chat the query was typed in, when
+            Telegram tells; ``None`` otherwise.
+        location (Location): The user's location, for bots that ask for it;
+            ``None`` otherwise.
+    """
 
     def __init__(
         self,
@@ -51,6 +68,7 @@ class InlineQuery(Update):
 
     @property
     def client(self) -> Client:
+        """The client that received this query; raises ``ConnectionError`` when there is none."""
         if self._client is None:
             raise ConnectionError("this InlineQuery is not bound to a client")
         return self._client
@@ -65,7 +83,51 @@ class InlineQuery(Update):
         switch_pm_text: str = "",
         switch_pm_parameter: str = "",
     ) -> bool:
-        """Answer this inline query with a list of results."""
+        """Answer this inline query with a list of results.
+
+        A shortcut for :meth:`Client.answer_inline_query` with
+        ``inline_query_id`` filled in.
+
+        Args:
+            results: The results to show, up to 50: any of the
+                ``InlineQueryResult*`` types.
+            cache_time: How many seconds Telegram may cache the results and
+                serve them again for the same query.
+            is_gallery: Show the results as a grid of media instead of a
+                vertical list.
+            is_personal: Cache the results for this user only, instead of
+                for everyone who sends the same query.
+            next_offset: The ``offset`` the next query from this user carries
+                when they scroll for more results. Empty, the default, means
+                there are no more.
+            switch_pm_text: Show a button above the results with this text,
+                which opens a private chat with the bot.
+            switch_pm_parameter: The parameter of the ``/start`` command that
+                button sends.
+
+        Returns:
+            ``True`` on success.
+
+        Raises:
+            ValueError: When the query has no ``id``.
+
+        Example:
+            ```python
+            from oxigram.types import InlineQueryResultArticle, InputTextMessageContent
+
+            @app.on_inline_query()
+            async def inline(client, inline_query):
+                await inline_query.answer(
+                    [
+                        InlineQueryResultArticle(
+                            title="Echo",
+                            input_message_content=InputTextMessageContent(inline_query.query),
+                        )
+                    ],
+                    cache_time=1,
+                )
+            ```
+        """
         if self.id is None:
             raise ValueError("this inline query has no id; it cannot be answered")
         return await self.client.answer_inline_query(
@@ -84,8 +146,20 @@ class InlineQuery(Update):
 
 
 class ChosenInlineResult(Update):
-    """An inline result a user picked and sent (needs inline feedback turned
-    on with @BotFather)."""
+    """An inline result a user picked and sent.
+
+    Bots receive these through :meth:`Client.on_chosen_inline_result`
+    handlers, only once inline feedback is turned on with @BotFather.
+
+    Attributes:
+        result_id (str): The ``id`` of the result the user picked.
+        from_user (User): The user who picked it.
+        query (str): The query the user had typed.
+        location (Location): The user's location, for bots that ask for it;
+            ``None`` otherwise.
+        inline_message_id (str): The id of the sent message, for editing it
+            later; ``None`` unless the result carried an inline keyboard.
+    """
 
     def __init__(
         self,

@@ -13,19 +13,36 @@ if TYPE_CHECKING:
 
 
 class ReplyParameters(Object):
-    """What a sent message replies to (the ``reply_parameters`` of every
-    send method).
+    """What a sent message replies to, when ``reply_to_message_id`` is not enough.
 
-    Parameters:
-        message_id: The message to reply to.
-        chat_id: The chat it is in, when that is not the chat sent to.
-        quote: The part of the message's text or caption to quote, exactly
-            as it appears there.
-        quote_parse_mode: How to parse ``quote``; by default it is plain
-            text.
-        quote_entities: The quote's entities, instead of parsing it.
-        quote_position: Where the quote starts in the message, in UTF-16
-            code units.
+    Pass one as the ``reply_parameters`` of the send methods to reply to a
+    message in another chat, or to quote part of it. It can't be combined
+    with ``reply_to_message_id``. New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        message_id (int): The id of the message to reply to.
+        chat_id (int | str): The chat the message is in, when it isn't the
+            chat sent to: a numeric chat id or a username (with or without
+            ``@``).
+        quote (str): The part of the message's text or caption to quote,
+            exactly as it appears there.
+        quote_parse_mode (ParseMode): How to parse ``quote``. Unlike message
+            text, it is plain text unless a mode is given.
+        quote_entities (list[MessageEntity]): Formatting entities for
+            ``quote``, instead of parsing it.
+        quote_position (int): Where the quote starts in the message, in
+            UTF-16 code units.
+
+    Example:
+        ```python
+        from oxigram.types import ReplyParameters
+
+        await app.send_message(
+            chat_id,
+            "Agreed",
+            reply_parameters=ReplyParameters(message.id, quote="this part"),
+        )
+        ```
     """
 
     def __init__(
@@ -48,8 +65,14 @@ class ReplyParameters(Object):
 class TextQuote(Object):
     """The part of the replied-to message a reply quotes (``Message.quote``).
 
-    ``is_manual`` is True when the sender picked the quote, False when
-    Telegram added it.
+    Attributes:
+        text (str): The quoted text.
+        entities (list[MessageEntity]): The formatting of the quoted text.
+            ``None`` when it has none.
+        position (int): Where the quote starts in the replied-to message, in
+            UTF-16 code units.
+        is_manual (bool): ``True`` when the sender picked the quote, ``False``
+            when Telegram added it.
     """
 
     def __init__(

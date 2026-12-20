@@ -11,10 +11,23 @@ from .service import Reaction
 
 
 class StoryAreaPosition(Object):
-    """Where an area sits on a story: its center (``x``, ``y``) and size
-    (``width``, ``height``) in percent of the media's width and height,
-    clockwise ``rotation`` in degrees, and ``corner_radius`` in percent of
-    the media's width."""
+    """Where a clickable area sits on a story.
+
+    Coordinates and sizes are percentages of the story media's width and
+    height, so they don't depend on its resolution. New past Pyrogram
+    2.0.106, like stories.
+
+    Attributes:
+        x (float): The horizontal position of the area's center, in percent
+            of the media's width.
+        y (float): The vertical position of the area's center, in percent of
+            the media's height.
+        width (float): The area's width, in percent of the media's width.
+        height (float): The area's height, in percent of the media's height.
+        rotation (float): The area's clockwise rotation, in degrees.
+        corner_radius (float): The radius of the area's rounded corners, in
+            percent of the media's width; ``None`` for square corners.
+    """
 
     def __init__(
         self,
@@ -44,7 +57,15 @@ class StoryAreaPosition(Object):
 
 
 class LocationAddress(Object):
-    """The address of a story's location area."""
+    """The address of a story's location area.
+
+    Attributes:
+        country_code (str): The country, as a two-letter ISO 3166-1 alpha-2
+            code.
+        state (str): The state or region.
+        city (str): The city.
+        street (str): The street.
+    """
 
     def __init__(
         self,
@@ -60,7 +81,17 @@ class LocationAddress(Object):
 
 
 class StoryArea(Object):
-    """The base of the story areas: every one has a ``position``."""
+    """A clickable area on a story.
+
+    The base of the ``StoryArea*`` classes: pass a list of those as the
+    ``areas`` of :meth:`Client.send_story` or :meth:`Client.edit_story`, and
+    read them back from :attr:`~oxigram.types.Story.areas`. Areas of kinds
+    oxigram doesn't know are left out of received stories. New past Pyrogram
+    2.0.106, like stories.
+
+    Attributes:
+        position (StoryAreaPosition): Where the area sits on the story.
+    """
 
     _type: ClassVar[str] = ""
 
@@ -87,7 +118,14 @@ class StoryArea(Object):
 
 
 class StoryAreaLocation(StoryArea):
-    """A place on a map."""
+    """A story area marking a place on the map.
+
+    Attributes:
+        position (StoryAreaPosition): Where the area sits on the story.
+        latitude (float): The place's latitude in degrees.
+        longitude (float): The place's longitude in degrees.
+        address (LocationAddress): The place's address, if given.
+    """
 
     _type = "location"
 
@@ -123,8 +161,27 @@ class StoryAreaLocation(StoryArea):
 
 
 class StoryAreaVenue(StoryArea):
-    """A venue. To tag one an inline bot (such as @foursquare) found, pass
-    its ``query_id`` and ``result_id`` instead of the details."""
+    """A story area tagging a venue.
+
+    Give the venue's details, or, to tag a venue an inline bot (such as
+    @foursquare) found, its ``query_id`` and ``result_id`` instead: when both
+    of those are given, the details are not sent.
+
+    Attributes:
+        position (StoryAreaPosition): Where the area sits on the story.
+        latitude (float): The venue's latitude in degrees.
+        longitude (float): The venue's longitude in degrees.
+        title (str): The venue's name.
+        address (str): The venue's address.
+        provider (str): The venue database the venue comes from, such as
+            ``"foursquare"``.
+        venue_id (str): The venue's id in that database.
+        venue_type (str): The venue's type in that database.
+        query_id (int): The id of the inline query whose result is the
+            venue. Only read when sending; ``None`` on received stories.
+        result_id (str): The id of that inline query's result. Only read
+            when sending; ``None`` on received stories.
+    """
 
     _type = "venue"
 
@@ -170,8 +227,16 @@ class StoryAreaVenue(StoryArea):
 
 
 class StoryAreaSuggestedReaction(StoryArea):
-    """A reaction viewers can tap: an emoji (``str``) or a custom emoji id
-    (``int``), drawn on a dark background or flipped if asked."""
+    """A story area showing a reaction that viewers can tap to react with.
+
+    Attributes:
+        position (StoryAreaPosition): Where the area sits on the story.
+        reaction (Reaction): The reaction. The constructor also takes an
+            emoji (``str``) or a custom emoji id (``int``) and wraps it in a
+            :class:`~oxigram.types.Reaction`.
+        is_dark (bool): Draw the reaction on a dark background.
+        is_flipped (bool): Draw the reaction's bubble flipped.
+    """
 
     _type = "suggested_reaction"
 
@@ -213,7 +278,14 @@ class StoryAreaSuggestedReaction(StoryArea):
 
 
 class StoryAreaChannelPost(StoryArea):
-    """A post of a channel, opened when tapped."""
+    """A story area showing a channel post, opened when tapped.
+
+    Attributes:
+        position (StoryAreaPosition): Where the area sits on the story.
+        chat_id (int | str): The channel: a numeric chat id or a username
+            (with or without ``@``). Received stories hold the numeric id.
+        message_id (int): The id of the post in the channel.
+    """
 
     _type = "channel_post"
 
@@ -231,7 +303,12 @@ class StoryAreaChannelPost(StoryArea):
 
 
 class StoryAreaLink(StoryArea):
-    """A link."""
+    """A story area holding a link, opened when tapped.
+
+    Attributes:
+        position (StoryAreaPosition): Where the area sits on the story.
+        url (str): The link's address.
+    """
 
     _type = "link"
 
@@ -248,8 +325,14 @@ class StoryAreaLink(StoryArea):
 
 
 class StoryAreaWeather(StoryArea):
-    """The weather: an emoji, the ``temperature`` in °C and the
-    background ``color`` (ARGB)."""
+    """A story area showing the weather.
+
+    Attributes:
+        position (StoryAreaPosition): Where the area sits on the story.
+        emoji (str): The emoji showing the weather.
+        temperature (float): The temperature in degrees Celsius.
+        color (int): The background color, as an ARGB integer.
+    """
 
     _type = "weather"
 
@@ -275,7 +358,12 @@ class StoryAreaWeather(StoryArea):
 
 
 class StoryAreaUniqueGift(StoryArea):
-    """A unique (collectible) gift, by its ``slug``."""
+    """A story area showing a unique (collectible) gift.
+
+    Attributes:
+        position (StoryAreaPosition): Where the area sits on the story.
+        slug (str): The gift's slug, the name in its link.
+    """
 
     _type = "unique_gift"
 

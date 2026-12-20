@@ -2,9 +2,8 @@
 ``Client.send_media_group``.
 
 Constructor signatures match Pyrogram's (``show_caption_above_media`` is
-keyword-only, past it); the native core resolves each
-``media`` through the same four input kinds the send methods accept (path,
-URL, ``file_id``, bytes).
+keyword-only, past it). Each ``media`` takes the same four input kinds the
+send methods accept (path, URL, ``file_id``, bytes).
 """
 
 from __future__ import annotations
@@ -17,8 +16,29 @@ from .object import Object
 
 
 class InputMedia(Object):
-    """The descriptor base: a media source plus the caption that travels
-    with it (``None`` keeps the caption of the message being edited)."""
+    """A media file to send in an album or to put in an edited message.
+
+    The base of the ``InputMedia*`` classes: build one of those and pass it
+    to :meth:`Client.edit_message_media` (or a shortcut such as
+    :meth:`~oxigram.types.CallbackQuery.edit_message_media`), or a list of
+    them to :meth:`Client.send_media_group`.
+
+    Attributes:
+        media (str | BinaryIO): The file: a local file path (a ``str`` naming a
+            file that exists, or a :class:`~pathlib.Path`), an HTTP(S) URL for
+            Telegram to download, the ``file_id`` of a file already on
+            Telegram, or raw bytes or a binary file object (its ``.name``, if
+            any, names the upload).
+        caption (str): The caption to send with it. When editing a message,
+            ``""`` (the default) clears the caption and ``None`` keeps the one
+            the message has; in an album, ``None`` sends no caption.
+        parse_mode (ParseMode): How to parse ``caption``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML)
+            unless :meth:`Client.set_parse_mode` changed it.
+        caption_entities (list[MessageEntity]): Formatting entities to send
+            with ``caption``, instead of parsing it. ``caption`` is then sent
+            verbatim.
+    """
 
     # The kind name the native core dispatches the edit on; only the
     # concrete descriptors carry a real one.
@@ -45,7 +65,46 @@ class InputMedia(Object):
 
 
 class InputMediaPhoto(InputMedia):
-    """A photo to swap in."""
+    """A photo to send in an album or to put in an edited message.
+
+    Attributes:
+        media (str | BinaryIO): The photo: a local file path (a ``str`` naming a
+            file that exists, or a :class:`~pathlib.Path`), an HTTP(S) URL for
+            Telegram to download, the ``file_id`` of a file already on
+            Telegram, or raw bytes or a binary file object (its ``.name``, if
+            any, names the upload).
+        caption (str): The caption to send with it. When editing a message,
+            ``""`` (the default) clears the caption and ``None`` keeps the one
+            the message has; in an album, ``None`` sends no caption.
+        parse_mode (ParseMode): How to parse ``caption``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML)
+            unless :meth:`Client.set_parse_mode` changed it.
+        caption_entities (list[MessageEntity]): Formatting entities to send
+            with ``caption``, instead of parsing it. ``caption`` is then sent
+            verbatim.
+        has_spoiler (bool): Cover the photo with a spoiler animation until
+            it's tapped.
+        show_caption_above_media (bool): Show the caption above the media
+            instead of below it. In an album, one item asking for it puts every
+            caption above. New past Pyrogram 2.0.106 and keyword-only.
+
+    Example:
+        ```python
+        from oxigram.types import InputMediaPhoto
+
+        # an album of two photos, captioned by the first
+        await app.send_media_group(
+            chat_id,
+            [
+                InputMediaPhoto("photo1.jpg", caption="Our trip"),
+                InputMediaPhoto("https://example.com/photo2.jpg"),
+            ],
+        )
+
+        # replace a message's media
+        await app.edit_message_media(chat_id, message.id, InputMediaPhoto("new.jpg"))
+        ```
+    """
 
     _kind: ClassVar[str] = "photo"
 
@@ -72,7 +131,36 @@ class InputMediaPhoto(InputMedia):
 
 
 class InputMediaVideo(InputMedia):
-    """A video to swap in (streamable by default)."""
+    """A video to send in an album or to put in an edited message.
+
+    Attributes:
+        media (str | BinaryIO): The video: a local file path (a ``str`` naming a
+            file that exists, or a :class:`~pathlib.Path`), an HTTP(S) URL for
+            Telegram to download, the ``file_id`` of a file already on
+            Telegram, or raw bytes or a binary file object (its ``.name``, if
+            any, names the upload).
+        thumb (str | BinaryIO): A thumbnail for the file: a local file path,
+            raw bytes or a binary file object.
+        caption (str): The caption to send with it. When editing a message,
+            ``""`` (the default) clears the caption and ``None`` keeps the one
+            the message has; in an album, ``None`` sends no caption.
+        parse_mode (ParseMode): How to parse ``caption``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML)
+            unless :meth:`Client.set_parse_mode` changed it.
+        caption_entities (list[MessageEntity]): Formatting entities to send
+            with ``caption``, instead of parsing it. ``caption`` is then sent
+            verbatim.
+        width (int): The video's width in pixels.
+        height (int): The video's height in pixels.
+        duration (int): The video's length in seconds.
+        supports_streaming (bool): Let the video play while it's still
+            downloading. On by default.
+        has_spoiler (bool): Cover the video with a spoiler animation until
+            it's tapped.
+        show_caption_above_media (bool): Show the caption above the media
+            instead of below it. In an album, one item asking for it puts every
+            caption above. New past Pyrogram 2.0.106 and keyword-only.
+    """
 
     _kind: ClassVar[str] = "video"
 
@@ -113,7 +201,29 @@ class InputMediaVideo(InputMedia):
 
 
 class InputMediaAudio(InputMedia):
-    """An audio file to swap in."""
+    """An audio file to send in an album or to put in an edited message.
+
+    Attributes:
+        media (str | BinaryIO): The audio file: a local file path (a ``str`` naming a
+            file that exists, or a :class:`~pathlib.Path`), an HTTP(S) URL for
+            Telegram to download, the ``file_id`` of a file already on
+            Telegram, or raw bytes or a binary file object (its ``.name``, if
+            any, names the upload).
+        thumb (str | BinaryIO): A thumbnail for the file: a local file path,
+            raw bytes or a binary file object.
+        caption (str): The caption to send with it. When editing a message,
+            ``""`` (the default) clears the caption and ``None`` keeps the one
+            the message has; in an album, ``None`` sends no caption.
+        parse_mode (ParseMode): How to parse ``caption``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML)
+            unless :meth:`Client.set_parse_mode` changed it.
+        caption_entities (list[MessageEntity]): Formatting entities to send
+            with ``caption``, instead of parsing it. ``caption`` is then sent
+            verbatim.
+        duration (int): The audio's length in seconds.
+        performer (str): The performer shown in the music player.
+        title (str): The track title shown in the music player.
+    """
 
     _kind: ClassVar[str] = "audio"
 
@@ -144,8 +254,38 @@ class InputMediaAudio(InputMedia):
 
 
 class InputMediaAnimation(InputMedia):
-    """An animation (GIF) to swap in — always streamable, like
-    ``Client.send_animation``."""
+    """An animation (a GIF or a silent video) to put in an edited message.
+
+    It is always sent as streamable, like :meth:`Client.send_animation`
+    sends animations. Albums can't hold animations:
+    :meth:`Client.send_media_group` raises ``ValueError`` for one.
+
+    Attributes:
+        media (str | BinaryIO): The animation: a local file path (a ``str`` naming a
+            file that exists, or a :class:`~pathlib.Path`), an HTTP(S) URL for
+            Telegram to download, the ``file_id`` of a file already on
+            Telegram, or raw bytes or a binary file object (its ``.name``, if
+            any, names the upload).
+        thumb (str | BinaryIO): A thumbnail for the file: a local file path,
+            raw bytes or a binary file object.
+        caption (str): The caption to send with it. When editing a message,
+            ``""`` (the default) clears the caption and ``None`` keeps the one
+            the message has; in an album, ``None`` sends no caption.
+        parse_mode (ParseMode): How to parse ``caption``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML)
+            unless :meth:`Client.set_parse_mode` changed it.
+        caption_entities (list[MessageEntity]): Formatting entities to send
+            with ``caption``, instead of parsing it. ``caption`` is then sent
+            verbatim.
+        width (int): The animation's width in pixels.
+        height (int): The animation's height in pixels.
+        duration (int): The animation's length in seconds.
+        has_spoiler (bool): Cover the animation with a spoiler animation until
+            it's tapped.
+        show_caption_above_media (bool): Show the caption above the media
+            instead of below it. In an album, one item asking for it puts every
+            caption above. New past Pyrogram 2.0.106 and keyword-only.
+    """
 
     _kind: ClassVar[str] = "animation"
 
@@ -183,7 +323,26 @@ class InputMediaAnimation(InputMedia):
 
 
 class InputMediaDocument(InputMedia):
-    """A generic file to swap in."""
+    """A file sent as a document, in an album or in an edited message.
+
+    Attributes:
+        media (str | BinaryIO): The file: a local file path (a ``str`` naming a
+            file that exists, or a :class:`~pathlib.Path`), an HTTP(S) URL for
+            Telegram to download, the ``file_id`` of a file already on
+            Telegram, or raw bytes or a binary file object (its ``.name``, if
+            any, names the upload).
+        thumb (str | BinaryIO): A thumbnail for the file: a local file path,
+            raw bytes or a binary file object.
+        caption (str): The caption to send with it. When editing a message,
+            ``""`` (the default) clears the caption and ``None`` keeps the one
+            the message has; in an album, ``None`` sends no caption.
+        parse_mode (ParseMode): How to parse ``caption``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML)
+            unless :meth:`Client.set_parse_mode` changed it.
+        caption_entities (list[MessageEntity]): Formatting entities to send
+            with ``caption``, instead of parsing it. ``caption`` is then sent
+            verbatim.
+    """
 
     _kind: ClassVar[str] = "document"
 

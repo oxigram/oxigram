@@ -10,7 +10,25 @@ from .message_entity import MessageEntity
 
 
 class SentCode(FromDict):
-    """The reply of `Client.send_code` (Pyrogram's ``types.SentCode``)."""
+    """How Telegram sent a login code.
+
+    Returned by :meth:`Client.send_code` and :meth:`Client.resend_code`.
+
+    Attributes:
+        phone_code_hash (str): The id of this login attempt; pass it to
+            :meth:`Client.sign_in` (and :meth:`Client.resend_code`).
+        type (SentCodeType): How the code was delivered.
+        next_type (NextCodeType): How :meth:`Client.resend_code` would
+            deliver the next code. ``None`` when there is no other way.
+        timeout (int): How many seconds to wait before asking for the next
+            code, if Telegram set a wait.
+
+    Example:
+        ```python
+        sent = await app.send_code("+15551234567")
+        await app.sign_in("+15551234567", sent.phone_code_hash, input("Code: "))
+        ```
+    """
 
     def __init__(
         self,
@@ -31,7 +49,17 @@ class SentCode(FromDict):
 
 
 class TermsOfService(FromDict):
-    """The terms a new account must accept (Pyrogram's sign-up return value)."""
+    """The terms of service a new account must accept.
+
+    :meth:`Client.sign_in` returns them when no account uses the phone
+    number yet.
+
+    Attributes:
+        id (str): The terms' id, for :meth:`Client.accept_terms_of_service`.
+        text (str): The terms' text.
+        entities (list[MessageEntity]): The formatting of ``text``. ``None``
+            when it has none.
+    """
 
     def __init__(
         self,

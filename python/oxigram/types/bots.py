@@ -13,7 +13,17 @@ if TYPE_CHECKING:
 
 
 class BotCommand(Object):
-    """A command in the bot's menu: ``/command`` and what it does."""
+    """A command in the bot's command menu: ``/command`` and what it does.
+
+    Pass a list of these to :meth:`Client.set_bot_commands`;
+    :meth:`Client.get_bot_commands` returns them. Two commands are equal when
+    both their ``command`` and ``description`` are.
+
+    Attributes:
+        command (str): The command's name, without the leading ``/``.
+        description (str): What the command does, shown next to it in the
+            menu.
+    """
 
     def __init__(self, command: str, description: str) -> None:
         self.command = command
@@ -35,7 +45,15 @@ class BotCommand(Object):
 
 
 class BotCommandScope(Object):
-    """Where a command list applies; ``type`` names the scope."""
+    """Where a bot's command list applies.
+
+    The base class of the ``BotCommandScope*`` classes: pass one of those as
+    the ``scope`` of :meth:`Client.set_bot_commands`,
+    :meth:`Client.get_bot_commands` or :meth:`Client.delete_bot_commands`.
+
+    Attributes:
+        type (str): The scope's kind, such as ``"default"`` or ``"chat"``.
+    """
 
     def __init__(self, type: str) -> None:
         self.type = type
@@ -48,35 +66,57 @@ class BotCommandScope(Object):
 
 
 class BotCommandScopeDefault(BotCommandScope):
-    """Every chat with no narrower command list."""
+    """The scope of every chat that has no narrower command list.
+
+    Attributes:
+        type (str): Always ``"default"``.
+    """
 
     def __init__(self) -> None:
         super().__init__("default")
 
 
 class BotCommandScopeAllPrivateChats(BotCommandScope):
-    """Every private chat."""
+    """The scope of every private chat.
+
+    Attributes:
+        type (str): Always ``"all_private_chats"``.
+    """
 
     def __init__(self) -> None:
         super().__init__("all_private_chats")
 
 
 class BotCommandScopeAllGroupChats(BotCommandScope):
-    """Every group and supergroup."""
+    """The scope of every group and supergroup.
+
+    Attributes:
+        type (str): Always ``"all_group_chats"``.
+    """
 
     def __init__(self) -> None:
         super().__init__("all_group_chats")
 
 
 class BotCommandScopeAllChatAdministrators(BotCommandScope):
-    """The administrators of every group and supergroup."""
+    """The scope of the administrators of every group and supergroup.
+
+    Attributes:
+        type (str): Always ``"all_chat_administrators"``.
+    """
 
     def __init__(self) -> None:
         super().__init__("all_chat_administrators")
 
 
 class BotCommandScopeChat(BotCommandScope):
-    """One chat."""
+    """The scope of one chat.
+
+    Attributes:
+        type (str): Always ``"chat"``.
+        chat_id (int | str): The chat: a numeric chat id, a username (with or
+            without ``@``), or ``"me"`` / ``"self"`` for your own chat.
+    """
 
     def __init__(self, chat_id: int | str) -> None:
         super().__init__("chat")
@@ -87,7 +127,13 @@ class BotCommandScopeChat(BotCommandScope):
 
 
 class BotCommandScopeChatAdministrators(BotCommandScope):
-    """The administrators of one group or supergroup."""
+    """The scope of the administrators of one group or supergroup.
+
+    Attributes:
+        type (str): Always ``"chat_administrators"``.
+        chat_id (int | str): The group or supergroup: a numeric chat id or a
+            username (with or without ``@``).
+    """
 
     def __init__(self, chat_id: int | str) -> None:
         super().__init__("chat_administrators")
@@ -98,7 +144,15 @@ class BotCommandScopeChatAdministrators(BotCommandScope):
 
 
 class BotCommandScopeChatMember(BotCommandScope):
-    """One member of one group or supergroup."""
+    """The scope of one member of one group or supergroup.
+
+    Attributes:
+        type (str): Always ``"chat_member"``.
+        chat_id (int | str): The group or supergroup: a numeric chat id or a
+            username (with or without ``@``).
+        user_id (int | str): The member: a numeric user id or a username
+            (with or without ``@``).
+    """
 
     def __init__(self, chat_id: int | str, user_id: int | str) -> None:
         super().__init__("chat_member")
@@ -114,8 +168,16 @@ class BotCommandScopeChatMember(BotCommandScope):
 
 
 class MenuButton(Object):
-    """The button next to the message box in a bot's chat; ``type`` names
-    the kind."""
+    """The menu button next to the message box in a private chat with a bot.
+
+    The base class of the ``MenuButton*`` classes: pass one of those to
+    :meth:`Client.set_chat_menu_button`; :meth:`Client.get_chat_menu_button`
+    returns one.
+
+    Attributes:
+        type (str): The button's kind: ``"commands"``, ``"web_app"`` or
+            ``"default"``.
+    """
 
     def __init__(self, type: str) -> None:
         self.type = type
@@ -136,21 +198,35 @@ class MenuButton(Object):
 
 
 class MenuButtonCommands(MenuButton):
-    """Opens the bot's command list."""
+    """A menu button that opens the bot's command list.
+
+    Attributes:
+        type (str): Always ``"commands"``.
+    """
 
     def __init__(self) -> None:
         super().__init__("commands")
 
 
 class MenuButtonDefault(MenuButton):
-    """Whatever Telegram shows by default."""
+    """The menu button Telegram shows by default.
+
+    Attributes:
+        type (str): Always ``"default"``.
+    """
 
     def __init__(self) -> None:
         super().__init__("default")
 
 
 class MenuButtonWebApp(MenuButton):
-    """Opens a Web App."""
+    """A menu button that opens a Web App.
+
+    Attributes:
+        type (str): Always ``"web_app"``.
+        text (str): The label on the button.
+        web_app (WebAppInfo): The Web App the button opens.
+    """
 
     def __init__(self, text: str, web_app: WebAppInfo) -> None:
         super().__init__("web_app")
@@ -165,7 +241,15 @@ class MenuButtonWebApp(MenuButton):
 
 
 class GameHighScore(Object):
-    """One row of a game's high score table."""
+    """One row of a game's high score table.
+
+    :meth:`Client.get_game_high_scores` returns a list of these.
+
+    Attributes:
+        user (User): The player.
+        score (int): The player's score.
+        position (int): The player's place in the table.
+    """
 
     def __init__(self, *, user: User, score: int, position: int | None = None) -> None:
         self.user = user
@@ -177,7 +261,14 @@ class GameHighScore(Object):
 
 
 class SentWebAppMessage(Object):
-    """The message a web app answer sent."""
+    """The message that answering a Web App query sent.
+
+    :meth:`Client.answer_web_app_query` returns it.
+
+    Attributes:
+        inline_message_id (str): The id of the inline message that was sent,
+            for editing it later; ``None`` when Telegram gives none.
+    """
 
     def __init__(self, *, inline_message_id: str | None = None) -> None:
         self.inline_message_id = inline_message_id

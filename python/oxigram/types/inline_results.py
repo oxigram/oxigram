@@ -42,7 +42,11 @@ async def _markup(
 
 
 class InputMessageContent(Object):
-    """What an inline result sends instead of its own media."""
+    """The content of the message an inline result sends, in place of its own.
+
+    The base of :class:`InputTextMessageContent`, the kind oxigram supports;
+    pass one as an inline result's ``input_message_content``.
+    """
 
     async def _write(
         self, client: Client, reply_markup: InlineKeyboardMarkup | None
@@ -51,7 +55,20 @@ class InputMessageContent(Object):
 
 
 class InputTextMessageContent(InputMessageContent):
-    """A text message for an inline result to send."""
+    """A text message for an inline result to send.
+
+    Pass it as an inline result's ``input_message_content``.
+
+    Attributes:
+        message_text (str): The message text.
+        parse_mode (ParseMode): How to parse ``message_text``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+            :meth:`Client.set_parse_mode` changed it.
+        entities (list[MessageEntity]): Formatting entities to send with
+            ``message_text``, instead of parsing it. ``message_text`` is then
+            sent verbatim.
+        disable_web_page_preview (bool): Send no link preview.
+    """
 
     def __init__(
         self,
@@ -81,9 +98,25 @@ class InputTextMessageContent(InputMessageContent):
 
 
 class InlineQueryResult(Object):
-    """The base of every inline result: its Bot API ``type``, an ``id``
-    (random when not given), and optionally the content it sends instead of
-    its own and an inline keyboard."""
+    """One result of an answer to an inline query.
+
+    The base of the ``InlineQueryResult*`` classes: pass a list of those to
+    :meth:`~oxigram.types.InlineQuery.answer` or
+    :meth:`Client.answer_inline_query`.
+
+    Attributes:
+        type (str): The result's kind, such as ``"article"``, ``"photo"`` or
+            ``"gif"``.
+        id (str): The result's id, unique among the results of one answer; a
+            random UUID when not given. A
+            :class:`~oxigram.types.ChosenInlineResult` reports the picked
+            result's id as ``result_id``.
+        input_message_content (InputMessageContent): A message to send instead
+            of the result's own content, such as an
+            :class:`InputTextMessageContent`.
+        reply_markup (InlineKeyboardMarkup): An inline keyboard to attach to the
+            sent message.
+    """
 
     def __init__(
         self,
@@ -137,7 +170,39 @@ class _CaptionedResult(InlineQueryResult):
 
 
 class InlineQueryResultArticle(InlineQueryResult):
-    """A link to an article or web page; sends ``input_message_content``."""
+    """A result that sends a message, shown as a titled entry such as a link to an article.
+
+    Picking it sends ``input_message_content``.
+
+    Attributes:
+        title (str): The title shown in the results list.
+        input_message_content (InputMessageContent): The message to send when
+            the result is picked.
+        id (str): The result's id, unique among the results of one answer; a
+            random UUID when not given. A
+            :class:`~oxigram.types.ChosenInlineResult` reports the picked
+            result's id as ``result_id``.
+        url (str): The URL of the article the result stands for.
+        description (str): A short description shown under the title in the
+            results list.
+        reply_markup (InlineKeyboardMarkup): An inline keyboard to attach to the
+            sent message.
+        thumb_url (str): The URL of a JPEG thumbnail shown in the results list.
+        thumb_width (int): The thumbnail's width in pixels.
+        thumb_height (int): The thumbnail's height in pixels.
+
+    Example:
+        ```python
+        from oxigram.types import InlineQueryResultArticle, InputTextMessageContent
+
+        result = InlineQueryResultArticle(
+            title="Say hello",
+            input_message_content=InputTextMessageContent("Hello, **world**!"),
+            description="Sends a greeting",
+        )
+        await inline_query.answer([result])
+        ```
+    """
 
     def __init__(
         self,
@@ -177,7 +242,36 @@ class InlineQueryResultArticle(InlineQueryResult):
 
 
 class InlineQueryResultPhoto(_CaptionedResult):
-    """A photo by URL (JPEG), sent with an optional caption."""
+    """A JPEG photo by URL, which Telegram downloads.
+
+    Picking it sends the photo with its caption, or ``input_message_content``
+    instead when given.
+
+    Attributes:
+        photo_url (str): The URL of the JPEG photo.
+        thumb_url (str): The URL of a JPEG thumbnail shown in the results list;
+            the photo itself when not given.
+        photo_width (int): The photo's width in pixels.
+        photo_height (int): The photo's height in pixels.
+        id (str): The result's id, unique among the results of one answer; a
+            random UUID when not given. A
+            :class:`~oxigram.types.ChosenInlineResult` reports the picked
+            result's id as ``result_id``.
+        title (str): The title shown in the results list.
+        description (str): A short description shown under the title in the
+            results list.
+        caption (str): A caption to send with the photo.
+        parse_mode (ParseMode): How to parse ``caption``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+            :meth:`Client.set_parse_mode` changed it.
+        caption_entities (list[MessageEntity]): Formatting entities to send with
+            ``caption``, instead of parsing it. ``caption`` is then sent
+            verbatim.
+        reply_markup (InlineKeyboardMarkup): An inline keyboard to attach to the
+            sent message.
+        input_message_content (InputMessageContent): A message to send instead
+            of the photo, such as an :class:`InputTextMessageContent`.
+    """
 
     def __init__(
         self,
@@ -220,7 +314,38 @@ class InlineQueryResultPhoto(_CaptionedResult):
 
 
 class InlineQueryResultAnimation(_CaptionedResult):
-    """An animation by URL (GIF), sent with an optional caption."""
+    """A GIF animation by URL, which Telegram downloads.
+
+    Picking it sends the animation with its caption, or
+    ``input_message_content`` instead when given.
+
+    Attributes:
+        animation_url (str): The URL of the GIF.
+        animation_width (int): The animation's width in pixels.
+        animation_height (int): The animation's height in pixels.
+        animation_duration (int): The animation's length in seconds.
+        thumb_url (str): The URL of a thumbnail shown in the results list; the
+            animation itself when not given.
+        thumb_mime_type (str): The thumbnail's MIME type.
+        id (str): The result's id, unique among the results of one answer; a
+            random UUID when not given. A
+            :class:`~oxigram.types.ChosenInlineResult` reports the picked
+            result's id as ``result_id``.
+        title (str): The title shown in the results list.
+        description (str): A short description of the result. Not sent to
+            Telegram at present.
+        caption (str): A caption to send with the animation.
+        parse_mode (ParseMode): How to parse ``caption``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+            :meth:`Client.set_parse_mode` changed it.
+        caption_entities (list[MessageEntity]): Formatting entities to send with
+            ``caption``, instead of parsing it. ``caption`` is then sent
+            verbatim.
+        reply_markup (InlineKeyboardMarkup): An inline keyboard to attach to the
+            sent message.
+        input_message_content (InputMessageContent): A message to send instead
+            of the animation, such as an :class:`InputTextMessageContent`.
+    """
 
     def __init__(
         self,
@@ -277,7 +402,39 @@ class InlineQueryResultAnimation(_CaptionedResult):
 
 
 class InlineQueryResultVideo(_CaptionedResult):
-    """A video by URL, or a page embedding one (``mime_type`` "text/html")."""
+    """A video by URL, or a web page that embeds a video.
+
+    For a page with an embedded video player, set ``mime_type`` to
+    ``"text/html"``. Picking it sends the video with its caption, or
+    ``input_message_content`` instead when given.
+
+    Attributes:
+        video_url (str): The URL of the video file, or of the page embedding it.
+        thumb_url (str): The URL of a JPEG thumbnail shown in the results list.
+        title (str): The title shown in the results list.
+        id (str): The result's id, unique among the results of one answer; a
+            random UUID when not given. A
+            :class:`~oxigram.types.ChosenInlineResult` reports the picked
+            result's id as ``result_id``.
+        mime_type (str): The MIME type of ``video_url``: ``"video/mp4"`` for a
+            video file, ``"text/html"`` for a page embedding one.
+        video_width (int): The video's width in pixels.
+        video_height (int): The video's height in pixels.
+        video_duration (int): The video's length in seconds.
+        description (str): A short description shown under the title in the
+            results list.
+        caption (str): A caption to send with the video.
+        parse_mode (ParseMode): How to parse ``caption``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+            :meth:`Client.set_parse_mode` changed it.
+        caption_entities (list[MessageEntity]): Formatting entities to send with
+            ``caption``, instead of parsing it. ``caption`` is then sent
+            verbatim.
+        reply_markup (InlineKeyboardMarkup): An inline keyboard to attach to the
+            sent message.
+        input_message_content (InputMessageContent): A message to send instead
+            of the video, such as an :class:`InputTextMessageContent`.
+    """
 
     def __init__(
         self,
@@ -330,7 +487,33 @@ class InlineQueryResultVideo(_CaptionedResult):
 
 
 class InlineQueryResultAudio(_CaptionedResult):
-    """An audio file by URL (MP3)."""
+    """An MP3 audio file by URL, which Telegram downloads.
+
+    Picking it sends the audio file with its caption, or
+    ``input_message_content`` instead when given.
+
+    Attributes:
+        audio_url (str): The URL of the MP3 file.
+        title (str): The track title, shown in the results list and the music
+            player.
+        id (str): The result's id, unique among the results of one answer; a
+            random UUID when not given. A
+            :class:`~oxigram.types.ChosenInlineResult` reports the picked
+            result's id as ``result_id``.
+        performer (str): The performer shown in the music player.
+        audio_duration (int): The audio's length in seconds.
+        caption (str): A caption to send with the audio file.
+        parse_mode (ParseMode): How to parse ``caption``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+            :meth:`Client.set_parse_mode` changed it.
+        caption_entities (list[MessageEntity]): Formatting entities to send with
+            ``caption``, instead of parsing it. ``caption`` is then sent
+            verbatim.
+        reply_markup (InlineKeyboardMarkup): An inline keyboard to attach to the
+            sent message.
+        input_message_content (InputMessageContent): A message to send instead
+            of the audio file, such as an :class:`InputTextMessageContent`.
+    """
 
     def __init__(
         self,
@@ -373,7 +556,31 @@ class InlineQueryResultAudio(_CaptionedResult):
 
 
 class InlineQueryResultVoice(_CaptionedResult):
-    """A voice note by URL (OGG/Opus)."""
+    """A voice note by URL, which Telegram downloads.
+
+    The file should be OGG audio encoded with Opus. Picking it sends the voice
+    note with its caption, or ``input_message_content`` instead when given.
+
+    Attributes:
+        voice_url (str): The URL of the voice note.
+        title (str): The title shown in the results list.
+        id (str): The result's id, unique among the results of one answer; a
+            random UUID when not given. A
+            :class:`~oxigram.types.ChosenInlineResult` reports the picked
+            result's id as ``result_id``.
+        voice_duration (int): The voice note's length in seconds.
+        caption (str): A caption to send with the voice note.
+        parse_mode (ParseMode): How to parse ``caption``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+            :meth:`Client.set_parse_mode` changed it.
+        caption_entities (list[MessageEntity]): Formatting entities to send with
+            ``caption``, instead of parsing it. ``caption`` is then sent
+            verbatim.
+        reply_markup (InlineKeyboardMarkup): An inline keyboard to attach to the
+            sent message.
+        input_message_content (InputMessageContent): A message to send instead
+            of the voice note, such as an :class:`InputTextMessageContent`.
+    """
 
     def __init__(
         self,
@@ -409,7 +616,37 @@ class InlineQueryResultVoice(_CaptionedResult):
 
 
 class InlineQueryResultDocument(_CaptionedResult):
-    """A file by URL (PDF or ZIP)."""
+    """A file by URL, which Telegram downloads and sends as a document.
+
+    Telegram accepts PDF and ZIP files this way. Picking it sends the file with
+    its caption, or ``input_message_content`` instead when given.
+
+    Attributes:
+        document_url (str): The URL of the file.
+        title (str): The title shown in the results list.
+        mime_type (str): The file's MIME type: ``"application/pdf"`` or
+            ``"application/zip"``.
+        id (str): The result's id, unique among the results of one answer; a
+            random UUID when not given. A
+            :class:`~oxigram.types.ChosenInlineResult` reports the picked
+            result's id as ``result_id``.
+        caption (str): A caption to send with the file.
+        parse_mode (ParseMode): How to parse ``caption``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+            :meth:`Client.set_parse_mode` changed it.
+        caption_entities (list[MessageEntity]): Formatting entities to send with
+            ``caption``, instead of parsing it. ``caption`` is then sent
+            verbatim.
+        description (str): A short description shown under the title in the
+            results list.
+        reply_markup (InlineKeyboardMarkup): An inline keyboard to attach to the
+            sent message.
+        input_message_content (InputMessageContent): A message to send instead
+            of the file, such as an :class:`InputTextMessageContent`.
+        thumb_url (str): The URL of a JPEG thumbnail shown in the results list.
+        thumb_width (int): The thumbnail's width in pixels.
+        thumb_height (int): The thumbnail's height in pixels.
+    """
 
     def __init__(
         self,
@@ -457,7 +694,38 @@ class InlineQueryResultDocument(_CaptionedResult):
 
 
 class InlineQueryResultLocation(InlineQueryResult):
-    """A point on the map."""
+    """A point on the map.
+
+    Picking it sends the location, or ``input_message_content`` instead when
+    given.
+
+    Attributes:
+        title (str): The title shown in the results list.
+        latitude (float): The point's latitude in degrees.
+        longitude (float): The point's longitude in degrees.
+        horizontal_accuracy (float): How far off the point may be, in meters.
+            Not sent to Telegram at present.
+        live_period (int): For a live location, how many seconds it keeps
+            updating.
+        heading (int): For a live location, the direction the user is moving, in
+            degrees.
+        proximity_alert_radius (int): For a live location, the distance in
+            meters at which the chat is alerted that another member came close.
+        id (str): The result's id, unique among the results of one answer; a
+            random UUID when not given. A
+            :class:`~oxigram.types.ChosenInlineResult` reports the picked
+            result's id as ``result_id``.
+        reply_markup (InlineKeyboardMarkup): An inline keyboard to attach to the
+            sent message.
+        input_message_content (InputMessageContent): A message to send instead
+            of the location, such as an :class:`InputTextMessageContent`.
+        thumb_url (str): The URL of a JPEG thumbnail shown in the results list.
+            Not sent to Telegram at present.
+        thumb_width (int): The thumbnail's width in pixels. Not sent to Telegram
+            at present.
+        thumb_height (int): The thumbnail's height in pixels. Not sent to
+            Telegram at present.
+    """
 
     def __init__(
         self,
@@ -502,8 +770,36 @@ class InlineQueryResultLocation(InlineQueryResult):
 
 
 class InlineQueryResultVenue(InlineQueryResult):
-    """A venue: a named place on the map, optionally a Foursquare or Google
-    one."""
+    """A venue: a named place on the map, optionally a Foursquare or Google Places one.
+
+    Picking it sends the venue, or ``input_message_content`` instead when given.
+    Give either the Foursquare fields or the Google ones: when both are given,
+    the Foursquare ones are sent.
+
+    Attributes:
+        title (str): The venue's name, also shown in the results list.
+        address (str): The venue's address.
+        latitude (float): The venue's latitude in degrees.
+        longitude (float): The venue's longitude in degrees.
+        id (str): The result's id, unique among the results of one answer; a
+            random UUID when not given. A
+            :class:`~oxigram.types.ChosenInlineResult` reports the picked
+            result's id as ``result_id``.
+        foursquare_id (str): The venue's Foursquare id.
+        foursquare_type (str): The venue's Foursquare type.
+        google_place_id (str): The venue's Google Places id.
+        google_place_type (str): The venue's Google Places type.
+        reply_markup (InlineKeyboardMarkup): An inline keyboard to attach to the
+            sent message.
+        input_message_content (InputMessageContent): A message to send instead
+            of the venue, such as an :class:`InputTextMessageContent`.
+        thumb_url (str): The URL of a JPEG thumbnail shown in the results list.
+            Not sent to Telegram at present.
+        thumb_width (int): The thumbnail's width in pixels. Not sent to Telegram
+            at present.
+        thumb_height (int): The thumbnail's height in pixels. Not sent to
+            Telegram at present.
+    """
 
     def __init__(
         self,
@@ -558,7 +854,28 @@ class InlineQueryResultVenue(InlineQueryResult):
 
 
 class InlineQueryResultContact(InlineQueryResult):
-    """A contact card."""
+    """A contact card with a phone number.
+
+    Picking it sends the contact, or ``input_message_content`` instead when
+    given. The contact's first name is the result's title in the list.
+
+    Attributes:
+        phone_number (str): The contact's phone number.
+        first_name (str): The contact's first name.
+        last_name (str): The contact's last name.
+        vcard (str): More data about the contact, as a vCard.
+        id (str): The result's id, unique among the results of one answer; a
+            random UUID when not given. A
+            :class:`~oxigram.types.ChosenInlineResult` reports the picked
+            result's id as ``result_id``.
+        reply_markup (InlineKeyboardMarkup): An inline keyboard to attach to the
+            sent message.
+        input_message_content (InputMessageContent): A message to send instead
+            of the contact, such as an :class:`InputTextMessageContent`.
+        thumb_url (str): The URL of a JPEG thumbnail shown in the results list.
+        thumb_width (int): The thumbnail's width in pixels.
+        thumb_height (int): The thumbnail's height in pixels.
+    """
 
     def __init__(
         self,
@@ -623,7 +940,32 @@ class _CachedResult(_CaptionedResult):
 
 
 class InlineQueryResultCachedPhoto(_CachedResult):
-    """A stored photo, by file_id."""
+    """A photo already on Telegram, by its ``file_id``.
+
+    Picking it sends the photo with its caption, or ``input_message_content``
+    instead when given.
+
+    Attributes:
+        photo_file_id (str): The ``file_id`` of the photo.
+        id (str): The result's id, unique among the results of one answer; a
+            random UUID when not given. A
+            :class:`~oxigram.types.ChosenInlineResult` reports the picked
+            result's id as ``result_id``.
+        title (str): The title shown in the results list.
+        description (str): A short description shown under the title in the
+            results list.
+        caption (str): A caption to send with the photo.
+        parse_mode (ParseMode): How to parse ``caption``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+            :meth:`Client.set_parse_mode` changed it.
+        caption_entities (list[MessageEntity]): Formatting entities to send with
+            ``caption``, instead of parsing it. ``caption`` is then sent
+            verbatim.
+        reply_markup (InlineKeyboardMarkup): An inline keyboard to attach to the
+            sent message.
+        input_message_content (InputMessageContent): A message to send instead
+            of the photo, such as an :class:`InputTextMessageContent`.
+    """
 
     _kind = "photo"
 
@@ -649,7 +991,30 @@ class InlineQueryResultCachedPhoto(_CachedResult):
 
 
 class InlineQueryResultCachedAnimation(_CachedResult):
-    """A stored animation, by file_id."""
+    """A animation already on Telegram, by its ``file_id``.
+
+    Picking it sends the animation with its caption, or
+    ``input_message_content`` instead when given.
+
+    Attributes:
+        animation_file_id (str): The ``file_id`` of the animation.
+        id (str): The result's id, unique among the results of one answer; a
+            random UUID when not given. A
+            :class:`~oxigram.types.ChosenInlineResult` reports the picked
+            result's id as ``result_id``.
+        title (str): The title shown in the results list.
+        caption (str): A caption to send with the animation.
+        parse_mode (ParseMode): How to parse ``caption``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+            :meth:`Client.set_parse_mode` changed it.
+        caption_entities (list[MessageEntity]): Formatting entities to send with
+            ``caption``, instead of parsing it. ``caption`` is then sent
+            verbatim.
+        reply_markup (InlineKeyboardMarkup): An inline keyboard to attach to the
+            sent message.
+        input_message_content (InputMessageContent): A message to send instead
+            of the animation, such as an :class:`InputTextMessageContent`.
+    """
 
     def __init__(
         self,
@@ -671,7 +1036,29 @@ class InlineQueryResultCachedAnimation(_CachedResult):
 
 
 class InlineQueryResultCachedAudio(_CachedResult):
-    """A stored audio file, by file_id."""
+    """A audio file already on Telegram, by its ``file_id``.
+
+    Picking it sends the audio file with its caption, or
+    ``input_message_content`` instead when given.
+
+    Attributes:
+        audio_file_id (str): The ``file_id`` of the audio file.
+        id (str): The result's id, unique among the results of one answer; a
+            random UUID when not given. A
+            :class:`~oxigram.types.ChosenInlineResult` reports the picked
+            result's id as ``result_id``.
+        caption (str): A caption to send with the audio file.
+        parse_mode (ParseMode): How to parse ``caption``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+            :meth:`Client.set_parse_mode` changed it.
+        caption_entities (list[MessageEntity]): Formatting entities to send with
+            ``caption``, instead of parsing it. ``caption`` is then sent
+            verbatim.
+        reply_markup (InlineKeyboardMarkup): An inline keyboard to attach to the
+            sent message.
+        input_message_content (InputMessageContent): A message to send instead
+            of the audio file, such as an :class:`InputTextMessageContent`.
+    """
 
     def __init__(
         self,
@@ -691,7 +1078,32 @@ class InlineQueryResultCachedAudio(_CachedResult):
 
 
 class InlineQueryResultCachedDocument(_CachedResult):
-    """A stored file, by file_id."""
+    """A file already on Telegram, by its ``file_id``.
+
+    Picking it sends the file with its caption, or ``input_message_content``
+    instead when given.
+
+    Attributes:
+        document_file_id (str): The ``file_id`` of the file.
+        title (str): The title shown in the results list.
+        id (str): The result's id, unique among the results of one answer; a
+            random UUID when not given. A
+            :class:`~oxigram.types.ChosenInlineResult` reports the picked
+            result's id as ``result_id``.
+        description (str): A short description shown under the title in the
+            results list.
+        caption (str): A caption to send with the file.
+        parse_mode (ParseMode): How to parse ``caption``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+            :meth:`Client.set_parse_mode` changed it.
+        caption_entities (list[MessageEntity]): Formatting entities to send with
+            ``caption``, instead of parsing it. ``caption`` is then sent
+            verbatim.
+        reply_markup (InlineKeyboardMarkup): An inline keyboard to attach to the
+            sent message.
+        input_message_content (InputMessageContent): A message to send instead
+            of the file, such as an :class:`InputTextMessageContent`.
+    """
 
     def __init__(
         self,
@@ -715,7 +1127,32 @@ class InlineQueryResultCachedDocument(_CachedResult):
 
 
 class InlineQueryResultCachedVideo(_CachedResult):
-    """A stored video, by file_id."""
+    """A video already on Telegram, by its ``file_id``.
+
+    Picking it sends the video with its caption, or ``input_message_content``
+    instead when given.
+
+    Attributes:
+        video_file_id (str): The ``file_id`` of the video.
+        title (str): The title shown in the results list.
+        id (str): The result's id, unique among the results of one answer; a
+            random UUID when not given. A
+            :class:`~oxigram.types.ChosenInlineResult` reports the picked
+            result's id as ``result_id``.
+        description (str): A short description shown under the title in the
+            results list.
+        caption (str): A caption to send with the video.
+        parse_mode (ParseMode): How to parse ``caption``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+            :meth:`Client.set_parse_mode` changed it.
+        caption_entities (list[MessageEntity]): Formatting entities to send with
+            ``caption``, instead of parsing it. ``caption`` is then sent
+            verbatim.
+        reply_markup (InlineKeyboardMarkup): An inline keyboard to attach to the
+            sent message.
+        input_message_content (InputMessageContent): A message to send instead
+            of the video, such as an :class:`InputTextMessageContent`.
+    """
 
     def __init__(
         self,
@@ -739,7 +1176,30 @@ class InlineQueryResultCachedVideo(_CachedResult):
 
 
 class InlineQueryResultCachedVoice(_CachedResult):
-    """A stored voice note, by file_id."""
+    """A voice note already on Telegram, by its ``file_id``.
+
+    Picking it sends the voice note with its caption, or
+    ``input_message_content`` instead when given.
+
+    Attributes:
+        voice_file_id (str): The ``file_id`` of the voice note.
+        id (str): The result's id, unique among the results of one answer; a
+            random UUID when not given. A
+            :class:`~oxigram.types.ChosenInlineResult` reports the picked
+            result's id as ``result_id``.
+        title (str): The title shown in the results list.
+        caption (str): A caption to send with the voice note.
+        parse_mode (ParseMode): How to parse ``caption``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+            :meth:`Client.set_parse_mode` changed it.
+        caption_entities (list[MessageEntity]): Formatting entities to send with
+            ``caption``, instead of parsing it. ``caption`` is then sent
+            verbatim.
+        reply_markup (InlineKeyboardMarkup): An inline keyboard to attach to the
+            sent message.
+        input_message_content (InputMessageContent): A message to send instead
+            of the voice note, such as an :class:`InputTextMessageContent`.
+    """
 
     def __init__(
         self,
@@ -761,7 +1221,22 @@ class InlineQueryResultCachedVoice(_CachedResult):
 
 
 class InlineQueryResultCachedSticker(_CachedResult):
-    """A stored sticker, by file_id (sent without a caption)."""
+    """A sticker already on Telegram, by its ``file_id``.
+
+    Picking it sends the sticker, without a caption, or
+    ``input_message_content`` instead when given.
+
+    Attributes:
+        sticker_file_id (str): The ``file_id`` of the sticker.
+        id (str): The result's id, unique among the results of one answer; a
+            random UUID when not given. A
+            :class:`~oxigram.types.ChosenInlineResult` reports the picked
+            result's id as ``result_id``.
+        reply_markup (InlineKeyboardMarkup): An inline keyboard to attach to the
+            sent message.
+        input_message_content (InputMessageContent): A message to send instead
+            of the sticker, such as an :class:`InputTextMessageContent`.
+    """
 
     def __init__(
         self,

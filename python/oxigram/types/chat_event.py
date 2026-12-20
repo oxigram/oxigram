@@ -52,9 +52,88 @@ _PLAIN = (
 
 
 class ChatEvent(Object):
-    """One entry of a supergroup's or channel's admin log: who did what
-    (``action``), with the old and new values that action changed. Fields
-    other actions set are ``None``."""
+    """One entry of a supergroup's or channel's admin log.
+
+    Yielded by :meth:`Client.get_chat_event_log`. ``action`` says what
+    happened; only the fields that action sets are filled, and every other
+    field is ``None``.
+
+    Attributes:
+        id (int): The event's id.
+        date (datetime): When the event happened.
+        user (User): The administrator (or member) who did it.
+        action (ChatEventAction): What happened. An action oxigram has no
+            :class:`~oxigram.enums.ChatEventAction` value for is a string
+            instead, starting with ``"ChatEventAction.UNKNOWN-"`` and naming
+            the raw action type, as Pyrogram writes it.
+        old_description (str): The previous description
+            (``DESCRIPTION_CHANGED``).
+        new_description (str): The new description (``DESCRIPTION_CHANGED``).
+        old_history_ttl (int): The previous auto-delete timer, in seconds
+            (``HISTORY_TTL_CHANGED``).
+        new_history_ttl (int): The new auto-delete timer, in seconds
+            (``HISTORY_TTL_CHANGED``).
+        old_title (str): The previous title (``TITLE_CHANGED``).
+        new_title (str): The new title (``TITLE_CHANGED``).
+        old_username (str): The previous username (``USERNAME_CHANGED``).
+        new_username (str): The new username (``USERNAME_CHANGED``).
+        invites_enabled (bool): Whether members may now invite users
+            (``INVITES_ENABLED``).
+        history_hidden (bool): Whether the history is now hidden from new
+            members (``HISTORY_HIDDEN``).
+        signatures_enabled (bool): Whether channel posts are now signed
+            (``SIGNATURES_ENABLED``).
+        old_slow_mode (int): The previous slow mode delay, in seconds
+            (``SLOW_MODE_CHANGED``).
+        new_slow_mode (int): The new slow mode delay, in seconds
+            (``SLOW_MODE_CHANGED``).
+        deleted_message (oxigram.types.Message): The deleted message
+            (``MESSAGE_DELETED``).
+        old_message (oxigram.types.Message): The message before the edit
+            (``MESSAGE_EDITED``).
+        new_message (oxigram.types.Message): The message after the edit
+            (``MESSAGE_EDITED``).
+        stopped_poll (oxigram.types.Message): The message of the stopped poll
+            (``POLL_STOPPED``).
+        pinned_message (oxigram.types.Message): The pinned message
+            (``MESSAGE_PINNED``).
+        unpinned_message (oxigram.types.Message): The unpinned message
+            (``MESSAGE_UNPINNED``).
+        invited_member (oxigram.types.ChatMember): The member who was added
+            (``MEMBER_INVITED``).
+        old_administrator_privileges (oxigram.types.ChatMember): The member
+            before their administrator rights changed
+            (``ADMINISTRATOR_PRIVILEGES_CHANGED``).
+        new_administrator_privileges (oxigram.types.ChatMember): The member
+            after their administrator rights changed
+            (``ADMINISTRATOR_PRIVILEGES_CHANGED``).
+        old_member_permissions (oxigram.types.ChatMember): The member before
+            they were banned, restricted or freed
+            (``MEMBER_PERMISSIONS_CHANGED``).
+        new_member_permissions (oxigram.types.ChatMember): The member after
+            they were banned, restricted or freed
+            (``MEMBER_PERMISSIONS_CHANGED``).
+        old_invite_link (oxigram.types.ChatInviteLink): The invite link
+            before the edit (``INVITE_LINK_EDITED``).
+        new_invite_link (oxigram.types.ChatInviteLink): The invite link after
+            the edit (``INVITE_LINK_EDITED``).
+        revoked_invite_link (oxigram.types.ChatInviteLink): The revoked
+            invite link (``INVITE_LINK_REVOKED``).
+        deleted_invite_link (oxigram.types.ChatInviteLink): The deleted
+            invite link (``INVITE_LINK_DELETED``).
+        old_linked_chat (oxigram.types.Chat): The previous linked chat
+            (``LINKED_CHAT_CHANGED``).
+        new_linked_chat (oxigram.types.Chat): The new linked chat
+            (``LINKED_CHAT_CHANGED``).
+        old_photo (oxigram.types.Photo): The previous chat photo
+            (``PHOTO_CHANGED``). ``None`` when there was none.
+        new_photo (oxigram.types.Photo): The new chat photo
+            (``PHOTO_CHANGED``). ``None`` when it was removed.
+        old_chat_permissions (oxigram.types.ChatPermissions): The members'
+            default rights before the change (``CHAT_PERMISSIONS_CHANGED``).
+        new_chat_permissions (oxigram.types.ChatPermissions): The members'
+            default rights after the change (``CHAT_PERMISSIONS_CHANGED``).
+    """
 
     id: int
     date: datetime | None
@@ -112,8 +191,35 @@ def _pascal(name: str) -> str:
 
 
 class ChatEventFilter(Object):
-    """Which kinds of admin log events :meth:`Client.get_chat_event_log`
-    lists (none set: all of them)."""
+    """Which kinds of admin log events :meth:`Client.get_chat_event_log` lists.
+
+    Turn on the kinds you want; with none turned on, every kind is listed.
+
+    Attributes:
+        new_restrictions (bool): Bans, unbans, restrictions and their
+            removal.
+        new_privileges (bool): Promotions and demotions of administrators.
+        new_members (bool): Members joining or being added.
+        chat_info (bool): Changes to the chat's information, such as its
+            title, description or photo.
+        chat_settings (bool): Changes to the chat's settings.
+        invite_links (bool): Invite links being created, edited, revoked or
+            deleted.
+        deleted_messages (bool): Deleted messages.
+        edited_messages (bool): Edited messages.
+        pinned_messages (bool): Pinned and unpinned messages.
+        leaving_members (bool): Members leaving.
+        video_chats (bool): Video chat events.
+
+    Example:
+        ```python
+        from oxigram.types import ChatEventFilter
+
+        joins = ChatEventFilter(new_members=True)
+        async for event in app.get_chat_event_log(chat_id, filters=joins):
+            print(event.user.first_name, event.action)
+        ```
+    """
 
     def __init__(
         self,

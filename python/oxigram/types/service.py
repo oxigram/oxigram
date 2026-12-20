@@ -1,4 +1,4 @@
-"""Service-message payloads (video chats, web app data) and reactions."""
+"""Service-message payloads (video chats, Web App data, shared users and chats) and reactions."""
 
 from __future__ import annotations
 
@@ -14,14 +14,21 @@ if TYPE_CHECKING:
 
 
 class VideoChatStarted(Object):
-    """A video chat started in the chat."""
+    """A video chat started in the chat (``Message.video_chat_started``).
+
+    It carries no details.
+    """
 
     def __repr__(self) -> str:
         return "VideoChatStarted()"
 
 
 class VideoChatEnded(Object):
-    """A video chat ended, after ``duration`` seconds."""
+    """A video chat ended (``Message.video_chat_ended``).
+
+    Attributes:
+        duration (int): How long the video chat lasted, in seconds.
+    """
 
     def __init__(self, *, duration: int) -> None:
         self.duration = duration
@@ -31,7 +38,12 @@ class VideoChatEnded(Object):
 
 
 class VideoChatScheduled(Object):
-    """A video chat was scheduled to start at ``start_date``."""
+    """A video chat was scheduled (``Message.video_chat_scheduled``).
+
+    Attributes:
+        start_date (datetime): When the video chat is set to start, in local
+            time.
+    """
 
     def __init__(self, *, start_date: datetime | None) -> None:
         self.start_date = start_date
@@ -41,7 +53,12 @@ class VideoChatScheduled(Object):
 
 
 class VideoChatMembersInvited(Object):
-    """Users were invited to the chat's video chat."""
+    """Users were invited to the chat's video chat
+    (``Message.video_chat_members_invited``).
+
+    Attributes:
+        users (list[User]): The invited users.
+    """
 
     def __init__(self, *, users: list[User]) -> None:
         self.users = users
@@ -51,7 +68,13 @@ class VideoChatMembersInvited(Object):
 
 
 class WebAppData(Object):
-    """Data a Web App sent the bot, and the keyboard button that opened it."""
+    """Data a Web App sent the bot (``Message.web_app_data``).
+
+    Attributes:
+        data (str): The data the Web App sent.
+        button_text (str): The text of the keyboard button that opened the
+            Web App.
+    """
 
     def __init__(self, *, data: str, button_text: str) -> None:
         self.data = data
@@ -62,8 +85,22 @@ class WebAppData(Object):
 
 
 class SharedUser(Object):
-    """A user shared through a request button (``UsersShared.users``); the
-    name, username and photo are there when the button asked for them."""
+    """A user shared through a ``request_users`` button
+    (in ``UsersShared.users``).
+
+    The name, username and photo are there only when the button asked for
+    them.
+
+    Attributes:
+        user_id (int): The user's id.
+        first_name (str): The user's first name, if the button asked for it.
+        last_name (str): The user's last name, if the button asked for it and
+            the user has one.
+        username (str): The user's username, if the button asked for it and
+            the user has one.
+        photo (Photo): The user's profile photo, if the button asked for it
+            and the user has one.
+    """
 
     def __init__(
         self,
@@ -93,7 +130,12 @@ class SharedUser(Object):
 
 class UsersShared(Object):
     """The users picked with a ``request_users`` button
-    (``Message.users_shared``); ``request_id`` names the button."""
+    (``Message.users_shared``).
+
+    Attributes:
+        request_id (int): The id of the button the users were picked with.
+        users (list[SharedUser]): The users picked.
+    """
 
     def __init__(self, *, request_id: int, users: list[SharedUser]) -> None:
         self.request_id = request_id
@@ -111,8 +153,20 @@ class UsersShared(Object):
 
 class ChatShared(Object):
     """The chat picked with a ``request_chat`` button
-    (``Message.chat_shared``); ``request_id`` names the button, and the
-    title, username and photo are there when it asked for them."""
+    (``Message.chat_shared``).
+
+    The title, username and photo are there only when the button asked for
+    them.
+
+    Attributes:
+        request_id (int): The id of the button the chat was picked with.
+        chat_id (int): The chat's id.
+        title (str): The chat's title, if the button asked for it.
+        username (str): The chat's username, if the button asked for it and
+            the chat has one.
+        photo (Photo): The chat's photo, if the button asked for it and the
+            chat has one.
+    """
 
     def __init__(
         self,
@@ -143,9 +197,20 @@ class ChatShared(Object):
 
 
 class Reaction(Object):
-    """A reaction: an ``emoji`` or a premium ``custom_emoji_id``; on a
-    message, also how many sent it and, when the account did, in which
-    order (``chosen_order``)."""
+    """A reaction: an emoji or a custom emoji.
+
+    On a message (in ``MessageReactions.reactions``) it also counts how many
+    sent it.
+
+    Attributes:
+        emoji (str): The emoji. ``None`` for a custom emoji reaction.
+        custom_emoji_id (int): The id of the custom emoji (a premium
+            feature). ``None`` for a plain emoji reaction.
+        count (int): On a message, how many sent this reaction.
+        chosen_order (int): On a message the account reacted to with this
+            reaction, the order in which the account chose it among its
+            reactions. ``None`` when the account didn't choose it.
+    """
 
     def __init__(
         self,
@@ -165,9 +230,15 @@ class Reaction(Object):
 
 
 class AvailableReaction(Object):
-    """An emoji reaction Telegram offers (`Client.get_available_reactions`):
-    its ``title``, whether only Premium accounts may send it, and whether
-    it is still offered (``is_active``)."""
+    """An emoji reaction Telegram offers, as listed by
+    :meth:`~oxigram.Client.get_available_reactions`.
+
+    Attributes:
+        emoji (str): The reaction's emoji.
+        title (str): The reaction's name.
+        is_premium (bool): Whether only Premium accounts may send it.
+        is_active (bool): Whether it is still offered.
+    """
 
     def __init__(
         self,
@@ -184,7 +255,11 @@ class AvailableReaction(Object):
 
 
 class MessageReactions(Object):
-    """The reactions a message got."""
+    """The reactions a message got (``Message.reactions``).
+
+    Attributes:
+        reactions (list[Reaction]): Each reaction with how many sent it.
+    """
 
     def __init__(self, *, reactions: list[Reaction] | None = None) -> None:
         self.reactions = reactions
@@ -197,8 +272,17 @@ class MessageReactions(Object):
 
 
 class ChatReactions(Object):
-    """The reactions a chat allows: all of them (and maybe custom emoji),
-    or a list."""
+    """The reactions a chat allows: all of them (maybe custom emoji too),
+    or only some.
+
+    Attributes:
+        all_are_enabled (bool): ``True`` when every reaction is allowed.
+            ``None`` when only ``reactions`` are.
+        allow_custom_emoji (bool): With ``all_are_enabled``, whether custom
+            emoji reactions are allowed too.
+        reactions (list[Reaction]): The reactions allowed, when not all of
+            them are. ``None`` with ``all_are_enabled``.
+    """
 
     def __init__(
         self,
@@ -224,13 +308,25 @@ class ChatReactions(Object):
 
 
 class StrippedThumbnail(Object):
-    """A tiny inline preview of a photo (Telegram's stripped JPEG bytes)."""
+    """A tiny inline preview of a photo (Telegram's stripped JPEG bytes).
+
+    Attributes:
+        data (bytes): The stripped JPEG bytes.
+    """
 
     def __init__(self, *, data: bytes) -> None:
         self.data = data
 
 
 def video_chat_scheduled(data: dict[str, Any] | None) -> VideoChatScheduled | None:
+    """Build a :class:`VideoChatScheduled` from its schema dict.
+
+    Args:
+        data: The schema dict, with ``start_date`` as a Unix timestamp.
+
+    Returns:
+        The service payload, or ``None`` when ``data`` is ``None``.
+    """
     if data is None:
         return None
     return VideoChatScheduled(start_date=timestamp_to_datetime(data.get("start_date")))

@@ -71,8 +71,211 @@ def _obj_json(obj: Any) -> Any:
 
 
 class Message(Update):
-    """A message (Pyrogram-compatible subset), built from the native schema
-    dict; bound methods go through the owning client."""
+    """A message in a chat: text, media, or a service message.
+
+    Handlers receive messages bound to their client, so the bound methods
+    (:meth:`reply_text`, :meth:`edit_text`, :meth:`download`, ...) work on
+    them directly. Attributes a message doesn't use are ``None`` (``False``
+    for a few flags), so checks like ``if message.photo:`` work on any
+    message.
+    ``str(message)`` prints Pyrogram's JSON dump, and two messages are equal
+    when they have the same chat and id.
+
+    Under the ``pyrogram`` and ``hydrogram`` shims, which keep Pyrogram
+    2.0.106's behavior, a few attributes read as they did there; each says
+    how below.
+
+    Attributes:
+        id (int): The message's id, unique within its chat.
+        text (str): The text, for a text message (a message with a link preview
+            included). ``None`` for media messages, whose text is ``caption``.
+            It is a ``str`` with ``.html`` and ``.markdown`` properties that give
+            the text back with its formatting as HTML or Markdown.
+        caption (str): The caption, for a media message that has one. Like
+            ``text``, it has ``.html`` and ``.markdown`` properties.
+        date (datetime): When the message was sent, in local time. ``None`` for
+            empty messages.
+        outgoing (bool): Whether this account sent the message.
+        service (MessageServiceType): For a service message (members joined,
+            the title changed, a message was pinned, ...), which kind it is; the
+            attribute of the same name holds its details. ``None`` for other
+            messages. Under the shims, kinds Pyrogram 2.0.106 didn't know (forum
+            topic events, shared users and chats) leave it ``None``.
+        empty (bool): Whether the message doesn't exist (it was deleted, or
+            never was). Only ``id`` is set then.
+        chat (Chat): The chat the message belongs to.
+        from_user (User): The user who sent the message. ``None`` when it was
+            sent on behalf of a chat (a channel post, or an anonymous group
+            admin's message), which sets ``sender_chat`` instead.
+        sender_chat (Chat): The chat the message was sent on behalf of, such as
+            the channel of a channel post or the group of an anonymous admin.
+            ``None`` for messages sent by a user.
+        reply_to_message_id (int): The id of the message this one replies to.
+            ``None`` unless the message is a reply. In a forum topic, a message
+            that replies to no other one holds the id of the topic's first
+            message.
+        reply_to_message (Message): The message this one replies to, found when
+            the message is received: in the client's message cache, else fetched
+            from Telegram. Its own ``reply_to_message`` is not filled. ``None``
+            unless the message is a reply, when the replied-to message no longer
+            exists, for service and empty messages, and when the message was
+            built without looking up replies.
+        media (MessageMediaType): For a media message, which kind of media it
+            holds; the attribute of the same name (``photo``, ``video``, ...)
+            holds the media itself. ``None`` for text and service messages and
+            for media oxigram has no type for. ``True`` for a document that
+            arrived without its file details. Under the shims, kinds Pyrogram
+            2.0.106 didn't know (:attr:`~oxigram.enums.MessageMediaType.STORY`)
+            leave it ``None``, and the caption reads as ``text`` (its entities as
+            ``entities``), as the message would without the media.
+        photo (Photo): The photo, for a photo message. ``None`` otherwise.
+        video (Video): The video, for a video message. ``None`` otherwise.
+        audio (Audio): The audio file, for an audio message. ``None`` otherwise.
+        voice (Voice): The voice note, for a voice message. ``None`` otherwise.
+        animation (Animation): The animation, for an animation (GIF) message.
+            ``None`` otherwise.
+        document (Document): The file, for a message holding a file of no more
+            specific kind. ``None`` otherwise.
+        sticker (Sticker): The sticker, for a sticker message. ``None``
+            otherwise.
+        video_note (VideoNote): The round video note, for a video note message.
+            ``None`` otherwise.
+        poll (Poll): The poll, for a poll message. ``None`` otherwise. Under the
+            shims, the entity kinds Pyrogram 2.0.106 didn't know are mapped in
+            its ``explanation_entities`` as in ``entities``.
+        location (Location): The location, for a location message. ``None``
+            otherwise.
+        venue (Venue): The venue, for a venue message. ``None`` otherwise.
+        contact (Contact): The contact, for a shared contact. ``None`` otherwise.
+        dice (Dice): The dice (or other animated emoji) and the value it rolled.
+            ``None`` otherwise.
+        game (Game): The game, for a game message. ``None`` otherwise.
+        web_page (WebPage): The link preview, for a text message that shows one.
+            ``None`` otherwise, including while Telegram is still building the
+            preview.
+        reply_markup (ReplyMarkup): The keyboard sent with the message: an inline
+            keyboard, a custom reply keyboard, or an instruction to remove the
+            reply keyboard or force a reply. ``None`` without one.
+        entities (list[MessageEntity]): The formatting of ``text`` (bold,
+            links, mentions, ...). Under the shims, entity kinds Pyrogram 2.0.106
+            didn't know are mapped: expandable blockquotes read as plain
+            blockquotes, and date-time entities are dropped.
+        caption_entities (list[MessageEntity]): The formatting of ``caption``,
+            mapped under the shims as ``entities`` is. ``None`` for messages
+            without a caption.
+        has_media_spoiler (bool): Whether the media is covered by a spoiler
+            animation until tapped.
+        mentioned (bool): Whether the message mentions this account.
+        via_bot (User): The bot whose inline result was sent as this message.
+            ``None`` otherwise.
+        forward_date (datetime): For a forwarded message, when the original was
+            sent, in local time. ``None`` unless the message is a forward.
+        forward_from (User): For a forwarded message, the user who sent the
+            original. ``None`` when it came from a chat (see
+            ``forward_from_chat``) or its sender hides their account in forwards
+            (see ``forward_sender_name``).
+        forward_sender_name (str): For a message forwarded from a user who hides
+            their account in forwards, that user's name.
+        forward_from_chat (Chat): For a message forwarded from a channel, or
+            from a message sent on behalf of a chat, that chat.
+        forward_from_message_id (int): For a message forwarded from a channel,
+            the original post's id there.
+        forward_signature (str): For a message forwarded from a channel, the
+            original post's author signature, if it had one.
+        edit_date (datetime): When the message was last edited, in local time.
+            ``None`` if it never was.
+        views (int): How many times the message was viewed, for channel posts.
+        forwards (int): How many times the message was forwarded, for channel
+            posts.
+        author_signature (str): The signature of the post's author, for a
+            channel post that has one.
+        has_protected_content (bool): Whether the message can't be forwarded or
+            saved.
+        new_chat_members (list[User]): For a service message, the users who
+            joined or were added. ``None`` otherwise.
+        left_chat_member (User): For a service message, the user who left or was
+            removed. ``None`` otherwise.
+        new_chat_title (str): For a service message, the chat's new title.
+            ``None`` otherwise.
+        new_chat_photo (Photo): For a service message, the chat's new photo.
+            ``None`` otherwise.
+        delete_chat_photo (bool): ``True`` for the service message of a removed
+            chat photo. ``None`` otherwise.
+        group_chat_created (bool): ``True`` for the service message of a newly
+            created basic group. ``None`` otherwise.
+        supergroup_chat_created (bool): Never set by oxigram, so always
+            ``None``: the creation of a supergroup sets ``channel_chat_created``.
+        channel_chat_created (bool): ``True`` for the service message of a newly
+            created channel or supergroup. ``None`` otherwise.
+        migrate_to_chat_id (int): For the service message of a basic group
+            upgraded to a supergroup, the supergroup's id. ``None`` otherwise.
+        migrate_from_chat_id (int): For the service message of a supergroup
+            upgraded from a basic group, the basic group's id. ``None``
+            otherwise.
+        pinned_message (Message): For the service message of a pin, the message
+            that was pinned, found like ``reply_to_message``. ``None`` otherwise,
+            or when the pinned message no longer exists.
+        game_high_score (int): For a game score service message, the score
+            reached. ``None`` otherwise.
+        video_chat_started (VideoChatStarted): Set on the service message of a
+            video chat that started. ``None`` otherwise.
+        video_chat_ended (VideoChatEnded): For the service message of a video
+            chat that ended, how long it lasted. ``None`` otherwise.
+        video_chat_scheduled (VideoChatScheduled): For the service message of a
+            scheduled video chat, when it starts. ``None`` otherwise.
+        video_chat_members_invited (VideoChatMembersInvited): For a service
+            message, the users invited to the video chat. ``None`` otherwise.
+        web_app_data (WebAppData): For a service message, the data a Web App
+            sent the bot. ``None`` otherwise.
+        reactions (MessageReactions): The reactions the message got. ``None``
+            when it has none.
+        reply_to_top_message_id (int): For a reply inside a thread (a forum
+            topic or a channel post's comments), the id of the thread's first
+            message. ``None`` otherwise.
+        message_thread_id (int): The thread the message belongs to, by the id of
+            its first message: in a forum, the message's topic. ``None`` outside
+            threads.
+        is_topic_message (bool): ``True`` for a message in a forum topic.
+            ``None`` otherwise.
+        quote (TextQuote): The part of the replied-to message this reply quotes.
+            ``None`` unless the reply quotes. Under the shims, its entities are
+            mapped as ``entities`` is.
+        story (Story): The story, for a message that shares one. ``None``
+            otherwise.
+        effect_id (int): The id of the message effect (an animation played when
+            the message is shown) sent with it. ``None`` without one.
+        show_caption_above_media (bool): Whether the caption is shown above the
+            media instead of below it.
+        link_preview_options (LinkPreviewOptions): How the link preview is
+            shown, for a message with one. ``None`` otherwise.
+        forum_topic_created (ForumTopicCreated): For a service message, the
+            forum topic that was created. ``None`` otherwise.
+        forum_topic_edited (ForumTopicEdited): For a service message, how the
+            forum topic was edited. ``None`` otherwise.
+        forum_topic_closed (ForumTopicClosed): Set on the service message of a
+            forum topic that was closed. ``None`` otherwise.
+        forum_topic_reopened (ForumTopicReopened): Set on the service message of
+            a forum topic that was reopened. ``None`` otherwise.
+        general_forum_topic_hidden (GeneralForumTopicHidden): Set on the service
+            message of the General topic being hidden. ``None`` otherwise.
+        general_forum_topic_unhidden (GeneralForumTopicUnhidden): Set on the
+            service message of the General topic being shown again. ``None``
+            otherwise.
+        users_shared (UsersShared): For a service message, the users picked with
+            a ``request_users`` button. ``None`` otherwise.
+        chat_shared (ChatShared): For a service message, the chat picked with a
+            ``request_chat`` button. ``None`` otherwise.
+        media_group_id (str): The id of the album the message is part of, the
+            same on every message of the album. ``None`` outside albums.
+        scheduled (bool): Whether the message is scheduled and not sent yet:
+            ``True`` for messages that reach handlers as new scheduled messages.
+        from_scheduled (bool): Whether the message was sent from the scheduled
+            messages, once its time came.
+        command (list[str]): Set by :func:`~oxigram.filters.command` when it
+            matches: the command, then its arguments. ``None`` otherwise.
+        matches (list): Set by :func:`~oxigram.filters.regex` when it matches:
+            the :class:`re.Match` objects found. ``None`` otherwise.
+    """
 
     def __init__(self, **kwargs: Any) -> None:
         # Every Pyrogram-visible field defaults to None so `if message.photo:`
@@ -371,11 +574,17 @@ class Message(Update):
 
     @property
     def incoming(self) -> bool:
+        """Whether the message was received rather than sent (``not outgoing``)."""
         return not self.outgoing
 
     @property
     def client(self) -> Client:
-        """The client this message is bound to (set by the dispatcher)."""
+        """The client this message is bound to.
+
+        Received messages are bound by the dispatcher; one built by hand (or
+        unpickled) can be bound with :meth:`bind`. Reading it on an unbound
+        message raises :class:`ConnectionError`, and so does every bound method.
+        """
         if self._client is None:
             raise ConnectionError(
                 "this Message is not bound to a client; it was likely built "
@@ -426,8 +635,54 @@ class Message(Update):
         reply_markup: ReplyMarkup | None = None,
         **kwargs: Any,
     ) -> Message:
-        """Reply with text; see :meth:`Client.send_message` (``kwargs`` are
-        its keyword-only options)."""
+        """Reply to this message with text.
+
+        A shortcut for :meth:`Client.send_message` that sends to this message's
+        chat and, outside private chats, replies to this message. ``reply`` is an alias.
+
+        Args:
+            text: The message text.
+            quote: Reply to this message. ``None``, the default, replies to it
+                everywhere except in private chats; ``False`` sends a plain message to
+                the chat. Ignored when ``reply_to_message_id`` is given. In a forum
+                topic the message goes to this message's topic either way (under the
+                ``pyrogram`` and ``hydrogram`` shims, as in Pyrogram 2.0.106, a message
+                that doesn't reply goes to the General topic instead).
+            parse_mode: How to parse ``text``; :attr:`~oxigram.enums.ParseMode.DEFAULT`
+                (Markdown and HTML) unless :meth:`Client.set_parse_mode` changed it.
+            entities: Formatting entities to send with ``text``, instead of
+                parsing it. ``text`` is then sent verbatim.
+            disable_web_page_preview: Send no link preview. Can't be combined
+                with ``link_preview_options``.
+            disable_notification: Deliver the message silently: recipients get a
+                notification with no sound.
+            reply_to_message_id: The id of a message in the same chat to reply
+                to, instead of this one. Can't be combined with ``reply_parameters``.
+            schedule_date: When to send the message, instead of now. Telegram
+                holds it in the chat's scheduled messages until then.
+            protect_content: Keep the message from being forwarded or saved.
+            reply_markup: An inline keyboard, a custom reply keyboard, or an
+                instruction to remove the reply keyboard or force a reply.
+            **kwargs: Other keyword arguments of :meth:`Client.send_message`, such as
+                ``link_preview_options`` or ``message_effect_id``. Pass ``quote=False``
+                with ``reply_parameters``, which can't be combined with a reply to this
+                message.
+
+        Returns:
+            The sent message.
+
+        Raises:
+            ValueError: When the message has no chat (it was built by hand).
+
+        Example:
+            ```python
+            # answer in the same chat (replying to it outside private chats)
+            await message.reply_text("Hello!")
+
+            # never reply to it; formatting follows the client's parse mode
+            await message.reply_text("**Done**", quote=False)
+            ```
+        """
         return await self.client.send_message(
             **self._reply_args(quote, reply_to_message_id),
             text=text,
@@ -459,7 +714,60 @@ class Message(Update):
         progress_args: tuple = (),
         **kwargs: Any,
     ) -> Message | None:
-        """Reply with a photo; see :meth:`Client.send_photo`."""
+        """Reply to this message with a photo.
+
+        A shortcut for :meth:`Client.send_photo` that sends to this message's
+        chat and, outside private chats, replies to this message.
+
+        Args:
+            photo: The photo to send: a local file path, an HTTP(S) URL for Telegram
+                to download, the ``file_id`` of a photo already on Telegram, or
+                raw bytes or a binary file object (its ``.name``, if any, names
+                the upload).
+            quote: Reply to this message. ``None``, the default, replies to it
+                everywhere except in private chats; ``False`` sends a plain message to
+                the chat. Ignored when ``reply_to_message_id`` is given. In a forum
+                topic the message goes to this message's topic either way (under the
+                ``pyrogram`` and ``hydrogram`` shims, as in Pyrogram 2.0.106, a message
+                that doesn't reply goes to the General topic instead).
+            caption: A caption for the photo.
+            parse_mode: How to parse ``caption``;
+                :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+                :meth:`Client.set_parse_mode` changed it.
+            caption_entities: Formatting entities to send with ``caption``,
+                instead of parsing it. ``caption`` is then sent verbatim.
+            has_spoiler: Cover the photo with a spoiler animation until it's
+                tapped.
+            ttl_seconds: Make the photo self-destruct: it disappears this many
+                seconds after the recipient opens it.
+            disable_notification: Deliver the message silently: recipients get a
+                notification with no sound.
+            reply_to_message_id: The id of a message in the same chat to reply
+                to, instead of this one. Can't be combined with ``reply_parameters``.
+            reply_markup: An inline keyboard, a custom reply keyboard, or an
+                instruction to remove the reply keyboard or force a reply.
+            progress: A callback to follow the upload, called as
+                ``progress(current, total, *progress_args)`` with the bytes sent so far
+                and the file's size. It may be a coroutine function. Calling
+                :meth:`Client.stop_transmission` in it cancels the upload.
+            progress_args: Extra arguments for ``progress``, passed after
+                ``current`` and ``total``.
+            **kwargs: Other keyword arguments of :meth:`Client.send_photo`, such as
+                ``schedule_date``, ``protect_content`` or ``show_caption_above_media``.
+                Pass ``quote=False`` with ``reply_parameters``, which can't be combined
+                with a reply to this message.
+
+        Returns:
+            The sent message, or ``None`` if ``progress`` stopped the upload.
+
+        Raises:
+            ValueError: When the message has no chat (it was built by hand).
+
+        Example:
+            ```python
+            await message.reply_photo("photo.jpg", caption="Here it is")
+            ```
+        """
         return await self.client.send_photo(
             **self._reply_args(quote, reply_to_message_id),
             photo=photo,
@@ -493,7 +801,59 @@ class Message(Update):
         progress_args: tuple = (),
         **kwargs: Any,
     ) -> Message | None:
-        """Reply with a document; see :meth:`Client.send_document`."""
+        """Reply to this message with a file, sent as a document.
+
+        A shortcut for :meth:`Client.send_document` that sends to this message's
+        chat and, outside private chats, replies to this message.
+
+        Args:
+            document: The document to send: a local file path, an HTTP(S) URL for Telegram
+                to download, the ``file_id`` of a document already on Telegram, or
+                raw bytes or a binary file object (its ``.name``, if any, names
+                the upload).
+            quote: Reply to this message. ``None``, the default, replies to it
+                everywhere except in private chats; ``False`` sends a plain message to
+                the chat. Ignored when ``reply_to_message_id`` is given. In a forum
+                topic the message goes to this message's topic either way (under the
+                ``pyrogram`` and ``hydrogram`` shims, as in Pyrogram 2.0.106, a message
+                that doesn't reply goes to the General topic instead).
+            thumb: A thumbnail for the document: a local file path, or raw bytes or a
+                binary file object.
+            caption: A caption for the document.
+            parse_mode: How to parse ``caption``;
+                :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+                :meth:`Client.set_parse_mode` changed it.
+            caption_entities: Formatting entities to send with ``caption``,
+                instead of parsing it. ``caption`` is then sent verbatim.
+            file_name: A name for the uploaded file, instead of the one taken
+                from the path or file object.
+            force_document: Keep Telegram from showing the file as another kind
+                of media (a video as playable, for example).
+            disable_notification: Deliver the message silently: recipients get a
+                notification with no sound.
+            reply_to_message_id: The id of a message in the same chat to reply
+                to, instead of this one. Can't be combined with ``reply_parameters``.
+            schedule_date: When to send the message, instead of now. Telegram
+                holds it in the chat's scheduled messages until then.
+            reply_markup: An inline keyboard, a custom reply keyboard, or an
+                instruction to remove the reply keyboard or force a reply.
+            progress: A callback to follow the upload, called as
+                ``progress(current, total, *progress_args)`` with the bytes sent so far
+                and the file's size. It may be a coroutine function. Calling
+                :meth:`Client.stop_transmission` in it cancels the upload.
+            progress_args: Extra arguments for ``progress``, passed after
+                ``current`` and ``total``.
+            **kwargs: Other keyword arguments of :meth:`Client.send_document`, such as
+                ``protect_content`` or ``message_effect_id``. Pass ``quote=False`` with
+                ``reply_parameters``, which can't be combined with a reply to this
+                message.
+
+        Returns:
+            The sent message, or ``None`` if ``progress`` stopped the upload.
+
+        Raises:
+            ValueError: When the message has no chat (it was built by hand).
+        """
         return await self.client.send_document(
             **self._reply_args(quote, reply_to_message_id),
             document=document,
@@ -532,7 +892,61 @@ class Message(Update):
         progress_args: tuple = (),
         **kwargs: Any,
     ) -> Message | None:
-        """Reply with a video; see :meth:`Client.send_video`."""
+        """Reply to this message with a video.
+
+        A shortcut for :meth:`Client.send_video` that sends to this message's
+        chat and, outside private chats, replies to this message.
+
+        Args:
+            video: The video to send: a local file path, an HTTP(S) URL for Telegram
+                to download, the ``file_id`` of a video already on Telegram, or
+                raw bytes or a binary file object (its ``.name``, if any, names
+                the upload).
+            quote: Reply to this message. ``None``, the default, replies to it
+                everywhere except in private chats; ``False`` sends a plain message to
+                the chat. Ignored when ``reply_to_message_id`` is given. In a forum
+                topic the message goes to this message's topic either way (under the
+                ``pyrogram`` and ``hydrogram`` shims, as in Pyrogram 2.0.106, a message
+                that doesn't reply goes to the General topic instead).
+            caption: A caption for the video.
+            parse_mode: How to parse ``caption``;
+                :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+                :meth:`Client.set_parse_mode` changed it.
+            caption_entities: Formatting entities to send with ``caption``,
+                instead of parsing it. ``caption`` is then sent verbatim.
+            has_spoiler: Cover the video with a spoiler animation until it's
+                tapped.
+            ttl_seconds: Make the video self-destruct: it disappears this many
+                seconds after the recipient opens it.
+            duration: The video's length, in seconds.
+            width: The video's width, in pixels.
+            height: The video's height, in pixels.
+            thumb: A thumbnail for the video: a local file path, or raw bytes or a
+                binary file object.
+            supports_streaming: Mark the video as playable while it downloads.
+            disable_notification: Deliver the message silently: recipients get a
+                notification with no sound.
+            reply_to_message_id: The id of a message in the same chat to reply
+                to, instead of this one. Can't be combined with ``reply_parameters``.
+            reply_markup: An inline keyboard, a custom reply keyboard, or an
+                instruction to remove the reply keyboard or force a reply.
+            progress: A callback to follow the upload, called as
+                ``progress(current, total, *progress_args)`` with the bytes sent so far
+                and the file's size. It may be a coroutine function. Calling
+                :meth:`Client.stop_transmission` in it cancels the upload.
+            progress_args: Extra arguments for ``progress``, passed after
+                ``current`` and ``total``.
+            **kwargs: Other keyword arguments of :meth:`Client.send_video`, such as
+                ``file_name``, ``schedule_date`` or ``show_caption_above_media``. Pass
+                ``quote=False`` with ``reply_parameters``, which can't be combined with
+                a reply to this message.
+
+        Returns:
+            The sent message, or ``None`` if ``progress`` stopped the upload.
+
+        Raises:
+            ValueError: When the message has no chat (it was built by hand).
+        """
         return await self.client.send_video(
             **self._reply_args(quote, reply_to_message_id),
             video=video,
@@ -571,7 +985,56 @@ class Message(Update):
         progress_args: tuple = (),
         **kwargs: Any,
     ) -> Message | None:
-        """Reply with an audio file; see :meth:`Client.send_audio`."""
+        """Reply to this message with an audio file.
+
+        A shortcut for :meth:`Client.send_audio` that sends to this message's
+        chat and, outside private chats, replies to this message.
+
+        Args:
+            audio: The audio file to send: a local file path, an HTTP(S) URL for Telegram
+                to download, the ``file_id`` of an audio file already on Telegram, or
+                raw bytes or a binary file object (its ``.name``, if any, names
+                the upload).
+            quote: Reply to this message. ``None``, the default, replies to it
+                everywhere except in private chats; ``False`` sends a plain message to
+                the chat. Ignored when ``reply_to_message_id`` is given. In a forum
+                topic the message goes to this message's topic either way (under the
+                ``pyrogram`` and ``hydrogram`` shims, as in Pyrogram 2.0.106, a message
+                that doesn't reply goes to the General topic instead).
+            caption: A caption for the audio file.
+            parse_mode: How to parse ``caption``;
+                :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+                :meth:`Client.set_parse_mode` changed it.
+            caption_entities: Formatting entities to send with ``caption``,
+                instead of parsing it. ``caption`` is then sent verbatim.
+            duration: The audio's length, in seconds.
+            performer: The performer to show.
+            title: The track's title to show.
+            thumb: A thumbnail for the audio file: a local file path, or raw bytes or a
+                binary file object.
+            disable_notification: Deliver the message silently: recipients get a
+                notification with no sound.
+            reply_to_message_id: The id of a message in the same chat to reply
+                to, instead of this one. Can't be combined with ``reply_parameters``.
+            reply_markup: An inline keyboard, a custom reply keyboard, or an
+                instruction to remove the reply keyboard or force a reply.
+            progress: A callback to follow the upload, called as
+                ``progress(current, total, *progress_args)`` with the bytes sent so far
+                and the file's size. It may be a coroutine function. Calling
+                :meth:`Client.stop_transmission` in it cancels the upload.
+            progress_args: Extra arguments for ``progress``, passed after
+                ``current`` and ``total``.
+            **kwargs: Other keyword arguments of :meth:`Client.send_audio`, such as
+                ``file_name``, ``schedule_date`` or ``protect_content``. Pass
+                ``quote=False`` with ``reply_parameters``, which can't be combined with
+                a reply to this message.
+
+        Returns:
+            The sent message, or ``None`` if ``progress`` stopped the upload.
+
+        Raises:
+            ValueError: When the message has no chat (it was built by hand).
+        """
         return await self.client.send_audio(
             **self._reply_args(quote, reply_to_message_id),
             audio=audio,
@@ -604,7 +1067,52 @@ class Message(Update):
         progress_args: tuple = (),
         **kwargs: Any,
     ) -> Message | None:
-        """Reply with a voice note; see :meth:`Client.send_voice`."""
+        """Reply to this message with a voice note.
+
+        A shortcut for :meth:`Client.send_voice` that sends to this message's
+        chat and, outside private chats, replies to this message.
+
+        Args:
+            voice: The voice note to send: a local file path, an HTTP(S) URL for Telegram
+                to download, the ``file_id`` of a voice note already on Telegram, or
+                raw bytes or a binary file object (its ``.name``, if any, names
+                the upload).
+            quote: Reply to this message. ``None``, the default, replies to it
+                everywhere except in private chats; ``False`` sends a plain message to
+                the chat. Ignored when ``reply_to_message_id`` is given. In a forum
+                topic the message goes to this message's topic either way (under the
+                ``pyrogram`` and ``hydrogram`` shims, as in Pyrogram 2.0.106, a message
+                that doesn't reply goes to the General topic instead).
+            caption: A caption for the voice note.
+            parse_mode: How to parse ``caption``;
+                :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+                :meth:`Client.set_parse_mode` changed it.
+            caption_entities: Formatting entities to send with ``caption``,
+                instead of parsing it. ``caption`` is then sent verbatim.
+            duration: The voice note's length, in seconds.
+            disable_notification: Deliver the message silently: recipients get a
+                notification with no sound.
+            reply_to_message_id: The id of a message in the same chat to reply
+                to, instead of this one. Can't be combined with ``reply_parameters``.
+            reply_markup: An inline keyboard, a custom reply keyboard, or an
+                instruction to remove the reply keyboard or force a reply.
+            progress: A callback to follow the upload, called as
+                ``progress(current, total, *progress_args)`` with the bytes sent so far
+                and the file's size. It may be a coroutine function. Calling
+                :meth:`Client.stop_transmission` in it cancels the upload.
+            progress_args: Extra arguments for ``progress``, passed after
+                ``current`` and ``total``.
+            **kwargs: Other keyword arguments of :meth:`Client.send_voice`, such as
+                ``schedule_date`` or ``protect_content``. Pass ``quote=False`` with
+                ``reply_parameters``, which can't be combined with a reply to this
+                message.
+
+        Returns:
+            The sent message, or ``None`` if ``progress`` stopped the upload.
+
+        Raises:
+            ValueError: When the message has no chat (it was built by hand).
+        """
         return await self.client.send_voice(
             **self._reply_args(quote, reply_to_message_id),
             voice=voice,
@@ -638,7 +1146,58 @@ class Message(Update):
         progress_args: tuple = (),
         **kwargs: Any,
     ) -> Message | None:
-        """Reply with an animation; see :meth:`Client.send_animation`."""
+        """Reply to this message with an animation (a GIF).
+
+        A shortcut for :meth:`Client.send_animation` that sends to this message's
+        chat and, outside private chats, replies to this message.
+
+        Args:
+            animation: The animation to send: a local file path, an HTTP(S) URL for Telegram
+                to download, the ``file_id`` of an animation already on Telegram, or
+                raw bytes or a binary file object (its ``.name``, if any, names
+                the upload).
+            quote: Reply to this message. ``None``, the default, replies to it
+                everywhere except in private chats; ``False`` sends a plain message to
+                the chat. Ignored when ``reply_to_message_id`` is given. In a forum
+                topic the message goes to this message's topic either way (under the
+                ``pyrogram`` and ``hydrogram`` shims, as in Pyrogram 2.0.106, a message
+                that doesn't reply goes to the General topic instead).
+            caption: A caption for the animation.
+            parse_mode: How to parse ``caption``;
+                :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+                :meth:`Client.set_parse_mode` changed it.
+            caption_entities: Formatting entities to send with ``caption``,
+                instead of parsing it. ``caption`` is then sent verbatim.
+            has_spoiler: Cover the animation with a spoiler animation until it's
+                tapped.
+            duration: The animation's length, in seconds.
+            width: The animation's width, in pixels.
+            height: The animation's height, in pixels.
+            thumb: A thumbnail for the animation: a local file path, or raw bytes or a
+                binary file object.
+            disable_notification: Deliver the message silently: recipients get a
+                notification with no sound.
+            reply_markup: An inline keyboard, a custom reply keyboard, or an
+                instruction to remove the reply keyboard or force a reply.
+            reply_to_message_id: The id of a message in the same chat to reply
+                to, instead of this one. Can't be combined with ``reply_parameters``.
+            progress: A callback to follow the upload, called as
+                ``progress(current, total, *progress_args)`` with the bytes sent so far
+                and the file's size. It may be a coroutine function. Calling
+                :meth:`Client.stop_transmission` in it cancels the upload.
+            progress_args: Extra arguments for ``progress``, passed after
+                ``current`` and ``total``.
+            **kwargs: Other keyword arguments of :meth:`Client.send_animation`, such as
+                ``unsave``, ``schedule_date`` or ``show_caption_above_media``. Pass
+                ``quote=False`` with ``reply_parameters``, which can't be combined with
+                a reply to this message.
+
+        Returns:
+            The sent message, or ``None`` if ``progress`` stopped the upload.
+
+        Raises:
+            ValueError: When the message has no chat (it was built by hand).
+        """
         return await self.client.send_animation(
             **self._reply_args(quote, reply_to_message_id),
             animation=animation,
@@ -679,8 +1238,54 @@ class Message(Update):
         reply_markup: ReplyMarkup | None = None,
         **kwargs: Any,
     ) -> Message:
-        """Reply with a poll; see :meth:`Client.send_poll` (``kwargs`` are
-        its keyword-only options)."""
+        """Reply to this message with a poll.
+
+        A shortcut for :meth:`Client.send_poll` that sends to this message's
+        chat and, outside private chats, replies to this message.
+
+        Args:
+            question: The poll's question.
+            options: The answer options, in order.
+            is_anonymous: Keep the votes anonymous. ``False`` shows who voted for
+                what.
+            type: :attr:`~oxigram.enums.PollType.REGULAR`, the default, or
+                :attr:`~oxigram.enums.PollType.QUIZ`, a poll with one correct answer.
+            allows_multiple_answers: Let voters pick more than one option.
+            correct_option_id: For a quiz, the 0-based index of the correct option.
+            explanation: For a quiz, a text that explains the correct answer.
+            explanation_parse_mode: How to parse ``explanation``;
+                :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+                :meth:`Client.set_parse_mode` changed it.
+            explanation_entities: Formatting entities to send with ``explanation``,
+                instead of parsing it.
+            open_period: How many seconds the poll stays open after it's sent.
+            close_date: When the poll closes.
+            is_closed: Send the poll already closed.
+            quote: Reply to this message. ``None``, the default, replies to it
+                everywhere except in private chats; ``False`` sends a plain message to
+                the chat. Ignored when ``reply_to_message_id`` is given. In a forum
+                topic the message goes to this message's topic either way (under the
+                ``pyrogram`` and ``hydrogram`` shims, as in Pyrogram 2.0.106, a message
+                that doesn't reply goes to the General topic instead).
+            disable_notification: Deliver the message silently: recipients get a
+                notification with no sound.
+            protect_content: Keep the message from being forwarded or saved.
+            reply_to_message_id: The id of a message in the same chat to reply
+                to, instead of this one. Can't be combined with ``reply_parameters``.
+            schedule_date: When to send the message, instead of now. Telegram
+                holds it in the chat's scheduled messages until then.
+            reply_markup: An inline keyboard, a custom reply keyboard, or an
+                instruction to remove the reply keyboard or force a reply.
+            **kwargs: Other keyword arguments of :meth:`Client.send_poll`, such as
+                ``message_effect_id``. Pass ``quote=False`` with ``reply_parameters``,
+                which can't be combined with a reply to this message.
+
+        Returns:
+            The sent message.
+
+        Raises:
+            ValueError: When the message has no chat (it was built by hand).
+        """
         return await self.client.send_poll(
             **self._reply_args(quote, reply_to_message_id),
             question=question,
@@ -713,7 +1318,45 @@ class Message(Update):
         progress_args: tuple = (),
         **kwargs: Any,
     ) -> Message | None:
-        """Reply with a sticker; see :meth:`Client.send_sticker`."""
+        """Reply to this message with a sticker.
+
+        A shortcut for :meth:`Client.send_sticker` that sends to this message's
+        chat and, outside private chats, replies to this message.
+
+        Args:
+            sticker: The sticker to send: a local file path, an HTTP(S) URL for Telegram
+                to download, the ``file_id`` of a sticker already on Telegram, or
+                raw bytes or a binary file object (its ``.name``, if any, names
+                the upload).
+            quote: Reply to this message. ``None``, the default, replies to it
+                everywhere except in private chats; ``False`` sends a plain message to
+                the chat. Ignored when ``reply_to_message_id`` is given. In a forum
+                topic the message goes to this message's topic either way (under the
+                ``pyrogram`` and ``hydrogram`` shims, as in Pyrogram 2.0.106, a message
+                that doesn't reply goes to the General topic instead).
+            disable_notification: Deliver the message silently: recipients get a
+                notification with no sound.
+            reply_to_message_id: The id of a message in the same chat to reply
+                to, instead of this one. Can't be combined with ``reply_parameters``.
+            reply_markup: An inline keyboard, a custom reply keyboard, or an
+                instruction to remove the reply keyboard or force a reply.
+            progress: A callback to follow the upload, called as
+                ``progress(current, total, *progress_args)`` with the bytes sent so far
+                and the file's size. It may be a coroutine function. Calling
+                :meth:`Client.stop_transmission` in it cancels the upload.
+            progress_args: Extra arguments for ``progress``, passed after
+                ``current`` and ``total``.
+            **kwargs: Other keyword arguments of :meth:`Client.send_sticker`, such as
+                ``schedule_date`` or ``protect_content``. Pass ``quote=False`` with
+                ``reply_parameters``, which can't be combined with a reply to this
+                message.
+
+        Returns:
+            The sent message, or ``None`` if ``progress`` stopped the upload.
+
+        Raises:
+            ValueError: When the message has no chat (it was built by hand).
+        """
         return await self.client.send_sticker(
             **self._reply_args(quote, reply_to_message_id),
             sticker=sticker,
@@ -738,7 +1381,48 @@ class Message(Update):
         progress_args: tuple = (),
         **kwargs: Any,
     ) -> Message | None:
-        """Reply with a video note; see :meth:`Client.send_video_note`."""
+        """Reply to this message with a round video note.
+
+        A shortcut for :meth:`Client.send_video_note` that sends to this message's
+        chat and, outside private chats, replies to this message.
+
+        Args:
+            video_note: The video note to send: a local file path, the ``file_id`` of a video note
+                already on Telegram, or raw bytes or a binary file object (its
+                ``.name``, if any, names the upload). URLs are not accepted.
+            quote: Reply to this message. ``None``, the default, replies to it
+                everywhere except in private chats; ``False`` sends a plain message to
+                the chat. Ignored when ``reply_to_message_id`` is given. In a forum
+                topic the message goes to this message's topic either way (under the
+                ``pyrogram`` and ``hydrogram`` shims, as in Pyrogram 2.0.106, a message
+                that doesn't reply goes to the General topic instead).
+            duration: The video note's length, in seconds.
+            length: The video's width and height, in pixels (it is square).
+            thumb: A thumbnail for the video note: a local file path, or raw bytes or a
+                binary file object.
+            disable_notification: Deliver the message silently: recipients get a
+                notification with no sound.
+            reply_to_message_id: The id of a message in the same chat to reply
+                to, instead of this one. Can't be combined with ``reply_parameters``.
+            reply_markup: An inline keyboard, a custom reply keyboard, or an
+                instruction to remove the reply keyboard or force a reply.
+            progress: A callback to follow the upload, called as
+                ``progress(current, total, *progress_args)`` with the bytes sent so far
+                and the file's size. It may be a coroutine function. Calling
+                :meth:`Client.stop_transmission` in it cancels the upload.
+            progress_args: Extra arguments for ``progress``, passed after
+                ``current`` and ``total``.
+            **kwargs: Other keyword arguments of :meth:`Client.send_video_note`, such as
+                ``schedule_date`` or ``protect_content``. Pass ``quote=False`` with
+                ``reply_parameters``, which can't be combined with a reply to this
+                message.
+
+        Returns:
+            The sent message, or ``None`` if ``progress`` stopped the upload.
+
+        Raises:
+            ValueError: When the message has no chat (it was built by hand).
+        """
         return await self.client.send_video_note(
             **self._reply_args(quote, reply_to_message_id),
             video_note=video_note,
@@ -762,7 +1446,37 @@ class Message(Update):
         reply_markup: ReplyMarkup | None = None,
         **kwargs: Any,
     ) -> Message:
-        """Reply with a location; see :meth:`Client.send_location`."""
+        """Reply to this message with a location on the map.
+
+        A shortcut for :meth:`Client.send_location` that sends to this message's
+        chat and, outside private chats, replies to this message.
+
+        Args:
+            latitude: The location's latitude.
+            longitude: The location's longitude.
+            quote: Reply to this message. ``None``, the default, replies to it
+                everywhere except in private chats; ``False`` sends a plain message to
+                the chat. Ignored when ``reply_to_message_id`` is given. In a forum
+                topic the message goes to this message's topic either way (under the
+                ``pyrogram`` and ``hydrogram`` shims, as in Pyrogram 2.0.106, a message
+                that doesn't reply goes to the General topic instead).
+            disable_notification: Deliver the message silently: recipients get a
+                notification with no sound.
+            reply_to_message_id: The id of a message in the same chat to reply
+                to, instead of this one. Can't be combined with ``reply_parameters``.
+            reply_markup: An inline keyboard, a custom reply keyboard, or an
+                instruction to remove the reply keyboard or force a reply.
+            **kwargs: Other keyword arguments of :meth:`Client.send_location`, such as
+                ``schedule_date`` or ``protect_content``. Pass ``quote=False`` with
+                ``reply_parameters``, which can't be combined with a reply to this
+                message.
+
+        Returns:
+            The sent message.
+
+        Raises:
+            ValueError: When the message has no chat (it was built by hand).
+        """
         return await self.client.send_location(
             **self._reply_args(quote, reply_to_message_id),
             latitude=latitude,
@@ -786,7 +1500,41 @@ class Message(Update):
         reply_markup: ReplyMarkup | None = None,
         **kwargs: Any,
     ) -> Message:
-        """Reply with a venue; see :meth:`Client.send_venue`."""
+        """Reply to this message with a venue: a named place on the map.
+
+        A shortcut for :meth:`Client.send_venue` that sends to this message's
+        chat and, outside private chats, replies to this message.
+
+        Args:
+            latitude: The venue's latitude.
+            longitude: The venue's longitude.
+            title: The venue's name.
+            address: The venue's address.
+            quote: Reply to this message. ``None``, the default, replies to it
+                everywhere except in private chats; ``False`` sends a plain message to
+                the chat. Ignored when ``reply_to_message_id`` is given. In a forum
+                topic the message goes to this message's topic either way (under the
+                ``pyrogram`` and ``hydrogram`` shims, as in Pyrogram 2.0.106, a message
+                that doesn't reply goes to the General topic instead).
+            foursquare_id: The venue's Foursquare id, if it has one.
+            foursquare_type: The venue's Foursquare type, if it has one.
+            disable_notification: Deliver the message silently: recipients get a
+                notification with no sound.
+            reply_to_message_id: The id of a message in the same chat to reply
+                to, instead of this one. Can't be combined with ``reply_parameters``.
+            reply_markup: An inline keyboard, a custom reply keyboard, or an
+                instruction to remove the reply keyboard or force a reply.
+            **kwargs: Other keyword arguments of :meth:`Client.send_venue`, such as
+                ``schedule_date`` or ``protect_content``. Pass ``quote=False`` with
+                ``reply_parameters``, which can't be combined with a reply to this
+                message.
+
+        Returns:
+            The sent message.
+
+        Raises:
+            ValueError: When the message has no chat (it was built by hand).
+        """
         return await self.client.send_venue(
             **self._reply_args(quote, reply_to_message_id),
             latitude=latitude,
@@ -812,7 +1560,39 @@ class Message(Update):
         reply_markup: ReplyMarkup | None = None,
         **kwargs: Any,
     ) -> Message:
-        """Reply with a phone contact; see :meth:`Client.send_contact`."""
+        """Reply to this message with a phone contact.
+
+        A shortcut for :meth:`Client.send_contact` that sends to this message's
+        chat and, outside private chats, replies to this message.
+
+        Args:
+            phone_number: The contact's phone number.
+            first_name: The contact's first name.
+            quote: Reply to this message. ``None``, the default, replies to it
+                everywhere except in private chats; ``False`` sends a plain message to
+                the chat. Ignored when ``reply_to_message_id`` is given. In a forum
+                topic the message goes to this message's topic either way (under the
+                ``pyrogram`` and ``hydrogram`` shims, as in Pyrogram 2.0.106, a message
+                that doesn't reply goes to the General topic instead).
+            last_name: The contact's last name.
+            vcard: More details about the contact, as a vCard.
+            disable_notification: Deliver the message silently: recipients get a
+                notification with no sound.
+            reply_to_message_id: The id of a message in the same chat to reply
+                to, instead of this one. Can't be combined with ``reply_parameters``.
+            reply_markup: An inline keyboard, a custom reply keyboard, or an
+                instruction to remove the reply keyboard or force a reply.
+            **kwargs: Other keyword arguments of :meth:`Client.send_contact`, such as
+                ``schedule_date`` or ``protect_content``. Pass ``quote=False`` with
+                ``reply_parameters``, which can't be combined with a reply to this
+                message.
+
+        Returns:
+            The sent message.
+
+        Raises:
+            ValueError: When the message has no chat (it was built by hand).
+        """
         return await self.client.send_contact(
             **self._reply_args(quote, reply_to_message_id),
             phone_number=phone_number,
@@ -832,7 +1612,37 @@ class Message(Update):
         reply_to_message_id: int | None = None,
         **kwargs: Any,
     ) -> list[Message]:
-        """Reply with an album; see :meth:`Client.send_media_group`."""
+        """Reply to this message with an album of photos, videos, audio files or documents.
+
+        A shortcut for :meth:`Client.send_media_group` that sends to this message's
+        chat and, outside private chats, replies to this message.
+
+        Args:
+            media: The album's items: :class:`~oxigram.types.InputMediaPhoto`,
+                :class:`~oxigram.types.InputMediaVideo`,
+                :class:`~oxigram.types.InputMediaAudio` and
+                :class:`~oxigram.types.InputMediaDocument` objects, in order.
+            quote: Reply to this message. ``None``, the default, replies to it
+                everywhere except in private chats; ``False`` sends a plain message to
+                the chat. Ignored when ``reply_to_message_id`` is given. In a forum
+                topic the message goes to this message's topic either way (under the
+                ``pyrogram`` and ``hydrogram`` shims, as in Pyrogram 2.0.106, a message
+                that doesn't reply goes to the General topic instead).
+            disable_notification: Deliver the message silently: recipients get a
+                notification with no sound.
+            reply_to_message_id: The id of a message in the same chat to reply
+                to, instead of this one. Can't be combined with ``reply_parameters``.
+            **kwargs: Other keyword arguments of :meth:`Client.send_media_group`, such
+                as ``schedule_date`` or ``protect_content``. Pass ``quote=False`` with
+                ``reply_parameters``, which can't be combined with a reply to this
+                message.
+
+        Returns:
+            The sent messages, one per item.
+
+        Raises:
+            ValueError: When the message has no chat (it was built by hand).
+        """
         return await self.client.send_media_group(
             **self._reply_args(quote, reply_to_message_id),
             media=media,
@@ -852,7 +1662,43 @@ class Message(Update):
         reply_markup: ReplyMarkup | None = None,
         **kwargs: Any,
     ) -> Message:
-        """Reply with media already on Telegram; see :meth:`Client.send_cached_media`."""
+        """Reply to this message with media already on Telegram, by its ``file_id``.
+
+        A shortcut for :meth:`Client.send_cached_media` that sends to this message's
+        chat and, outside private chats, replies to this message.
+
+        Args:
+            file_id: The ``file_id`` of the media to send, of any kind (a photo, a
+                video, a sticker, ...).
+            quote: Reply to this message. ``None``, the default, replies to it
+                everywhere except in private chats; ``False`` sends a plain message to
+                the chat. Ignored when ``reply_to_message_id`` is given. In a forum
+                topic the message goes to this message's topic either way (under the
+                ``pyrogram`` and ``hydrogram`` shims, as in Pyrogram 2.0.106, a message
+                that doesn't reply goes to the General topic instead).
+            caption: A caption for the media.
+            parse_mode: How to parse ``caption``;
+                :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+                :meth:`Client.set_parse_mode` changed it.
+            caption_entities: Formatting entities to send with ``caption``,
+                instead of parsing it. ``caption`` is then sent verbatim.
+            disable_notification: Deliver the message silently: recipients get a
+                notification with no sound.
+            reply_to_message_id: The id of a message in the same chat to reply
+                to, instead of this one. Can't be combined with ``reply_parameters``.
+            reply_markup: An inline keyboard, a custom reply keyboard, or an
+                instruction to remove the reply keyboard or force a reply.
+            **kwargs: Other keyword arguments of :meth:`Client.send_cached_media`, such
+                as ``schedule_date`` or ``show_caption_above_media``. Pass
+                ``quote=False`` with ``reply_parameters``, which can't be combined with
+                a reply to this message.
+
+        Returns:
+            The sent message.
+
+        Raises:
+            ValueError: When the message has no chat (it was built by hand).
+        """
         return await self.client.send_cached_media(
             **self._reply_args(quote, reply_to_message_id),
             file_id=file_id,
@@ -865,7 +1711,21 @@ class Message(Update):
         )
 
     async def reply_chat_action(self, action: Any) -> bool:
-        """Send a chat action to this message's chat; see :meth:`Client.send_chat_action`."""
+        """Show a chat action, such as typing, in this message's chat.
+
+        A shortcut for :meth:`Client.send_chat_action` with
+        ``chat_id`` filled in.
+
+        Args:
+            action: The action to show, a :class:`~oxigram.enums.ChatAction`;
+                :attr:`~oxigram.enums.ChatAction.CANCEL` stops the current one.
+
+        Returns:
+            ``True`` on success.
+
+        Raises:
+            ValueError: When the message has no chat (it was built by hand).
+        """
         return await self.client.send_chat_action(chat_id=self._bound_chat_id(), action=action)
 
     async def reply_game(
@@ -877,7 +1737,36 @@ class Message(Update):
         reply_markup: ReplyMarkup | None = None,
         **kwargs: Any,
     ) -> Message:
-        """Reply with a game; see :meth:`Client.send_game`."""
+        """Reply to this message with a game.
+
+        A shortcut for :meth:`Client.send_game` that sends to this message's
+        chat and, outside private chats, replies to this message. Bots only.
+
+        Args:
+            game_short_name: The game's short name, as set up with @BotFather.
+            quote: Reply to this message. ``None``, the default, replies to it
+                everywhere except in private chats; ``False`` sends a plain message to
+                the chat. Ignored when ``reply_to_message_id`` is given. In a forum
+                topic the message goes to this message's topic either way (under the
+                ``pyrogram`` and ``hydrogram`` shims, as in Pyrogram 2.0.106, a message
+                that doesn't reply goes to the General topic instead).
+            disable_notification: Deliver the message silently: recipients get a
+                notification with no sound.
+            reply_to_message_id: The id of a message in the same chat to reply
+                to, instead of this one. Can't be combined with ``reply_parameters``.
+            reply_markup: An inline keyboard, a custom reply keyboard, or an
+                instruction to remove the reply keyboard or force a reply.
+            **kwargs: Other keyword arguments of :meth:`Client.send_game`, such as
+                ``schedule_date`` or ``protect_content``. Pass ``quote=False`` with
+                ``reply_parameters``, which can't be combined with a reply to this
+                message.
+
+        Returns:
+            The sent message.
+
+        Raises:
+            ValueError: When the message has no chat (it was built by hand).
+        """
         return await self.client.send_game(
             **self._reply_args(quote, reply_to_message_id),
             game_short_name=game_short_name,
@@ -894,7 +1783,49 @@ class Message(Update):
         progress: Any | None = None,
         progress_args: tuple = (),
     ) -> str | BytesIO | None:
-        """Download this message's media (see :meth:`Client.download_media`)."""
+        """Download this message's media.
+
+        A shortcut for :meth:`Client.download_media` with
+        ``message`` filled in. It downloads the message's
+        audio, document, photo, sticker, animation, video, voice note or video
+        note, or the new photo of a chat photo service message.
+
+        Args:
+            file_name: Where to save the file. A path ending in a separator is a
+                directory, and the file keeps its own name there (or gets a
+                generated one). Relative paths start from the working directory.
+                Left empty, the file goes into ``downloads/``.
+            in_memory: Keep the file in memory and return it as a ``BytesIO``
+                (named after the file), instead of writing it to disk.
+            block: Wait for the download to finish. ``False`` runs it in the
+                background and returns ``None`` at once.
+            progress: A callback to follow the download, called as
+                ``progress(current, total, *progress_args)`` with the bytes received
+                so far and the file's size. It may be a coroutine function. Calling
+                :meth:`Client.stop_transmission` in it cancels the download.
+            progress_args: Extra arguments for ``progress``, passed after
+                ``current`` and ``total``.
+
+        Returns:
+            The absolute path of the saved file; with ``in_memory``, the file as
+            a ``BytesIO``. ``None`` when ``block`` is off or ``progress`` stopped
+            the download.
+
+        Raises:
+            ValueError: When the message has no downloadable media.
+
+        Example:
+            ```python
+            path = await message.download()
+
+            # into a folder, keeping the file's name
+            path = await message.download("media/")
+
+            # in memory, without touching the disk
+            buffer = await message.download(in_memory=True)
+            data = buffer.getvalue()
+            ```
+        """
         return await self.client.download_media(
             message=self,
             file_name=file_name,
@@ -914,9 +1845,37 @@ class Message(Update):
         *,
         link_preview_options: LinkPreviewOptions | None = None,
     ) -> Message:
-        """Edit this message's text. (Alias: ``edit``.)
+        """Edit this message's text.
 
-        Returns the edited Message.
+        A shortcut for :meth:`Client.edit_message_text` with
+        ``chat_id`` and ``message_id`` filled in. ``edit`` is an alias.
+
+        Args:
+            text: The new text.
+            parse_mode: How to parse ``text``; :attr:`~oxigram.enums.ParseMode.DEFAULT`
+                (Markdown and HTML) unless :meth:`Client.set_parse_mode` changed it.
+            entities: Formatting entities to send with ``text``, instead of
+                parsing it. ``text`` is then sent verbatim.
+            disable_web_page_preview: Send no link preview. Can't be combined
+                with ``link_preview_options``.
+            reply_markup: An inline keyboard for the edited message.
+            link_preview_options: Which link to preview and how: its size, and
+                whether it goes above the text. Can't be combined with
+                ``disable_web_page_preview``.
+
+        Returns:
+            The edited message.
+
+        Raises:
+            ValueError: When the message has no chat or id (it was built by
+                hand), or when both ``disable_web_page_preview`` and
+                ``link_preview_options`` are given.
+
+        Example:
+            ```python
+            sent = await message.reply_text("Working on it...")
+            await sent.edit_text("Done!")
+            ```
         """
         return await self.client.edit_message_text(
             chat_id=self._bound_chat_id(),
@@ -942,7 +1901,26 @@ class Message(Update):
     ) -> Message:
         """Edit this media message's caption.
 
-        Returns the edited Message.
+        A shortcut for :meth:`Client.edit_message_caption` with
+        ``chat_id`` and ``message_id`` filled in.
+
+        Args:
+            caption: The new caption.
+            parse_mode: How to parse ``caption``;
+                :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+                :meth:`Client.set_parse_mode` changed it.
+            caption_entities: Formatting entities to send with ``caption``,
+                instead of parsing it. ``caption`` is then sent verbatim.
+            reply_markup: An inline keyboard for the edited message.
+            show_caption_above_media: Show the caption above the media instead
+                of below it.
+
+        Returns:
+            The edited message.
+
+        Raises:
+            ValueError: When the message has no chat or id (it was built by
+                hand).
         """
         return await self.client.edit_message_caption(
             chat_id=self._bound_chat_id(),
@@ -955,10 +1933,23 @@ class Message(Update):
         )
 
     async def edit_media(self, media: Any, reply_markup: ReplyMarkup | None = None) -> Message:
-        """Replace this message's media (an :class:`~oxigram.types.InputMedia`
-        descriptor).
+        """Replace this message's media with a new photo, video, animation, audio file or document.
 
-        Returns the edited Message.
+        A shortcut for :meth:`Client.edit_message_media` with
+        ``chat_id`` and ``message_id`` filled in.
+
+        Args:
+            media: The new media, as an :class:`~oxigram.types.InputMedia`
+                descriptor such as :class:`~oxigram.types.InputMediaPhoto`. A
+                caption of ``None`` keeps the old one and ``""`` clears it.
+            reply_markup: An inline keyboard for the edited message.
+
+        Returns:
+            The edited message.
+
+        Raises:
+            ValueError: When the message has no chat or id (it was built by
+                hand).
         """
         return await self.client.edit_message_media(
             chat_id=self._bound_chat_id(),
@@ -968,9 +1959,21 @@ class Message(Update):
         )
 
     async def edit_reply_markup(self, reply_markup: ReplyMarkup | None = None) -> Message:
-        """Edit only this message's inline keyboard.
+        """Edit this message's inline keyboard, leaving its text and media as they are.
 
-        Returns the edited Message.
+        A shortcut for :meth:`Client.edit_message_reply_markup` with
+        ``chat_id`` and ``message_id`` filled in.
+
+        Args:
+            reply_markup: The new inline keyboard. ``None``, the default, removes
+                the keyboard.
+
+        Returns:
+            The edited message.
+
+        Raises:
+            ValueError: When the message has no chat or id (it was built by
+                hand).
         """
         return await self.client.edit_message_reply_markup(
             chat_id=self._bound_chat_id(),
@@ -981,7 +1984,24 @@ class Message(Update):
     async def pin(
         self, disable_notification: bool = False, both_sides: bool = False
     ) -> Message | None:
-        """Pin this message (see :meth:`Client.pin_chat_message`)."""
+        """Pin this message in its chat.
+
+        A shortcut for :meth:`Client.pin_chat_message` with
+        ``chat_id`` and ``message_id`` filled in.
+
+        Args:
+            disable_notification: Pin it silently, without notifying the chat's
+                members.
+            both_sides: In a private chat, pin it for the other party too.
+
+        Returns:
+            The service message announcing the pin, or ``None`` when Telegram
+            sends none.
+
+        Raises:
+            ValueError: When the message has no chat or id (it was built by
+                hand).
+        """
         return await self.client.pin_chat_message(
             chat_id=self._bound_chat_id(),
             message_id=self._bound_message_id(),
@@ -990,12 +2010,44 @@ class Message(Update):
         )
 
     async def unpin(self) -> bool:
-        """Unpin this message."""
+        """Unpin this message.
+
+        A shortcut for :meth:`Client.unpin_chat_message` with
+        ``chat_id`` and ``message_id`` filled in.
+
+        Returns:
+            ``True`` on success.
+
+        Raises:
+            ValueError: When the message has no chat or id (it was built by
+                hand).
+        """
         return await self.client.unpin_chat_message(
             chat_id=self._bound_chat_id(), message_id=self._bound_message_id()
         )
 
     async def delete(self, revoke: bool = True) -> int:
+        """Delete this message.
+
+        A shortcut for :meth:`Client.delete_messages` with
+        ``chat_id`` and ``message_ids`` filled in.
+
+        Args:
+            revoke: Delete it for everyone. ``False`` deletes it only for
+                yourself, which works only in private chats and basic groups.
+
+        Returns:
+            How many messages were deleted.
+
+        Raises:
+            ValueError: When the message has no chat or id (it was built by
+                hand).
+
+        Example:
+            ```python
+            await message.delete()
+            ```
+        """
         return await self.client.delete_messages(
             chat_id=self._bound_chat_id(),
             message_ids=self._bound_message_id(),
@@ -1008,7 +2060,34 @@ class Message(Update):
         disable_notification: bool | None = None,
         schedule_date: datetime | None = None,
     ) -> Message:
-        """Forward this message to ``chat_id``."""
+        """Forward this message to another chat.
+
+        A shortcut for :meth:`Client.forward_messages` with
+        ``from_chat_id`` and ``message_ids`` filled in. The forwarded
+        message shows where it came from; :meth:`copy` sends one without that
+        header.
+
+        Args:
+            chat_id: The chat to forward to: a numeric chat id, a username (with
+                or without ``@``), or ``"me"`` / ``"self"`` for your own Saved
+                Messages.
+            disable_notification: Deliver the message silently: recipients get a
+                notification with no sound.
+            schedule_date: When to send the message, instead of now. Telegram
+                holds it in the chat's scheduled messages until then.
+
+        Returns:
+            The forwarded message.
+
+        Raises:
+            ValueError: When the message has no chat or id (it was built by
+                hand).
+
+        Example:
+            ```python
+            await message.forward("me")
+            ```
+        """
         return await self.client.forward_messages(
             chat_id=chat_id,
             from_chat_id=self._bound_chat_id(),
@@ -1032,16 +2111,61 @@ class Message(Update):
         message_thread_id: int | None = None,
         reply_parameters: ReplyParameters | None = None,
     ) -> Message | None:
-        """Send a copy of this message to ``chat_id``: the same text or
-        media, without the forward header. ``caption`` replaces a media
-        caption (``None`` keeps it); ``reply_markup`` replaces the keyboard
-        (left out, the original one is kept).
+        """Send a copy of this message to a chat, without the forward header.
 
-        Service, empty and (for user accounts) game messages are not copied:
-        a warning is logged and ``None`` returned, as in Pyrogram.
+        The copy is a new message with the same content. Text keeps its
+        formatting and is sent with :meth:`Client.send_message`; media is
+        re-sent by its ``file_id`` with :meth:`Client.send_cached_media`;
+        contacts, venues, locations, polls and games are sent again from their
+        details (a poll as a new poll with the same question and options).
+
+        Service messages, empty messages and, for user accounts, games are
+        not copied: a warning is logged and ``None`` returned, as in Pyrogram.
+        Copies of contacts, venues, locations and polls ignore
+        ``reply_to_message_id``, ``protect_content`` and ``reply_markup``, and
+        copies of games take only ``disable_notification``.
+
+        Args:
+            chat_id: The chat to send to: a numeric chat id, a username (with
+                or without ``@``), or ``"me"`` / ``"self"`` for your own Saved
+                Messages.
+            caption: A new caption for a photo, audio file, document, video,
+                animation or voice note. ``None``, the default, keeps the original
+                caption and its formatting.
+            parse_mode: How to parse ``caption``;
+                :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+                :meth:`Client.set_parse_mode` changed it.
+            caption_entities: Formatting entities to send with ``caption``,
+                instead of parsing it. ``caption`` is then sent verbatim.
+            disable_notification: Deliver the message silently: recipients get a
+                notification with no sound.
+            reply_to_message_id: The id of a message in the target chat to reply
+                to. Can't be combined with ``reply_parameters``.
+            schedule_date: When to send the message, instead of now. Telegram
+                holds it in the chat's scheduled messages until then.
+            protect_content: Keep the message from being forwarded or saved.
+            reply_markup: A keyboard for the copy: an inline keyboard, a custom
+                reply keyboard, or an instruction to remove the reply keyboard or
+                force a reply. Left out, the copy keeps the original's keyboard;
+                ``None`` sends it without one.
+            message_thread_id: The forum topic to send to, by the id of its first
+                message.
+            reply_parameters: What to reply to, when ``reply_to_message_id`` is not
+                enough: a message in another chat, or a quote of part of it.
+
+        Returns:
+            The copy, or ``None`` when the message can't be copied (see above).
 
         Raises:
-            ValueError: the message holds media that cannot be copied.
+            ValueError: When the message holds nothing that can be copied.
+
+        Example:
+            ```python
+            await message.copy("me")
+
+            # with a new caption, as a reply in the target chat
+            await message.copy(chat_id, caption="Look at this", reply_to_message_id=42)
+            ```
         """
         client = self.client
         markup = self.reply_markup if reply_markup is object else reply_markup
@@ -1160,15 +2284,47 @@ class Message(Update):
     ) -> Any:
         """Press a button of this message's keyboard, as a user would.
 
-        ``x`` alone picks the ``x``-th button counting row by row, or the
-        button labeled ``x``; ``x`` and ``y`` pick column ``x`` of row
-        ``y``. A reply-keyboard button sends its text as a reply; an inline
-        one answers with the bot's callback answer for a callback button
-        (see :meth:`Client.request_callback_answer`), else the button's URL
-        or switch-inline query.
+        A reply-keyboard button sends its text to the chat with
+        :meth:`reply_text`. A callback button asks the bot for its answer
+        through :meth:`Client.request_callback_answer` (user accounts only).
+        URL and switch-inline buttons are not followed: their URL or query is
+        returned.
+
+        Args:
+            x: Which button. With ``y`` left out, an ``int`` counts the buttons
+                row by row from ``0`` (negative values count from the end), and a
+                ``str`` picks the first button with that label. With ``y``, the
+                button's column in its row, from ``0``.
+            y: The button's row, from ``0``, to pick a button by column and row.
+            quote: For a reply-keyboard button, whether the text it sends
+                replies to this message, as in :meth:`reply_text`.
+            timeout: How many seconds to wait for the bot to answer a callback
+                button.
+
+        Returns:
+            What pressing the button gives: for a reply-keyboard button, the
+            message it sent; for a callback button, the bot's answer as
+            Telegram's raw ``BotCallbackAnswer`` object (as in Pyrogram); for a
+            URL button, the URL; for a switch-inline button, its query.
 
         Raises:
-            ValueError: there is no keyboard, or no such button.
+            ValueError: When the message has no keyboard, the button doesn't
+                exist, the arguments don't pick a button in one of the ways above,
+                or the button is of a kind this method doesn't support.
+            TimeoutError: When the bot doesn't answer a callback button within
+                ``timeout`` seconds.
+
+        Example:
+            ```python
+            # the first button
+            await message.click(0)
+
+            # the button labeled "Yes"
+            await message.click("Yes")
+
+            # column 1 of row 0
+            answer = await message.click(1, 0)
+            ```
         """
         markup = self.reply_markup
         if isinstance(markup, ReplyKeyboardMarkup):
@@ -1224,7 +2380,32 @@ class Message(Update):
         disable_notification: bool | None = None,
         reply_to_message_id: int | None = None,
     ) -> Any:
-        """Reply with a result of :meth:`Client.get_inline_bot_results`."""
+        """Reply to this message with a result of a bot's inline query.
+
+        A shortcut for :meth:`Client.send_inline_bot_result` that sends to this message's
+        chat and, outside private chats, replies to this message. User accounts only.
+
+        Args:
+            query_id: The id of the inline query's results, from
+                :meth:`Client.get_inline_bot_results`.
+            result_id: The id of the result to send.
+            quote: Reply to this message. ``None``, the default, replies to it
+                everywhere except in private chats; ``False`` sends a plain message to
+                the chat. Ignored when ``reply_to_message_id`` is given. In a forum
+                topic the message goes to this message's topic either way (under the
+                ``pyrogram`` and ``hydrogram`` shims, as in Pyrogram 2.0.106, a message
+                that doesn't reply goes to the General topic instead).
+            disable_notification: Deliver the message silently: recipients get a
+                notification with no sound.
+            reply_to_message_id: The id of a message in the same chat to reply
+                to, instead of this one.
+
+        Returns:
+            Telegram's raw reply (an ``Updates`` object), as in Pyrogram.
+
+        Raises:
+            ValueError: When the message has no chat (it was built by hand).
+        """
         return await self.client.send_inline_bot_result(
             disable_notification=disable_notification,
             query_id=query_id,
@@ -1233,15 +2414,51 @@ class Message(Update):
         )
 
     async def get_media_group(self) -> list[Message]:
-        """The messages of the album this message belongs to."""
+        """Get the messages of the album this message belongs to.
+
+        A shortcut for :meth:`Client.get_media_group` with
+        ``chat_id`` and ``message_id`` filled in.
+
+        Returns:
+            The album's messages, in order.
+
+        Raises:
+            ValueError: When the message isn't part of an album, or has no
+                chat or id.
+        """
         return await self.client.get_media_group(self._bound_chat_id(), self._bound_message_id())
 
     async def vote(self, option: int) -> Poll:
-        """Vote for an option (0-based) of this message's poll."""
+        """Vote in this message's poll.
+
+        A shortcut for :meth:`Client.vote_poll` with
+        ``chat_id`` and ``message_id`` filled in.
+
+        Args:
+            option: The 0-based index of the option to vote for.
+
+        Returns:
+            The poll, updated with the vote.
+
+        Raises:
+            ValueError: When the message has no chat or id (it was built by
+                hand).
+        """
         return await self.client.vote_poll(self._bound_chat_id(), self._bound_message_id(), option)
 
     async def retract_vote(self) -> Poll:
-        """Take back the vote in this message's poll."""
+        """Take back your vote in this message's poll.
+
+        A shortcut for :meth:`Client.retract_vote` with
+        ``chat_id`` and ``message_id`` filled in.
+
+        Returns:
+            The poll, updated without the vote.
+
+        Raises:
+            ValueError: When the message has no chat or id (it was built by
+                hand).
+        """
         return await self.client.retract_vote(self._bound_chat_id(), self._bound_message_id())
 
     async def react(
@@ -1251,8 +2468,33 @@ class Message(Update):
         *,
         add_to_recent: bool = False,
     ) -> bool:
-        """React to this message (an empty ``emoji`` removes the reaction);
-        see :meth:`Client.send_reaction`."""
+        """React to this message.
+
+        A shortcut for :meth:`Client.send_reaction` with
+        ``chat_id`` and ``message_id`` filled in.
+
+        Args:
+            emoji: The reaction: an emoji, a custom emoji id (``int``), or a list
+                of them (Premium accounts and channels can set several at once).
+                ``""``, the default, removes your reactions.
+            big: Play a bigger, longer animation.
+            add_to_recent: Add the reaction to your recently used ones.
+
+        Returns:
+            ``True`` on success.
+
+        Raises:
+            ValueError: When the message has no chat or id (it was built by
+                hand).
+
+        Example:
+            ```python
+            await message.react("👍")
+
+            # remove your reaction
+            await message.react()
+            ```
+        """
         return await self.client.send_reaction(
             chat_id=self._bound_chat_id(),
             message_id=self._bound_message_id(),
@@ -1263,8 +2505,12 @@ class Message(Update):
 
     @property
     def link(self) -> str:
-        """The t.me link of this message: by username for public groups and
-        channels, else the ``t.me/c/`` form."""
+        """The message's ``https://t.me/`` link.
+
+        By username for a public group, supergroup or channel; otherwise the
+        private ``t.me/c/`` form, which only opens for members of a supergroup or
+        channel.
+        """
         chat = self.chat
         if (
             chat is not None
@@ -1277,8 +2523,16 @@ class Message(Update):
     # -- serialization ----------------------------------------------------------
 
     def json(self) -> dict[str, Any]:
-        """This message as a Bot API-style dict (``message_id``, ``from``); an
-        oxigram helper. ``str(message)`` gives Pyrogram's own dump."""
+        """Return this message as a Bot API-style dict.
+
+        An oxigram helper: keys follow the Bot API (``message_id``, ``from``),
+        nested objects become dicts and ``date`` is a Unix timestamp. Only the
+        main attributes are included. ``str(message)`` gives Pyrogram's own JSON
+        dump instead.
+
+        Returns:
+            The message as a dict.
+        """
         out: dict[str, Any] = {
             "message_id": self.id,
             "chat": _obj_json(self.chat),

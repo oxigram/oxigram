@@ -17,9 +17,38 @@ if TYPE_CHECKING:
 
 
 class ChatMember(Object):
-    """A chat member: status, user (or, for a banned chat, ``chat``), admin
-    privileges or restrictions, and who invited, promoted or restricted
-    them, when."""
+    """A member of a chat: their status, rights, and who added, promoted or restricted them.
+
+    Returned by :meth:`Client.get_chat_member` and
+    :meth:`Client.get_chat_members`, and carried by
+    :class:`ChatMemberUpdated`. Which fields are set depends on the status
+    and on the chat: basic groups report less than supergroups and channels.
+
+    Attributes:
+        status (ChatMemberStatus): The member's status: owner, administrator,
+            member, restricted, left or banned.
+        user (User): The member. A chat banned from a supergroup or channel
+            (rather than a user) leaves this an empty ``User`` and sets
+            ``chat`` instead.
+        privileges (ChatPrivileges): The administrator rights of an owner or
+            administrator.
+        banned_rights (ChatPermissions): oxigram's earlier name for
+            ``permissions``, kept for compatibility; it holds the same rights.
+        chat (Chat): The chat that is banned or has left, when the member is a
+            chat rather than a user.
+        joined_date (datetime): When the member joined.
+        custom_title (str): An owner's or administrator's custom title.
+        until_date (datetime): When a ban or restriction ends.
+        invited_by (User): Who added the member to the chat.
+        promoted_by (User): Who made the member an administrator.
+        restricted_by (User): Who banned or restricted the member.
+        is_member (bool): For a restricted member, whether they are still in
+            the chat.
+        can_be_edited (bool): For an administrator, whether the account may
+            change their rights.
+        permissions (ChatPermissions): What a restricted or banned member may
+            still do.
+    """
 
     def __init__(
         self,
@@ -74,6 +103,7 @@ class ChatMember(Object):
 
     @property
     def user(self) -> User:
+        """The member, as a user (an empty ``User`` when the member is a chat)."""
         from .user import User
 
         if self._user is None:
@@ -81,6 +111,13 @@ class ChatMember(Object):
         return self._user
 
     def json(self) -> dict[str, Any]:
+        """A few of this member's fields as a plain dict.
+
+        Returns:
+            A dict with ``status`` (as its string value), ``user`` (the
+            user's fields as received) and ``privileges`` (each right as a
+            bool, or ``None``).
+        """
         return {
             "status": self.status.value if self.status else None,
             "user": self._user_data,
@@ -92,9 +129,22 @@ class ChatMember(Object):
 
 
 class ChatMemberUpdated(Update):
-    """A member's change in a group or channel: joining, leaving, a ban, a
-    promotion. ``old_chat_member``/``new_chat_member`` are ``None`` when the
-    user was not (or is no longer) in the chat."""
+    """A change to a member of a group or channel: a join, a departure, a ban or a promotion.
+
+    Handled by :class:`~oxigram.handlers.ChatMemberUpdatedHandler`
+    (``@app.on_chat_member_updated()``).
+
+    Attributes:
+        chat (Chat): The chat the change happened in, bound to the client.
+        from_user (User): Who made the change.
+        date (datetime): When the change happened.
+        old_chat_member (ChatMember): The member before the change. ``None``
+            when the user wasn't in the chat.
+        new_chat_member (ChatMember): The member after the change. ``None``
+            when the user is no longer in the chat.
+        invite_link (ChatInviteLink): The invite link the user joined by, if
+            any.
+    """
 
     def __init__(
         self,

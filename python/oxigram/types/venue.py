@@ -1,8 +1,4 @@
-"""Venue message media.
-
-Pyrogram's ``Venue`` — built from the native schema dicts, the fields
-Pyrogram's ``Venue._parse`` sets.
-"""
+"""Venue message media."""
 
 from __future__ import annotations
 
@@ -13,25 +9,16 @@ from .location import Location
 
 
 class Venue(FromDict):
-    """A venue.
+    """A place on the map with a name and an address (``Message.venue``).
 
-    Parameters:
-        location (:obj:`~oxigram.types.Location`):
-            Venue location.
-
-        title (``str``):
-            Name of the venue.
-
-        address (``str``):
-            Address of the venue.
-
-        foursquare_id (``str``, *optional*):
-            Foursquare identifier of the venue.
-
-        foursquare_type (``str``, *optional*):
-            Foursquare type of the venue (for example,
-            ``"arts_entertainment/default"``, ``"arts_entertainment/aquarium"``
-            or ``"food/icecream"``).
+    Attributes:
+        location (Location): Where the venue is.
+        title (str): The venue's name.
+        address (str): The venue's address.
+        foursquare_id (str): The venue's id on Foursquare, if it has one.
+            ``None`` when it is empty.
+        foursquare_type (str): The venue's Foursquare category, as sent
+            (possibly an empty string).
     """
 
     def __init__(
@@ -53,6 +40,11 @@ class Venue(FromDict):
         self.foursquare_type = foursquare_type
 
     def json(self) -> dict[str, Any]:
+        """This venue as a plain dict.
+
+        Returns:
+            A dict with every attribute, ``location`` as a dict too.
+        """
         return {
             "location": self.location.json() if self.location else None,
             "title": self.title,

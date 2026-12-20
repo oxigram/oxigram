@@ -12,10 +12,28 @@ from .object import Object
 
 
 class KeyboardButtonRequestUsers(Object):
-    """A ``request_users`` button: the user picks up to ``max_quantity``
-    users (bots or not, Premium or not, when given), and the choice comes
-    back as ``Message.users_shared`` with this ``request_id``; the
-    ``request_*`` flags ask for their names, usernames and photos."""
+    """What a ``request_users`` button of a reply keyboard asks for.
+
+    Pressing the button lets the user pick up to ``max_quantity`` users, and
+    the choice comes back to the bot as a message whose ``users_shared``
+    carries this ``request_id``. New past Pyrogram 2.0.106.
+
+    Attributes:
+        request_id (int): An id you choose, to tell which button the shared
+            users came from.
+        user_is_bot (bool): ``True`` to allow only bots, ``False`` to allow
+            only users that aren't bots, ``None`` for either.
+        user_is_premium (bool): ``True`` to allow only Premium users,
+            ``False`` to allow only users without Premium, ``None`` for
+            either.
+        max_quantity (int): How many users the user may pick at most.
+        request_name (bool): Also share the picked users' names. Only read
+            when sending; on received buttons it is ``None``.
+        request_username (bool): Also share their usernames. Only read when
+            sending; on received buttons it is ``None``.
+        request_photo (bool): Also share their profile photos. Only read when
+            sending; on received buttons it is ``None``.
+    """
 
     def __init__(
         self,
@@ -57,10 +75,37 @@ class KeyboardButtonRequestUsers(Object):
 
 
 class KeyboardButtonRequestChat(Object):
-    """A ``request_chat`` button: the user picks a group (or a channel,
-    with ``chat_is_channel``) matching the conditions given, and the choice
-    comes back as ``Message.chat_shared`` with this ``request_id``. The
-    administrator rights are the ones the user and the bot must have."""
+    """What a ``request_chat`` button of a reply keyboard asks for.
+
+    Pressing the button lets the user pick a group (or a channel, with
+    ``chat_is_channel``) matching the conditions given, and the choice comes
+    back to the bot as a message whose ``chat_shared`` carries this
+    ``request_id``. Conditions left as ``None`` don't restrict the choice.
+    New past Pyrogram 2.0.106.
+
+    Attributes:
+        request_id (int): An id you choose, to tell which button the shared
+            chat came from.
+        chat_is_channel (bool): Ask for a channel instead of a group.
+        chat_is_forum (bool): ``True`` to allow only forum supergroups,
+            ``False`` to allow only groups that aren't forums. Ignored for
+            channels.
+        chat_has_username (bool): ``True`` to allow only chats with a public
+            username, ``False`` to allow only chats without one.
+        chat_is_created (bool): Allow only chats the user created.
+        user_administrator_rights (ChatPrivileges): The administrator rights
+            the user must have in the chat.
+        bot_administrator_rights (ChatPrivileges): The administrator rights
+            the bot must have in the chat.
+        bot_is_member (bool): Allow only groups the bot is a member of.
+            Ignored for channels.
+        request_title (bool): Also share the chat's title. Only read when
+            sending; on received buttons it is ``None``.
+        request_username (bool): Also share the chat's username. Only read
+            when sending; on received buttons it is ``None``.
+        request_photo (bool): Also share the chat's photo. Only read when
+            sending; on received buttons it is ``None``.
+    """
 
     def __init__(
         self,
@@ -125,10 +170,28 @@ class KeyboardButtonRequestChat(Object):
 
 
 class KeyboardButton(Object):
-    """One button of a reply keyboard; pressing it sends its text, or the
-    user's contact or location when asked to. Past Pyrogram 2.0.106
-    (keyword-only), it can ask the user to pick users (``request_users``)
-    or a chat (``request_chat``)."""
+    """One button of a reply keyboard.
+
+    Pressing a plain button sends its text as a message. Give at most one of
+    the other arguments to make it do something else; if several are given,
+    only the first in this order is sent: ``request_contact``,
+    ``request_location``, ``web_app``, ``request_users``, ``request_chat``.
+    ``request_users`` and ``request_chat`` are new past Pyrogram 2.0.106 and
+    keyword-only.
+
+    Attributes:
+        text (str): The label on the button, and the text sent when it's
+            pressed as a plain button.
+        request_contact (bool): Send the user's phone number as a contact,
+            after they confirm.
+        request_location (bool): Send the user's current location, after
+            they confirm.
+        web_app (WebAppInfo): A Web App to open.
+        request_users (KeyboardButtonRequestUsers): Let the user pick users
+            to share with the bot.
+        request_chat (KeyboardButtonRequestChat): Let the user pick a chat to
+            share with the bot.
+    """
 
     def __init__(
         self,
@@ -178,8 +241,40 @@ class KeyboardButton(Object):
 
 
 class ReplyKeyboardMarkup(Object):
-    """A custom keyboard replacing the user's; rows hold
-    :class:`KeyboardButton` objects or plain strings."""
+    """A custom keyboard shown in place of the user's own keyboard.
+
+    Pass it as ``reply_markup`` when sending a message. Rows hold
+    :class:`KeyboardButton` objects or plain strings (a string is a button
+    that sends its text).
+
+    Attributes:
+        keyboard (list[list[KeyboardButton | str]]): The rows of buttons, top
+            to bottom. Any sequence of sequences is accepted and stored as
+            lists; received keyboards hold :class:`KeyboardButton` objects.
+        is_persistent (bool): Keep the keyboard shown when the user's own
+            keyboard is hidden.
+        resize_keyboard (bool): Fit the keyboard's height to its buttons
+            instead of making it as tall as the user's own keyboard.
+        one_time_keyboard (bool): Hide the keyboard once a button is pressed.
+        selective (bool): Show the keyboard only to the users the message
+            mentions, and to the sender of the message it replies to.
+        placeholder (str): The text shown in the input field while the
+            keyboard is open.
+
+    Example:
+        ```python
+        from oxigram.types import KeyboardButton, ReplyKeyboardMarkup
+
+        markup = ReplyKeyboardMarkup(
+            [
+                ["Help", "Settings"],
+                [KeyboardButton("Share my location", request_location=True)],
+            ],
+            resize_keyboard=True,
+        )
+        await app.send_message(chat_id, "Choose an option", reply_markup=markup)
+        ```
+    """
 
     def __init__(
         self,
@@ -227,7 +322,12 @@ class ReplyKeyboardMarkup(Object):
 
 
 class ReplyKeyboardRemove(Object):
-    """Removes the custom keyboard a previous message set."""
+    """An instruction to remove the custom keyboard a previous message set.
+
+    Attributes:
+        selective (bool): Remove it only for the users the message mentions,
+            and for the sender of the message it replies to.
+    """
 
     def __init__(self, selective: bool | None = None) -> None:
         self.selective = selective
@@ -241,7 +341,13 @@ class ReplyKeyboardRemove(Object):
 
 
 class ForceReply(Object):
-    """Shows the reply interface, as if the user tapped "Reply"."""
+    """An instruction to show the reply interface, as if the user tapped "Reply".
+
+    Attributes:
+        selective (bool): Show it only to the users the message mentions,
+            and to the sender of the message it replies to.
+        placeholder (str): The text shown in the input field while replying.
+    """
 
     def __init__(self, selective: bool | None = None, placeholder: str | None = None) -> None:
         self.selective = selective

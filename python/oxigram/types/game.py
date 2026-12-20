@@ -1,9 +1,4 @@
-"""Game message media.
-
-Pyrogram's ``Game`` — built from the native schema dicts, the fields
-Pyrogram's ``Game._parse`` sets: the game's identity and texts, its cover
-``Photo`` and its MP4 as an ``Animation``.
-"""
+"""Game message media: the game's identity and texts, its cover photo and animation."""
 
 from __future__ import annotations
 
@@ -15,30 +10,19 @@ from .photo import Photo
 
 
 class Game(FromDict):
-    """A game.
+    """A bot's HTML5 game, as a game message shows it (``Message.game``).
 
-    Use BotFather to create and edit games, their short names act as unique
-    identifiers.
+    Games are created and edited with BotFather, and a game's short name
+    identifies it. Bots send one with :meth:`Client.send_game`.
 
-    Parameters:
-        id (``int``):
-            Unique identifier of the game.
-
-        title (``str``):
-            Title of the game.
-
-        short_name (``str``):
-            Unique short name of the game.
-
-        description (``str``):
-            Description of the game.
-
-        photo (:obj:`~oxigram.types.Photo`):
-            Photo that will be displayed in the game message in chats.
-
-        animation (:obj:`~oxigram.types.Animation`, *optional*):
-            Animation that will be displayed in the game message in chats.
-            Upload via BotFather.
+    Attributes:
+        id (int): The game's id.
+        title (str): The game's title.
+        short_name (str): The game's short name, unique for its bot.
+        description (str): The game's description.
+        photo (Photo): The cover photo the game message shows.
+        animation (Animation): An animation the game message shows, if the
+            game has one.
     """
 
     def __init__(
@@ -66,6 +50,12 @@ class Game(FromDict):
         )
 
     def json(self) -> dict[str, Any]:
+        """This game as a plain dict.
+
+        Returns:
+            A dict with every attribute, ``photo`` and ``animation`` as dicts
+            too.
+        """
         return {
             "id": self.id,
             "title": self.title,

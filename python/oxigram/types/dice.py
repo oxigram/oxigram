@@ -1,8 +1,4 @@
-"""Dice message media.
-
-Pyrogram's ``Dice`` — built from the native schema dicts, the fields
-Pyrogram's ``Dice._parse`` sets.
-"""
+"""Dice message media."""
 
 from __future__ import annotations
 
@@ -12,14 +8,14 @@ from ._from_dict import FromDict
 
 
 class Dice(FromDict):
-    """A dice with a random value from 1 to 6 for currently supported base emoji.
+    """A dice, dart, ball or other animated emoji with a random value (``Message.dice``).
 
-    Parameters:
-        emoji (``str``):
-            Emoji on which the dice throw animation is based.
+    Send one with :meth:`Client.send_dice`.
 
-        value (``int``):
-            Value of the dice, 1-6 for currently supported base emoji.
+    Attributes:
+        emoji (str): The emoji the throw animates.
+        value (int): The value the throw landed on. Its range depends on the
+            emoji.
     """
 
     def __init__(
@@ -29,6 +25,11 @@ class Dice(FromDict):
         self.value = value
 
     def json(self) -> dict[str, Any]:
+        """This dice as a plain dict.
+
+        Returns:
+            A dict with ``emoji`` and ``value``.
+        """
         return {"emoji": self.emoji, "value": self.value}
 
     def __repr__(self) -> str:

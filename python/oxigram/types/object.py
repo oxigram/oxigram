@@ -36,13 +36,41 @@ def pyrogram_dump(value: Any) -> Any:
 
 
 class Object:
-    """The base of every type: prints as Pyrogram's JSON dump."""
+    """The base of every oxigram type.
+
+    ``str(obj)`` gives the object as indented JSON, the way Pyrogram prints
+    its objects: a ``"_"`` key naming the type, then every public attribute
+    that isn't ``None``, with dates and enums written as strings.
+    ``repr(obj)`` lists the same attributes as a constructor call.
+
+    Example:
+        ```python
+        message = await app.send_message("me", "Hi")
+        print(message)
+        ```
+    """
 
     _client: Client | None
 
     def bind(self, client: Client) -> None:
-        """Bind ``client`` to this object and every object nested in it, so
-        their bound methods work (for objects built by hand or unpickled)."""
+        """Bind a client to this object and every object nested in it.
+
+        Objects that come from a client are already bound to it. Bind the ones
+        built by hand or unpickled so their bound methods (such as
+        ``Message.reply_text`` or ``Chat.get_member``) have a client to use.
+
+        Args:
+            client: The client the bound methods should use.
+
+        Example:
+            ```python
+            import pickle
+
+            message = pickle.loads(data)
+            message.bind(app)
+            await message.reply_text("Restored")
+            ```
+        """
         self._client = client
         for value in vars(self).values():
             for item in value if isinstance(value, list) else [value]:
@@ -62,7 +90,12 @@ class Object:
 
 
 class List(list):
-    """A list of objects that prints like one."""
+    """A list of oxigram objects that prints like one.
+
+    Methods that return several objects return them in a ``List``: it is a
+    plain ``list``, and ``str()`` gives the whole list as indented JSON, in
+    the same format as :class:`Object`.
+    """
 
     __slots__ = ()
 

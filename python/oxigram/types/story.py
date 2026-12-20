@@ -27,8 +27,22 @@ if TYPE_CHECKING:
 
 
 class StoryViews(Object):
-    """How a story was received: views, forwards, reactions (each with its
-    count) and, for one's own stories, some recent viewers."""
+    """How a story was received: its views, forwards and reactions.
+
+    Found in :attr:`Story.views`; :meth:`Client.get_stories_views` returns a
+    list of these. New past Pyrogram 2.0.106, like stories.
+
+    Attributes:
+        views_count (int): How many times the story was viewed.
+        forwards_count (int): How many times it was forwarded, when Telegram
+            tells.
+        reactions_count (int): How many reactions it got, when Telegram
+            tells.
+        reactions (list[Reaction]): The reactions it got, each with its
+            count.
+        recent_viewers (list[User]): Some of the latest viewers, for your own
+            stories.
+    """
 
     def __init__(
         self,
@@ -54,13 +68,64 @@ def _chat(client: Client | None, data: Any) -> Chat | None:
 
 
 class Story(Update):
-    """A story a user or channel (``chat``) posted.
+    """A story a user or channel posted.
 
-    ``media`` is a photo or a video. A story that no longer exists has only
-    ``id``, ``chat`` and ``is_deleted``; one Telegram left out of a list
-    (``is_skipped``) only its dates too, until fetched by id. A story shared
-    in a message whose story Telegram did not send along has only ``id`` and
-    ``chat``.
+    :meth:`Client.get_stories` and the other story methods return these,
+    :attr:`~oxigram.types.Message.story` holds a story shared in a message,
+    and :meth:`Client.on_story` handlers receive new and edited ones. New
+    past Pyrogram 2.0.106.
+
+    Not every story is complete: one that no longer exists has only ``id``,
+    ``chat`` and ``is_deleted``; one Telegram left out of a list
+    (``is_skipped``) has its dates and ``is_close_friends`` too, until
+    fetched by id; and a story shared in a message whose story Telegram did
+    not send along has only ``id`` and ``chat``. Fields a story doesn't have
+    are ``None``.
+
+    Attributes:
+        id (int): The story's id, unique within its chat.
+        chat (Chat): The user or channel that posted the story.
+        from_user (User): The user who posted it, when Telegram names one
+            (as in a channel's stories).
+        sender_chat (Chat): The chat it was posted on behalf of, when Telegram
+            names one.
+        date (datetime): When it was posted.
+        expire_date (datetime): When it expires and leaves the chat's active
+            stories.
+        media (MessageMediaType): The kind of media:
+            :attr:`~oxigram.enums.MessageMediaType.PHOTO` or
+            :attr:`~oxigram.enums.MessageMediaType.VIDEO`.
+        photo (Photo): The photo, for a photo story.
+        video (Video): The video, for a video story.
+        caption (Str): The caption, with ``.html`` and ``.markdown`` forms
+            like a message's text.
+        caption_entities (list[MessageEntity]): The caption's formatting.
+        is_pinned (bool): Whether it stays on the profile after it expires.
+        is_public (bool): Whether everyone can see it.
+        is_close_friends (bool): Whether only close friends can see it.
+        is_contacts (bool): Whether only contacts can see it.
+        is_selected_contacts (bool): Whether only some chosen contacts can
+            see it.
+        is_edited (bool): Whether it was edited.
+        is_outgoing (bool): Whether you posted it.
+        has_protected_content (bool): Whether it can't be forwarded or saved.
+        views (StoryViews): Its views, forwards and reactions.
+        sent_reaction (Reaction): Your reaction to it.
+        forward_from (User): The user whose story this one reposts.
+        forward_from_chat (Chat): The chat whose story this one reposts.
+        forward_sender_name (str): The name of the reposted story's author,
+            when Telegram gives only a name.
+        forward_from_story_id (int): The id of the reposted story.
+        areas (list[StoryArea]): Its clickable areas, of the kinds oxigram
+            knows.
+        music (Audio): The audio played with it.
+        album_ids (list[int]): The ids of the story albums it's in.
+        is_pinned_to_top (bool): Whether it's pinned to the top of the
+            profile; only set on the stories
+            :meth:`Client.get_pinned_stories` returns.
+        is_deleted (bool): Whether the story no longer exists.
+        is_skipped (bool): Whether Telegram left the story's details out of
+            a list; fetch it by id to get them.
     """
 
     def __init__(
@@ -162,7 +227,23 @@ class Story(Update):
         return self._client, self.chat.id
 
     async def delete(self) -> bool:
-        """Delete this story; see :meth:`Client.delete_stories`."""
+        """Delete this story.
+
+        A shortcut for :meth:`Client.delete_stories` with ``chat_id`` and
+        ``story_ids`` filled in.
+
+        Returns:
+            ``True`` if the story was deleted, ``False`` if it wasn't.
+
+        Raises:
+            ConnectionError: When the story isn't bound to a client.
+            ValueError: When the story has no chat.
+
+        Example:
+            ```python
+            await story.delete()
+            ```
+        """
         client, chat_id = self._bound()
         return bool(await client.delete_stories(chat_id, self.id))
 
@@ -178,7 +259,52 @@ class Story(Update):
         areas: list[StoryArea] | None = None,
         music: Audio | str | None = None,
     ) -> Story:
-        """Edit this story; see :meth:`Client.edit_story`."""
+        """Edit this story.
+
+        A shortcut for :meth:`Client.edit_story` with ``chat_id`` and
+        ``story_id`` filled in. Only what you pass changes; arguments left
+        ``None`` keep the story's current media, caption, audience, areas
+        and music.
+
+        Args:
+            media: A new photo or video, as an
+                :class:`~oxigram.types.InputMediaPhoto` or
+                :class:`~oxigram.types.InputMediaVideo`. Its own caption is
+                ignored: use ``caption`` to change the caption.
+            caption: A new caption. An empty string removes it.
+            parse_mode: How to parse ``caption``;
+                :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML)
+                unless :meth:`Client.set_parse_mode` changed it.
+            caption_entities: Formatting entities to send with ``caption``,
+                instead of parsing it. ``caption`` is then sent verbatim.
+            privacy: Who may see the story from now on. ``allowed_users`` and
+                ``disallowed_users`` are only used with it.
+            allowed_users: The users who may see the story, with
+                :attr:`~oxigram.enums.StoryPrivacy.SELECTED_USERS` (required
+                then): numeric user ids or usernames.
+            disallowed_users: Users to leave out of the audience: numeric user
+                ids or usernames.
+            areas: New clickable areas, replacing the current ones. An empty
+                list removes them.
+            music: A new audio to play with the story: an
+                :class:`~oxigram.types.Audio` or the ``file_id`` of one
+                already on Telegram.
+
+        Returns:
+            The edited story.
+
+        Raises:
+            ConnectionError: When the story isn't bound to a client.
+            ValueError: When the story has no chat, ``media`` is not a photo
+                or a video, or ``privacy`` is
+                :attr:`~oxigram.enums.StoryPrivacy.SELECTED_USERS` without
+                ``allowed_users``.
+
+        Example:
+            ```python
+            await story.edit(caption="New caption")
+            ```
+        """
         client, chat_id = self._bound()
         return await client.edit_story(
             chat_id,
@@ -200,43 +326,178 @@ class Story(Update):
         parse_mode: ParseMode | None = None,
         caption_entities: list[MessageEntity] | None = None,
     ) -> Story:
-        """Replace this story's caption (an empty one removes it)."""
+        """Replace this story's caption.
+
+        A shortcut for :meth:`edit` (and so :meth:`Client.edit_story`) that
+        changes only the caption.
+
+        Args:
+            caption: The new caption. An empty string removes it.
+            parse_mode: How to parse ``caption``;
+                :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML)
+                unless :meth:`Client.set_parse_mode` changed it.
+            caption_entities: Formatting entities to send with ``caption``,
+                instead of parsing it. ``caption`` is then sent verbatim.
+
+        Returns:
+            The edited story.
+
+        Raises:
+            ConnectionError: When the story isn't bound to a client.
+            ValueError: When the story has no chat.
+        """
         return await self.edit(
             caption=caption, parse_mode=parse_mode, caption_entities=caption_entities
         )
 
     async def react(self, reaction: str | int | None = None) -> bool:
-        """React to this story; see :meth:`Client.send_story_reaction`."""
+        """React to this story, or take your reaction back.
+
+        A shortcut for :meth:`Client.send_story_reaction` with ``chat_id`` and
+        ``story_id`` filled in. The reaction is added to your recently used
+        reactions.
+
+        Args:
+            reaction: The reaction: an emoji (``str``) or the id of a custom
+                emoji (``int``). ``None`` or an empty string takes your
+                reaction back.
+
+        Returns:
+            ``True`` on success.
+
+        Raises:
+            ConnectionError: When the story isn't bound to a client.
+            ValueError: When the story has no chat.
+
+        Example:
+            ```python
+            await story.react("🔥")
+            ```
+        """
         client, chat_id = self._bound()
         return await client.send_story_reaction(chat_id, self.id, reaction)
 
     async def pin(self) -> bool:
-        """Keep this story on the profile after it expires."""
+        """Keep this story on the profile after it expires.
+
+        A shortcut for :meth:`Client.pin_stories` with ``chat_id`` and
+        ``story_ids`` filled in.
+
+        Returns:
+            ``True`` if the story changed, ``False`` if it didn't.
+
+        Raises:
+            ConnectionError: When the story isn't bound to a client.
+            ValueError: When the story has no chat.
+        """
         client, chat_id = self._bound()
         return bool(await client.pin_stories(chat_id, self.id))
 
     async def unpin(self) -> bool:
-        """Stop keeping this story on the profile."""
+        """Stop keeping this story on the profile.
+
+        A shortcut for :meth:`Client.unpin_stories` with ``chat_id`` and
+        ``story_ids`` filled in. The story stays in the archive.
+
+        Returns:
+            ``True`` if the story changed, ``False`` if it didn't.
+
+        Raises:
+            ConnectionError: When the story isn't bound to a client.
+            ValueError: When the story has no chat.
+        """
         client, chat_id = self._bound()
         return bool(await client.unpin_stories(chat_id, self.id))
 
     async def export_link(self) -> str:
-        """This story's t.me link; see :meth:`Client.export_story_link`."""
+        """Get this story's t.me link.
+
+        A shortcut for :meth:`Client.export_story_link` with ``chat_id`` and
+        ``story_id`` filled in. Only stories of chats with a public username
+        have a link.
+
+        Returns:
+            The story's link.
+
+        Raises:
+            ConnectionError: When the story isn't bound to a client.
+            ValueError: When the story has no chat.
+        """
         client, chat_id = self._bound()
         return await client.export_story_link(chat_id, self.id)
 
     async def forward(self, chat_id: int | str, **kwargs: Any) -> Any:
-        """Share this story in a chat; see :meth:`Client.forward_story`."""
+        """Share this story in a chat, as a message.
+
+        A shortcut for :meth:`Client.forward_story` with ``from_chat_id`` and
+        ``story_id`` filled in.
+
+        Args:
+            chat_id: The chat to send to: a numeric chat id, a username (with
+                or without ``@``), or ``"me"`` / ``"self"`` for your own Saved
+                Messages.
+            **kwargs: The other options of :meth:`Client.forward_story`, such
+                as ``disable_notification`` or ``reply_to_message_id``.
+
+        Returns:
+            The sent message.
+
+        Raises:
+            ConnectionError: When the story isn't bound to a client.
+            ValueError: When the story has no chat.
+
+        Example:
+            ```python
+            await story.forward("me")
+            ```
+        """
         client, from_chat_id = self._bound()
         return await client.forward_story(chat_id, from_chat_id, self.id, **kwargs)
 
     async def read(self) -> bool:
-        """Mark the chat's stories up to this one as seen."""
+        """Mark the chat's stories up to this one as seen.
+
+        A shortcut for :meth:`Client.read_stories` with ``chat_id`` and
+        ``max_id`` filled in.
+
+        Returns:
+            ``True`` if any story was newly marked as seen, ``False`` if none
+            was.
+
+        Raises:
+            ConnectionError: When the story isn't bound to a client.
+            ValueError: When the story has no chat.
+        """
         client, chat_id = self._bound()
         return bool(await client.read_stories(chat_id, self.id))
 
     async def download(self, file_name: str = "downloads/", **kwargs: Any) -> Any:
-        """Download this story's photo or video; see :meth:`Client.download_media`."""
+        """Download this story's photo or video.
+
+        A shortcut for :meth:`Client.download_media` with the story's media
+        filled in.
+
+        Args:
+            file_name: Where to save the file. A path ending in a separator
+                (``/``, the default ``"downloads/"``) is a directory to save
+                it in under its own name; anything else is the file's path.
+            **kwargs: The other options of :meth:`Client.download_media`:
+                ``in_memory``, ``block``, ``progress`` and ``progress_args``.
+
+        Returns:
+            The absolute path of the downloaded file; with ``in_memory``, the
+            file as a :class:`io.BytesIO`. ``None`` if ``block`` is off or
+            ``progress`` stopped the download.
+
+        Raises:
+            ConnectionError: When the story isn't bound to a client.
+            ValueError: When the story has no chat, or no photo or video.
+
+        Example:
+            ```python
+            path = await story.download()
+            ```
+        """
         client, _ = self._bound()
         media = self.photo or self.video
         if media is None:
@@ -261,14 +522,26 @@ def _views(client: Client | None, views: dict[str, Any] | None) -> StoryViews | 
 
 
 class StoryInteraction(Object):
-    """One entry of a story's viewer or reactor list.
+    """One entry of a story's viewer or reaction list.
 
-    ``type`` says which: ``"view"`` (``user`` saw it at ``date``, maybe
-    with a ``reaction``), ``"reaction"`` (``user`` or ``chat`` reacted),
-    ``"forward"`` (``message`` forwarded the story to a public chat) or
-    ``"repost"`` (``story`` reposted it). ``is_blocked`` and
-    ``is_blocked_from_stories`` tell whether the account blocked the viewer
-    entirely or from its stories.
+    :meth:`Client.get_story_viewers` and :meth:`Client.get_story_reactions`
+    yield these. New past Pyrogram 2.0.106, like stories.
+
+    Attributes:
+        type (str): What the entry is: ``"view"`` (``user`` saw the story at
+            ``date``, maybe with a ``reaction``), ``"reaction"`` (``user`` or
+            ``chat`` reacted), ``"forward"`` (``message`` forwarded the story
+            to a public chat) or ``"repost"`` (``story`` reposted it).
+        user (User): The user who viewed or reacted.
+        chat (Chat): The chat that reacted, when a chat did.
+        date (datetime): When the user viewed or reacted.
+        reaction (Reaction): The reaction, if any.
+        message (Message): The message that forwarded the story, for
+            ``"forward"`` entries.
+        story (Story): The story that reposted it, for ``"repost"`` entries.
+        is_blocked (bool): Whether you blocked the viewer entirely.
+        is_blocked_from_stories (bool): Whether you blocked the viewer from
+            your stories.
     """
 
     def __init__(
@@ -315,7 +588,15 @@ class StoryInteraction(Object):
 
 
 class ReportOption(Object):
-    """A reason to pick when reporting: show ``text``, send back ``option``."""
+    """A reason to pick when reporting stories.
+
+    Found in :attr:`ReportResult.options`. New past Pyrogram 2.0.106.
+
+    Attributes:
+        text (str): The reason, to show the user.
+        option (bytes): What to pass back as the ``option`` of
+            :meth:`Client.report_stories` to pick this reason.
+    """
 
     def __init__(self, *, text: str, option: bytes) -> None:
         self.text = text
@@ -323,11 +604,22 @@ class ReportOption(Object):
 
 
 class ReportResult(Object):
-    """Telegram's answer to a report.
+    """Telegram's answer to a report, from :meth:`Client.report_stories`.
 
-    ``type`` is ``"choose_option"`` (report again with one of ``options``),
-    ``"add_comment"`` (report again with ``option`` and a comment, which
-    ``is_optional`` may allow to be empty) or ``"reported"`` (done).
+    Reporting goes in steps: report again as ``type`` asks until it is
+    ``"reported"``. New past Pyrogram 2.0.106.
+
+    Attributes:
+        type (str): What comes next: ``"choose_option"`` (report again with
+            one of ``options``), ``"add_comment"`` (report again with
+            ``option`` and a comment) or ``"reported"`` (done).
+        title (str): The title to show above the options.
+        options (list[ReportOption]): The reasons to choose from, for
+            ``"choose_option"``.
+        is_optional (bool): Whether the comment may be left empty, for
+            ``"add_comment"``.
+        option (bytes): The ``option`` to report again with, along with the
+            comment, for ``"add_comment"``.
     """
 
     def __init__(
@@ -362,8 +654,16 @@ class ReportResult(Object):
 
 
 class ChatStories(Object):
-    """The stories one chat has up (``Client.get_all_stories``), and up to
-    which one the account has seen them (``max_read_id``)."""
+    """The active stories of one chat, as :meth:`Client.get_all_stories` yields them.
+
+    New past Pyrogram 2.0.106.
+
+    Attributes:
+        chat (Chat): The user or channel that posted the stories.
+        max_read_id (int): The id of the latest of these stories you have
+            seen.
+        stories (list[Story]): The chat's active stories.
+    """
 
     def __init__(self, *, chat: Chat | None, max_read_id: int | None, stories: list[Story]) -> None:
         self.chat = chat
@@ -380,8 +680,16 @@ class ChatStories(Object):
 
 
 class StealthMode(Object):
-    """Stealth mode (Premium): on until ``active_until_date``; it cannot be
-    turned on again before ``cooldown_until_date``."""
+    """The state of stealth mode, which lets a Premium account watch stories unseen.
+
+    :meth:`Client.activate_stealth_mode` returns it. New past Pyrogram
+    2.0.106.
+
+    Attributes:
+        active_until_date (datetime): When stealth mode turns off.
+        cooldown_until_date (datetime): When stealth mode can be turned on
+            again.
+    """
 
     def __init__(
         self,
@@ -401,8 +709,16 @@ class StealthMode(Object):
 
 
 class StoryAlbum(Object):
-    """A named album of a chat's profile stories, with a photo or video
-    cover."""
+    """A named album of a chat's profile stories, with a photo or video cover.
+
+    New past Pyrogram 2.0.106.
+
+    Attributes:
+        album_id (int): The album's id.
+        title (str): The album's name.
+        icon_photo (Photo): The album's cover, when it is a photo.
+        icon_video (Video): The album's cover, when it is a video.
+    """
 
     def __init__(
         self,
@@ -429,8 +745,15 @@ class StoryAlbum(Object):
 
 
 class StoriesRead(Update):
-    """The account saw a chat's stories up to ``max_id`` (on any of its
-    devices)."""
+    """An update telling that you saw a chat's stories, on any of your devices.
+
+    :meth:`Client.on_stories_read` handlers receive these. New past Pyrogram
+    2.0.106.
+
+    Attributes:
+        chat (Chat): The user or channel whose stories you saw.
+        max_id (int): The id of the latest story you saw.
+    """
 
     def __init__(self, *, chat: Chat | None, max_id: int, client: Client | None = None) -> None:
         self._client = client
@@ -443,11 +766,23 @@ class StoriesRead(Update):
 
 
 class StoryReactionUpdated(Update):
-    """A reaction to a story.
+    """An update telling that someone reacted to a story.
 
-    With ``is_outgoing``, the account reacted (on another device) to story
-    ``story_id`` of ``chat``; otherwise ``user`` (or ``actor_chat``) reacted
-    to one of the account's own stories, and ``chat`` is None.
+    :meth:`Client.on_story_reaction` handlers receive these. With
+    ``is_outgoing``, you reacted (on another device) to story ``story_id`` of
+    ``chat``; otherwise ``user`` (or ``actor_chat``) reacted to one of your
+    own stories, and ``chat`` is ``None``. New past Pyrogram 2.0.106.
+
+    Attributes:
+        chat (Chat): The user or channel whose story you reacted to; ``None``
+            when someone reacted to your story.
+        story_id (int): The id of the story.
+        reaction (Reaction): The reaction; ``None`` when it was taken back
+            (or was a paid reaction).
+        user (User): The user who reacted to your story.
+        actor_chat (Chat): The chat that reacted to your story, when a chat
+            did.
+        is_outgoing (bool): Whether you were the one who reacted.
     """
 
     def __init__(

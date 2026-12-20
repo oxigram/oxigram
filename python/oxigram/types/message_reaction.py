@@ -24,12 +24,25 @@ def _chat(client: Client | None, data: Any) -> Chat | None:
 
 
 class MessageReactionUpdated(Update):
-    """A user changed their reactions to a message (bots that administer
-    the chat get these).
+    """A change to the reactions someone left on a message.
 
-    ``user`` reacted, or ``actor_chat`` when an anonymous admin did;
-    ``old_reaction`` and ``new_reaction`` are the whole sets before and
-    after.
+    Bots that administer the chat receive these, through
+    :class:`~oxigram.handlers.MessageReactionUpdatedHandler`
+    (``@app.on_message_reaction()``). New in oxigram, past Pyrogram
+    2.0.106.
+
+    Attributes:
+        chat (Chat): The chat the message is in, bound to the client.
+        message_id (int): The id of the message.
+        date (datetime): When the reactions changed.
+        user (User): The user who changed their reactions. ``None`` when an
+            anonymous administrator did; see ``actor_chat``.
+        actor_chat (Chat): The chat an anonymous administrator reacted on
+            behalf of.
+        old_reaction (list[Reaction]): Every reaction they had left before
+            the change.
+        new_reaction (list[Reaction]): Every reaction they have left after
+            the change.
     """
 
     def __init__(
@@ -68,8 +81,20 @@ class MessageReactionUpdated(Update):
 
 
 class MessageReactionCountUpdated(Update):
-    """The anonymous reactions on a channel post changed; ``reactions``
-    holds every reaction with its new ``count``."""
+    """A change to the anonymous reactions on a channel post.
+
+    Received through
+    :class:`~oxigram.handlers.MessageReactionCountUpdatedHandler`
+    (``@app.on_message_reaction_count()``). New in oxigram, past
+    Pyrogram 2.0.106.
+
+    Attributes:
+        chat (Chat): The channel, bound to the client.
+        message_id (int): The id of the post.
+        date (datetime): When the reactions changed.
+        reactions (list[Reaction]): Every reaction on the post, each with its
+            new ``count``.
+    """
 
     def __init__(
         self,

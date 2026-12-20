@@ -19,12 +19,69 @@ if TYPE_CHECKING:
 
 
 class Chat(FromDict):
-    """A chat (private conversation, basic group, supergroup or channel).
+    """A chat: a private conversation, a bot, a basic group, a supergroup or a channel.
 
-    Instances coming from updates are bound to the receiving client, so the
-    bound methods (``get_member``, ``ban_member``, …) work. The full-chat
-    fields (``bio``, ``description``, ``members_count``, ``invite_link``, …)
-    are only set by :meth:`~pyrogram.Client.get_chat`.
+    Chats that come from updates and client methods are bound to the client
+    that received them, so the bound methods (:meth:`get_member`,
+    :meth:`ban_member`, ...) work. On a chat that isn't bound (built by hand,
+    or unpickled without :meth:`~oxigram.types.Object.bind`) they raise
+    ``ConnectionError``. The full-chat details (``bio``, ``description``,
+    ``invite_link``, ``pinned_message``, ...) are filled only by
+    :meth:`Client.get_chat`; elsewhere they are ``None``.
+
+    Attributes:
+        id (int): The chat's id. Users and bots have positive ids, basic
+            groups negative ones, and supergroups and channels negative ids
+            starting with ``-100``.
+        type (ChatType): What kind of chat this is.
+        title (str): The title of a group, supergroup or channel. ``None``
+            for private chats.
+        username (str): The chat's public username, without ``@``.
+        first_name (str): The user's first name, in private chats and bots.
+        last_name (str): The user's last name, in private chats and bots.
+        dc_id (int): The data center that stores the chat's photo. ``None``
+            when the chat has no photo.
+        bio (str): The user's bio, in private chats. Filled by
+            :meth:`Client.get_chat`.
+        description (str): The description of a group, supergroup or
+            channel. Filled by :meth:`Client.get_chat`.
+        members_count (int): How many members the group, supergroup or
+            channel has, when Telegram includes the count.
+        invite_link (str): The chat's primary invite link, when the account
+            can see it. Filled by :meth:`Client.get_chat`.
+        has_protected_content (bool): Whether the chat's messages can't be
+            forwarded or saved.
+        sticker_set_name (str): The short name of the supergroup's sticker
+            set. Filled by :meth:`Client.get_chat`.
+        can_set_sticker_set (bool): Whether the account may set the
+            supergroup's sticker set. Filled by :meth:`Client.get_chat`.
+        linked_chat (Chat): A channel's discussion group, or the channel a
+            discussion group belongs to. Filled by :meth:`Client.get_chat`.
+        pinned_message (Message): The chat's pinned message. Filled by
+            :meth:`Client.get_chat`.
+        distance (int): How far away the chat is, in meters. Filled by
+            :meth:`Client.get_nearby_chats`.
+        is_verified (bool): Whether Telegram verified the user or channel.
+        is_restricted (bool): Whether the chat is restricted; see
+            ``restrictions`` for why.
+        is_creator (bool): Whether the account created the group,
+            supergroup or channel.
+        is_scam (bool): Whether Telegram flagged the chat as a scam.
+        is_fake (bool): Whether Telegram flagged the chat as impersonating
+            someone.
+        is_support (bool): Whether the user is official Telegram support.
+        photo (ChatPhoto): The chat's current profile photo.
+        restrictions (list[Restriction]): Why the chat is restricted, and on
+            which platforms. ``None`` when it isn't.
+        permissions (ChatPermissions): What members of a group or
+            supergroup may do by default.
+        available_reactions (ChatReactions): The reactions the group,
+            supergroup or channel allows. Filled by :meth:`Client.get_chat`.
+        send_as_chat (Chat): The identity the account sends as in this chat.
+            oxigram doesn't fill it, so it is always ``None``; see
+            :meth:`Client.get_send_as_chats`.
+        is_forum (bool): ``True`` for a supergroup with forum topics,
+            ``None`` otherwise.
     """
 
     def __init__(
@@ -123,7 +180,21 @@ class Chat(FromDict):
     # -- bound methods (Pyrogram subset) --------------------------------------
 
     async def get_member(self, user_id: int) -> ChatMember:
-        """Get information about one member of this chat."""
+        """Get one member of this chat: a shortcut for :meth:`Client.get_chat_member`.
+
+        Args:
+            user_id: The member: a numeric user id, a username (with or
+                without ``@``), or ``"me"`` / ``"self"`` for yourself.
+
+        Returns:
+            The member, with their status and rights in this chat.
+
+        Example:
+            ```python
+            member = await chat.get_member(user_id)
+            print(member.status)
+            ```
+        """
         return await self._bound_client().get_chat_member(self._bound_id(), user_id)
 
     def get_members(
@@ -132,21 +203,73 @@ class Chat(FromDict):
         limit: int = 0,
         filter: ChatMembersFilter = ChatMembersFilter.SEARCH,
     ) -> AsyncIterator[ChatMember]:
-        """Iterate over the members of this chat; see :meth:`Client.get_chat_members`."""
+        """Iterate over the members of this chat: a shortcut for :meth:`Client.get_chat_members`.
+
+        Args:
+            query: Text to search members by. Applies only with the
+                ``SEARCH``, ``BANNED`` and ``RESTRICTED`` filters; basic
+                groups ignore it.
+            limit: How many members to yield at most. ``0``, the default,
+                yields all of them.
+            filter: Which members to list. Basic groups ignore it and list
+                everyone.
+
+        Yields:
+            The chat's members, as :class:`~oxigram.types.ChatMember`.
+
+        Example:
+            ```python
+            from oxigram import enums
+
+            async for member in chat.get_members(filter=enums.ChatMembersFilter.ADMINISTRATORS):
+                print(member.user.first_name)
+            ```
+        """
         return self._bound_client().get_chat_members(self._bound_id(), query, limit, filter)
 
     async def get_members_count(self) -> int:
-        """The number of members in this chat."""
+        """Count the members of this chat: a shortcut for :meth:`Client.get_chat_members_count`.
+
+        Returns:
+            How many members the chat has.
+        """
         return await self._bound_client().get_chat_members_count(self._bound_id())
 
     async def ban_member(
         self, user_id: int | str, until_date: datetime | None = None
     ) -> Message | bool:
-        """Ban (and kick) a member from this chat."""
+        """Ban a member from this chat: a shortcut for :meth:`Client.ban_chat_member`.
+
+        The member is removed. In supergroups and channels they can't come
+        back until unbanned or until the ban expires; in basic groups they
+        can be added back.
+
+        Args:
+            user_id: The member to ban: a numeric user id or a username
+                (with or without ``@``).
+            until_date: When the ban ends. Bans forever if omitted.
+
+        Returns:
+            The service message announcing the removal when Telegram sends
+            one, otherwise ``True``.
+
+        Example:
+            ```python
+            await chat.ban_member(user_id)
+            ```
+        """
         return await self._bound_client().ban_chat_member(self._bound_id(), user_id, until_date)
 
     async def unban_member(self, user_id: int) -> bool:
-        """Unban a member of this chat."""
+        """Unban a user from this chat: a shortcut for :meth:`Client.unban_chat_member`.
+
+        Args:
+            user_id: The user to unban: a numeric user id or a username
+                (with or without ``@``).
+
+        Returns:
+            ``True`` on success.
+        """
         return await self._bound_client().unban_chat_member(self._bound_id(), user_id)
 
     async def restrict_member(
@@ -155,7 +278,28 @@ class Chat(FromDict):
         permissions: ChatPermissions,
         until_date: datetime | None = None,
     ) -> Chat:
-        """Restrict what a member of this chat can do."""
+        """Restrict what a member of this chat can do: a shortcut for
+        :meth:`Client.restrict_chat_member`.
+
+        Args:
+            user_id: The member to restrict: a numeric user id or a username
+                (with or without ``@``).
+            permissions: What the member may still do. A right left out is
+                not granted, so ``ChatPermissions()`` mutes them.
+            until_date: When the restriction ends. Restricts forever if
+                omitted.
+
+        Returns:
+            The chat.
+
+        Example:
+            ```python
+            from oxigram.types import ChatPermissions
+
+            # Mute
+            await chat.restrict_member(user_id, ChatPermissions())
+            ```
+        """
         return await self._bound_client().restrict_chat_member(
             self._bound_id(), user_id, permissions, until_date
         )
@@ -165,69 +309,186 @@ class Chat(FromDict):
         user_id: int | str,
         privileges: ChatPrivileges | None = None,
     ) -> bool:
-        """Promote (or demote, with all-false privileges) a member."""
+        """Promote a member of this chat to administrator: a shortcut for
+        :meth:`Client.promote_chat_member`.
+
+        Args:
+            user_id: The member to promote: a numeric user id or a username
+                (with or without ``@``).
+            privileges: The administrator rights to give. Omitted, the
+                member gets ``ChatPrivileges()``'s defaults (only
+                ``can_manage_chat``). Rights that are all ``False`` demote
+                them.
+
+        Returns:
+            ``True`` on success.
+
+        Example:
+            ```python
+            from oxigram.types import ChatPrivileges
+
+            await chat.promote_member(user_id, ChatPrivileges(can_delete_messages=True))
+            ```
+        """
         return await self._bound_client().promote_chat_member(self._bound_id(), user_id, privileges)
 
     async def add_members(
         self, user_ids: int | str | Iterable[int | str], forward_limit: int = 100
     ) -> bool:
-        """Add one user or several to this chat."""
+        """Add users to this chat: a shortcut for :meth:`Client.add_chat_members`.
+
+        Args:
+            user_ids: The user, or an iterable of users, to add: numeric user
+                ids or usernames (with or without ``@``).
+            forward_limit: In a basic group, how many earlier messages the
+                new members get to see.
+
+        Returns:
+            ``True`` on success.
+        """
         return await self._bound_client().add_chat_members(
             self._bound_id(), user_ids, forward_limit
         )
 
     async def join(self) -> Chat:
-        """Join this chat (by username when it has one)."""
+        """Join this chat: a shortcut for :meth:`Client.join_chat`.
+
+        The chat is joined by its username when it has one, otherwise by its
+        id, which works for public supergroups and channels.
+
+        Returns:
+            The joined chat.
+        """
         return await self._bound_client().join_chat(self.username or self._bound_id())
 
     async def leave(self) -> bool:
-        """Leave this chat."""
+        """Leave this chat: a shortcut for :meth:`Client.leave_chat`.
+
+        Returns:
+            ``True`` on success.
+
+        Raises:
+            ValueError: When this is a private chat, not a group or channel.
+        """
         return await self._bound_client().leave_chat(self._bound_id())
 
     async def archive(self) -> bool:
-        """Move this chat to the archive."""
+        """Move this chat to the archive: a shortcut for :meth:`Client.archive_chats`.
+
+        Returns:
+            ``True`` on success.
+        """
         return await self._bound_client().archive_chats(self._bound_id())
 
     async def unarchive(self) -> bool:
-        """Move this chat out of the archive."""
+        """Move this chat out of the archive: a shortcut for :meth:`Client.unarchive_chats`.
+
+        Returns:
+            ``True`` on success.
+        """
         return await self._bound_client().unarchive_chats(self._bound_id())
 
     async def mark_unread(self) -> bool:
-        """Mark this chat as unread."""
+        """Mark this chat as unread: a shortcut for :meth:`Client.mark_chat_unread`.
+
+        Returns:
+            ``True`` on success.
+        """
         return await self._bound_client().mark_chat_unread(self._bound_id())
 
     async def set_title(self, title: str) -> bool:
-        """Rename this chat."""
+        """Change this chat's title: a shortcut for :meth:`Client.set_chat_title`.
+
+        Args:
+            title: The new title.
+
+        Returns:
+            ``True`` on success.
+
+        Raises:
+            ValueError: When this is a private chat, not a group or channel.
+        """
         return await self._bound_client().set_chat_title(self._bound_id(), title)
 
     async def set_description(self, description: str) -> bool:
-        """Change this chat's description."""
+        """Change this chat's description: a shortcut for :meth:`Client.set_chat_description`.
+
+        Args:
+            description: The new description.
+
+        Returns:
+            ``True`` on success.
+
+        Raises:
+            ValueError: When this is a private chat, not a group or channel.
+        """
         return await self._bound_client().set_chat_description(self._bound_id(), description)
 
     async def set_photo(
         self, *, photo: Any = None, video: Any = None, video_start_ts: float | None = None
     ) -> bool:
-        """Change this chat's photo (see :meth:`Client.set_chat_photo`)."""
+        """Change this chat's photo: a shortcut for :meth:`Client.set_chat_photo`.
+
+        Pass either ``photo`` or ``video``.
+
+        Args:
+            photo: The new photo: a local file path, a binary file object, or
+                the ``file_id`` of a photo already on Telegram.
+            video: An animated photo instead: a local file path or a binary
+                file object.
+            video_start_ts: The moment of ``video``, in seconds, to show as
+                the still image.
+
+        Returns:
+            ``True`` on success.
+
+        Raises:
+            ValueError: When this is a private chat, not a group or channel.
+        """
         return await self._bound_client().set_chat_photo(
             self._bound_id(), photo=photo, video=video, video_start_ts=video_start_ts
         )
 
     async def set_protected_content(self, enabled: bool) -> bool:
-        """Turn content protection of this chat on or off."""
+        """Turn content protection on or off: a shortcut for
+        :meth:`Client.set_chat_protected_content`.
+
+        With protection on, the chat's messages can't be forwarded or saved.
+
+        Args:
+            enabled: Turn protection on; ``False`` turns it off.
+
+        Returns:
+            ``True`` on success.
+        """
         return await self._bound_client().set_chat_protected_content(self._bound_id(), enabled)
 
     async def export_invite_link(self) -> str:
-        """Renew this chat's primary invite link and return the new one."""
+        """Renew this chat's primary invite link: a shortcut for
+        :meth:`Client.export_chat_invite_link`.
+
+        The previous primary link is revoked.
+
+        Returns:
+            The new invite link.
+        """
         return await self._bound_client().export_chat_invite_link(self._bound_id())
 
     async def unpin_all_messages(self) -> bool:
-        """Unpin every pinned message of this chat."""
+        """Unpin every pinned message of this chat: a shortcut for
+        :meth:`Client.unpin_all_chat_messages`.
+
+        Returns:
+            ``True`` on success.
+        """
         return await self._bound_client().unpin_all_chat_messages(self._bound_id())
 
     # -- misc -------------------------------------------------------------------
 
     @property
     def name(self) -> str:
+        """The chat's display name: the user's full name in private chats and bots, the title
+        otherwise."""
         if self.type in (ChatType.PRIVATE, ChatType.BOT):
             if not self.first_name:
                 return self.last_name or ""
@@ -237,7 +498,12 @@ class Chat(FromDict):
         return self.title or ""
 
     def json(self) -> dict[str, Any]:
-        """This chat as a plain dict."""
+        """This chat's basic fields as a plain dict.
+
+        Returns:
+            A dict with ``id``, ``type`` (as its string value), ``title`` and
+            ``username``, plus ``dc_id`` when it is known.
+        """
         out: dict[str, Any] = {
             "id": self.id,
             "type": self.type.value if self.type else None,
@@ -259,7 +525,37 @@ class Chat(FromDict):
 
 
 class ChatPrivileges(FromDict):
-    """What an administrator is allowed to do (Pyrogram-compatible dataclass)."""
+    """What an administrator is allowed to do in a chat.
+
+    Pass one to :meth:`Client.promote_chat_member`; received members carry
+    one in :attr:`~oxigram.types.ChatMember.privileges`. Built by hand, every
+    right is off except ``can_manage_chat``.
+
+    Attributes:
+        can_manage_chat (bool): Can see the admin log, the member list and
+            other details reserved for administrators.
+        can_delete_messages (bool): Can delete other members' messages.
+        can_manage_video_chats (bool): Can start and manage video chats.
+        can_restrict_members (bool): Can ban and restrict members.
+        can_promote_members (bool): Can add new administrators.
+        can_change_info (bool): Can change the chat's title, photo and other
+            settings.
+        can_invite_users (bool): Can invite users and manage invite links.
+        can_post_messages (bool): Can post in the channel (channels only).
+        can_edit_messages (bool): Can edit other users' posts in the channel
+            (channels only).
+        can_pin_messages (bool): Can pin messages (groups and supergroups).
+        is_anonymous (bool): Stays anonymous: their messages in the group
+            appear as sent by the group.
+        can_manage_topics (bool): Can create, rename, close and reopen forum
+            topics. Keyword-only, past Pyrogram 2.0.106.
+        can_post_stories (bool): Can post stories for the chat. Keyword-only,
+            past Pyrogram 2.0.106.
+        can_edit_stories (bool): Can edit other users' stories of the chat.
+            Keyword-only, past Pyrogram 2.0.106.
+        can_delete_stories (bool): Can delete other users' stories of the
+            chat. Keyword-only, past Pyrogram 2.0.106.
+    """
 
     def __init__(
         self,
@@ -327,14 +623,39 @@ class ChatPrivileges(FromDict):
 
 
 class ChatPermissions(FromDict):
-    """What a member is allowed to do in a chat. A right left out (None) is
-    not granted: ``ChatPermissions()`` mutes.
+    """What a member is allowed to do in a chat.
+
+    Pass one to :meth:`Client.restrict_chat_member` (or
+    :meth:`Client.set_chat_permissions`) to set rights; chats and restricted
+    members carry the rights they have. Of the positional rights, one left
+    out (``None``) is not granted, so ``ChatPermissions()`` mutes. On
+    received permissions every right is ``True`` or ``False``.
 
     Past Pyrogram 2.0.106, the keyword-only media kinds grant media one by
-    one (``can_send_photos``, ``can_send_videos``, ``can_send_video_notes``,
-    ``can_send_audios``, ``can_send_voice_notes``, ``can_send_documents``);
-    a kind left out follows ``can_send_media_messages``. ``can_manage_topics``
-    lets members create forum topics; left out, it stays as it was."""
+    one; a kind left out follows ``can_send_media_messages``.
+    ``can_manage_topics`` left out stays as it was.
+
+    Attributes:
+        can_send_messages (bool): Can send text messages.
+        can_send_media_messages (bool): Can send media: photos, videos,
+            audio, documents, video notes and voice notes.
+        can_send_other_messages (bool): Can send stickers, animations, games
+            and inline bot results. On received permissions, ``True`` when
+            any of the four is allowed.
+        can_send_polls (bool): Can send polls.
+        can_add_web_page_previews (bool): Can add link previews to messages.
+        can_change_info (bool): Can change the chat's title, photo and other
+            settings.
+        can_invite_users (bool): Can invite users to the chat.
+        can_pin_messages (bool): Can pin messages.
+        can_send_photos (bool): Can send photos. Keyword-only.
+        can_send_videos (bool): Can send videos. Keyword-only.
+        can_send_video_notes (bool): Can send video notes. Keyword-only.
+        can_send_audios (bool): Can send audio files. Keyword-only.
+        can_send_voice_notes (bool): Can send voice notes. Keyword-only.
+        can_send_documents (bool): Can send documents. Keyword-only.
+        can_manage_topics (bool): Can create forum topics. Keyword-only.
+    """
 
     def __init__(
         self,

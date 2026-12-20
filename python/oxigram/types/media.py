@@ -1,10 +1,9 @@
-"""Document message media.
+"""Document message media: videos, animations, audio, voice notes, stickers and files.
 
-Pyrogram's document-derived types — every one of them is a Telegram
-"document" on the wire, distinguished only by its attributes. The file ids
-are packed in the Bot API / TDLib format by the native core, so they can be
-passed straight back to the ``send_*`` methods (and are interchangeable with
-Bot API document file ids).
+Every one of these types is a Telegram "document", told apart only by the
+attributes it carries. The file ids use the Bot API's format, so they can be
+passed straight back to the ``send_*`` methods and are interchangeable with
+Bot API document file ids.
 """
 
 from __future__ import annotations
@@ -47,6 +46,12 @@ class _DocumentMedia(Object):
         )
 
     def json(self) -> dict[str, Any]:
+        """Return this file as a plain dict.
+
+        Returns:
+            The attributes, keyed by name: ``date`` as a Unix timestamp and
+            ``thumbs`` as a list of dicts.
+        """
         return {
             "file_id": self.file_id,
             "file_unique_id": self.file_unique_id,
@@ -62,7 +67,29 @@ class _DocumentMedia(Object):
 
 
 class Video(_DocumentMedia):
-    """A video (``DocumentAttributeVideo``, not round, not animated)."""
+    """A video: not a round video note, and not an animation.
+
+    Attributes:
+        file_id (str): An id for the file, to download it or send it again.
+        file_unique_id (str): An id that stays the same for this file across
+            accounts and over time, to tell files apart. It can't be used to
+            download or send the file.
+        file_name (str): The file's original name. ``None`` when it was sent
+            without one.
+        mime_type (str): The file's MIME type.
+        file_size (int): The size of the file, in bytes.
+        date (datetime): When the file was uploaded, in local time.
+        thumbs (list[Thumbnail]): Preview images of the file. ``None`` when it
+            has none.
+        duration (int): The length of the video, in seconds; ``0`` when
+            unknown.
+        width (int): The width, in pixels.
+        height (int): The height, in pixels.
+        supports_streaming (bool): Whether the video can be played while it
+            downloads.
+        ttl_seconds (int): For a self-destructing video, how many seconds it
+            stays viewable once opened. ``None`` for ordinary videos.
+    """
 
     def __init__(
         self, *, duration=0, width=0, height=0, supports_streaming=None, ttl_seconds=None, **kwargs
@@ -75,6 +102,12 @@ class Video(_DocumentMedia):
         self.ttl_seconds = ttl_seconds
 
     def json(self) -> dict[str, Any]:
+        """Return this video as a plain dict.
+
+        Returns:
+            The attributes, keyed by name: ``date`` as a Unix timestamp,
+            ``thumbs`` as a list of dicts.
+        """
         out = super().json()
         out.update(
             {
@@ -89,7 +122,28 @@ class Video(_DocumentMedia):
 
 
 class Animation(_DocumentMedia):
-    """An animation (GIF) — a document with the ``Animated`` attribute."""
+    """An animation: a GIF, or a silent video Telegram plays as one.
+
+    A file Telegram marks as animated is an animation even when it is also
+    a video.
+
+    Attributes:
+        file_id (str): An id for the file, to download it or send it again.
+        file_unique_id (str): An id that stays the same for this file across
+            accounts and over time, to tell files apart. It can't be used to
+            download or send the file.
+        file_name (str): The file's original name. ``None`` when it was sent
+            without one.
+        mime_type (str): The file's MIME type.
+        file_size (int): The size of the file, in bytes.
+        date (datetime): When the file was uploaded, in local time.
+        thumbs (list[Thumbnail]): Preview images of the file. ``None`` when it
+            has none.
+        duration (int): The length of the animation, in seconds; ``0`` when
+            unknown.
+        width (int): The width, in pixels.
+        height (int): The height, in pixels.
+    """
 
     def __init__(self, *, duration=0, width=0, height=0, **kwargs) -> None:
         super().__init__(**kwargs)
@@ -98,13 +152,39 @@ class Animation(_DocumentMedia):
         self.height = height
 
     def json(self) -> dict[str, Any]:
+        """Return this animation as a plain dict.
+
+        Returns:
+            The attributes, keyed by name: ``date`` as a Unix timestamp,
+            ``thumbs`` as a list of dicts.
+        """
         out = super().json()
         out.update({"duration": self.duration, "width": self.width, "height": self.height})
         return out
 
 
 class Audio(_DocumentMedia):
-    """An audio file (``DocumentAttributeAudio`` without the voice flag)."""
+    """An audio file, such as a song (voice notes are :class:`Voice`).
+
+    Attributes:
+        file_id (str): An id for the file, to download it or send it again.
+        file_unique_id (str): An id that stays the same for this file across
+            accounts and over time, to tell files apart. It can't be used to
+            download or send the file.
+        file_name (str): The file's original name. ``None`` when it was sent
+            without one.
+        mime_type (str): The file's MIME type.
+        file_size (int): The size of the file, in bytes.
+        date (datetime): When the file was uploaded, in local time.
+        thumbs (list[Thumbnail]): Preview images of the file. ``None`` when it
+            has none.
+        duration (int): The length of the audio, in seconds; ``0`` when
+            unknown.
+        performer (str): The performer, from the file's metadata. ``None``
+            when unknown.
+        title (str): The track's title, from the file's metadata. ``None``
+            when unknown.
+    """
 
     def __init__(self, *, duration=0, performer=None, title=None, **kwargs) -> None:
         super().__init__(**kwargs)
@@ -113,13 +193,37 @@ class Audio(_DocumentMedia):
         self.title = title
 
     def json(self) -> dict[str, Any]:
+        """Return this audio file as a plain dict.
+
+        Returns:
+            The attributes, keyed by name: ``date`` as a Unix timestamp,
+            ``thumbs`` as a list of dicts.
+        """
         out = super().json()
         out.update({"duration": self.duration, "performer": self.performer, "title": self.title})
         return out
 
 
 class Voice(_DocumentMedia):
-    """A voice note (``DocumentAttributeAudio`` with the voice flag)."""
+    """A voice note.
+
+    Attributes:
+        file_id (str): An id for the file, to download it or send it again.
+        file_unique_id (str): An id that stays the same for this file across
+            accounts and over time, to tell files apart. It can't be used to
+            download or send the file.
+        file_name (str): The file's original name. ``None`` when it was sent
+            without one.
+        mime_type (str): The file's MIME type.
+        file_size (int): The size of the file, in bytes.
+        date (datetime): When the file was uploaded, in local time.
+        thumbs (list[Thumbnail]): Preview images of the file. ``None`` when it
+            has none.
+        duration (int): The length of the voice note, in seconds; ``0`` when
+            unknown.
+        waveform (bytes): The waveform Telegram draws for the voice note.
+            ``None`` when it has none.
+    """
 
     def __init__(self, *, duration=0, waveform=None, **kwargs) -> None:
         super().__init__(**kwargs)
@@ -130,6 +234,12 @@ class Voice(_DocumentMedia):
         self.waveform: bytes | None = waveform
 
     def json(self) -> dict[str, Any]:
+        """Return this voice note as a plain dict.
+
+        Returns:
+            The attributes, keyed by name: ``date`` as a Unix timestamp,
+            ``thumbs`` as a list of dicts and ``waveform`` as URL-safe base64 text.
+        """
         out = super().json()
         out.update(
             {
@@ -143,7 +253,25 @@ class Voice(_DocumentMedia):
 
 
 class VideoNote(_DocumentMedia):
-    """A round video note."""
+    """A round video note.
+
+    Attributes:
+        file_id (str): An id for the file, to download it or send it again.
+        file_unique_id (str): An id that stays the same for this file across
+            accounts and over time, to tell files apart. It can't be used to
+            download or send the file.
+        file_name (str): The file's original name. ``None`` when it was sent
+            without one.
+        mime_type (str): The file's MIME type.
+        file_size (int): The size of the file, in bytes.
+        date (datetime): When the file was uploaded, in local time.
+        thumbs (list[Thumbnail]): Preview images of the file. ``None`` when it
+            has none.
+        duration (int): The length of the video note, in seconds; ``0`` when
+            unknown.
+        length (int): The video's width and height, in pixels (it is
+            square).
+    """
 
     def __init__(self, *, duration=0, length=0, **kwargs) -> None:
         super().__init__(**kwargs)
@@ -151,16 +279,51 @@ class VideoNote(_DocumentMedia):
         self.length = length
 
     def json(self) -> dict[str, Any]:
+        """Return this video note as a plain dict.
+
+        Returns:
+            The attributes, keyed by name: ``date`` as a Unix timestamp,
+            ``thumbs`` as a list of dicts.
+        """
         out = super().json()
         out.update({"duration": self.duration, "length": self.length})
         return out
 
 
 class Sticker(_DocumentMedia):
-    """A sticker — dimensions come from the image-size attribute and the
-    animation/video-ness from Telegram's mime conventions. ``set_name`` is
-    the short name of its set, looked up (and cached) when a message is
-    parsed."""
+    """A sticker: a static image, an animated (Lottie) sticker or a video
+    sticker.
+
+    Attributes:
+        file_id (str): An id for the file, to download it or send it again.
+        file_unique_id (str): An id that stays the same for this file across
+            accounts and over time, to tell files apart. It can't be used to
+            download or send the file.
+        file_name (str): The file's original name. ``None`` when it was sent
+            without one.
+        mime_type (str): The file's MIME type.
+        file_size (int): The size of the file, in bytes.
+        date (datetime): When the file was uploaded, in local time.
+        thumbs (list[Thumbnail]): Preview images of the file. ``None`` when it
+            has none.
+        width (int): The width, in pixels: the image's size when the file
+            gives it, else the video's, else ``512``.
+        height (int): The height, in pixels, found the same way as ``width``.
+        is_animated (bool): Whether it is an animated sticker (a ``.tgs``
+            file, MIME type ``application/x-tgsticker``).
+        is_video (bool): Whether it is a video sticker (MIME type
+            ``video/webm``).
+        emoji (str): The emoji the sticker stands for. ``None`` when it has
+            none.
+        set_name (str): The short name of the sticker's set. When only the
+            set's id is known, the name is looked up (and cached) as the
+            message holding the sticker is parsed. ``None`` for a sticker
+            with no set, or one whose set Telegram no longer knows.
+
+    Args:
+        set_id: The set's id and access hash, which ``set_name`` is looked up
+            from. Kept private, not as an attribute.
+    """
 
     # (set id, access hash) -> short name, the most recent 250 sets
     _set_names: ClassVar[dict[tuple[int, int], str]] = {}
@@ -209,6 +372,12 @@ class Sticker(_DocumentMedia):
         self.set_name = name
 
     def json(self) -> dict[str, Any]:
+        """Return this sticker as a plain dict.
+
+        Returns:
+            The attributes, keyed by name: ``date`` as a Unix timestamp,
+            ``thumbs`` as a list of dicts.
+        """
         out = super().json()
         out.update(
             {
@@ -224,7 +393,22 @@ class Sticker(_DocumentMedia):
 
 
 class Document(_DocumentMedia):
-    """A plain file — every attribute-less document lands here."""
+    """A file of any other kind: every document that isn't one of the more
+    specific media types.
+
+    Attributes:
+        file_id (str): An id for the file, to download it or send it again.
+        file_unique_id (str): An id that stays the same for this file across
+            accounts and over time, to tell files apart. It can't be used to
+            download or send the file.
+        file_name (str): The file's original name. ``None`` when it was sent
+            without one.
+        mime_type (str): The file's MIME type.
+        file_size (int): The size of the file, in bytes.
+        date (datetime): When the file was uploaded, in local time.
+        thumbs (list[Thumbnail]): Preview images of the file. ``None`` when it
+            has none.
+    """
 
 
 # schema kind string -> type (the message fields are built from these)

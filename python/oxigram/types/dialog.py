@@ -13,12 +13,22 @@ if TYPE_CHECKING:
 
 
 class Dialog(Object):
-    """A dialog: a chat plus its place in the account's dialog list.
+    """A conversation in the account's dialog list: the chat and its state there.
 
-    Built by :meth:`~pyrogram.Client.get_dialogs` — the fields are
-    Pyrogram's ``Dialog``: ``chat``, ``top_message`` (the last message in
-    the dialog; ``None`` when the wire answers ``messageEmpty``), the
-    unread counters, ``unread_mark`` and ``is_pinned``.
+    Yielded by :meth:`Client.get_dialogs`, with the same fields as
+    Pyrogram's ``Dialog``. The chat is bound to the client.
+
+    Attributes:
+        chat (Chat): The chat the dialog is with.
+        top_message (Message): The last message in the dialog. ``None`` when
+            Telegram reports no message there.
+        unread_messages_count (int): How many messages are unread.
+        unread_mentions_count (int): How many unread messages mention the
+            account.
+        unread_mark (bool): Whether the dialog was marked as unread by hand
+            (see :meth:`Client.mark_chat_unread`).
+        is_pinned (bool): Whether the dialog is pinned to the top of the
+            list.
     """
 
     def __init__(
@@ -62,7 +72,10 @@ class Dialog(Object):
 
     @property
     def client(self) -> Client:
-        """The client this dialog was received by."""
+        """The client this dialog was received by.
+
+        Raises ``ConnectionError`` when the dialog isn't bound to a client.
+        """
         if self._client is None:
             raise ConnectionError("this Dialog is not bound to a client")
         return self._client

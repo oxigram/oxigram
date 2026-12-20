@@ -15,10 +15,28 @@ if TYPE_CHECKING:
 
 
 class Str(str):
-    """A message's text or caption: a plain ``str`` that also knows its
-    entities, can be written back as markup (``.html``, ``.markdown``) and
-    is indexed in UTF-16 code units, Telegram's (``text[e.offset:e.offset +
-    e.length]`` is an entity's text)."""
+    """A message's text or caption: a ``str`` that also knows its formatting.
+
+    ``Message.text`` and ``Message.caption`` are of this type. It compares,
+    prints and concatenates like any string, and adds the entities it came
+    with and their markup form (:attr:`html`, :attr:`markdown`). Indexing
+    and slicing count UTF-16 code units, as Telegram's entity offsets do,
+    so ``text[e.offset:e.offset + e.length]`` is an entity's text.
+
+    Attributes:
+        entities (list[MessageEntity]): The text's formatting. ``None`` when
+            it has none.
+
+    Example:
+        ```python
+        from oxigram import enums
+
+        @app.on_message()
+        async def echo(client, message):
+            if message.text:
+                await message.reply_text(message.text.html, parse_mode=enums.ParseMode.HTML)
+        ```
+    """
 
     entities: list[MessageEntity] | None
 
@@ -27,18 +45,25 @@ class Str(str):
         self.entities = None
 
     def init(self, entities: list[MessageEntity] | None) -> Str:
-        """Attach ``entities`` and return this string."""
+        """Attach entities to this string.
+
+        Args:
+            entities: The formatting to attach, or ``None`` for none.
+
+        Returns:
+            This same string, for chaining.
+        """
         self.entities = entities
         return self
 
     @property
     def markdown(self) -> str:
-        """The text as Pyrogram Markdown."""
+        """The text with its entities written as Markdown, in Pyrogram's dialect."""
         return Parser.unparse(self, self.entities, False)
 
     @property
     def html(self) -> str:
-        """The text as HTML."""
+        """The text with its entities written as HTML."""
         return Parser.unparse(self, self.entities, True)
 
     def __getitem__(self, item: Any) -> str:  # type: ignore[override]
@@ -46,9 +71,21 @@ class Str(str):
 
 
 class Link(str):
-    """A link written in a parse mode: ``<a href=URL>text</a>``, or
-    ``[text](URL)`` in ``ParseMode.MARKDOWN``. Calling it writes the same
-    link with other text or in another mode: ``user.mention("you")``."""
+    """A link written as markup: a ``str`` that remembers its URL and text.
+
+    It reads ``<a href=URL>text</a>``, or ``[text](URL)`` when its style is
+    :attr:`~oxigram.enums.ParseMode.MARKDOWN`. :attr:`User.mention
+    <oxigram.types.User.mention>` is one. Calling it writes the same link
+    with other text, in another style, or both: ``link("you")``,
+    ``link(style=ParseMode.MARKDOWN)``.
+
+    Attributes:
+        url (str): The link's target.
+        text (str): The link's text, before escaping.
+        style (ParseMode): The markup the link is written in. Anything but
+            :attr:`~oxigram.enums.ParseMode.MARKDOWN` (``None`` included)
+            means HTML.
+    """
 
     HTML = "<a href={url}>{text}</a>"
     MARKDOWN = "[{text}]({url})"
@@ -64,7 +101,17 @@ class Link(str):
 
     @staticmethod
     def format(url: str, text: str, style: ParseMode | None) -> str:  # type: ignore[override]
-        """The link as markup; the text is HTML-escaped in both modes."""
+        """Write a link as markup.
+
+        Args:
+            url: The link's target.
+            text: The link's text. It is HTML-escaped in both styles.
+            style: :attr:`~oxigram.enums.ParseMode.MARKDOWN` for a Markdown
+                link; anything else gives an HTML link.
+
+        Returns:
+            The link as an HTML or Markdown string.
+        """
         template = Link.MARKDOWN if style == ParseMode.MARKDOWN else Link.HTML
         return template.format(url=url, text=html.escape(text))
 
