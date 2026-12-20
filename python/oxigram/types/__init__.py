@@ -206,7 +206,7 @@ from .payments import (
     SuccessfulPayment,
 )
 from .photo import Photo, Thumbnail
-from .poll import Poll, PollOption, PollOptionAdded, PollOptionDeleted
+from .poll import Poll, PollAnswer, PollOption, PollOptionAdded, PollOptionDeleted
 from .profile import ChatPhoto, EmojiStatus, Restriction
 from .reply import ReplyParameters, TextQuote
 from .reply_keyboard import (
@@ -442,6 +442,7 @@ __all__ = [
     "PaidMessagesWaived",
     "Photo",
     "Poll",
+    "PollAnswer",
     "PollOption",
     "PollOptionAdded",
     "PollOptionDeleted",

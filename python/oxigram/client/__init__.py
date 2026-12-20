@@ -26,6 +26,7 @@ from ..handlers import (
     MessageHandler,
     MessageReactionCountUpdatedHandler,
     MessageReactionUpdatedHandler,
+    PollAnswerHandler,
     PollHandler,
     PreCheckoutQueryHandler,
     PurchasedPaidMediaHandler,
@@ -1456,6 +1457,38 @@ class Client(ClientBase):
         @app.on_purchased_paid_media()
         async def purchased(client, purchase):
             print(purchase.from_user.id, purchase.paid_media_payload)
+        ```
+    """
+
+    on_poll_answer = _HybridDecorator(PollAnswerHandler)
+    """Register a handler for users changing their answers in non-anonymous polls.
+
+    The handler is called as ``async def handler(client, answer)`` with a
+    :class:`~oxigram.types.PollAnswer` naming the voter and the options they
+    chose now. Bots get the votes in the polls they sent;
+    :attr:`~oxigram.Client.on_poll` keeps getting the poll's new totals.
+
+    New in oxigram (not in Pyrogram 2.0.106).
+
+    Use it on a client (``@app.on_poll_answer(...)``) to register the handler at
+    once, or on the class (``@Client.on_poll_answer(...)``) in a plugin module,
+    where :meth:`Client.load_plugins` finds it. The handler may also be a plain
+    function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_poll_answer()
+        async def voted(client, answer):
+            print(answer.user.id, answer.option_ids)
         ```
     """
 

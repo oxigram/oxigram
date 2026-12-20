@@ -25,6 +25,7 @@ from .handlers import (
     MessageHandler,
     MessageReactionCountUpdatedHandler,
     MessageReactionUpdatedHandler,
+    PollAnswerHandler,
     PollHandler,
     PreCheckoutQueryHandler,
     PurchasedPaidMediaHandler,
@@ -53,6 +54,7 @@ from .types import (
     MessageReactionUpdated,
     PaidMediaPurchased,
     Poll,
+    PollAnswer,
     PreCheckoutQuery,
     ShippingQuery,
     StealthMode,
@@ -345,6 +347,8 @@ class Dispatcher:
         if update_type == "purchased_paid_media":
             purchase = PaidMediaPurchased._parse(client, raw["purchased_paid_media"])
             return purchase, PurchasedPaidMediaHandler
+        if update_type == "poll_answer":
+            return PollAnswer._parse(client, raw["poll_answer"]), PollAnswerHandler
         if update_type == "story":
             return Story._parse(client, raw["story"]), StoryHandler
         if update_type == "stories_read":

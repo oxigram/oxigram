@@ -101,6 +101,7 @@ pub(crate) fn raw_update_json(
         }
         tl::enums::Update::UserStatus(status) => updates::user_status_json(status, users),
         tl::enums::Update::MessagePoll(poll) => updates::poll_update_json(poll, users, chats),
+        tl::enums::Update::MessagePollVote(vote) => updates::poll_answer_json(vote, users, chats),
         tl::enums::Update::BotChatInviteRequester(request) => {
             updates::chat_join_request_json(request, users, chats)
         }
@@ -246,6 +247,32 @@ pub(crate) fn poll_update_json(
         }
     };
     versioned(json!({"type": "poll", "poll": poll}))
+}
+
+/// A user's (or an anonymous admin's, as `voter_chat`) new answer to a
+/// non-anonymous poll, as envelope `poll_answer`; empty option lists mean
+/// the vote was retracted.
+pub(crate) fn poll_answer_json(
+    update: &tl::types::UpdateMessagePollVote,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
+    let (user, voter_chat) = raw_sender_json(Some(&update.peer), users, chats);
+    let persistent_ids: Vec<Value> = update
+        .options
+        .iter()
+        .map(|option| json!(super::polls::option_persistent_id(option)))
+        .collect();
+    versioned(json!({
+        "type": "poll_answer",
+        "poll_answer": {
+            "poll_id": update.poll_id.to_string(),
+            "user": user,
+            "voter_chat": voter_chat,
+            "option_ids": update.positions,
+            "option_persistent_ids": persistent_ids,
+        },
+    }))
 }
 
 /// The inline result a user picked, as envelope `chosen_inline_result`.
@@ -583,6 +610,36 @@ mod tests {
         assert_eq!(reaction["chat"]["type"], "private");
         assert_eq!(reaction["old_reaction"], json!([{"emoji": "👍"}]));
         assert_eq!(reaction["new_reaction"], json!([{"custom_emoji_id": 5}]));
+    }
+
+    #[test]
+    fn poll_votes_name_the_voter_and_options() {
+        let update = tl::types::UpdateMessagePollVote {
+            poll_id: 99,
+            peer: tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 }),
+            options: vec![vec![1], vec![2]],
+            positions: vec![1, 2],
+            qts: 1,
+        };
+        let value = poll_answer_json(&update, &[user(42)], &[]);
+        assert_eq!(value["type"], "poll_answer");
+        let answer = &value["poll_answer"];
+        assert_eq!(answer["poll_id"], "99");
+        assert_eq!(answer["user"]["id"], 42);
+        assert!(answer["voter_chat"].is_null());
+        assert_eq!(answer["option_ids"], json!([1, 2]));
+        assert_eq!(answer["option_persistent_ids"].as_array().unwrap().len(), 2);
+
+        let retracted = tl::types::UpdateMessagePollVote {
+            peer: tl::enums::Peer::Channel(tl::types::PeerChannel { channel_id: 7 }),
+            options: vec![],
+            positions: vec![],
+            ..update
+        };
+        let answer = &poll_answer_json(&retracted, &[], &[])["poll_answer"];
+        assert!(answer["user"].is_null());
+        assert_eq!(answer["voter_chat"]["id"], -1000000000007i64);
+        assert_eq!(answer["option_ids"], json!([]));
     }
 
     #[test]

@@ -18,6 +18,7 @@ from ._from_dict import FromDict
 from .chat import Chat
 from .message_entity import MessageEntity
 from .object import Object
+from .update import Update
 from .user import User
 
 if TYPE_CHECKING:
@@ -329,4 +330,55 @@ class PollOptionDeleted(PollOptionAdded):
     """
 
 
-__all__ = ["Poll", "PollOption", "PollOptionAdded", "PollOptionDeleted"]
+class PollAnswer(Update):
+    """A user changed their answer in a non-anonymous poll. Bots get the
+    votes in the polls they sent.
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        poll_id (str): The poll's unique id (``Poll.id``).
+        user (User): The user who voted. ``None`` when an anonymous admin
+            voted for a chat.
+        voter_chat (Chat): The chat that voted, when an anonymous admin did.
+            ``None`` otherwise.
+        option_ids (list[int]): The 0-based positions of the chosen options;
+            empty when the vote was retracted.
+        option_persistent_ids (list[str]): The persistent ids of the chosen
+            options (``PollOption.persistent_id``); empty when the vote was
+            retracted.
+    """
+
+    def __init__(
+        self,
+        *,
+        poll_id: str,
+        user: User | None = None,
+        voter_chat: Chat | None = None,
+        option_ids: list[int] | None = None,
+        option_persistent_ids: list[str] | None = None,
+        client: Client | None = None,
+    ) -> None:
+        self._client = client
+        self.poll_id = poll_id
+        self.user = user
+        self.voter_chat = voter_chat
+        self.option_ids = option_ids or []
+        self.option_persistent_ids = option_persistent_ids or []
+
+    @classmethod
+    def _parse(cls, client: Client | None, data: dict[str, Any]) -> PollAnswer:
+        voter_chat = Chat._from_dict(data.get("voter_chat"))
+        if voter_chat is not None and client is not None:
+            voter_chat._bind(client)
+        return cls(
+            poll_id=data["poll_id"],
+            user=User._parse(client, data.get("user")),
+            voter_chat=voter_chat,
+            option_ids=list(data.get("option_ids") or []),
+            option_persistent_ids=list(data.get("option_persistent_ids") or []),
+            client=client,
+        )
+
+
+__all__ = ["Poll", "PollAnswer", "PollOption", "PollOptionAdded", "PollOptionDeleted"]

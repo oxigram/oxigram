@@ -15,6 +15,7 @@ from .inline_query_handler import InlineQueryHandler
 from .message_handler import MessageHandler
 from .message_reaction_count_updated_handler import MessageReactionCountUpdatedHandler
 from .message_reaction_updated_handler import MessageReactionUpdatedHandler
+from .poll_answer_handler import PollAnswerHandler
 from .poll_handler import PollHandler
 from .pre_checkout_query_handler import PreCheckoutQueryHandler
 from .purchased_paid_media_handler import PurchasedPaidMediaHandler
@@ -45,6 +46,7 @@ __all__ = [
     "MessageHandler",
     "MessageReactionCountUpdatedHandler",
     "MessageReactionUpdatedHandler",
+    "PollAnswerHandler",
     "PollHandler",
     "PreCheckoutQueryHandler",
     "PurchasedPaidMediaHandler",
