@@ -71,6 +71,7 @@ from .poll import Poll, PollOptionAdded, PollOptionDeleted
 from .reading import FactCheck
 from .reply import ReplyParameters, TextQuote
 from .reply_keyboard import ReplyKeyboardMarkup, ReplyMarkup, reply_markup_from_dict
+from .rich_message import RichMessage
 from .service import (
     ChatShared,
     MessageReactions,
@@ -488,6 +489,9 @@ class Message(Update):
             past Pyrogram 2.0.106.
         receiver_user (User): For an ephemeral message, the user who received it.
             ``None`` otherwise. New in oxigram, past Pyrogram 2.0.106.
+        rich_message (RichMessage): A rich message's content: its blocks of structured
+            text and media. The message's ``text`` keeps the plain text Telegram sends
+            along with it. New in oxigram, past Pyrogram 2.0.106.
         media_group_id (str): The id of the album the message is part of, the
             same on every message of the album. ``None`` outside albums.
         scheduled (bool): Whether the message is scheduled and not sent yet:
@@ -642,6 +646,7 @@ class Message(Update):
         self.guest_bot_caller_chat: Chat | None = None
         self.ephemeral_message_id: int | None = None
         self.receiver_user: User | None = None
+        self.rich_message: RichMessage | None = None
         self.media_group_id: str | None = None
         self.scheduled: bool | None = None
         self.from_scheduled: bool | None = None
@@ -728,7 +733,7 @@ class Message(Update):
         self.reply_to_top_message_id = data.get("reply_to_top_message_id")
         self.message_thread_id = data.get("message_thread_id")
         self.is_topic_message = data.get("is_topic_message")
-        self.quote = TextQuote._from_dict(data.get("quote"))
+        self.quote = TextQuote._from_dict(data.get("quote"), client)
         self.external_reply = ExternalReplyInfo._from_dict(client, data.get("external_reply"))
         reply_to_story = data.get("reply_to_story")
         self.reply_to_story = Story._parse(client, reply_to_story) if reply_to_story else None
@@ -750,6 +755,7 @@ class Message(Update):
         self.is_from_offline = bool(data.get("is_from_offline"))
         self.paid_star_count = data.get("paid_star_count")
         self.fact_check = FactCheck._from_dict(client, data.get("fact_check"))
+        self.rich_message = RichMessage._from_dict(client, data.get("rich_message"))
         self.is_paid_post = bool(data.get("is_paid_post"))
         self.suggested_post_info = SuggestedPostInfo._from_dict(data.get("suggested_post_info"))
         self.direct_messages_topic = DirectMessagesTopic._from_dict(

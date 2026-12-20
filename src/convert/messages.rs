@@ -160,6 +160,12 @@ pub(crate) fn message_extra_fields(
         m.factcheck.as_ref().map_or(Value::Null, fact_check_json),
     );
     set(
+        "rich_message",
+        m.rich_message.as_ref().map_or(Value::Null, |rich| {
+            rich_messages::rich_message_json(rich, users)
+        }),
+    );
+    set(
         "suggested_post_info",
         m.suggested_post
             .as_ref()
@@ -420,16 +426,22 @@ pub(crate) fn common_message_fields(
         _ => (None, None),
     };
     // the part of the replied-to message a reply quotes
+    // (a quote of a rich message also keeps its rich texts)
     let quote = match reply_to {
-        Some(tl::enums::MessageReplyHeader::Header(h)) => match &h.quote_text {
-            Some(text) => json!({
-                "text": text,
+        Some(tl::enums::MessageReplyHeader::Header(h))
+            if h.quote_text.is_some() || h.quote_rich.is_some() =>
+        {
+            let mut quote = json!({
+                "text": h.quote_text.as_deref().unwrap_or_default(),
                 "entities": entities_value(h.quote_entities.as_deref()),
                 "position": h.quote_offset,
                 "is_manual": h.quote,
-            }),
-            None => Value::Null,
-        },
+            });
+            if let Some(texts) = &h.quote_rich {
+                quote["rich_texts"] = rich_messages::rich_texts_json(texts, users);
+            }
+            quote
+        }
         _ => Value::Null,
     };
     let (external_reply, reply_to_story) = match reply_to {

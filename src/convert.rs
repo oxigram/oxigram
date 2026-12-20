@@ -32,6 +32,7 @@ mod profile;
 mod queries;
 mod reactions;
 mod reading;
+mod rich_messages;
 mod saved;
 mod share_themes;
 mod shared_peers;

@@ -7,8 +7,10 @@ from typing import TYPE_CHECKING, Any
 
 from .message_entity import MessageEntity
 from .object import Object
+from .rich_text import RichText, _parse_rich_text
 
 if TYPE_CHECKING:
+    from ..client import Client
     from ..enums import ParseMode
 
 
@@ -79,6 +81,9 @@ class TextQuote(Object):
             UTF-16 code units.
         is_manual (bool): ``True`` when the sender picked the quote, ``False``
             when Telegram added it.
+        rich_texts (list[str | list | RichText]): For a quote of a rich message
+            (:class:`~oxigram.types.RichMessage`), the quoted rich texts.
+            ``None`` otherwise. New in oxigram, past Pyrogram 2.0.106.
     """
 
     def __init__(
@@ -88,19 +93,27 @@ class TextQuote(Object):
         entities: list[MessageEntity] | None = None,
         position: int | None = None,
         is_manual: bool | None = None,
+        rich_texts: list[str | list[Any] | RichText] | None = None,
     ) -> None:
         self.text = text
         self.entities = entities
         self.position = position
         self.is_manual = is_manual
+        self.rich_texts = rich_texts
 
     @classmethod
-    def _from_dict(cls, data: dict[str, Any] | None) -> TextQuote | None:
+    def _from_dict(
+        cls, data: dict[str, Any] | None, client: Client | None = None
+    ) -> TextQuote | None:
         if not data:
             return None
+        rich_texts = data.get("rich_texts")
         return cls(
             text=data.get("text") or "",
             entities=[MessageEntity(**entity) for entity in data.get("entities") or []] or None,
             position=data.get("position"),
             is_manual=data.get("is_manual"),
+            rich_texts=None
+            if rich_texts is None
+            else [_parse_rich_text(client, text) for text in rich_texts],
         )

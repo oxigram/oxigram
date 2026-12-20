@@ -6,16 +6,36 @@ use serde_json::{Value, json};
 /// A date entity's flags as the Bot API's `date_time_format`
 /// (`r|w?[dD]?[tT]?`).
 pub(crate) fn date_time_format(entity: &tl::types::MessageEntityFormattedDate) -> String {
-    if entity.relative {
+    date_time_format_flags(
+        entity.relative,
+        entity.day_of_week,
+        entity.short_date,
+        entity.long_date,
+        entity.short_time,
+        entity.long_time,
+    )
+}
+
+/// A date's display flags (an entity's, or a rich text's) as the Bot API's
+/// `date_time_format`.
+pub(crate) fn date_time_format_flags(
+    relative: bool,
+    day_of_week: bool,
+    short_date: bool,
+    long_date: bool,
+    short_time: bool,
+    long_time: bool,
+) -> String {
+    if relative {
         return "r".into();
     }
     let mut format = String::new();
     for (set, code) in [
-        (entity.day_of_week, 'w'),
-        (entity.short_date, 'd'),
-        (entity.long_date, 'D'),
-        (entity.short_time, 't'),
-        (entity.long_time, 'T'),
+        (day_of_week, 'w'),
+        (short_date, 'd'),
+        (long_date, 'D'),
+        (short_time, 't'),
+        (long_time, 'T'),
     ] {
         if set {
             format.push(code);
