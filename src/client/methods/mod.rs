@@ -41,6 +41,7 @@ mod delete_chat_admin_invite_links;
 mod delete_chat_invite_link;
 mod delete_chat_photo;
 mod delete_contacts;
+mod delete_ephemeral_message;
 mod delete_folder_invite_link;
 mod delete_forum_topic;
 mod delete_messages;
@@ -59,6 +60,10 @@ mod download_media;
 mod edit_bot_access_settings;
 mod edit_chat_invite_link;
 mod edit_chat_participant_rank;
+mod edit_ephemeral_message_caption;
+mod edit_ephemeral_message_media;
+mod edit_ephemeral_message_reply_markup;
+mod edit_ephemeral_message_text;
 mod edit_folder_invite_link;
 mod edit_forum_topic;
 mod edit_inline_message;
@@ -340,14 +345,16 @@ use crate::client::bridge::{
     to_py_err,
 };
 use crate::client::downloads::{DownloadOutcome, download_location};
+use crate::client::ephemeral::{EphemeralEdit, edit_ephemeral, send_ephemeral};
 use crate::client::folders::FolderArg;
 use crate::client::gifts::{AcceptedGiftTypesArg, GiftFilters, text_with_entities};
 use crate::client::inline_results::{InlineResultArg, ResultSpec};
 use crate::client::markup::{ReplyMarkupArg, tl_reply_markup};
 use crate::client::media::{
-    InputMediaArg, MediaFields, MediaInput, MediaKind, MediaSend, VideoStart, classify_live_photo,
-    external_media, file_id_media, input_document_media, input_photo_media, live_photo_video,
-    reupload_reference, send_media_and_echo, set_live_photo, upload_local, uploaded_media,
+    EditMedia, InputMediaArg, MediaFields, MediaInput, MediaKind, MediaSend, VideoStart,
+    classify_live_photo, external_media, file_id_media, input_document_media, input_photo_media,
+    live_photo_video, reupload_reference, send_media_and_echo, set_live_photo, upload_local,
+    uploaded_media,
 };
 use crate::client::messaging::{
     Caption, Entity, LiveLocation, SendOptions, SendOptionsArg, WebPageArg, edit_live_location,

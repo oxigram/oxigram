@@ -13,6 +13,7 @@ mod chat_events;
 mod chats;
 mod checklists;
 mod entities;
+mod ephemeral;
 mod folders;
 mod forum;
 mod full_chat;
@@ -79,6 +80,7 @@ pub(crate) use stories::{
 };
 
 pub(crate) use checklists::MEDIA_KIND_CHECKLIST;
+pub(crate) use ephemeral::sent_ephemeral_message_json;
 pub(crate) use gifts::{
     available_gifts_json, owned_gifts_json, resale_gifts_json, unique_star_gift_json,
 };
@@ -114,7 +116,7 @@ pub(crate) const MEDIA_KIND_GAME: &str = "game";
 /// Past Pyrogram 2.0.106: a story shared in a chat.
 pub(crate) const MEDIA_KIND_STORY: &str = "story";
 
-fn versioned(mut v: Value) -> Value {
+pub(crate) fn versioned(mut v: Value) -> Value {
     if let Value::Object(map) = &mut v {
         map.insert("v".into(), json!(SCHEMA_VERSION));
     }

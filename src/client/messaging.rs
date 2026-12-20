@@ -43,6 +43,20 @@ pub(crate) struct SendOptions {
     pub direct_topic: Option<i64>,
     /// The post to suggest to a channel (`suggested_post_parameters`).
     pub suggested_post: Option<tl::enums::SuggestedPost>,
+    /// Send an ephemeral message instead, one only its receiver sees
+    /// (`ephemeral_message_parameters`).
+    pub ephemeral: Option<EphemeralArg>,
+}
+
+/// An ephemeral send's parameters as the Python layer passes them
+/// (`EphemeralMessageParameters`): the user who sees the message, and the
+/// callback query it answers, whose message it may replace.
+#[derive(Deserialize, Default, Clone)]
+#[serde(default)]
+pub(crate) struct EphemeralArg {
+    pub receiver_user_id: Option<i64>,
+    pub callback_query_id: Option<i64>,
+    pub replace_callback_query_message: bool,
 }
 
 /// A send's options as the Python layer passes them (`send_options`),
@@ -61,6 +75,7 @@ pub(crate) struct SendOptionsArg {
     paid_message_star_count: Option<i64>,
     direct_messages_topic_id: Option<i64>,
     suggested_post: Option<SuggestedPostArg>,
+    ephemeral: Option<EphemeralArg>,
 }
 
 /// A suggested post's terms as the Python layer passes them
@@ -128,6 +143,7 @@ impl SendOptions {
                 .suggested_post
                 .map(SuggestedPostArg::into_tl)
                 .transpose()?,
+            ephemeral: options.ephemeral,
         })
     }
 
@@ -252,11 +268,14 @@ pub(crate) struct ReplyToArg {
     quote: Option<String>,
     quote_entities: Option<Vec<Entity>>,
     quote_position: Option<i32>,
+    ephemeral_message_id: Option<i32>,
 }
 
 /// A resolved [`ReplyToArg`]: its quote entities in TL form.
 pub(crate) struct ReplyTo {
     message_id: Option<i32>,
+    /// An ephemeral message replied to, by its ephemeral id.
+    ephemeral_message_id: Option<i32>,
     thread_id: Option<i32>,
     chat_id: Option<i64>,
     quote: Option<String>,
@@ -275,8 +294,10 @@ impl ReplyTo {
             quote: arg.quote,
             quote_entities: tl_entities(arg.quote_entities.map(Arg))?,
             quote_position: arg.quote_position,
+            ephemeral_message_id: arg.ephemeral_message_id,
         };
-        Ok(reply.message_id().is_some().then_some(reply))
+        let replies = reply.message_id().is_some() || reply.ephemeral_message_id.is_some();
+        Ok(replies.then_some(reply))
     }
 
     /// The topic, unless it is the General one (which takes no reply).
@@ -297,6 +318,11 @@ impl ReplyTo {
         ctx: &Ctx,
         topic: Option<tl::enums::InputPeer>,
     ) -> CoreResult<Option<tl::enums::InputReplyTo>> {
+        if let Some(id) = self.ephemeral_message_id {
+            return Ok(Some(tl::enums::InputReplyTo::EphemeralMessage(
+                tl::types::InputReplyToEphemeralMessage { id },
+            )));
+        }
         let Some(reply_to_msg_id) = self.message_id() else {
             return Ok(None);
         };
@@ -888,5 +914,28 @@ mod tests {
         assert_eq!(quoted.quote.as_deref(), Some("part"));
         assert_eq!(quoted.quote_entities.len(), 1);
         assert_eq!(quoted.quote_position, Some(3));
+    }
+
+    #[test]
+    fn ephemeral_sends_and_replies_to_ephemeral_messages() {
+        let arg: SendOptionsArg = serde_json::from_value(serde_json::json!({
+            "ephemeral": {"receiver_user_id": 42, "replace_callback_query_message": true},
+            "reply_to": {"ephemeral_message_id": 3},
+        }))
+        .unwrap();
+        let options = SendOptions::new(Some(Arg(arg))).unwrap();
+        let ephemeral = options.ephemeral.as_ref().unwrap();
+        assert_eq!(ephemeral.receiver_user_id, Some(42));
+        assert_eq!(ephemeral.callback_query_id, None);
+        assert!(ephemeral.replace_callback_query_message);
+        let reply = options
+            .reply_to
+            .as_ref()
+            .expect("an ephemeral reply is a reply");
+        assert_eq!(reply.ephemeral_message_id, Some(3));
+        assert_eq!(reply.message_id(), None);
+
+        let plain = SendOptions::new(None).unwrap();
+        assert!(plain.ephemeral.is_none() && plain.reply_to.is_none());
     }
 }

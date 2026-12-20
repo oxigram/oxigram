@@ -25,14 +25,21 @@ class BotCommand(Object):
         command (str): The command's name, without the leading ``/``.
         description (str): What the command does, shown next to it in the
             menu.
+        is_ephemeral (bool): Whether the command is sent as an ephemeral
+            message, which only the user and the bot see. New in oxigram, past
+            Pyrogram 2.0.106; it doesn't take part in comparisons.
     """
 
-    def __init__(self, command: str, description: str) -> None:
+    def __init__(self, command: str, description: str, is_ephemeral: bool = False) -> None:
         self.command = command
         self.description = description
+        self.is_ephemeral = is_ephemeral
 
-    def _to_dict(self) -> dict[str, str]:
-        return {"command": self.command, "description": self.description}
+    def _to_dict(self) -> dict[str, Any]:
+        command: dict[str, Any] = {"command": self.command, "description": self.description}
+        if self.is_ephemeral:
+            command["is_ephemeral"] = True
+        return command
 
     def __repr__(self) -> str:
         return f"BotCommand(command={self.command!r}, description={self.description!r})"

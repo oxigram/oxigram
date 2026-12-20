@@ -30,6 +30,7 @@ from ..handlers import DisconnectHandler
 from ..parser import Parser
 from ..types import (
     Chat,
+    EphemeralMessageParameters,
     ForceReply,
     InlineKeyboardMarkup,
     LinkPreviewOptions,
@@ -349,6 +350,7 @@ class ClientBase:
         paid_message_star_count: int | None = None,
         direct_messages_topic_id: int | None = None,
         suggested_post_parameters: SuggestedPostParameters | None = None,
+        ephemeral_message_parameters: EphemeralMessageParameters | None = None,
     ) -> dict[str, Any] | None:
         """A send's options as the core's ``send_options`` (``None`` for a
         plain send): ``reply_to``, the reply target, ``effect_id``,
@@ -358,7 +360,8 @@ class ClientBase:
         ``business_connection_id``, the business connection to send
         through, the paid sends ``allow_paid_broadcast`` and
         ``paid_message_star_count``, and, in a channel's direct messages
-        chat, ``direct_messages_topic_id`` and ``suggested_post``. Options
+        chat, ``direct_messages_topic_id`` and ``suggested_post``, and
+        ``ephemeral``, an ephemeral send's receiver and callback query. Options
         left out are not sent at all, so a Pyrogram-style call sends what it
         always did."""
         options: dict[str, Any] = {}
@@ -391,6 +394,18 @@ class ClientBase:
                 else {"currency": price.currency, "amount": int(price.amount)},
                 "send_date": datetime_to_timestamp(suggested_post_parameters.send_date),
             }
+        if ephemeral_message_parameters is not None:
+            ephemeral = ephemeral_message_parameters
+            receiver = ephemeral.receiver_user_id
+            options["ephemeral"] = {
+                "receiver_user_id": None
+                if receiver is None
+                else await self._resolve_chat_id(receiver),
+                "callback_query_id": None
+                if ephemeral.callback_query_id is None
+                else int(ephemeral.callback_query_id),
+                "replace_callback_query_message": bool(ephemeral.replace_callback_query_message),
+            }
         return options or None
 
     async def _reply_to(
@@ -410,6 +425,8 @@ class ClientBase:
         }
         if reply_parameters is not None:
             reply["message_id"] = reply_parameters.message_id
+            if reply_parameters.ephemeral_message_id is not None:
+                reply["ephemeral_message_id"] = int(reply_parameters.ephemeral_message_id)
             if reply_parameters.chat_id is not None:
                 reply["chat_id"] = await self._resolve_chat_id(reply_parameters.chat_id)
             if reply_parameters.quote is not None:
@@ -421,7 +438,11 @@ class ClientBase:
                 reply["quote"] = quote
                 reply["quote_entities"] = entities
             reply["quote_position"] = reply_parameters.quote_position
-        if reply["message_id"] is None and reply["message_thread_id"] is None:
+        if (
+            reply["message_id"] is None
+            and reply["message_thread_id"] is None
+            and reply.get("ephemeral_message_id") is None
+        ):
             return None
         return reply
 

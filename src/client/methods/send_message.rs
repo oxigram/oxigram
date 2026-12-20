@@ -23,6 +23,20 @@ impl PyClient {
         let web_page = web_page_media(web_page);
 
         self.run(move |ctx| async move {
+            if let Some(ephemeral) = &options.ephemeral {
+                let caption = Caption { text, entities };
+                return send_ephemeral(
+                    &ctx,
+                    chat_id,
+                    ephemeral,
+                    caption,
+                    web_page,
+                    reply_markup,
+                    &options,
+                )
+                .await
+                .map(Schema);
+            }
             // A chosen preview is the message's media.
             if let Some(media) = web_page {
                 let caption = Caption { text, entities };

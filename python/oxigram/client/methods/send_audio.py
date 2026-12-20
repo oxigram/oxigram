@@ -11,7 +11,7 @@ from ...types.reply_keyboard import ReplyMarkup
 from ._inputs import _normalize_media_input, _normalize_thumb
 
 if TYPE_CHECKING:
-    from ...types import ReplyParameters, SuggestedPostParameters
+    from ...types import EphemeralMessageParameters, ReplyParameters, SuggestedPostParameters
     from .. import Client
 
 
@@ -43,6 +43,7 @@ async def send_audio(
     paid_message_star_count: int | None = None,
     direct_messages_topic_id: int | None = None,
     suggested_post_parameters: SuggestedPostParameters | None = None,
+    ephemeral_message_parameters: EphemeralMessageParameters | None = None,
 ) -> Message | None:
     """Send an audio file, shown in Telegram's music player.
 
@@ -109,6 +110,10 @@ async def send_audio(
             must name one there.
         suggested_post_parameters: Send the message as a post suggested to the channel,
             on these terms; in a channel's direct messages chat only.
+        ephemeral_message_parameters: Send the message as an ephemeral one, which only
+            its receiver and the bot see, as these parameters say: to a user, or in
+            answer to a callback query; bots only. The sent message has no ``id``:
+            its :attr:`~oxigram.types.Message.ephemeral_message_id` addresses it.
 
     Returns:
         The sent message, or ``None`` if ``progress`` stopped the upload.
@@ -151,6 +156,7 @@ async def send_audio(
             paid_message_star_count=paid_message_star_count,
             direct_messages_topic_id=direct_messages_topic_id,
             suggested_post_parameters=suggested_post_parameters,
+            ephemeral_message_parameters=ephemeral_message_parameters,
             disable_notification=disable_notification,
             schedule_date=schedule_date,
             protect_content=protect_content,

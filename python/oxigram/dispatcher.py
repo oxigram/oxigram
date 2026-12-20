@@ -329,6 +329,20 @@ class Dispatcher:
             query = CallbackQuery._from_dict(client, raw["callback_query"])
             await query._fetch_message()
             return query, CallbackQueryHandler
+        # Ephemeral messages (past Pyrogram 2.0.106) reach the message and
+        # callback query handlers, as the Bot API delivers them; a shim's
+        # client keeps getting them as raw updates only.
+        if update_type in ("ephemeral_message", "edited_ephemeral_message"):
+            if client._legacy:
+                return None, None
+            handler = MessageHandler if update_type == "ephemeral_message" else EditedMessageHandler
+            return await Message._parse(client, raw["message"]), handler
+        if update_type == "ephemeral_callback_query":
+            if client._legacy:
+                return None, None
+            query = CallbackQuery._from_dict(client, raw["callback_query"])
+            query._message = await Message._parse(client, raw["message"])
+            return query, CallbackQueryHandler
         if update_type == "business_callback_query":
             # past Pyrogram 2.0.106, which left these to raw handlers: a
             # shim's client keeps it that way

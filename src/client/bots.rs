@@ -6,7 +6,7 @@ use grammers_tl_types as tl;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::client::bridge::CoreResult;
+use crate::client::bridge::{CoreResult, flag};
 use crate::client::context::Ctx;
 
 /// A bot command scope, by its Pyrogram `type`.
@@ -29,12 +29,15 @@ pub(crate) struct BotCommandArg {
     command: String,
     #[serde(default)]
     description: String,
+    /// Whether the command is sent as an ephemeral message.
+    #[serde(default, deserialize_with = "flag")]
+    is_ephemeral: bool,
 }
 
 impl BotCommandArg {
     pub(crate) fn into_tl(self) -> tl::enums::BotCommand {
         tl::enums::BotCommand::Command(tl::types::BotCommand {
-            ephemeral: false,
+            ephemeral: self.is_ephemeral,
             command: self.command,
             description: self.description,
         })

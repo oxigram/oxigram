@@ -242,6 +242,11 @@ class PyClient:
         Remove users from the account's contacts. Returns the removed users
         as a list of `user` (empty when none was a contact).
         """
+    async def delete_ephemeral_message(self, /, chat_id: SupportsIndex, receiver_user_id: SupportsIndex, ephemeral_message_id: SupportsIndex) -> bool:
+        """
+        Delete the ephemeral message `ephemeral_message_id` that
+        `receiver_user_id` received in `chat_id` (`ephemeral.deleteMessage`).
+        """
     async def delete_folder_invite_link(self, /, folder_id: SupportsIndex, slug: str) -> bool:
         """
         Delete the folder link `slug` of the folder `folder_id`
@@ -340,6 +345,31 @@ class PyClient:
         """
         Set the tag (rank) of a regular member of a group or supergroup, or
         remove it with an empty `rank` (`messages.editChatParticipantRank`).
+        """
+    async def edit_ephemeral_message_caption(self, /, chat_id: SupportsIndex, receiver_user_id: SupportsIndex, ephemeral_message_id: SupportsIndex, caption: str, entities: "list[dict[str, Any]] | None" = None, invert_media: bool = False, reply_markup: "dict[str, Any] | None" = None) -> bool:
+        """
+        Edit the caption of the ephemeral message `ephemeral_message_id`
+        that `receiver_user_id` received in `chat_id`; `invert_media` shows
+        it above the media. Returns `True`.
+        """
+    async def edit_ephemeral_message_media(self, /, chat_id: SupportsIndex, receiver_user_id: SupportsIndex, ephemeral_message_id: SupportsIndex, media: Any, media_meta: "dict[str, Any]", thumb: Any | None = None, caption: str | None = None, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None, cover: Any | None = None, live_video: Any | None = None) -> bool:
+        """
+        Replace the media of the ephemeral message `ephemeral_message_id`
+        that `receiver_user_id` received in `chat_id`, with the media and
+        descriptor `edit_message_media` takes; a `caption` of `None` keeps
+        the message's caption. Returns `True`.
+        """
+    async def edit_ephemeral_message_reply_markup(self, /, chat_id: SupportsIndex, receiver_user_id: SupportsIndex, ephemeral_message_id: SupportsIndex, reply_markup: "dict[str, Any] | None" = None) -> bool:
+        """
+        Replace the inline keyboard of the ephemeral message
+        `ephemeral_message_id` that `receiver_user_id` received in `chat_id`;
+        `None` removes it. Returns `True`.
+        """
+    async def edit_ephemeral_message_text(self, /, chat_id: SupportsIndex, receiver_user_id: SupportsIndex, ephemeral_message_id: SupportsIndex, text: str, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> bool:
+        """
+        Edit the text of the ephemeral message `ephemeral_message_id` that
+        `receiver_user_id` received in `chat_id` (`ephemeral.editMessage`),
+        with the entities the Python layer parsed. Returns `True`.
         """
     async def edit_folder_invite_link(self, /, folder_id: SupportsIndex, slug: str, chat_ids: SupportsGetItem[int, SupportsIndex] | None = None, name: str | None = None) -> Any:
         """
@@ -501,7 +531,7 @@ class PyClient:
     async def get_bot_commands(self, /, scope: "dict[str, Any]", language_code: str = ...) -> Any:
         """
         The bot's command list for a scope and language, as a list of
-        `{"command", "description"}`.
+        `{"command", "description", "is_ephemeral"}`.
         """
     async def get_bot_default_privileges(self, /, for_channels: bool = False) -> Any | None:
         """

@@ -20,6 +20,7 @@ use crate::client::bridge::{
     Arg, CoreResult, Schema, config_err, err_payload, flag, invocation_payload, to_py_err,
 };
 use crate::client::context::Ctx;
+use crate::client::ephemeral::send_ephemeral;
 use crate::client::markup::{ReplyMarkupArg, tl_reply_markup};
 use crate::client::messaging::{
     Caption, Entity, SendOptions, generate_random_id, patch_short_sent_chat,
@@ -810,6 +811,92 @@ pub(crate) fn set_live_photo(media: &mut tl::enums::InputMedia, video: tl::enums
     }
 }
 
+/// The new media of an edit, parsed from its `InputMedia*` descriptor: a
+/// live photo's video (`live_video`) and a video's `cover` beside it.
+pub(crate) struct EditMedia {
+    kind: MediaKind,
+    input: MediaInput,
+    thumb: Option<MediaInput>,
+    fields: MediaFields,
+    video_start: VideoStart,
+    live_video: Option<MediaInput>,
+    /// Show the caption above the media (`show_caption_above_media`).
+    pub invert_media: bool,
+}
+
+impl EditMedia {
+    pub(crate) fn parse(
+        media: &Py<PyAny>,
+        meta: InputMediaArg,
+        thumb: Option<Py<PyAny>>,
+        cover: Option<Py<PyAny>>,
+        live_video: Option<Py<PyAny>>,
+    ) -> PyResult<Self> {
+        let kind = MediaKind::from_input_media(&meta)
+            .ok_or_else(|| config_err(format!("unknown InputMedia kind {:?}", meta.kind)))?;
+        let (input, live_video) = if meta.kind == "live_photo" {
+            let video = live_video.ok_or_else(|| config_err("a live photo needs its video"))?;
+            let (photo, video) = classify_live_photo(media, &video)?;
+            (photo, Some(video))
+        } else {
+            (MediaInput::classify(media, kind.kind_string())?, None)
+        };
+        Ok(Self {
+            kind,
+            input,
+            thumb: MediaInput::classify_opt(thumb, "thumb")?,
+            fields: MediaFields::from_descriptor(&meta, kind),
+            video_start: VideoStart {
+                cover: MediaInput::classify_opt(cover, "cover")?,
+                timestamp: meta.start_timestamp,
+            },
+            live_video,
+            invert_media: meta.show_caption_above_media,
+        })
+    }
+
+    /// The media to put in the message: uploads go through
+    /// `messages.uploadMedia` to `peer` (an edit needs server-side media),
+    /// URLs are fetched by Telegram, and file ids are sent as is (without a
+    /// spoiler, as in Pyrogram).
+    pub(crate) async fn resolve(
+        self,
+        ctx: &Ctx,
+        chat_id: i64,
+        peer: &tl::enums::InputPeer,
+        business: Option<&str>,
+    ) -> CoreResult<tl::enums::InputMedia> {
+        let Self {
+            kind,
+            input,
+            thumb,
+            fields,
+            video_start,
+            live_video,
+            ..
+        } = self;
+        let spoiler = fields.spoiler;
+        let mut media = match input {
+            MediaInput::Local(payload) => {
+                let upload = uploaded_media(&ctx.client, kind, payload, thumb, fields).await?;
+                reupload_reference(&ctx.client, peer, upload, spoiler, business).await?
+            }
+            MediaInput::Url(url) => external_media(kind, url, spoiler, None),
+            // Pyrogram's file-id branches set no spoiler.
+            MediaInput::FileId(file_id) => file_id_media(&file_id, kind, false, None)?,
+        };
+        video_start
+            .apply(ctx, chat_id, &mut media, business)
+            .await?;
+        if let Some(video) = live_video {
+            let fields = MediaFields::default();
+            let video = live_photo_video(ctx, peer, video, fields, business).await?;
+            set_live_photo(&mut media, video);
+        }
+        Ok(media)
+    }
+}
+
 /// One album member as the Python layer passes it: the media, its thumb,
 /// and its `InputMedia*` descriptor.
 pub(crate) type AlbumItem = (Py<PyAny>, Option<Py<PyAny>>, Arg<InputMediaArg>);
@@ -937,6 +1024,19 @@ pub(crate) async fn send_media_and_echo(
     options: SendOptions,
     reply_markup: Option<tl::enums::ReplyMarkup>,
 ) -> CoreResult<Value> {
+    if let Some(ephemeral) = &options.ephemeral {
+        let media = Some(media);
+        return send_ephemeral(
+            ctx,
+            chat_id,
+            ephemeral,
+            caption,
+            media,
+            reply_markup,
+            &options,
+        )
+        .await;
+    }
     let peer_ref = ctx.peer_ref(chat_id).await?;
 
     let entities = resolve_mention_entities(&ctx.session, caption.entities).await;

@@ -178,6 +178,23 @@ pub(crate) fn raw_update_json(
         tl::enums::Update::BotDeleteBusinessMessage(update) => {
             business::deleted_business_messages_json(update, users, chats)
         }
+        tl::enums::Update::NewEphemeralMessage(update) => ephemeral::ephemeral_message_update_json(
+            "ephemeral_message",
+            &update.message,
+            users,
+            chats,
+        ),
+        tl::enums::Update::EditEphemeralMessage(update) => {
+            ephemeral::ephemeral_message_update_json(
+                "edited_ephemeral_message",
+                &update.message,
+                users,
+                chats,
+            )
+        }
+        tl::enums::Update::EphemeralBotCallbackQuery(update) => {
+            ephemeral::ephemeral_callback_query_json(update, users, chats)
+        }
         tl::enums::Update::BusinessBotCallbackQuery(update) => {
             business::business_callback_query_json(update, users, chats)
         }

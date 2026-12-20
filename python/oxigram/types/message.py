@@ -170,7 +170,8 @@ class Message(Update):
     how below.
 
     Attributes:
-        id (int): The message's id, unique within its chat.
+        id (int): The message's id, unique within its chat. ``None`` for an ephemeral
+            message, which ``ephemeral_message_id`` addresses instead.
         text (str): The text, for a text message (a message with a link preview
             included). ``None`` for media messages, whose text is ``caption``.
             It is a ``str`` with ``.html`` and ``.markdown`` properties that give
@@ -478,6 +479,15 @@ class Message(Update):
         guest_bot_caller_chat (Chat): For a message a guest bot sent, the chat whose
             message summoned it. ``None`` otherwise. New in oxigram, past Pyrogram
             2.0.106.
+        ephemeral_message_id (int): For an ephemeral message, one only its receiver and
+            the bot see, its id in the chat: such a message has no ``id``. Edit it with
+            :meth:`Client.edit_ephemeral_message_text` and the like, delete it with
+            :meth:`Client.delete_ephemeral_message`, and reply to it with
+            :attr:`~oxigram.types.ReplyParameters.ephemeral_message_id`. The id may be reused
+            once the message is deleted or expires. ``None`` otherwise. New in oxigram,
+            past Pyrogram 2.0.106.
+        receiver_user (User): For an ephemeral message, the user who received it.
+            ``None`` otherwise. New in oxigram, past Pyrogram 2.0.106.
         media_group_id (str): The id of the album the message is part of, the
             same on every message of the album. ``None`` outside albums.
         scheduled (bool): Whether the message is scheduled and not sent yet:
@@ -630,6 +640,8 @@ class Message(Update):
         self.guest_query_id: str | None = None
         self.guest_bot_caller_user: User | None = None
         self.guest_bot_caller_chat: Chat | None = None
+        self.ephemeral_message_id: int | None = None
+        self.receiver_user: User | None = None
         self.media_group_id: str | None = None
         self.scheduled: bool | None = None
         self.from_scheduled: bool | None = None
@@ -731,6 +743,8 @@ class Message(Update):
         self.sender_business_bot = User._parse(client, data.get("sender_business_bot"))
         self.business_connection_id = data.get("business_connection_id")
         self.guest_query_id = data.get("guest_query_id")
+        self.ephemeral_message_id = data.get("ephemeral_message_id")
+        self.receiver_user = User._parse(client, data.get("receiver_user"))
         self.guest_bot_caller_user = User._parse(client, data.get("guest_bot_caller_user"))
         self.guest_bot_caller_chat = Chat._from_dict(data.get("guest_bot_caller_chat"))
         self.is_from_offline = bool(data.get("is_from_offline"))

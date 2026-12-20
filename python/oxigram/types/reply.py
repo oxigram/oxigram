@@ -20,7 +20,8 @@ class ReplyParameters(Object):
     with ``reply_to_message_id``. New in oxigram, past Pyrogram 2.0.106.
 
     Attributes:
-        message_id (int): The id of the message to reply to.
+        message_id (int): The id of the message to reply to. May be left out
+            when ``ephemeral_message_id`` is given.
         chat_id (int | str): The chat the message is in, when it isn't the
             chat sent to: a numeric chat id or a username (with or without
             ``@``).
@@ -32,6 +33,8 @@ class ReplyParameters(Object):
             ``quote``, instead of parsing it.
         quote_position (int): Where the quote starts in the message, in
             UTF-16 code units.
+        ephemeral_message_id (int): The ephemeral message to reply to instead,
+            by its :attr:`~oxigram.types.Message.ephemeral_message_id`.
 
     Example:
         ```python
@@ -47,14 +50,17 @@ class ReplyParameters(Object):
 
     def __init__(
         self,
-        message_id: int,
+        message_id: int | None = None,
         chat_id: int | str | None = None,
         quote: str | None = None,
         quote_parse_mode: ParseMode | None = None,
         quote_entities: list[MessageEntity] | None = None,
         quote_position: int | None = None,
+        *,
+        ephemeral_message_id: int | None = None,
     ) -> None:
         self.message_id = message_id
+        self.ephemeral_message_id = ephemeral_message_id
         self.chat_id = chat_id
         self.quote = quote
         self.quote_parse_mode = quote_parse_mode

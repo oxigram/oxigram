@@ -105,6 +105,22 @@ class CallbackQuery(Update):
             raise ConnectionError("this CallbackQuery is not bound to a client")
         return self._client
 
+    def _ephemeral(self) -> tuple[int, int, int] | None:
+        """The chat, receiver and ephemeral id of the query's message when it
+        is an ephemeral one, which the ephemeral edits address; ``None``
+        otherwise."""
+        message = self._message
+        if (
+            message is None
+            or message.ephemeral_message_id is None
+            or message.chat is None
+            or message.chat.id is None
+            or message.receiver_user is None
+            or message.receiver_user.id is None
+        ):
+            return None
+        return message.chat.id, message.receiver_user.id, message.ephemeral_message_id
+
     def _business(self) -> dict[str, Any]:
         """The edit arguments that route a bound edit through the query's
         business connection; none for an ordinary query."""
@@ -238,7 +254,8 @@ class CallbackQuery(Update):
 
         Returns:
             The edited message or, for a message sent through inline mode,
-            whether Telegram applied the edit.
+            whether Telegram applied the edit; ``True`` for an ephemeral
+            message, which goes through the ephemeral edits.
 
         Raises:
             ValueError: When the query came with neither a chat message nor
@@ -259,6 +276,16 @@ class CallbackQuery(Update):
                 link_preview_options=link_preview_options,
             )
         message = self.message
+        ephemeral = self._ephemeral()
+        if ephemeral is not None:
+            await self.client.edit_ephemeral_message_text(
+                *ephemeral,
+                text=text,
+                parse_mode=parse_mode,
+                entities=entities,
+                reply_markup=cast("InlineKeyboardMarkup | None", reply_markup),
+            )
+            return True
         if message.chat is None or message.chat.id is None or message.id is None:
             raise ValueError("this callback query did not come from a message")
         return await self.client.edit_message_text(
@@ -298,7 +325,8 @@ class CallbackQuery(Update):
 
         Returns:
             The edited message or, for a message sent through inline mode,
-            whether Telegram applied the edit.
+            whether Telegram applied the edit; ``True`` for an ephemeral
+            message, which goes through the ephemeral edits.
 
         Raises:
             ValueError: When the query came with neither a chat message nor
@@ -313,6 +341,16 @@ class CallbackQuery(Update):
                 show_caption_above_media=show_caption_above_media,
             )
         message = self.message
+        ephemeral = self._ephemeral()
+        if ephemeral is not None:
+            await self.client.edit_ephemeral_message_caption(
+                *ephemeral,
+                caption=caption,
+                parse_mode=parse_mode,
+                reply_markup=cast("InlineKeyboardMarkup | None", reply_markup),
+                show_caption_above_media=show_caption_above_media,
+            )
+            return True
         if message.chat is None or message.chat.id is None or message.id is None:
             raise ValueError("this callback query did not come from a message")
         return await self.client.edit_message_caption(
@@ -346,7 +384,8 @@ class CallbackQuery(Update):
 
         Returns:
             The edited message or, for a message sent through inline mode,
-            whether Telegram applied the edit.
+            whether Telegram applied the edit; ``True`` for an ephemeral
+            message, which goes through the ephemeral edits.
 
         Raises:
             ValueError: When the query came with neither a chat message nor
@@ -359,6 +398,14 @@ class CallbackQuery(Update):
                 reply_markup=cast("InlineKeyboardMarkup | None", reply_markup),
             )
         message = self.message
+        ephemeral = self._ephemeral()
+        if ephemeral is not None:
+            await self.client.edit_ephemeral_message_media(
+                *ephemeral,
+                media=media,
+                reply_markup=cast("InlineKeyboardMarkup | None", reply_markup),
+            )
+            return True
         if message.chat is None or message.chat.id is None or message.id is None:
             raise ValueError("this callback query did not come from a message")
         return await self.client.edit_message_media(
@@ -384,7 +431,8 @@ class CallbackQuery(Update):
 
         Returns:
             The edited message or, for a message sent through inline mode,
-            whether Telegram applied the edit.
+            whether Telegram applied the edit; ``True`` for an ephemeral
+            message, which goes through the ephemeral edits.
 
         Raises:
             ValueError: When the query came with neither a chat message nor
@@ -396,6 +444,12 @@ class CallbackQuery(Update):
                 reply_markup=cast("InlineKeyboardMarkup | None", reply_markup),
             )
         message = self.message
+        ephemeral = self._ephemeral()
+        if ephemeral is not None:
+            await self.client.edit_ephemeral_message_reply_markup(
+                *ephemeral, reply_markup=cast("InlineKeyboardMarkup | None", reply_markup)
+            )
+            return True
         if message.chat is None or message.chat.id is None or message.id is None:
             raise ValueError("this callback query did not come from a message")
         return await self.client.edit_message_reply_markup(

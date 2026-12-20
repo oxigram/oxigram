@@ -100,6 +100,7 @@ from .methods.delete_chat_admin_invite_links import delete_chat_admin_invite_lin
 from .methods.delete_chat_invite_link import delete_chat_invite_link
 from .methods.delete_chat_photo import delete_chat_photo
 from .methods.delete_contacts import delete_contacts
+from .methods.delete_ephemeral_message import delete_ephemeral_message
 from .methods.delete_folder import delete_folder
 from .methods.delete_folder_invite_link import delete_folder_invite_link
 from .methods.delete_forum_topic import delete_forum_topic
@@ -120,6 +121,10 @@ from .methods.disconnect_bot import disconnect_bot
 from .methods.download_media import download_media
 from .methods.edit_chat_invite_link import edit_chat_invite_link
 from .methods.edit_chat_subscription_invite_link import edit_chat_subscription_invite_link
+from .methods.edit_ephemeral_message_caption import edit_ephemeral_message_caption
+from .methods.edit_ephemeral_message_media import edit_ephemeral_message_media
+from .methods.edit_ephemeral_message_reply_markup import edit_ephemeral_message_reply_markup
+from .methods.edit_ephemeral_message_text import edit_ephemeral_message_text
 from .methods.edit_folder import edit_folder
 from .methods.edit_folder_invite_link import edit_folder_invite_link
 from .methods.edit_forum_topic import edit_forum_topic
@@ -607,6 +612,11 @@ class Client(ClientBase):
     edit_message_text = edit_message_text
     edit_message_caption = edit_message_caption
     edit_message_media = edit_message_media
+    edit_ephemeral_message_text = edit_ephemeral_message_text
+    edit_ephemeral_message_caption = edit_ephemeral_message_caption
+    edit_ephemeral_message_media = edit_ephemeral_message_media
+    edit_ephemeral_message_reply_markup = edit_ephemeral_message_reply_markup
+    delete_ephemeral_message = delete_ephemeral_message
     edit_message_checklist = edit_message_checklist
     mark_checklist_tasks_as_done = mark_checklist_tasks_as_done
     add_checklist_tasks = add_checklist_tasks

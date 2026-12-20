@@ -110,6 +110,9 @@ from .checklist import (
 from .contact import Contact, InputPhoneContact
 from .dialog import Dialog
 from .dice import Dice
+from .ephemeral import (
+    EphemeralMessageParameters,
+)
 from .external_reply import ExternalReplyInfo
 from .folders import (
     Folder,
@@ -482,6 +485,7 @@ __all__ = [
     "DisabledButton",
     "Document",
     "EmojiStatus",
+    "EphemeralMessageParameters",
     "ExternalReplyInfo",
     "FactCheck",
     "File",

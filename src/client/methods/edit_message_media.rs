@@ -30,22 +30,8 @@ impl PyClient {
         live_video: Option<Py<PyAny>>,
     ) -> PyResult<Schema> {
         let Arg(meta) = media_meta;
-        let kind = MediaKind::from_input_media(&meta)
-            .ok_or_else(|| config_err(format!("unknown InputMedia kind {:?}", meta.kind)))?;
-        let fields = MediaFields::from_descriptor(&meta, kind);
-        let invert_media = meta.show_caption_above_media;
-        let video_start = VideoStart {
-            cover: MediaInput::classify_opt(cover, "cover")?,
-            timestamp: meta.start_timestamp,
-        };
-        let (input, live_video) = if meta.kind == "live_photo" {
-            let video = live_video.ok_or_else(|| config_err("a live photo needs its video"))?;
-            let (photo, video) = classify_live_photo(&media, &video)?;
-            (photo, Some(video))
-        } else {
-            (MediaInput::classify(&media, kind.kind_string())?, None)
-        };
-        let thumb = MediaInput::classify_opt(thumb, "thumb")?;
+        let new_media = EditMedia::parse(&media, meta, thumb, cover, live_video)?;
+        let invert_media = new_media.invert_media;
         let entities = tl_entities(entities)?;
         let reply_markup = tl_reply_markup(reply_markup)?;
 
@@ -53,24 +39,7 @@ impl PyClient {
             let business = business_connection_id.as_deref();
             let peer: tl::enums::InputPeer = ctx.peer_ref(chat_id).await?.into();
 
-            let spoiler = fields.spoiler;
-            let mut media = match input {
-                MediaInput::Local(payload) => {
-                    let upload = uploaded_media(&ctx.client, kind, payload, thumb, fields).await?;
-                    reupload_reference(&ctx.client, &peer, upload, spoiler, business).await?
-                }
-                MediaInput::Url(url) => external_media(kind, url, spoiler, None),
-                // Pyrogram's file-id branches set no spoiler.
-                MediaInput::FileId(file_id) => file_id_media(&file_id, kind, false, None)?,
-            };
-            video_start
-                .apply(&ctx, chat_id, &mut media, business)
-                .await?;
-            if let Some(video) = live_video {
-                let video =
-                    live_photo_video(&ctx, &peer, video, MediaFields::default(), business).await?;
-                set_live_photo(&mut media, video);
-            }
+            let media = new_media.resolve(&ctx, chat_id, &peer, business).await?;
 
             let (message, entities) = match caption {
                 Some(caption) => (

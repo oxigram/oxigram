@@ -12,7 +12,7 @@ from ...types.reply_keyboard import ReplyMarkup
 from ._inputs import _normalize_media_input, _normalize_thumb
 
 if TYPE_CHECKING:
-    from ...types import ReplyParameters, SuggestedPostParameters
+    from ...types import EphemeralMessageParameters, ReplyParameters, SuggestedPostParameters
     from .. import Client
 
 
@@ -48,6 +48,7 @@ async def send_video(
     paid_message_star_count: int | None = None,
     direct_messages_topic_id: int | None = None,
     suggested_post_parameters: SuggestedPostParameters | None = None,
+    ephemeral_message_parameters: EphemeralMessageParameters | None = None,
     cover: Any | None = None,
     start_timestamp: int | None = None,
 ) -> Message | None:
@@ -123,6 +124,10 @@ async def send_video(
             must name one there.
         suggested_post_parameters: Send the message as a post suggested to the channel,
             on these terms; in a channel's direct messages chat only.
+        ephemeral_message_parameters: Send the message as an ephemeral one, which only
+            its receiver and the bot see, as these parameters say: to a user, or in
+            answer to a callback query; bots only. The sent message has no ``id``:
+            its :attr:`~oxigram.types.Message.ephemeral_message_id` addresses it.
         cover: A cover for the video, shown before it plays: a path to a local file, an
             HTTP(S) URL, the ``file_id`` of a photo already on Telegram, or raw bytes or
             a binary file object.
@@ -181,6 +186,7 @@ async def send_video(
             paid_message_star_count=paid_message_star_count,
             direct_messages_topic_id=direct_messages_topic_id,
             suggested_post_parameters=suggested_post_parameters,
+            ephemeral_message_parameters=ephemeral_message_parameters,
             invert_media=show_caption_above_media,
             disable_notification=disable_notification,
             schedule_date=schedule_date,
