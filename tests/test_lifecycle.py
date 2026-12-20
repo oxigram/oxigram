@@ -55,7 +55,7 @@ def test_the_split_lifecycle(native, tmp_path):
 
         await app.initialize()
         assert app.is_initialized
-        assert core.last("start_updates").args == {"catch_up": True}
+        assert core.last("start_updates").args == {"catch_up": False}
         with pytest.raises(ConnectionError):
             await app.initialize()
         with pytest.raises(ConnectionError, match="initialized"):
@@ -72,6 +72,19 @@ def test_the_split_lifecycle(native, tmp_path):
         assert core.last("stop").args == {"updates_only": False}
         with pytest.raises(ConnectionError):
             await app.disconnect()
+
+    asyncio.run(main())
+
+
+def test_catch_up_is_opt_in(native, tmp_path):
+    app = Client("t_life", api_id=1, api_hash="h", workers=1, workdir=str(tmp_path), catch_up=True)
+
+    async def main():
+        await app.connect()
+        await app.initialize()
+        assert native.clients[0].last("start_updates").args == {"catch_up": True}
+        await app.terminate()
+        await app.disconnect()
 
     asyncio.run(main())
 

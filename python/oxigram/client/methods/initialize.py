@@ -16,7 +16,9 @@ async def initialize(self: Client) -> None:
 
     The last step of :meth:`Client.start`, for a client that is connected and
     signed in. Plugins are loaded before the first update is dispatched, so
-    none is missed. With ``no_updates``, no updates are received.
+    none is missed. With ``no_updates``, no updates are received; with
+    ``catch_up``, the updates that arrived while the client was offline are
+    received first.
 
     Raises:
         ConnectionError: When the client isn't connected, or is already
@@ -35,7 +37,7 @@ async def initialize(self: Client) -> None:
         raise ConnectionError("Client is already initialized")
 
     if not self.no_updates:
-        await self._call(self._require_client().start_updates, True)
+        await self._call(self._require_client().start_updates, self.catch_up)
     # Plugins load before the dispatcher starts consuming updates, so no
     # early update is lost.
     if self.plugins:

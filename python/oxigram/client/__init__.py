@@ -509,6 +509,10 @@ class Client(ClientBase):
             it later.
         no_updates (bool): Receive no updates: the client only makes API calls, and
             handlers never run.
+        catch_up (bool): On start, also receive the updates that arrived while
+            the client was offline (since the session last stopped), before
+            the new ones. Off by default: like Pyrogram, a started client
+            only sees updates from then on.
         takeout (bool): Accepted for Pyrogram compatibility but has no effect in
             oxigram; passing it logs a warning.
         sleep_threshold (int): Flood waits up to this many seconds are slept

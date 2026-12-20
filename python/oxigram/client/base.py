@@ -96,6 +96,7 @@ _KNOWN_KWARGS = {
     "plugins",
     "parse_mode",
     "no_updates",
+    "catch_up",
     "takeout",
     "sleep_threshold",
     "hide_password",
@@ -124,6 +125,7 @@ _IGNORED_KWARGS = _KNOWN_KWARGS - {
     "workdir",
     "parse_mode",
     "no_updates",
+    "catch_up",
     "plugins",
 }
 
@@ -195,6 +197,7 @@ class ClientBase:
         self.workdir: Path = Path(kwargs.get("workdir") or ".")
         self.parse_mode: ParseMode | None = kwargs.get("parse_mode") or ParseMode.DEFAULT
         self.no_updates: bool = bool(kwargs.get("no_updates"))
+        self.catch_up: bool = bool(kwargs.get("catch_up"))
         self.plugins: dict | None = kwargs.get("plugins")
         self.app_version: str = kwargs.get("app_version") or self.APP_VERSION
         self.device_model: str = kwargs.get("device_model") or self.DEVICE_MODEL
