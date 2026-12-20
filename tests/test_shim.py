@@ -161,6 +161,11 @@ NEW_IN_OXIGRAM = {
         "suggested_post_paid",
         "suggested_post_refunded",
         "direct_messages_topic",
+        "managed_bot_created",
+        "community_chat_added",
+        "community_chat_removed",
+        "community_chat_joined",
+        "ton_wallet_transfer",
     },
     "handlers": {
         "MessageReactionCountUpdatedHandler",

@@ -262,6 +262,26 @@ class MessageServiceType(AutoName):
     """A payment for a suggested post was refunded (``Message.suggested_post_refunded``).
     New in oxigram: the ``pyrogram`` and ``hydrogram`` shims never produce it.
     """
+    MANAGED_BOT_CREATED = auto()
+    """A bot was created to be managed by the current bot (``Message.managed_bot_created``).
+    New in oxigram: the ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
+    COMMUNITY_CHAT_ADDED = auto()
+    """The chat or bot was added to a community (``Message.community_chat_added``). New in
+    oxigram: the ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
+    COMMUNITY_CHAT_REMOVED = auto()
+    """The chat or bot was removed from a community (``Message.community_chat_removed``).
+    New in oxigram: the ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
+    COMMUNITY_CHAT_JOINED = auto()
+    """A user joined the chat from a community (``Message.community_chat_joined``). New in
+    oxigram: the ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
+    TON_WALLET_TRANSFER = auto()
+    """A transfer with a TON wallet (``Message.ton_wallet_transfer``). New in oxigram: the
+    ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
 
 
 class MessageMediaType(AutoName):
@@ -479,6 +499,11 @@ class MessageEntityType(AutoName):
     """
     DATE_TIME = auto()
     """A formatted date and time.
+
+    New in oxigram: a shim client gets no entity, and the text stays plain.
+    """
+    TON_ADDRESS = auto()
+    """An address in the TON blockchain.
 
     New in oxigram: a shim client gets no entity, and the text stays plain.
     """

@@ -352,7 +352,8 @@ pub(crate) fn service_action_fields(
                 .or_else(|| checklists::action_fields(action, users, chats))
                 .or_else(|| polls::action_fields(action))
                 .or_else(|| chat_events::action_fields(m, users, chats))
-                .or_else(|| suggested_posts::action_fields(action));
+                .or_else(|| suggested_posts::action_fields(action))
+                .or_else(|| bot_services::action_fields(action, users, chats));
             if let Some((kind, value)) = found {
                 map.insert("service".into(), json!(kind));
                 map.insert(kind.into(), value);

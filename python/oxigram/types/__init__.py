@@ -1,3 +1,11 @@
+from .bot_services import (
+    Community,
+    CommunityChatAdded,
+    CommunityChatJoined,
+    CommunityChatRemoved,
+    ManagedBotCreated,
+    TonWalletTransfer,
+)
 from .bots import (
     BotCommand,
     BotCommandScope,
@@ -277,6 +285,10 @@ __all__ = [
     "ChecklistTasksAdded",
     "ChecklistTasksDone",
     "ChosenInlineResult",
+    "Community",
+    "CommunityChatAdded",
+    "CommunityChatJoined",
+    "CommunityChatRemoved",
     "Contact",
     "CopyTextButton",
     "Dialog",
@@ -343,6 +355,7 @@ __all__ = [
     "Location",
     "LocationAddress",
     "LoginUrl",
+    "ManagedBotCreated",
     "MenuButton",
     "MenuButtonCommands",
     "MenuButtonDefault",
@@ -416,6 +429,7 @@ __all__ = [
     "TermsOfService",
     "TextQuote",
     "Thumbnail",
+    "TonWalletTransfer",
     "UniqueGift",
     "UniqueGiftBackdrop",
     "UniqueGiftBackdropColors",

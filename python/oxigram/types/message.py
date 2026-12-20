@@ -11,6 +11,13 @@ from .._compat import PYROGRAM_MEDIA_TYPES, PYROGRAM_SERVICE_TYPES, is_legacy, l
 from ..enums import ChatType, MessageServiceType, ParseMode, PollType
 from ..errors import MessageIdsEmpty
 from ..utils import datetime_to_timestamp, get_channel_id, timestamp_to_datetime
+from .bot_services import (
+    CommunityChatAdded,
+    CommunityChatJoined,
+    CommunityChatRemoved,
+    ManagedBotCreated,
+    TonWalletTransfer,
+)
 from .chat import Chat
 from .chat_events import (
     ChatBackground,
@@ -124,6 +131,11 @@ SERVICE_PARSERS: dict[str, Callable[[Client | None, dict[str, Any]], Any]] = {
     "suggested_post_declined": SuggestedPostDeclined._from_dict,
     "suggested_post_paid": SuggestedPostPaid._from_dict,
     "suggested_post_refunded": SuggestedPostRefunded._from_dict,
+    "managed_bot_created": ManagedBotCreated._from_dict,
+    "community_chat_added": CommunityChatAdded._from_dict,
+    "community_chat_removed": CommunityChatRemoved._from_dict,
+    "community_chat_joined": CommunityChatJoined._from_dict,
+    "ton_wallet_transfer": TonWalletTransfer._from_dict,
 }
 
 
@@ -428,6 +440,16 @@ class Message(Update):
             received for a suggested post. ``None`` otherwise.
         suggested_post_refunded (SuggestedPostRefunded): For a service message, the
             refund of a suggested post's payment. ``None`` otherwise.
+        managed_bot_created (ManagedBotCreated): For a service message, the bot created
+            to be managed by the current bot. ``None`` otherwise.
+        community_chat_added (CommunityChatAdded): For a service message, the community
+            the chat or bot was added to. ``None`` otherwise.
+        community_chat_removed (CommunityChatRemoved): For a service message, the chat
+            or bot removed from its community. ``None`` otherwise.
+        community_chat_joined (CommunityChatJoined): For a service message, the
+            community a user joined the chat from. ``None`` otherwise.
+        ton_wallet_transfer (TonWalletTransfer): For a service message, the transfer
+            with a TON wallet. ``None`` otherwise.
         media_group_id (str): The id of the album the message is part of, the
             same on every message of the album. ``None`` outside albums.
         scheduled (bool): Whether the message is scheduled and not sent yet:
@@ -569,6 +591,11 @@ class Message(Update):
         self.suggested_post_declined: SuggestedPostDeclined | None = None
         self.suggested_post_paid: SuggestedPostPaid | None = None
         self.suggested_post_refunded: SuggestedPostRefunded | None = None
+        self.managed_bot_created: ManagedBotCreated | None = None
+        self.community_chat_added: CommunityChatAdded | None = None
+        self.community_chat_removed: CommunityChatRemoved | None = None
+        self.community_chat_joined: CommunityChatJoined | None = None
+        self.ton_wallet_transfer: TonWalletTransfer | None = None
         self.media_group_id: str | None = None
         self.scheduled: bool | None = None
         self.from_scheduled: bool | None = None

@@ -5,6 +5,7 @@ use pyo3::prelude::*;
 use serde_json::{Value, json};
 
 mod admin_log;
+mod bot_services;
 mod chat_events;
 mod chats;
 mod checklists;

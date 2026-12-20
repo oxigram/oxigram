@@ -285,6 +285,7 @@ enum EntityKind {
     Email,
     PhoneNumber,
     BankCard,
+    TonAddress,
     Bold,
     Italic,
     Underline,
@@ -335,6 +336,7 @@ impl Entity {
             EntityKind::Email => E::Email(t::MessageEntityEmail { offset, length }),
             EntityKind::PhoneNumber => E::Phone(t::MessageEntityPhone { offset, length }),
             EntityKind::BankCard => E::BankCard(t::MessageEntityBankCard { offset, length }),
+            EntityKind::TonAddress => E::TonAddress(t::MessageEntityTonAddress { offset, length }),
             EntityKind::Bold => E::Bold(t::MessageEntityBold { offset, length }),
             EntityKind::Italic => E::Italic(t::MessageEntityItalic { offset, length }),
             EntityKind::Underline => E::Underline(t::MessageEntityUnderline { offset, length }),
@@ -529,6 +531,7 @@ mod tests {
             "blockquote",
             "custom_emoji",
             "expandable_blockquote",
+            "ton_address",
         ];
         let list: Vec<Value> = kinds
             .iter()

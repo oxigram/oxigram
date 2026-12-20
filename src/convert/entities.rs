@@ -57,6 +57,7 @@ pub(crate) fn entities_value(entities: Option<&[tl::enums::MessageEntity]>) -> V
                 tl::enums::MessageEntity::FormattedDate(e) => ("date_time", e.offset, e.length),
                 tl::enums::MessageEntity::CustomEmoji(e) => ("custom_emoji", e.offset, e.length),
                 tl::enums::MessageEntity::BankCard(e) => ("bank_card", e.offset, e.length),
+                tl::enums::MessageEntity::TonAddress(e) => ("ton_address", e.offset, e.length),
                 tl::enums::MessageEntity::Unknown(e) => ("unknown", e.offset, e.length),
                 // Input-only and newer kinds Pyrogram has no type for.
                 _ => return None,

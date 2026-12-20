@@ -634,6 +634,36 @@ direct_messages_topic = _bool_filter("direct_messages_topic")
 New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
 """
 
+managed_bot_created = _bool_filter("managed_bot_created")
+"""Match service messages for a bot created to be managed by the current bot.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+community_chat_added = _bool_filter("community_chat_added")
+"""Match service messages for the chat or bot added to a community.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+community_chat_removed = _bool_filter("community_chat_removed")
+"""Match service messages for the chat or bot removed from a community.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+community_chat_joined = _bool_filter("community_chat_joined")
+"""Match service messages for a user joining the chat from a community.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+ton_wallet_transfer = _bool_filter("ton_wallet_transfer")
+"""Match service messages for a transfer with a TON wallet.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
 scheduled = _bool_filter("scheduled")
 """Match messages that were just scheduled, rather than sent
 (``Message.scheduled``).
@@ -932,6 +962,9 @@ __all__ = [
     "checklist_tasks_added",
     "checklist_tasks_done",
     "command",
+    "community_chat_added",
+    "community_chat_joined",
+    "community_chat_removed",
     "contact",
     "create",
     "delete_chat_photo",
@@ -963,6 +996,7 @@ __all__ = [
     "left_chat_member",
     "linked_channel",
     "location",
+    "managed_bot_created",
     "me",
     "media",
     "media_group",
@@ -1002,6 +1036,7 @@ __all__ = [
     "suggested_post_refunded",
     "supergroup_chat_created",
     "text",
+    "ton_wallet_transfer",
     "topic_message",
     "unique_gift",
     "user",

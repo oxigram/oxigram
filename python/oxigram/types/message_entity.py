@@ -24,7 +24,7 @@ class MessageEntity(FromDict):
     ``entities`` of a send method instead of a parse mode. Clients of the
     ``pyrogram`` and ``hydrogram`` shims never see the kinds Pyrogram
     2.0.106 didn't know: an expandable blockquote arrives as a plain
-    blockquote, and a ``date_time`` entity is dropped.
+    blockquote, and ``date_time`` and ``ton_address`` entities are dropped.
 
     Attributes:
         type (MessageEntityType): What kind of formatting the span has. A

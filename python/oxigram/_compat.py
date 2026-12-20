@@ -63,6 +63,7 @@ PYROGRAM_MEDIA_TYPES = frozenset(
 LEGACY_ENTITY_TYPES: dict[MessageEntityType, MessageEntityType | None] = {
     MessageEntityType.EXPANDABLE_BLOCKQUOTE: MessageEntityType.BLOCKQUOTE,
     MessageEntityType.DATE_TIME: None,
+    MessageEntityType.TON_ADDRESS: None,
 }
 
 
