@@ -98,6 +98,7 @@ from .update import Update
 from .user import User
 from .venue import Venue
 from .web_page import WebPage
+from .widgets import Widget
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -492,6 +493,8 @@ class Message(Update):
         rich_message (RichMessage): A rich message's content: its blocks of structured
             text and media. The message's ``text`` keeps the plain text Telegram sends
             along with it. New in oxigram, past Pyrogram 2.0.106.
+        widget (Widget): The HTML widget, for a widget message. ``None`` otherwise.
+            New in oxigram, past Pyrogram 2.0.106.
         media_group_id (str): The id of the album the message is part of, the
             same on every message of the album. ``None`` outside albums.
         scheduled (bool): Whether the message is scheduled and not sent yet:
@@ -647,6 +650,7 @@ class Message(Update):
         self.ephemeral_message_id: int | None = None
         self.receiver_user: User | None = None
         self.rich_message: RichMessage | None = None
+        self.widget: Widget | None = None
         self.media_group_id: str | None = None
         self.scheduled: bool | None = None
         self.from_scheduled: bool | None = None

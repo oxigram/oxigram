@@ -381,6 +381,7 @@ pub(crate) fn media_object_fields(
         payments::MEDIA_KIND_PAID_MEDIA,
         checklists::MEDIA_KIND_CHECKLIST,
         media_extras::MEDIA_KIND_LIVE_PHOTO,
+        widgets::MEDIA_KIND_WIDGET,
     ] {
         fields.insert(kind.into(), Value::Null);
     }
@@ -465,6 +466,11 @@ pub(crate) fn media_object_fields(
         Some(tl::enums::MessageMedia::ToDo(t)) => (
             json!(checklists::MEDIA_KIND_CHECKLIST),
             checklists::checklist_json(t, users, chats),
+            false,
+        ),
+        Some(tl::enums::MessageMedia::Widget(w)) => (
+            json!(widgets::MEDIA_KIND_WIDGET),
+            widgets::widget_json(w),
             false,
         ),
         // Media oxigram has no type for.

@@ -167,6 +167,7 @@ NEW_IN_OXIGRAM = {
         "community_chat_joined",
         "ton_wallet_transfer",
         "live_photo",
+        "widget",
     },
     "handlers": {
         "GuestMessageHandler",

@@ -25,6 +25,7 @@ from .poll import Poll
 from .story import Story
 from .venue import Venue
 from .web_page import WebPage
+from .widgets import Widget
 
 if TYPE_CHECKING:
     from ..client import Client
@@ -74,6 +75,7 @@ def media_fields(client: Client | None, data: dict[str, Any]) -> dict[str, Any]:
         paid_media=PaidMediaInfo._from_dict(data.get("paid_media")),
         checklist=Checklist._from_dict(client, data.get("checklist")),
         live_photo=LivePhoto._from_dict(data.get("live_photo")),
+        widget=Widget._from_dict(data.get("widget")),
         has_media_spoiler=bool(data.get("has_media_spoiler")),
     )
     return fields
@@ -133,6 +135,8 @@ class ExternalReplyInfo(Object):
             ``None`` otherwise.
         live_photo (LivePhoto): The live photo, for a live photo message,
             whose still is also in ``photo``. ``None`` otherwise.
+        widget (Widget): The HTML widget, for a widget message. ``None``
+            otherwise.
         has_media_spoiler (bool): Whether the media is covered by a spoiler
             animation until tapped.
 
@@ -175,6 +179,7 @@ class ExternalReplyInfo(Object):
         paid_media: PaidMediaInfo | None = None,
         checklist: Checklist | None = None,
         live_photo: LivePhoto | None = None,
+        widget: Widget | None = None,
         has_media_spoiler: bool | None = None,
     ) -> None:
         self.origin = origin
@@ -203,6 +208,7 @@ class ExternalReplyInfo(Object):
         self.paid_media = paid_media
         self.checklist = checklist
         self.live_photo = live_photo
+        self.widget = widget
         self.has_media_spoiler = has_media_spoiler
 
     @classmethod

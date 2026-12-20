@@ -671,6 +671,12 @@ too.
 New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
 """
 
+widget = _bool_filter("widget")
+"""Match messages with an HTML widget (``Message.widget``).
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
 scheduled = _bool_filter("scheduled")
 """Match messages that were just scheduled, rather than sent
 (``Message.scheduled``).
@@ -1058,5 +1064,6 @@ __all__ = [
     "video_note",
     "voice",
     "web_page",
+    "widget",
     "write_access_allowed",
 ]

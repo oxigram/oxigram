@@ -499,6 +499,9 @@ from .update import Update
 from .user import User
 from .venue import Venue
 from .web_page import WebPage
+from .widgets import (
+    Widget,
+)
 
 __all__ = [
     "AcceptedGiftTypes",
@@ -934,5 +937,6 @@ __all__ = [
     "WebAppData",
     "WebAppInfo",
     "WebPage",
+    "Widget",
     "WriteAccessAllowed",
 ]

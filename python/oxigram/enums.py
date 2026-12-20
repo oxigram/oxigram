@@ -346,6 +346,10 @@ class MessageMediaType(AutoName):
     """A live photo: a photo with a short video (``Message.live_photo``, its still also in
     ``Message.photo``). Under the shims a live photo is a :attr:`PHOTO`.
     """
+    WIDGET = auto()
+    """An HTML widget a bot sent (``Message.widget``). New in oxigram: the ``pyrogram`` and
+    ``hydrogram`` shims never produce it.
+    """
 
 
 class StoryPrivacy(AutoName):
