@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ...types import InlineQueryResult
+    from ...types import InlineQueryResult, InlineQueryResultsButton
     from .. import Client
 
 
@@ -19,6 +19,8 @@ async def answer_inline_query(
     next_offset: str = "",
     switch_pm_text: str = "",
     switch_pm_parameter: str = "",
+    *,
+    button: InlineQueryResultsButton | None = None,
 ) -> bool:
     """Answer an inline query with a list of results.
 
@@ -45,9 +47,18 @@ async def answer_inline_query(
             ``switch_pm_parameter``. The button is shown only when both are given.
         switch_pm_parameter: The parameter the ``/start`` message carries when
             the ``switch_pm_text`` button is pressed.
+        button: A button shown above the results, which opens a Web App or a
+            private chat with the bot: the newer form of ``switch_pm_text``
+            and ``switch_pm_parameter``, which can't be given with it. New in
+            oxigram, past Pyrogram 2.0.106.
 
     Returns:
         ``True`` on success.
+
+    Raises:
+        ValueError: When ``button`` is given with ``switch_pm_text`` or
+            ``switch_pm_parameter``, or names neither a Web App nor a start
+            parameter.
 
     Example:
         ```python
@@ -67,6 +78,16 @@ async def answer_inline_query(
             )
         ```
     """
+    webview: dict[str, str] = {}
+    if button is not None:
+        if switch_pm_text or switch_pm_parameter:
+            raise ValueError("pass either button or switch_pm_text and switch_pm_parameter")
+        if button.web_app is not None:
+            webview = {"switch_webview_text": button.text, "switch_webview_url": button.web_app.url}
+        elif button.start_parameter:
+            switch_pm_text, switch_pm_parameter = button.text, button.start_parameter
+        else:
+            raise ValueError("an InlineQueryResultsButton needs a web_app or a start_parameter")
     payload = [await result._write(self) for result in results]
     await self._call(
         self._require_client().answer_inline_query,
@@ -78,5 +99,6 @@ async def answer_inline_query(
         next_offset or None,
         switch_pm_text or None,
         switch_pm_parameter or None,
+        **webview,
     )
     return True

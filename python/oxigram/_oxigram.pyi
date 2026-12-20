@@ -66,11 +66,13 @@ class PyClient:
         """
         Answer an inline callback button press.
         """
-    async def answer_inline_query(self, /, query_id: SupportsIndex, results: "list[dict[str, Any]]", cache_time: SupportsIndex = 300, is_gallery: bool = False, is_personal: bool = False, next_offset: str | None = None, switch_pm_text: str | None = None, switch_pm_param: str | None = None) -> None:
+    async def answer_inline_query(self, /, query_id: SupportsIndex, results: "list[dict[str, Any]]", cache_time: SupportsIndex = 300, is_gallery: bool = False, is_personal: bool = False, next_offset: str | None = None, switch_pm_text: str | None = None, switch_pm_param: str | None = None, switch_webview_text: str | None = None, switch_webview_url: str | None = None) -> None:
         """
         Answer an inline query with result descriptors (see
         `inline_results`), their texts and entities already parsed by the
-        Python layer.
+        Python layer. The button above the results opens a private chat with
+        the bot (`switch_pm_text` and `switch_pm_param`) or, past Pyrogram
+        2.0.106, a Web App (`switch_webview_text` and `switch_webview_url`).
         """
     async def answer_pre_checkout_query(self, /, query_id: SupportsIndex, ok: bool, error_message: str | None = None) -> bool:
         """

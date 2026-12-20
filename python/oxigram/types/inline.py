@@ -7,6 +7,7 @@ from .update import Update
 
 if TYPE_CHECKING:
     from ..client import Client
+    from .inline_results import InlineQueryResultsButton
     from .location import Location
     from .user import User
 
@@ -82,6 +83,8 @@ class InlineQuery(Update):
         next_offset: str = "",
         switch_pm_text: str = "",
         switch_pm_parameter: str = "",
+        *,
+        button: InlineQueryResultsButton | None = None,
     ) -> bool:
         """Answer this inline query with a list of results.
 
@@ -104,12 +107,17 @@ class InlineQuery(Update):
                 which opens a private chat with the bot.
             switch_pm_parameter: The parameter of the ``/start`` command that
                 button sends.
+            button: A button shown above the results, which opens a Web App
+                or a private chat with the bot, in place of
+                ``switch_pm_text`` and ``switch_pm_parameter``. New in
+                oxigram, past Pyrogram 2.0.106.
 
         Returns:
             ``True`` on success.
 
         Raises:
-            ValueError: When the query has no ``id``.
+            ValueError: When the query has no ``id``, or ``button`` is given
+                with ``switch_pm_text`` or ``switch_pm_parameter``.
 
         Example:
             ```python
@@ -130,6 +138,8 @@ class InlineQuery(Update):
         """
         if self.id is None:
             raise ValueError("this inline query has no id; it cannot be answered")
+        # only a button reaches the client as a keyword: Pyrogram's call is kept as is
+        extra: dict[str, Any] = {} if button is None else {"button": button}
         return await self.client.answer_inline_query(
             inline_query_id=self.id,
             results=results,
@@ -139,6 +149,7 @@ class InlineQuery(Update):
             next_offset=next_offset,
             switch_pm_text=switch_pm_text,
             switch_pm_parameter=switch_pm_parameter,
+            **extra,
         )
 
     def __repr__(self) -> str:

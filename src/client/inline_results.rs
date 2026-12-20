@@ -10,6 +10,7 @@ use serde::Deserialize;
 use crate::client::bridge::{Arg, CoreResult, flag};
 use crate::client::markup::{ReplyMarkupArg, tl_reply_markup};
 use crate::client::messaging::{Entity, resolve_mention_entities, tl_entities};
+use crate::client::payments::InvoiceArg;
 use crate::file_id::unpack_sendable_file_id;
 
 /// A result descriptor: `{"kind", "id", "type", …, "send_message"}`.
@@ -141,6 +142,11 @@ enum InlineMessageKind {
         venue_id: String,
         #[serde(default)]
         venue_type: String,
+    },
+    /// Past Pyrogram 2.0.106: an invoice (`InputInvoiceMessageContent`).
+    Invoice {
+        #[serde(flatten)]
+        invoice: Box<InvoiceArg>,
     },
     Contact {
         #[serde(default)]
@@ -313,6 +319,7 @@ impl InlineMessageKind {
                 vcard,
                 reply_markup,
             }),
+            Self::Invoice { invoice } => invoice.into_inline_message(reply_markup),
         }
     }
 }
@@ -478,5 +485,30 @@ mod tests {
         assert!(serde_json::from_value::<InlineMessageKind>(json!({"kind": "game"})).is_err());
         let nope = json!({"kind": "nope", "send_message": {"kind": "auto"}});
         assert!(serde_json::from_value::<InlineResultArg>(nope).is_err());
+    }
+    #[test]
+    fn invoice_messages() {
+        let stars = json!({"kind": "invoice", "title": "T", "description": "D",
+                           "payload": "p", "currency": "XTR",
+                           "prices": [{"label": "L", "amount": 5}]});
+        let tl::enums::InputBotInlineMessage::MediaInvoice(invoice) = message(stars) else {
+            panic!("an invoice");
+        };
+        assert_eq!(
+            (invoice.title.as_str(), invoice.provider.as_str()),
+            ("T", "")
+        );
+        assert_eq!(invoice.payload, b"p");
+        let tl::enums::Invoice::Invoice(terms) = invoice.invoice;
+        assert_eq!(terms.currency, "XTR");
+        let card = json!({"kind": "invoice", "title": "T", "description": "D",
+                          "payload": "p", "currency": "USD", "provider_token": "tok",
+                          "need_email": true, "prices": []});
+        let tl::enums::InputBotInlineMessage::MediaInvoice(invoice) = message(card) else {
+            panic!("an invoice");
+        };
+        assert_eq!(invoice.provider, "tok");
+        let tl::enums::Invoice::Invoice(terms) = invoice.invoice;
+        assert!(terms.email_requested);
     }
 }

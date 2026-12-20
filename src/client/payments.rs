@@ -73,11 +73,61 @@ pub(crate) struct InvoiceArg {
 /// object, which every provider accepts.
 const NO_PROVIDER_DATA: &str = "{}";
 
+/// An invoice's wire parts, shared by `inputMediaInvoice` and the inline
+/// `inputBotInlineMessageMediaInvoice`.
+struct InvoiceParts {
+    title: String,
+    description: String,
+    photo: Option<tl::enums::InputWebDocument>,
+    invoice: tl::enums::Invoice,
+    payload: Vec<u8>,
+    provider: Option<String>,
+    provider_data: tl::enums::DataJson,
+    start_param: Option<String>,
+}
+
 impl InvoiceArg {
     /// The `inputMediaInvoice` that sends this invoice or exports its
     /// link. An empty provider token (an invoice in Telegram Stars) sends
     /// none.
     pub(crate) fn into_media(self) -> tl::enums::InputMedia {
+        let parts = self.into_parts();
+        tl::enums::InputMedia::Invoice(Box::new(tl::types::InputMediaInvoice {
+            title: parts.title,
+            description: parts.description,
+            photo: parts.photo,
+            invoice: parts.invoice,
+            payload: parts.payload,
+            provider: parts.provider,
+            provider_data: parts.provider_data,
+            start_param: parts.start_param,
+            extended_media: None,
+        }))
+    }
+
+    /// The message an inline result with this invoice sends
+    /// (`inputBotInlineMessageMediaInvoice`, the Bot API's
+    /// `InputInvoiceMessageContent`): an empty provider for Telegram Stars.
+    pub(crate) fn into_inline_message(
+        self,
+        reply_markup: Option<tl::enums::ReplyMarkup>,
+    ) -> tl::enums::InputBotInlineMessage {
+        let parts = self.into_parts();
+        tl::enums::InputBotInlineMessage::MediaInvoice(
+            tl::types::InputBotInlineMessageMediaInvoice {
+                title: parts.title,
+                description: parts.description,
+                photo: parts.photo,
+                invoice: parts.invoice,
+                payload: parts.payload,
+                provider: parts.provider.unwrap_or_default(),
+                provider_data: parts.provider_data,
+                reply_markup,
+            },
+        )
+    }
+
+    fn into_parts(self) -> InvoiceParts {
         let photo = self.photo_url.map(|url| {
             let mut attributes = Vec::new();
             if let (Some(w), Some(h)) = (self.photo_width, self.photo_height) {
@@ -114,7 +164,7 @@ impl InvoiceArg {
             terms_url: None,
             subscription_period: self.subscription_period.filter(|&period| period > 0),
         });
-        tl::enums::InputMedia::Invoice(Box::new(tl::types::InputMediaInvoice {
+        InvoiceParts {
             title: self.title,
             description: self.description,
             photo,
@@ -127,8 +177,7 @@ impl InvoiceArg {
                     .unwrap_or_else(|| NO_PROVIDER_DATA.to_string()),
             }),
             start_param: self.start_parameter.filter(|param| !param.is_empty()),
-            extended_media: None,
-        }))
+        }
     }
 }
 

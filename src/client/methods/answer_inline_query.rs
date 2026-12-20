@@ -4,7 +4,9 @@ use super::*;
 impl PyClient {
     /// Answer an inline query with result descriptors (see
     /// `inline_results`), their texts and entities already parsed by the
-    /// Python layer.
+    /// Python layer. The button above the results opens a private chat with
+    /// the bot (`switch_pm_text` and `switch_pm_param`) or, past Pyrogram
+    /// 2.0.106, a Web App (`switch_webview_text` and `switch_webview_url`).
     #[pyo3(signature = (
         query_id,
         results: "list[dict[str, Any]]",
@@ -13,7 +15,9 @@ impl PyClient {
         is_personal = false,
         next_offset = None,
         switch_pm_text = None,
-        switch_pm_param = None
+        switch_pm_param = None,
+        switch_webview_text = None,
+        switch_webview_url = None
     ))]
     #[allow(clippy::too_many_arguments)]
     async fn answer_inline_query(
@@ -26,6 +30,8 @@ impl PyClient {
         next_offset: Option<String>,
         switch_pm_text: Option<String>,
         switch_pm_param: Option<String>,
+        switch_webview_text: Option<String>,
+        switch_webview_url: Option<String>,
     ) -> PyResult<()> {
         let Arg(results) = results;
         let specs = results
@@ -45,6 +51,12 @@ impl PyClient {
                 )),
                 _ => None,
             };
+            let switch_webview = match (switch_webview_text, switch_webview_url) {
+                (Some(text), Some(url)) => Some(tl::enums::InlineBotWebView::View(
+                    tl::types::InlineBotWebView { text, url },
+                )),
+                _ => None,
+            };
 
             ctx.invoke(&tl::functions::messages::SetInlineBotResults {
                 gallery: is_gallery,
@@ -54,7 +66,7 @@ impl PyClient {
                 cache_time,
                 next_offset,
                 switch_pm,
-                switch_webview: None,
+                switch_webview,
             })
             .await
             .map(|_| ())

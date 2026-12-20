@@ -23,8 +23,9 @@ from .object import Object
 if TYPE_CHECKING:
     from ..client import Client
     from ..enums import ParseMode
-    from .inline_keyboard import InlineKeyboardMarkup
+    from .inline_keyboard import InlineKeyboardMarkup, WebAppInfo
     from .message_entity import MessageEntity
+    from .payment_queries import LabeledPrice
 
 
 def _web_document(url: str, mime_type: str | None, *attributes: dict[str, Any]) -> dict[str, Any]:
@@ -44,8 +45,9 @@ async def _markup(
 class InputMessageContent(Object):
     """The content of the message an inline result sends, in place of its own.
 
-    The base of :class:`InputTextMessageContent`, the kind oxigram supports;
-    pass one as an inline result's ``input_message_content``.
+    The base of :class:`InputTextMessageContent` and
+    :class:`InputInvoiceMessageContent`; pass one as an inline result's
+    ``input_message_content``.
     """
 
     async def _write(
@@ -95,6 +97,146 @@ class InputTextMessageContent(InputMessageContent):
             "no_webpage": bool(self.disable_web_page_preview),
             "reply_markup": await _markup(client, reply_markup),
         }
+
+
+class InputInvoiceMessageContent(InputMessageContent):
+    """An invoice for an inline result to send.
+
+    Pass it as an inline result's ``input_message_content``. An invoice in
+    Telegram Stars has the currency ``"XTR"``, a single price and no
+    ``provider_token``. New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        title (str): The product's name, 1 to 32 characters.
+        description (str): The product's description, 1 to 255 characters.
+        payload (str | bytes): Data of your own, 1 to 128 bytes, that the
+            payment updates carry back to the bot; users never see it.
+        currency (str): The three-letter ISO 4217 code of the currency, or
+            ``"XTR"`` for Telegram Stars.
+        prices (list[LabeledPrice]): The price, in portions such as the
+            product, a tax or a discount.
+        provider_token (str): The payment provider's token, from @BotFather.
+            ``None`` for an invoice in Telegram Stars.
+        max_tip_amount (int): The largest tip the user may add, in the
+            currency's smallest units. Not for Telegram Stars.
+        suggested_tip_amounts (list[int]): Up to 4 tips to suggest, in
+            increasing order, none above ``max_tip_amount``.
+        provider_data (str): JSON data for the payment provider.
+        photo_url (str): The URL of a photo of the product.
+        photo_size (int): The photo's size, in bytes.
+        photo_width (int): The photo's width, in pixels.
+        photo_height (int): The photo's height, in pixels.
+        need_name (bool): Ask for the user's full name.
+        need_phone_number (bool): Ask for the user's phone number.
+        need_email (bool): Ask for the user's email address.
+        need_shipping_address (bool): Ask for a shipping address.
+        send_phone_number_to_provider (bool): Pass the phone number on to the
+            provider.
+        send_email_to_provider (bool): Pass the email address on to the
+            provider.
+        is_flexible (bool): The final price depends on the shipping method.
+    """
+
+    def __init__(
+        self,
+        title: str,
+        description: str,
+        payload: str | bytes,
+        currency: str,
+        prices: list[LabeledPrice],
+        *,
+        provider_token: str | None = None,
+        max_tip_amount: int | None = None,
+        suggested_tip_amounts: list[int] | None = None,
+        provider_data: str | None = None,
+        photo_url: str | None = None,
+        photo_size: int | None = None,
+        photo_width: int | None = None,
+        photo_height: int | None = None,
+        need_name: bool | None = None,
+        need_phone_number: bool | None = None,
+        need_email: bool | None = None,
+        need_shipping_address: bool | None = None,
+        send_phone_number_to_provider: bool | None = None,
+        send_email_to_provider: bool | None = None,
+        is_flexible: bool | None = None,
+    ) -> None:
+        self.title = title
+        self.description = description
+        self.payload = payload
+        self.currency = currency
+        self.prices = prices
+        self.provider_token = provider_token
+        self.max_tip_amount = max_tip_amount
+        self.suggested_tip_amounts = suggested_tip_amounts
+        self.provider_data = provider_data
+        self.photo_url = photo_url
+        self.photo_size = photo_size
+        self.photo_width = photo_width
+        self.photo_height = photo_height
+        self.need_name = need_name
+        self.need_phone_number = need_phone_number
+        self.need_email = need_email
+        self.need_shipping_address = need_shipping_address
+        self.send_phone_number_to_provider = send_phone_number_to_provider
+        self.send_email_to_provider = send_email_to_provider
+        self.is_flexible = is_flexible
+
+    async def _write(
+        self, client: Client, reply_markup: InlineKeyboardMarkup | None
+    ) -> dict[str, Any]:
+        from ..client.methods._invoice import _invoice
+
+        invoice = _invoice(
+            self.title,
+            self.description,
+            self.payload,
+            self.currency,
+            self.prices,
+            provider_token=self.provider_token,
+            max_tip_amount=self.max_tip_amount,
+            suggested_tip_amounts=self.suggested_tip_amounts,
+            provider_data=self.provider_data,
+            photo_url=self.photo_url,
+            photo_size=self.photo_size,
+            photo_width=self.photo_width,
+            photo_height=self.photo_height,
+            need_name=self.need_name,
+            need_phone_number=self.need_phone_number,
+            need_email=self.need_email,
+            need_shipping_address=self.need_shipping_address,
+            send_phone_number_to_provider=self.send_phone_number_to_provider,
+            send_email_to_provider=self.send_email_to_provider,
+            is_flexible=self.is_flexible,
+        )
+        return {"kind": "invoice", **invoice, "reply_markup": await _markup(client, reply_markup)}
+
+
+class InlineQueryResultsButton(Object):
+    """A button shown above the results of an inline query, for
+    :meth:`Client.answer_inline_query`.
+
+    Give it exactly one of ``web_app`` and ``start_parameter``. New in
+    oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        text (str): The button's label.
+        web_app (WebAppInfo): A Web App the button opens, which can send the
+            user back to inline mode with ``switchInlineQuery``.
+        start_parameter (str): The parameter of the ``/start`` message sent
+            to the bot when the button opens a private chat with it: 1 to 64
+            characters, ``A-Z``, ``a-z``, ``0-9``, ``_`` and ``-`` only.
+    """
+
+    def __init__(
+        self,
+        text: str,
+        web_app: WebAppInfo | None = None,
+        start_parameter: str | None = None,
+    ) -> None:
+        self.text = text
+        self.web_app = web_app
+        self.start_parameter = start_parameter
 
 
 class InlineQueryResult(Object):
