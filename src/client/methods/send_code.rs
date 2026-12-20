@@ -50,7 +50,7 @@ impl PyClient {
                             return Err(err_payload(
                                 "other",
                                 "already logged in while requesting a code",
-                            ))
+                            ));
                         }
                         Err(e) => return Err(invocation_payload(&e)),
                     }
@@ -59,7 +59,7 @@ impl PyClient {
                     return Err(err_payload(
                         "other",
                         "already logged in while requesting a code",
-                    ))
+                    ));
                 }
                 Err(e) => return Err(invocation_payload(&e)),
             };

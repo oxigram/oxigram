@@ -3,7 +3,7 @@
 //! `chat_shared` service messages the choice comes back as.
 
 use grammers_tl_types as tl;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::{
     admin_rights_json, marked_channel_id, marked_chat_id, photo_json_from_photo, raw_peer_marked_id,

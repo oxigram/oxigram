@@ -3,12 +3,13 @@
 //! contacts, dice, games and polls.
 
 use grammers_tl_types as tl;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::file_id::{
+    FILE_TYPE_ANIMATION, FILE_TYPE_AUDIO, FILE_TYPE_DOCUMENT, FILE_TYPE_STICKER,
+    FILE_TYPE_THUMBNAIL, FILE_TYPE_VIDEO, FILE_TYPE_VIDEO_NOTE, FILE_TYPE_VOICE,
     b64_urlsafe_encode, pack_document_file_id, pack_document_unique_id, pack_photo_file_id,
-    pack_thumbnail_file_id, FILE_TYPE_ANIMATION, FILE_TYPE_AUDIO, FILE_TYPE_DOCUMENT,
-    FILE_TYPE_STICKER, FILE_TYPE_THUMBNAIL, FILE_TYPE_VIDEO, FILE_TYPE_VIDEO_NOTE, FILE_TYPE_VOICE,
+    pack_thumbnail_file_id,
 };
 
 use super::*;

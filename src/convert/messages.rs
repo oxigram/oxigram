@@ -2,7 +2,7 @@
 //! sends and edits carry.
 
 use grammers_tl_types as tl;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::*;
 
@@ -214,11 +214,12 @@ pub(crate) fn service_action_fields(
         A::ChatAddUser(a) => (
             "new_chat_members",
             "new_chat_members",
-            json!(a
-                .users
-                .iter()
-                .map(|&id| user_or_stub(users, id))
-                .collect::<Vec<_>>()),
+            json!(
+                a.users
+                    .iter()
+                    .map(|&id| user_or_stub(users, id))
+                    .collect::<Vec<_>>()
+            ),
         ),
         A::ChatJoinedByLink(_) | A::ChatJoinedByRequest => (
             "new_chat_members",

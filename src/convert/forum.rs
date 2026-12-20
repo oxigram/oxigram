@@ -2,7 +2,7 @@
 //! page) and the topic service actions.
 
 use grammers_tl_types as tl;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::{raw_message_json, raw_sender_json, versioned};
 

@@ -1,7 +1,7 @@
 //! Message entities as schema JSON.
 
 use grammers_tl_types as tl;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 /// A date entity's flags as the Bot API's `date_time_format`
 /// (`r|w?[dD]?[tT]?`).

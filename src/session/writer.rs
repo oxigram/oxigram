@@ -24,7 +24,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use grammers_session::types::UpdateState;
-use rusqlite::{params, Connection};
+use rusqlite::{Connection, params};
 
 use super::{PeerRow, Result, SessionError};
 

@@ -67,7 +67,7 @@ impl PyClient {
                     return Err(err_payload(
                         "config",
                         format!("unknown chat members filter {other:?}"),
-                    ))
+                    ));
                 }
             };
 
@@ -88,7 +88,7 @@ impl PyClient {
                     (p.count, p.participants, p.users, p.chats)
                 }
                 tl::enums::channels::ChannelParticipants::NotModified => {
-                    return Err(err_payload("other", "participants not modified"))
+                    return Err(err_payload("other", "participants not modified"));
                 }
             };
             let members: Vec<Value> = participants

@@ -8,8 +8,8 @@ use grammers_client::peer::{Peer, PeerMap};
 use grammers_tl_types as tl;
 use pyo3::prelude::*;
 
-use crate::client::bridge::config_err;
 use crate::client::PyClient;
+use crate::client::bridge::config_err;
 
 /// Holds the update stream while `next_update` runs and puts it back in its
 /// slot on drop, so a cancelled call cannot lose it.

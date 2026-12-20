@@ -2,7 +2,7 @@
 //! JSON (`chat_invite_link`, `chat_joiner`, `chat_admin_with_invite_links`).
 
 use grammers_tl_types as tl;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::{user_or_stub, versioned};
 
@@ -120,11 +120,13 @@ mod tests {
         assert_eq!(value["member_count"], 2);
         assert_eq!(value["creator"]["first_name"], "Ann");
         assert!(invite_link_json(&invite, None).unwrap()["creator"].is_null());
-        assert!(invite_link_json(
-            &tl::enums::ExportedChatInvite::ChatInvitePublicJoinRequests,
-            None
-        )
-        .is_none());
+        assert!(
+            invite_link_json(
+                &tl::enums::ExportedChatInvite::ChatInvitePublicJoinRequests,
+                None
+            )
+            .is_none()
+        );
     }
 
     #[test]

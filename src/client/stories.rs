@@ -7,13 +7,13 @@ use pyo3::prelude::*;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::client::bridge::{config_err, err_payload, flag, or_default, Arg, CoreResult};
+use crate::client::bridge::{Arg, CoreResult, config_err, err_payload, flag, or_default};
 use crate::client::context::Ctx;
 use crate::client::media::{
-    file_id_media, uploaded_media, InputMediaArg, MediaFields, MediaInput, MediaKind,
+    InputMediaArg, MediaFields, MediaInput, MediaKind, file_id_media, uploaded_media,
 };
 use crate::client::messaging::tl_entities;
-use crate::file_id::{unpack_file_id_of_type, FILE_TYPE_AUDIO};
+use crate::file_id::{FILE_TYPE_AUDIO, unpack_file_id_of_type};
 
 /// A story's media, parsed from an `InputMediaPhoto`/`InputMediaVideo`
 /// descriptor while holding the GIL; its caption rides along.

@@ -181,53 +181,53 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use grammers_client::InvocationError;
 use grammers_client::client::{Client, PasswordToken};
 use grammers_client::peer::{Peer, User};
 use grammers_client::sender::{AutoSleep, ConnectionParams, SenderPool, UpdatesConfiguration};
 use grammers_client::update::Update;
-use grammers_client::InvocationError;
-use grammers_session::types::{PeerId, PeerKind};
 use grammers_session::Session as _;
+use grammers_session::types::{PeerId, PeerKind};
 use grammers_tl_types as tl;
 use grammers_tl_types::Serializable as _;
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyBytes, PyDict, PyString};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
+use crate::client::PyClient;
 use crate::client::admin::{
-    admin_rights_from_privileges, all_allowed_banned_rights, banned_rights_from_permissions,
-    edit_admin_raw, edit_banned_raw, no_admin_rights, Permissions, Privileges,
+    Permissions, Privileges, admin_rights_from_privileges, all_allowed_banned_rights,
+    banned_rights_from_permissions, edit_admin_raw, edit_banned_raw, no_admin_rights,
 };
 use crate::client::auth::{complete_user_login, sent_code_json};
 use crate::client::bots::{
-    command_scope, menu_button, menu_button_json, BotCommandArg, CommandScopeArg, MenuButtonArg,
+    BotCommandArg, CommandScopeArg, MenuButtonArg, command_scope, menu_button, menu_button_json,
 };
 use crate::client::bridge::{
-    config_err, err_payload, invocation_payload, peer_id_invalid, rpc_payload_name, to_py_err, Arg,
-    Schema,
+    Arg, Schema, config_err, err_payload, invocation_payload, peer_id_invalid, rpc_payload_name,
+    to_py_err,
 };
-use crate::client::downloads::{download_location, DownloadOutcome};
+use crate::client::downloads::{DownloadOutcome, download_location};
 use crate::client::inline_results::{InlineResultArg, ResultSpec};
-use crate::client::markup::{tl_reply_markup, ReplyMarkupArg};
+use crate::client::markup::{ReplyMarkupArg, tl_reply_markup};
 use crate::client::media::{
-    external_media, file_id_media, input_document_media, input_photo_media, reupload_reference,
-    send_media_and_echo, upload_local, uploaded_media, InputMediaArg, MediaFields, MediaInput,
-    MediaKind, MediaSend,
+    InputMediaArg, MediaFields, MediaInput, MediaKind, MediaSend, external_media, file_id_media,
+    input_document_media, input_photo_media, reupload_reference, send_media_and_echo, upload_local,
+    uploaded_media,
 };
 use crate::client::messaging::{
-    generate_random_id, messages_filter, patch_short_sent_chat, resolve_mention_entities,
-    tl_entities, web_page_media, Caption, Entity, SendOptions, SendOptionsArg, WebPageArg,
+    Caption, Entity, SendOptions, SendOptionsArg, WebPageArg, generate_random_id, messages_filter,
+    patch_short_sent_chat, resolve_mention_entities, tl_entities, web_page_media,
 };
 use crate::client::peers::{decode_peer_lists, input_peer_json, updates_peer_lists};
 use crate::client::stories::{
-    music_from_file_id, tl_reactions, AreaArg, Areas, Privacy, ReactionArg, StoryMedia,
+    AreaArg, Areas, Privacy, ReactionArg, StoryMedia, music_from_file_id, tl_reactions,
 };
-use crate::client::updates::{peer_map_lists, StreamGuard};
-use crate::client::PyClient;
+use crate::client::updates::{StreamGuard, peer_map_lists};
 use crate::convert::{
-    admin_rights_json, admin_with_invites_json, all_stories_json, channel_member_json,
-    chat_event_json, chat_joiner_json, chat_member_json, chat_reactions_json,
+    MEDIA_KIND_WEB_PAGE, admin_rights_json, admin_with_invites_json, all_stories_json,
+    channel_member_json, chat_event_json, chat_joiner_json, chat_member_json, chat_reactions_json,
     custom_emoji_sticker_json, dialog_json, edited_message_json, emoji_status_json, entities_value,
     exported_invite_json, first_new_message_json, forum_topics_page_json, found_stories_json,
     invite_link_json, messages_envelope_parts, messages_page_json, new_messages_json,
@@ -236,9 +236,8 @@ use crate::convert::{
     stories_views_json, story_album_json, story_albums_json, story_reactions_page_json,
     story_views_page_json, unpack_inline_message_id, update_json, updates_edited_message_json,
     updates_poll_json, updates_stealth_mode_json, updates_story_json, user_json, value_to_pyobject,
-    MEDIA_KIND_WEB_PAGE,
 };
 use crate::file_id::{
-    unpack_file_id_of_type, unpack_sendable_file_id, FILE_TYPE_ANIMATION, FILE_TYPE_PHOTO,
+    FILE_TYPE_ANIMATION, FILE_TYPE_PHOTO, unpack_file_id_of_type, unpack_sendable_file_id,
 };
 use crate::runtime::runtime;

@@ -10,7 +10,7 @@ mod srp;
 
 use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 // Base exception for everything raised by the core; its message is a JSON
 // payload (see `client::bridge`) that the Python layer maps onto Pyrogram's

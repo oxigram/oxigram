@@ -4,7 +4,7 @@ use grammers_session::types::{PeerKind, PeerRef};
 use grammers_tl_types as tl;
 use serde::Deserialize;
 
-use crate::client::bridge::{invocation_payload, peer_id_invalid, rpc_payload_name, CoreResult};
+use crate::client::bridge::{CoreResult, invocation_payload, peer_id_invalid, rpc_payload_name};
 use crate::client::context::Ctx;
 
 /// Banned rights with everything allowed; a flag set to `true` takes that
@@ -96,7 +96,14 @@ pub(crate) fn banned_rights_from_permissions(
         // denied as a whole only when every kind is
         send_media = kinds.iter().all(|&denied| denied);
     }
-    let [send_photos, send_videos, send_roundvideos, send_audios, send_voices, send_docs] = kinds;
+    let [
+        send_photos,
+        send_videos,
+        send_roundvideos,
+        send_audios,
+        send_voices,
+        send_docs,
+    ] = kinds;
     tl::types::ChatBannedRights {
         send_messages: denied(permissions.can_send_messages),
         send_media,
@@ -288,7 +295,7 @@ pub(crate) async fn edit_admin_raw(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
 
     fn banned(permissions: Value) -> tl::types::ChatBannedRights {
         banned_rights_from_permissions(&serde_json::from_value(permissions).unwrap())

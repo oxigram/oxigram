@@ -17,7 +17,7 @@ use num_bigint::BigUint;
 use pyo3::prelude::*;
 use sha2::{Digest, Sha256, Sha512};
 
-use crate::client::bridge::{err_payload, to_py_err, CoreResult};
+use crate::client::bridge::{CoreResult, err_payload, to_py_err};
 
 /// Every SRP number goes over the wire as 256 big-endian bytes.
 const SIZE: usize = 256;

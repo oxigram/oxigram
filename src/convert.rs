@@ -2,7 +2,7 @@
 //! without a Telegram connection.
 
 use pyo3::prelude::*;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 mod admin_log;
 mod chats;

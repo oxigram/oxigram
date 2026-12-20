@@ -14,8 +14,8 @@ use grammers_tl_types as tl;
 use pyo3::prelude::*;
 use serde::Deserialize;
 
-use crate::client::admin::{admin_rights_from_privileges, Privileges};
-use crate::client::bridge::{config_err, flag, Arg};
+use crate::client::admin::{Privileges, admin_rights_from_privileges};
+use crate::client::bridge::{Arg, config_err, flag};
 use crate::file_id::b64_urlsafe_decode;
 
 /// A reply markup, by its `type`.

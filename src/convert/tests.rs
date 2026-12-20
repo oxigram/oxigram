@@ -1,7 +1,7 @@
 //! Unit tests for the schema conversions.
 
 use grammers_tl_types as tl;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::*;
 

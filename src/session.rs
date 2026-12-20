@@ -37,7 +37,7 @@ use grammers_session::types::{
 };
 use grammers_session::{BoxFuture, Session};
 use grammers_tl_types as tl;
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{Connection, OptionalExtension, params};
 
 use writer::{Op, Writer};
 

@@ -2,7 +2,7 @@
 //! `ChatMember` and `ChatMemberStatus`).
 
 use grammers_tl_types as tl;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::*;
 

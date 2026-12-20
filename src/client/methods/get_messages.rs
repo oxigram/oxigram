@@ -23,7 +23,7 @@ impl PyClient {
                     return Err(err_payload(
                         "config",
                         "no message ids: pass message_ids or reply_to_message_ids",
-                    ))
+                    ));
                 }
             };
             let ids: Vec<tl::enums::InputMessage> = ids

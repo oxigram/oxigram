@@ -2,8 +2,8 @@
 //! and the sent-code type names.
 
 use grammers_client::peer::{Peer, User};
-use grammers_session::types::{PeerInfo, UpdateState, UpdatesState};
 use grammers_session::Session as _;
+use grammers_session::types::{PeerInfo, UpdateState, UpdatesState};
 use grammers_tl_types as tl;
 use serde_json::Value;
 

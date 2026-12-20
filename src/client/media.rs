@@ -4,10 +4,10 @@
 
 use std::path::PathBuf;
 use std::pin::Pin;
-use std::task::{ready, Context, Poll};
+use std::task::{Context, Poll, ready};
 
-use grammers_client::client::Client;
 use grammers_client::InvocationError;
+use grammers_client::client::Client;
 use grammers_tl_types as tl;
 use pyo3::prelude::*;
 use pyo3::types::PyAny;
@@ -15,20 +15,20 @@ use serde::Deserialize;
 use serde_json::Value;
 use tokio::io::{AsyncRead, ReadBuf};
 
+use crate::client::PyClient;
 use crate::client::bridge::{
-    config_err, err_payload, flag, invocation_payload, to_py_err, Arg, CoreResult, Schema,
+    Arg, CoreResult, Schema, config_err, err_payload, flag, invocation_payload, to_py_err,
 };
 use crate::client::context::Ctx;
-use crate::client::markup::{tl_reply_markup, ReplyMarkupArg};
+use crate::client::markup::{ReplyMarkupArg, tl_reply_markup};
 use crate::client::messaging::{
-    generate_random_id, patch_short_sent_chat, resolve_mention_entities, tl_entities, Caption,
-    Entity, SendOptions,
+    Caption, Entity, SendOptions, generate_random_id, patch_short_sent_chat,
+    resolve_mention_entities, tl_entities,
 };
-use crate::client::PyClient;
 use crate::convert::sent_message_json;
 use crate::file_id::{
-    unpack_file_id_of_type, FILE_TYPE_ANIMATION, FILE_TYPE_AUDIO, FILE_TYPE_DOCUMENT,
-    FILE_TYPE_PHOTO, FILE_TYPE_STICKER, FILE_TYPE_VIDEO, FILE_TYPE_VIDEO_NOTE, FILE_TYPE_VOICE,
+    FILE_TYPE_ANIMATION, FILE_TYPE_AUDIO, FILE_TYPE_DOCUMENT, FILE_TYPE_PHOTO, FILE_TYPE_STICKER,
+    FILE_TYPE_VIDEO, FILE_TYPE_VIDEO_NOTE, FILE_TYPE_VOICE, unpack_file_id_of_type,
 };
 
 /// Media that has to be uploaded: a file on disk or bytes from Python.

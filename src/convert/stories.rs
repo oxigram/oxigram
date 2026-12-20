@@ -2,7 +2,7 @@
 //! posted it, and the story pages and updates that carry them.
 
 use grammers_tl_types as tl;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::reactions::reaction_json;
 use super::{
@@ -72,12 +72,13 @@ pub(crate) fn story_json(
         "forward_sender_name": forward_sender_name,
         "forward_from_story_id": forward_from_story_id,
     });
-    value["areas"] = json!(s
-        .media_areas
-        .iter()
-        .flatten()
-        .filter_map(area_json)
-        .collect::<Vec<_>>());
+    value["areas"] = json!(
+        s.media_areas
+            .iter()
+            .flatten()
+            .filter_map(area_json)
+            .collect::<Vec<_>>()
+    );
     value["music"] = s
         .music
         .as_ref()

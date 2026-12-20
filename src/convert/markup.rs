@@ -1,7 +1,7 @@
 //! Reply markup (inline and reply keyboards) as schema JSON.
 
 use grammers_tl_types as tl;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::file_id::b64_urlsafe_encode;
 

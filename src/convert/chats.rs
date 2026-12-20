@@ -4,7 +4,7 @@
 use grammers_client::peer::{Peer, User};
 use grammers_session::types::PeerId;
 use grammers_tl_types as tl;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::*;
 

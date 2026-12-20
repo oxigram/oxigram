@@ -5,14 +5,14 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::session::PyrogramSession;
-use grammers_session::types::PeerId;
 use grammers_session::Session as _;
+use grammers_session::types::PeerId;
 use grammers_tl_types as tl;
 use pyo3::prelude::*;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::client::bridge::{config_err, err_payload, flag, Arg, CoreResult};
+use crate::client::bridge::{Arg, CoreResult, config_err, err_payload, flag};
 use crate::client::context::Ctx;
 use crate::convert::{chat_json_stub, peer_json};
 
@@ -239,7 +239,7 @@ pub(crate) fn messages_filter(name: &str) -> Result<tl::enums::MessagesFilter, V
             return Err(err_payload(
                 "config",
                 format!("unknown messages filter {other:?}"),
-            ))
+            ));
         }
     })
 }

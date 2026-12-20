@@ -4,12 +4,12 @@
 
 use grammers_client::message::Message;
 use grammers_client::peer::{Peer, User};
-use grammers_session::types::{PeerId, PeerInfo, PeerKind, PeerRef};
 use grammers_session::Session as _;
+use grammers_session::types::{PeerId, PeerInfo, PeerKind, PeerRef};
 use grammers_tl_types as tl;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use crate::client::bridge::{err_payload, invocation_payload, peer_id_invalid, CoreResult};
+use crate::client::bridge::{CoreResult, err_payload, invocation_payload, peer_id_invalid};
 use crate::client::context::Ctx;
 
 impl Ctx {
@@ -290,7 +290,10 @@ mod tests {
         };
         assert_eq!((user.id, user.access_hash), (42, Some(7)));
         assert_eq!(user.first_name.as_deref(), Some("Ann"));
-        let [tl::enums::Chat::Channel(channel), tl::enums::Chat::Chat(group)] = chats.as_slice()
+        let [
+            tl::enums::Chat::Channel(channel),
+            tl::enums::Chat::Chat(group),
+        ] = chats.as_slice()
         else {
             panic!("expected a channel and a group, got {chats:?}");
         };

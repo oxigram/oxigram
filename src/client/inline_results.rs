@@ -7,9 +7,9 @@ use grammers_tl_types as tl;
 use pyo3::prelude::*;
 use serde::Deserialize;
 
-use crate::client::bridge::{flag, Arg, CoreResult};
-use crate::client::markup::{tl_reply_markup, ReplyMarkupArg};
-use crate::client::messaging::{resolve_mention_entities, tl_entities, Entity};
+use crate::client::bridge::{Arg, CoreResult, flag};
+use crate::client::markup::{ReplyMarkupArg, tl_reply_markup};
+use crate::client::messaging::{Entity, resolve_mention_entities, tl_entities};
 use crate::file_id::unpack_sendable_file_id;
 
 /// A result descriptor: `{"kind", "id", "type", …, "send_message"}`.
@@ -384,7 +384,7 @@ impl InlineResultArg {
 mod tests {
     use super::*;
     use crate::file_id::pack_photo_file_id;
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
 
     fn result(item: Value) -> CoreResult<tl::enums::InputBotInlineResult> {
         serde_json::from_value::<InlineResultArg>(item)
