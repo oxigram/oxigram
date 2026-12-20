@@ -82,6 +82,11 @@ class PyClient:
         `inline_results`); returns the sent message's inline message id, if
         any.
         """
+    async def append_todo_list(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, tasks: "list[dict[str, Any]]") -> bool:
+        """
+        Add tasks (the Bot API's `InputChecklistTask` fields, their entities
+        already parsed) to a checklist (`messages.appendTodoList`).
+        """
     async def approve_suggested_post(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, send_date: SupportsIndex | None = None) -> None:
         """
         Approve a suggested post in a channel's direct messages chat, to be
@@ -264,6 +269,12 @@ class PyClient:
         a caption above the media (or the link preview above the text), and
         `web_page` picks a text's link preview (see [`web_page_media`]).
         Returns whether Telegram applied the edit.
+        """
+    async def edit_message_checklist(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, checklist: "dict[str, Any]", reply_markup: "dict[str, Any] | None" = None, business_connection_id: str | None = None) -> Any:
+        """
+        Replace the checklist of a checklist message (`messages.editMessage`
+        with `inputMediaTodo`); returns the edited message.
+        `business_connection_id` edits a business account's message.
         """
     async def edit_message_live_location(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, latitude: SupportsFloat | SupportsIndex, longitude: SupportsFloat | SupportsIndex, horizontal_accuracy: SupportsFloat | SupportsIndex | None = None, live_period: SupportsIndex | None = None, heading: SupportsIndex | None = None, proximity_alert_radius: SupportsIndex | None = None, reply_markup: "dict[str, Any] | None" = None, business_connection_id: str | None = None) -> Any:
         """
@@ -823,6 +834,12 @@ class PyClient:
         `ChatAction`. Returns `True` on success. `business_connection_id`
         shows it on behalf of a business account.
         """
+    async def send_checklist(self, /, chat_id: SupportsIndex, checklist: "dict[str, Any]", send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> Any:
+        """
+        Send a checklist (`inputMediaTodo`): `checklist` carries the Bot
+        API's `InputChecklist` fields, its entities already parsed. Returns
+        the sent message.
+        """
     async def send_code(self, /, phone_number: str) -> Any:
         """
         Request the login code for a user account (`auth.sendCode`).
@@ -1164,6 +1181,11 @@ class PyClient:
     async def toggle_stories_pinned_to_top(self, /, chat_id: SupportsIndex, story_ids: SupportsGetItem[int, SupportsIndex]) -> bool:
         """
         Show these profile stories first (an empty list unpins them all).
+        """
+    async def toggle_todo_completed(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, completed: SupportsGetItem[int, SupportsIndex], incompleted: SupportsGetItem[int, SupportsIndex]) -> bool:
+        """
+        Mark tasks of a checklist as done (`completed`) or not done
+        (`incompleted`), by their ids (`messages.toggleTodoCompleted`).
         """
     async def transfer_business_account_stars(self, /, business_connection_id: str, star_count: SupportsIndex) -> bool:
         """

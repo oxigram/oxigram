@@ -1,5 +1,6 @@
-"""Checklists, past Pyrogram 2.0.106: `Checklist`, `ChecklistTask`, and the
-`ChecklistTasksDone` and `ChecklistTasksAdded` service messages."""
+"""Checklists, past Pyrogram 2.0.106: `Checklist`, `ChecklistTask`, the
+`ChecklistTasksDone` and `ChecklistTasksAdded` service messages, and the
+`InputChecklist` and `InputChecklistTask` to send."""
 
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ from .user import User
 
 if TYPE_CHECKING:
     from ..client import Client
+    from ..enums import ParseMode
     from .message import Message
 
 
@@ -184,3 +186,90 @@ class ChecklistTasksAdded(Object):
     @classmethod
     def _from_dict(cls, client: Client | None, data: dict[str, Any]) -> ChecklistTasksAdded:
         return cls(tasks=_tasks(client, data.get("tasks")))
+
+
+class InputChecklistTask(Object):
+    """A task of a checklist to send, or to add to one.
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        id (int): The task's id, unique within its checklist and positive.
+        text (str): The task's text, 1-100 characters.
+        parse_mode (ParseMode): How to parse ``text``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+            :meth:`Client.set_parse_mode` changed it. Only bold, italic,
+            underline, strikethrough, spoiler and custom emoji formatting is
+            kept.
+        text_entities (list[MessageEntity]): Formatting entities to send with
+            ``text``, instead of parsing it. ``text`` is then sent verbatim.
+    """
+
+    def __init__(
+        self,
+        id: int,
+        text: str,
+        parse_mode: ParseMode | None = None,
+        text_entities: list[MessageEntity] | None = None,
+    ) -> None:
+        self.id = id
+        self.text = text
+        self.parse_mode = parse_mode
+        self.text_entities = text_entities
+
+    async def _to_native(self, client: Client) -> dict[str, Any]:
+        text, entities = await client._parse_text_entities(
+            self.text, self.parse_mode, self.text_entities
+        )
+        return {"id": self.id, "text": text, "text_entities": entities}
+
+
+class InputChecklist(Object):
+    """A checklist to send with :meth:`Client.send_checklist`, or to put in
+    place of one with :meth:`Client.edit_message_checklist`.
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        title (str): The checklist's title, 1-255 characters.
+        tasks (list[InputChecklistTask]): The tasks, 1-30 of them.
+        parse_mode (ParseMode): How to parse ``title``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+            :meth:`Client.set_parse_mode` changed it. Only bold, italic,
+            underline, strikethrough, spoiler and custom emoji formatting is
+            kept.
+        title_entities (list[MessageEntity]): Formatting entities to send with
+            ``title``, instead of parsing it. ``title`` is then sent verbatim.
+        others_can_add_tasks (bool): Other users can add tasks to the
+            checklist.
+        others_can_mark_tasks_as_done (bool): Other users can mark the tasks
+            as done or not done.
+    """
+
+    def __init__(
+        self,
+        title: str,
+        tasks: list[InputChecklistTask],
+        parse_mode: ParseMode | None = None,
+        title_entities: list[MessageEntity] | None = None,
+        others_can_add_tasks: bool | None = None,
+        others_can_mark_tasks_as_done: bool | None = None,
+    ) -> None:
+        self.title = title
+        self.tasks = tasks
+        self.parse_mode = parse_mode
+        self.title_entities = title_entities
+        self.others_can_add_tasks = others_can_add_tasks
+        self.others_can_mark_tasks_as_done = others_can_mark_tasks_as_done
+
+    async def _to_native(self, client: Client) -> dict[str, Any]:
+        title, entities = await client._parse_text_entities(
+            self.title, self.parse_mode, self.title_entities
+        )
+        return {
+            "title": title,
+            "title_entities": entities,
+            "tasks": [await task._to_native(client) for task in self.tasks],
+            "others_can_add_tasks": bool(self.others_can_add_tasks),
+            "others_can_mark_tasks_as_done": bool(self.others_can_mark_tasks_as_done),
+        }

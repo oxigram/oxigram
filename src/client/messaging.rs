@@ -485,7 +485,7 @@ enum EntityKind {
 
 impl Entity {
     /// The TL entity; a `date_time` entity's format is checked here.
-    fn into_tl(self) -> PyResult<tl::enums::MessageEntity> {
+    pub(crate) fn into_tl(self) -> PyResult<tl::enums::MessageEntity> {
         use tl::enums::MessageEntity as E;
         use tl::types as t;
         let Self {

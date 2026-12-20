@@ -47,6 +47,7 @@ from .decorators import _DisconnectHybridDecorator, _HybridDecorator, _RawHybrid
 from .methods.accept_terms_of_service import accept_terms_of_service
 from .methods.activate_stealth_mode import activate_stealth_mode
 from .methods.add_chat_members import add_chat_members
+from .methods.add_checklist_tasks import add_checklist_tasks
 from .methods.add_contact import add_contact
 from .methods.answer_callback_query import answer_callback_query
 from .methods.answer_inline_query import answer_inline_query
@@ -108,6 +109,7 @@ from .methods.edit_inline_media import edit_inline_media
 from .methods.edit_inline_reply_markup import edit_inline_reply_markup
 from .methods.edit_inline_text import edit_inline_text
 from .methods.edit_message_caption import edit_message_caption
+from .methods.edit_message_checklist import edit_message_checklist
 from .methods.edit_message_live_location import edit_message_live_location
 from .methods.edit_message_media import edit_message_media
 from .methods.edit_message_reply_markup import edit_message_reply_markup
@@ -204,6 +206,7 @@ from .methods.leave_chat import leave_chat
 from .methods.load_plugins import load_plugins
 from .methods.log_out import log_out
 from .methods.mark_chat_unread import mark_chat_unread
+from .methods.mark_checklist_tasks_as_done import mark_checklist_tasks_as_done
 from .methods.pin_chat_message import pin_chat_message
 from .methods.pin_stories import pin_stories
 from .methods.pin_stories_to_top import pin_stories_to_top
@@ -241,6 +244,7 @@ from .methods.send_animation import send_animation
 from .methods.send_audio import send_audio
 from .methods.send_cached_media import send_cached_media
 from .methods.send_chat_action import send_chat_action
+from .methods.send_checklist import send_checklist
 from .methods.send_code import send_code
 from .methods.send_contact import send_contact
 from .methods.send_dice import send_dice
@@ -500,6 +504,7 @@ class Client(ClientBase):
     send_chat_action = send_chat_action
     send_game = send_game
     send_invoice = send_invoice
+    send_checklist = send_checklist
     send_paid_media = send_paid_media
     send_reaction = send_reaction
     delete_message_reaction = delete_message_reaction
@@ -509,6 +514,9 @@ class Client(ClientBase):
     edit_message_text = edit_message_text
     edit_message_caption = edit_message_caption
     edit_message_media = edit_message_media
+    edit_message_checklist = edit_message_checklist
+    mark_checklist_tasks_as_done = mark_checklist_tasks_as_done
+    add_checklist_tasks = add_checklist_tasks
     edit_message_live_location = edit_message_live_location
     stop_message_live_location = stop_message_live_location
     edit_message_reply_markup = edit_message_reply_markup

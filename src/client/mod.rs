@@ -15,6 +15,7 @@ pub(crate) mod admin;
 mod auth;
 mod bots;
 mod calls;
+mod checklists;
 mod context;
 // Also used by `file_id` and `migration`.
 pub(crate) mod bridge;

@@ -85,6 +85,8 @@ from .checklist import (
     ChecklistTask,
     ChecklistTasksAdded,
     ChecklistTasksDone,
+    InputChecklist,
+    InputChecklistTask,
 )
 from .contact import Contact, InputPhoneContact
 from .dialog import Dialog
@@ -436,6 +438,8 @@ __all__ = [
     "InlineQueryResultVenue",
     "InlineQueryResultVideo",
     "InlineQueryResultVoice",
+    "InputChecklist",
+    "InputChecklistTask",
     "InputMedia",
     "InputMediaAnimation",
     "InputMediaAudio",
