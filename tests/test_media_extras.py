@@ -1,5 +1,5 @@
 """Media details past Pyrogram 2.0.106: a video's cover, start timestamp and
-qualities, and live photos."""
+qualities, live photos and live locations."""
 
 from __future__ import annotations
 
@@ -125,3 +125,47 @@ def test_external_reply_and_paid_live_photo():
     assert isinstance(item, PaidMediaLivePhoto)
     assert item.type == "live_photo"
     assert item.live_photo.photo.file_id == "P"
+
+
+LIVE_LOCATION = {
+    "v": 1,
+    "longitude": -51.2,
+    "latitude": -30.0,
+    "horizontal_accuracy": 15,
+    "live_period": 900,
+    "heading": 90,
+    "proximity_alert_radius": 100,
+}
+
+
+def test_live_location():
+    app, msg = message(media="location", location=LIVE_LOCATION)
+    assert msg.media is MessageMediaType.LOCATION
+    location = msg.location
+    assert (location.latitude, location.horizontal_accuracy) == (-30.0, 15)
+    assert (location.live_period, location.heading, location.proximity_alert_radius) == (
+        900,
+        90,
+        100,
+    )
+    assert location.json()["live_period"] == 900
+    assert asyncio.run(filters.location(app, msg))
+
+
+def test_static_location_has_no_live_fields():
+    for cls in (oxigram.Client, pyrogram.Client):
+        _, msg = message(
+            cls, media="location", location={"v": 1, "longitude": 1.0, "latitude": 2.0}
+        )
+        assert msg.media is MessageMediaType.LOCATION
+        assert msg.location.live_period is None
+        assert msg.location.json() == {"longitude": 1.0, "latitude": 2.0}
+
+
+def test_the_shims_see_no_live_location():
+    # Pyrogram 2.0.106 had no type for messageMediaGeoLive
+    app, msg = message(pyrogram.Client, media="location", location=LIVE_LOCATION)
+    assert msg.media is None
+    assert msg.location is None
+    assert not asyncio.run(pyrogram.filters.location(app, msg))
+    assert not asyncio.run(pyrogram.filters.media(app, msg))

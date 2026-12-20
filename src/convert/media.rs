@@ -409,6 +409,11 @@ pub(crate) fn media_object_fields(
             location_media_json(&g.geo),
             false,
         ),
+        Some(tl::enums::MessageMedia::GeoLive(g)) => (
+            json!(MEDIA_KIND_LOCATION),
+            media_extras::live_location_json(g),
+            false,
+        ),
         Some(tl::enums::MessageMedia::Venue(v)) => {
             (json!(MEDIA_KIND_VENUE), venue_media_json(v), false)
         }
@@ -556,12 +561,14 @@ pub(crate) fn photo_media_json(media: &tl::types::MessageMediaPhoto) -> Option<V
     photo_json_from_photo(photo, media.ttl_seconds)
 }
 
-/// A geo point as schema `location`; null when the point is empty.
+/// A geo point as schema `location`, with its `horizontal_accuracy` (past
+/// Pyrogram 2.0.106); null when the point is empty.
 pub(crate) fn location_media_json(geo: &tl::enums::GeoPoint) -> Value {
     match geo {
         tl::enums::GeoPoint::Point(point) => versioned(json!({
             "longitude": point.long,
             "latitude": point.lat,
+            "horizontal_accuracy": point.accuracy_radius,
         })),
         tl::enums::GeoPoint::Empty => Value::Null,
     }

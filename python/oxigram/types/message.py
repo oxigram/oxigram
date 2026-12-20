@@ -226,8 +226,10 @@ class Message(Update):
         poll (Poll): The poll, for a poll message. ``None`` otherwise. Under the
             shims, the entity kinds Pyrogram 2.0.106 didn't know are mapped in
             its ``explanation_entities`` as in ``entities``.
-        location (Location): The location, for a location message. ``None``
-            otherwise.
+        location (Location): The location, for a location message, live ones
+            included (with ``live_period`` set). ``None`` otherwise. Under the
+            shims a live location leaves it and ``media`` ``None``, as in
+            Pyrogram 2.0.106.
         venue (Venue): The venue, for a venue message. ``None`` otherwise.
         contact (Contact): The contact, for a shared contact. ``None`` otherwise.
         dice (Dice): The dice (or other animated emoji) and the value it rolled.
@@ -734,6 +736,18 @@ class Message(Update):
             # a poll's caption is its description
             self.poll.description = self.caption
             self.poll.description_entities = list(entities) if entities else None
+        if (
+            is_legacy(client)
+            and self.media is MessageMediaType.LOCATION
+            and self.location is not None
+            and self.location.live_period is not None
+        ):
+            # Pyrogram 2.0.106 had no live locations: no media there, and the
+            # body is text
+            self.media = self.location = None
+            if self.caption is not None:
+                self.text, self.caption = self.caption, None
+                self.entities, self.caption_entities = self.caption_entities, None
         if is_legacy(client) and self.media is MessageMediaType.LIVE_PHOTO:
             # Pyrogram saw a live photo as the photo it carries
             self.media = MessageMediaType.PHOTO
