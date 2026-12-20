@@ -913,13 +913,16 @@ class PyClient:
         Send a photo from a local path, raw bytes (uploaded as `file_name`),
         an HTTP(S) URL or a photo `file_id`. Returns the sent message.
         """
-    async def send_poll(self, /, chat_id: SupportsIndex, question: str, options: SupportsGetItem[int, str], is_anonymous: bool = True, quiz: bool = False, allows_multiple_answers: bool = False, correct_option_id: SupportsIndex | None = None, solution: str | None = None, solution_entities: "list[dict[str, Any]] | None" = None, open_period: SupportsIndex | None = None, close_date: SupportsIndex | None = None, is_closed: bool = False, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> Any:
+    async def send_poll(self, /, chat_id: SupportsIndex, question: str, options: SupportsGetItem[int, str], is_anonymous: bool = True, quiz: bool = False, allows_multiple_answers: bool = False, correct_option_id: SupportsIndex | None = None, solution: str | None = None, solution_entities: "list[dict[str, Any]] | None" = None, open_period: SupportsIndex | None = None, close_date: SupportsIndex | None = None, is_closed: bool = False, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, extras: "dict[str, Any] | None" = None) -> Any:
         """
         Send a poll. `options` are the answer texts;
         `correct_option_id` is a 0-based option index; `solution` and
         `solution_entities` are the quiz explanation; `close_date` is a
         unix timestamp. Option counts and lengths are left to Telegram to
-        validate. Returns the sent message.
+        validate. `extras` holds what polls carry past Pyrogram 2.0.106:
+        entities of the question and options, every correct option, the
+        newer poll settings and a description sent as the message's text.
+        Returns the sent message.
         """
     async def send_reaction(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, reactions: "list[dict[str, Any]] | None" = None, big: bool = False, add_to_recent: bool = False) -> bool:
         """

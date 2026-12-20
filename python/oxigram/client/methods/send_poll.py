@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ...enums import ParseMode, PollType
-from ...types import Message, MessageEntity
+from ...types import InputPollOption, Message, MessageEntity
 from ...types.reply_keyboard import ReplyMarkup
 from ...utils import datetime_to_timestamp
 
@@ -20,7 +20,7 @@ async def send_poll(
     self: Client,
     chat_id: int | str,
     question: str,
-    options: Iterable[str],
+    options: Iterable[str | InputPollOption],
     is_anonymous: bool = True,
     type: PollType = PollType.REGULAR,
     allows_multiple_answers: bool | None = None,
@@ -44,17 +44,33 @@ async def send_poll(
     allow_paid_broadcast: bool | None = None,
     paid_message_star_count: int | None = None,
     direct_messages_topic_id: int | None = None,
+    question_parse_mode: ParseMode | None = None,
+    question_entities: list[MessageEntity] | None = None,
+    correct_option_ids: list[int] | None = None,
+    allows_revoting: bool | None = None,
+    shuffle_options: bool | None = None,
+    allow_adding_options: bool | None = None,
+    hide_results_until_closes: bool | None = None,
+    description: str | None = None,
+    description_parse_mode: ParseMode | None = None,
+    description_entities: list[MessageEntity] | None = None,
+    members_only: bool | None = None,
+    country_codes: list[str] | None = None,
 ) -> Message:
-    """Send a poll, or a quiz with one correct answer.
+    """Send a poll, or a quiz with one or more correct answers.
 
     Telegram checks the poll itself (how many options, how long each one
-    is): an invalid poll raises the error Telegram replies with.
+    is): an invalid poll raises the error Telegram replies with. The question
+    is sent as plain text, as in Pyrogram, unless ``question_parse_mode`` or
+    ``question_entities`` is given.
 
     Args:
         chat_id: The chat to send to: a numeric chat id, a username (with or
             without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
         question: The poll's question.
-        options: The answer options, in order.
+        options: The answer options, in order: plain strings, or
+            :class:`~oxigram.types.InputPollOption` objects for options with
+            formatting (new in oxigram, past Pyrogram 2.0.106).
         is_anonymous: Hide who voted for what. Turn it off to make votes
             visible.
         type: :attr:`~oxigram.enums.PollType.REGULAR` for a poll,
@@ -103,13 +119,47 @@ async def send_poll(
             to, by the id of the user it is with
             (:attr:`~oxigram.types.DirectMessagesTopic.topic_id`). The channel's admins
             must name one there.
+        question_parse_mode: How to parse ``question``. Left out (and without
+            ``question_entities``), the question is sent as plain text. Only
+            custom emoji formatting is kept. New in oxigram, past Pyrogram
+            2.0.106.
+        question_entities: Formatting entities to send with ``question``,
+            instead of parsing it. New in oxigram, past Pyrogram 2.0.106.
+        correct_option_ids: The positions of every correct answer of a quiz in
+            ``options``, counting from 0, for a quiz with more than one; in
+            place of ``correct_option_id``. New in oxigram, past Pyrogram
+            2.0.106.
+        allows_revoting: Let voters change their answer. Telegram decides when
+            left out: yes for polls, no for quizzes. New in oxigram, past
+            Pyrogram 2.0.106.
+        shuffle_options: Show the options to each voter in a random order. New
+            in oxigram, past Pyrogram 2.0.106.
+        allow_adding_options: Let voters add options of their own. New in
+            oxigram, past Pyrogram 2.0.106.
+        hide_results_until_closes: Hide the results until the poll closes. New
+            in oxigram, past Pyrogram 2.0.106.
+        description: A text sent with the poll, below it; 0-1024 characters
+            (:attr:`~oxigram.types.Poll.description`). New in oxigram, past
+            Pyrogram 2.0.106.
+        description_parse_mode: How to parse ``description``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+            :meth:`Client.set_parse_mode` changed it. New in oxigram, past
+            Pyrogram 2.0.106.
+        description_entities: Formatting entities to send with
+            ``description``, instead of parsing it. ``description`` is then
+            sent verbatim. New in oxigram, past Pyrogram 2.0.106.
+        members_only: Only members of the channel, for more than a day, can
+            vote; in channels only. New in oxigram, past Pyrogram 2.0.106.
+        country_codes: The two-letter ISO 3166-1 alpha-2 codes of the
+            countries whose users can vote; every country's if left out. New
+            in oxigram, past Pyrogram 2.0.106.
 
     Returns:
         The sent message.
 
     Raises:
         ValueError: When both ``reply_to_message_id`` and ``reply_parameters``
-            are given.
+            are given, or both ``correct_option_id`` and ``correct_option_ids``.
 
     Example:
         ```python
@@ -128,6 +178,44 @@ async def send_poll(
         )
         ```
     """
+    if correct_option_id is not None and correct_option_ids is not None:
+        raise ValueError("give either correct_option_id or correct_option_ids")
+    extras: dict[str, Any] = {}
+    if question_parse_mode is not None or question_entities:
+        question, extras["question_entities"] = await self._parse_text_entities(
+            question, question_parse_mode, question_entities
+        )
+    texts: list[str] = []
+    option_entities: list[list[dict[str, Any]] | None] = []
+    for option in options:
+        if isinstance(option, InputPollOption):
+            text, entities = await self._parse_text_entities(
+                option.text, option.text_parse_mode, option.text_entities
+            )
+        else:
+            text, entities = option, None
+        texts.append(text)
+        option_entities.append(entities)
+    if any(option_entities):
+        extras["option_entities"] = option_entities
+    if description:
+        extras["description"], extras["description_entities"] = await self._parse_text_entities(
+            description, description_parse_mode, description_entities
+        )
+    if correct_option_ids is not None:
+        extras["correct_option_ids"] = list(correct_option_ids)
+    if allows_revoting is not None:
+        extras["allows_revoting"] = allows_revoting
+    for key, value in (
+        ("shuffle_options", shuffle_options),
+        ("allow_adding_options", allow_adding_options),
+        ("hide_results_until_closes", hide_results_until_closes),
+        ("members_only", members_only),
+    ):
+        if value:
+            extras[key] = True
+    if country_codes:
+        extras["country_codes"] = [code.upper() for code in country_codes]
     # A None explanation stays unset on the wire instead of parsing to "".
     if explanation is not None:
         solution, parsed_solution_entities = await self._parse_text_entities(
@@ -139,7 +227,7 @@ async def send_poll(
         self._require_client().send_poll,
         chat_id,
         question,
-        list(options),
+        texts,
         is_anonymous,
         type == PollType.QUIZ,
         bool(allows_multiple_answers),
@@ -163,4 +251,5 @@ async def send_poll(
             protect_content=protect_content,
         ),
         await self._reply_markup(reply_markup),
+        extras or None,
     )

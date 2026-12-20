@@ -102,6 +102,7 @@ if TYPE_CHECKING:
 
     from ..client import Client
     from .payment_queries import LabeledPrice
+    from .poll import InputPollOption
 
 log = logging.getLogger(__name__)
 
@@ -1553,7 +1554,7 @@ class Message(Update):
     async def reply_poll(
         self,
         question: str,
-        options: list[str],
+        options: list[str | InputPollOption],
         is_anonymous: bool = True,
         type: Any = PollType.REGULAR,
         allows_multiple_answers: bool | None = None,
@@ -1581,7 +1582,9 @@ class Message(Update):
 
         Args:
             question: The poll's question.
-            options: The answer options, in order.
+            options: The answer options, in order: plain strings, or
+                :class:`~oxigram.types.InputPollOption` objects for options with
+                formatting (new in oxigram, past Pyrogram 2.0.106).
             is_anonymous: Keep the votes anonymous. ``False`` shows who voted for
                 what.
             type: :attr:`~oxigram.enums.PollType.REGULAR`, the default, or
@@ -1613,8 +1616,11 @@ class Message(Update):
             reply_markup: An inline keyboard, a custom reply keyboard, or an
                 instruction to remove the reply keyboard or force a reply.
             **kwargs: Other keyword arguments of :meth:`Client.send_poll`, such as
-                ``message_effect_id``. Pass ``quote=False`` with ``reply_parameters``,
-                which can't be combined with a reply to this message.
+                ``message_effect_id``, or the poll settings past Pyrogram 2.0.106
+                (``question_entities``, ``correct_option_ids``, ``allows_revoting``,
+                ``description``, ``members_only`` and the rest). Pass ``quote=False``
+                with ``reply_parameters``, which can't be combined with a reply to this
+                message.
 
         Returns:
             The sent message.

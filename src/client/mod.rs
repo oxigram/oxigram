@@ -28,6 +28,7 @@ mod messaging;
 mod methods;
 mod payments;
 mod peers;
+mod polls;
 mod stories;
 mod updates;
 

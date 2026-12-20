@@ -1,4 +1,5 @@
 use super::*;
+use crate::client::polls::{PollExtrasArg, entity_list};
 
 #[pymethods]
 impl PyClient {
@@ -6,8 +7,11 @@ impl PyClient {
     /// `correct_option_id` is a 0-based option index; `solution` and
     /// `solution_entities` are the quiz explanation; `close_date` is a
     /// unix timestamp. Option counts and lengths are left to Telegram to
-    /// validate. Returns the sent message.
-    #[pyo3(signature = (chat_id, question, options, is_anonymous = true, quiz = false, allows_multiple_answers = false, correct_option_id = None, solution = None, solution_entities: "list[dict[str, Any]] | None" = None, open_period = None, close_date = None, is_closed = false, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None))]
+    /// validate. `extras` holds what polls carry past Pyrogram 2.0.106:
+    /// entities of the question and options, every correct option, the
+    /// newer poll settings and a description sent as the message's text.
+    /// Returns the sent message.
+    #[pyo3(signature = (chat_id, question, options, is_anonymous = true, quiz = false, allows_multiple_answers = false, correct_option_id = None, solution = None, solution_entities: "list[dict[str, Any]] | None" = None, open_period = None, close_date = None, is_closed = false, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, extras: "dict[str, Any] | None" = None))]
     #[allow(clippy::too_many_arguments)]
     async fn send_poll(
         &self,
@@ -25,8 +29,28 @@ impl PyClient {
         is_closed: bool,
         send_options: Option<Arg<SendOptionsArg>>,
         reply_markup: Option<Arg<ReplyMarkupArg>>,
+        extras: Option<Arg<PollExtrasArg>>,
     ) -> PyResult<Schema> {
-        let poll_options = options;
+        let extras = extras.map(|Arg(extras)| extras).unwrap_or_default();
+        let question_entities = entity_list(extras.question_entities)?;
+        let mut option_entities = extras
+            .option_entities
+            .unwrap_or_default()
+            .into_iter()
+            .map(entity_list)
+            .collect::<PyResult<Vec<_>>>()?
+            .into_iter();
+        let answers: Vec<_> = options
+            .into_iter()
+            .map(|text| (text, option_entities.next().unwrap_or_default()))
+            .collect();
+        let correct_answers = extras
+            .correct_option_ids
+            .or(correct_option_id.map(|id| vec![id]));
+        let caption = Caption {
+            entities: entity_list(extras.description_entities)?,
+            text: extras.description.unwrap_or_default(),
+        };
         let options = SendOptions::new(send_options)?;
         let solution_entities = tl_entities(solution_entities)?;
         // The wire ties the entities to the solution's flag.
@@ -44,26 +68,23 @@ impl PyClient {
                 public_voters: !is_anonymous,
                 multiple_choice: allows_multiple_answers,
                 quiz,
-                open_answers: false,
-                revoting_disabled: false,
-                shuffle_answers: false,
-                hide_results_until_close: false,
+                open_answers: extras.allow_adding_options,
+                revoting_disabled: extras.allows_revoting == Some(false),
+                shuffle_answers: extras.shuffle_options,
+                hide_results_until_close: extras.hide_results_until_closes,
                 creator: false,
-                subscribers_only: false,
+                subscribers_only: extras.members_only,
                 question: tl::enums::TextWithEntities::Entities(tl::types::TextWithEntities {
                     text: question,
-                    entities: Vec::new(),
+                    entities: question_entities,
                 }),
-                answers: poll_options
-                    .iter()
+                answers: answers
+                    .into_iter()
                     .enumerate()
-                    .map(|(i, text)| {
+                    .map(|(i, (text, entities))| {
                         tl::enums::PollAnswer::Answer(tl::types::PollAnswer {
                             text: tl::enums::TextWithEntities::Entities(
-                                tl::types::TextWithEntities {
-                                    text: text.clone(),
-                                    entities: Vec::new(),
-                                },
+                                tl::types::TextWithEntities { text, entities },
                             ),
                             option: vec![i as u8],
                             media: None,
@@ -74,13 +95,13 @@ impl PyClient {
                     .collect(),
                 close_period: open_period,
                 close_date,
-                countries_iso2: None,
+                countries_iso2: extras.country_codes.filter(|codes| !codes.is_empty()),
                 hash: 0,
             };
 
             let media = tl::enums::InputMedia::Poll(Box::new(tl::types::InputMediaPoll {
                 poll: tl::enums::Poll::Poll(poll),
-                correct_answers: correct_option_id.map(|id| vec![id]),
+                correct_answers,
                 attached_media: None,
                 solution,
                 solution_entities,
@@ -92,7 +113,7 @@ impl PyClient {
                 chat_id,
                 media,
                 crate::convert::MEDIA_KIND_POLL,
-                Caption::default(),
+                caption,
                 options,
                 reply_markup,
             )

@@ -1,4 +1,4 @@
-"""Poll message media."""
+"""Poll message media, and `InputPollOption`, an option of a poll to send."""
 
 # The question and answer texts are ``TextWithEntities`` on the wire; the
 # core flattens them to plain strings, as Pyrogram's type has them, and
@@ -23,6 +23,7 @@ from .user import User
 
 if TYPE_CHECKING:
     from ..client import Client
+    from ..enums import ParseMode
     from .message import Message
 
 
@@ -32,6 +33,33 @@ def _entities(data: list[dict[str, Any]] | None) -> list[MessageEntity] | None:
 
 def _entities_json(entities: list[MessageEntity] | None) -> list[dict[str, Any]] | None:
     return [entity.json() for entity in entities] if entities else None
+
+
+class InputPollOption(Object):
+    """An answer option of a poll to send with :meth:`Client.send_poll`, with
+    formatting.
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        text (str): The option's text, 1-100 characters.
+        text_parse_mode (ParseMode): How to parse ``text``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+            :meth:`Client.set_parse_mode` changed it. Only custom emoji
+            formatting is kept.
+        text_entities (list[MessageEntity]): Formatting entities to send with
+            ``text``, instead of parsing it. ``text`` is then sent verbatim.
+    """
+
+    def __init__(
+        self,
+        text: str,
+        text_parse_mode: ParseMode | None = None,
+        text_entities: list[MessageEntity] | None = None,
+    ) -> None:
+        self.text = text
+        self.text_parse_mode = text_parse_mode
+        self.text_entities = text_entities
 
 
 class PollOption(FromDict):
