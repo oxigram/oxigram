@@ -30,7 +30,7 @@ impl PyClient {
         }
         self.run(move |ctx| async move {
             let user = ctx.peer_ref(user_id).await?;
-            let result = spec.resolve(&ctx.session).await?;
+            let result = spec.resolve(&ctx).await?;
             let tl::enums::messages::BotPreparedInlineMessage::Message(saved) = ctx
                 .invoke(&tl::functions::messages::SavePreparedInlineMessage {
                     result,

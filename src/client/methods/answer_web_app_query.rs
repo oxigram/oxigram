@@ -13,7 +13,7 @@ impl PyClient {
     ) -> PyResult<Option<String>> {
         let spec = ResultSpec::new(result.0)?;
         self.run(move |ctx| async move {
-            let result = spec.resolve(&ctx.session).await?;
+            let result = spec.resolve(&ctx).await?;
             let tl::enums::WebViewMessageSent::Sent(sent) = ctx
                 .invoke(&tl::functions::messages::SendWebViewResultMessage {
                     bot_query_id: web_app_query_id,

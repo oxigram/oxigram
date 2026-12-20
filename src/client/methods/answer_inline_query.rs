@@ -42,7 +42,7 @@ impl PyClient {
         self.run(move |ctx| async move {
             let mut results = Vec::with_capacity(specs.len());
             for spec in specs {
-                results.push(spec.resolve(&ctx.session).await?);
+                results.push(spec.resolve(&ctx).await?);
             }
 
             let switch_pm = match (switch_pm_text, switch_pm_param) {

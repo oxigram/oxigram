@@ -14,7 +14,7 @@ impl PyClient {
     ) -> PyResult<String> {
         let spec = ResultSpec::new(result.0)?;
         self.run(move |ctx| async move {
-            let result = spec.resolve(&ctx.session).await?;
+            let result = spec.resolve(&ctx).await?;
             let sent = ctx
                 .invoke(&tl::functions::messages::SetBotGuestChatResult {
                     query_id: guest_query_id,

@@ -2,15 +2,16 @@
 //! `oxigram/types/inline_results.py`): the result, the web documents it
 //! shows and the message picking it sends.
 
-use crate::session::PyrogramSession;
 use grammers_tl_types as tl;
 use pyo3::prelude::*;
 use serde::Deserialize;
 
 use crate::client::bridge::{Arg, CoreResult, flag};
+use crate::client::context::Ctx;
 use crate::client::markup::{ReplyMarkupArg, tl_reply_markup};
 use crate::client::messaging::{Entity, resolve_mention_entities, tl_entities};
 use crate::client::payments::InvoiceArg;
+use crate::client::rich_messages::{InputRichMessageArg, RichSend};
 use crate::file_id::unpack_sendable_file_id;
 
 /// A result descriptor: `{"kind", "id", "type", …, "send_message"}`.
@@ -148,6 +149,9 @@ enum InlineMessageKind {
         #[serde(flatten)]
         invoice: Box<InvoiceArg>,
     },
+    /// Past Pyrogram 2.0.106: a rich message (`InputRichMessageContent`),
+    /// without files to upload.
+    Rich { rich_message: InputRichMessageArg },
     Contact {
         #[serde(default)]
         phone_number: String,
@@ -174,26 +178,49 @@ pub(crate) struct ResultSpec {
     result: InlineResultArg,
     entities: Vec<tl::enums::MessageEntity>,
     reply_markup: Option<tl::enums::ReplyMarkup>,
+    /// The rich message picking the result sends, if it sends one.
+    rich: Option<RichSend>,
 }
 
 impl ResultSpec {
     pub(crate) fn new(mut result: InlineResultArg) -> PyResult<Self> {
         let entities = tl_entities(result.send_message.entities.take().map(Arg))?;
         let reply_markup = tl_reply_markup(result.send_message.reply_markup.take().map(Arg))?;
+        let rich = match &mut result.send_message.kind {
+            InlineMessageKind::Rich { .. } => {
+                let placeholder = InlineMessageKind::Auto {
+                    message: String::new(),
+                };
+                let InlineMessageKind::Rich { rich_message } =
+                    std::mem::replace(&mut result.send_message.kind, placeholder)
+                else {
+                    unreachable!("matched above")
+                };
+                Some(RichSend::new(Arg(rich_message), None)?)
+            }
+            _ => None,
+        };
         Ok(Self {
             result,
             entities,
             reply_markup,
+            rich,
         })
     }
 
-    /// The wire result, its message's mentions resolved against `session`.
-    pub(crate) async fn resolve(
-        self,
-        session: &PyrogramSession,
-    ) -> CoreResult<tl::enums::InputBotInlineResult> {
-        let entities = resolve_mention_entities(session, self.entities).await;
-        self.result.into_tl(entities, self.reply_markup)
+    /// The wire result, its message's mentions resolved.
+    pub(crate) async fn resolve(self, ctx: &Ctx) -> CoreResult<tl::enums::InputBotInlineResult> {
+        let message = match self.rich {
+            Some(rich) => Some(tl::enums::InputBotInlineMessage::RichMessage(
+                tl::types::InputBotInlineMessageRichMessage {
+                    reply_markup: self.reply_markup.clone(),
+                    rich_message: rich.input(ctx, None, None).await?,
+                },
+            )),
+            None => None,
+        };
+        let entities = resolve_mention_entities(&ctx.session, self.entities).await;
+        self.result.into_tl(entities, self.reply_markup, message)
     }
 }
 
@@ -320,20 +347,32 @@ impl InlineMessageKind {
                 reply_markup,
             }),
             Self::Invoice { invoice } => invoice.into_inline_message(reply_markup),
+            // replaced by the resolved rich message before this point
+            Self::Rich { .. } => M::MediaAuto(tl::types::InputBotInlineMessageMediaAuto {
+                invert_media: false,
+                message: String::new(),
+                entities: None,
+                reply_markup,
+            }),
         }
     }
 }
 
 impl InlineResultArg {
-    /// The wire result; `entities` are its message's, already resolved.
+    /// The wire result; `entities` are its message's, already resolved, and
+    /// `message`, when given, is the message it sends (a rich message).
     fn into_tl(
         self,
         entities: Option<Vec<tl::enums::MessageEntity>>,
         reply_markup: Option<tl::enums::ReplyMarkup>,
+        message: Option<tl::enums::InputBotInlineMessage>,
     ) -> CoreResult<tl::enums::InputBotInlineResult> {
         let id = self.id;
         let r#type = self.result_type;
-        let send_message = self.send_message.kind.into_tl(entities, reply_markup);
+        let send_message = match message {
+            Some(message) => message,
+            None => self.send_message.kind.into_tl(entities, reply_markup),
+        };
         Ok(match self.kind {
             ResultKind::Result {
                 title,
@@ -396,7 +435,7 @@ mod tests {
     fn result(item: Value) -> CoreResult<tl::enums::InputBotInlineResult> {
         serde_json::from_value::<InlineResultArg>(item)
             .unwrap()
-            .into_tl(None, None)
+            .into_tl(None, None, None)
     }
 
     fn message(value: Value) -> tl::enums::InputBotInlineMessage {
@@ -486,6 +525,21 @@ mod tests {
         let nope = json!({"kind": "nope", "send_message": {"kind": "auto"}});
         assert!(serde_json::from_value::<InlineResultArg>(nope).is_err());
     }
+    #[test]
+    fn rich_messages_are_taken_out_to_resolve() {
+        let item = json!({
+            "kind": "result", "id": "1", "type": "article", "title": "t",
+            "send_message": {"kind": "rich", "rich_message": {"markdown": "# Hi"}},
+        });
+        let spec = ResultSpec::new(serde_json::from_value(item).unwrap()).unwrap();
+        assert!(spec.rich.is_some());
+        let bad = json!({
+            "kind": "result", "id": "1", "type": "article",
+            "send_message": {"kind": "rich", "rich_message": {"markdown": "a", "html": "b"}},
+        });
+        assert!(ResultSpec::new(serde_json::from_value(bad).unwrap()).is_err());
+    }
+
     #[test]
     fn invoice_messages() {
         let stars = json!({"kind": "invoice", "title": "T", "description": "D",

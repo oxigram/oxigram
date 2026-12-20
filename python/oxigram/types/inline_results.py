@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from ..client import Client
     from ..enums import ParseMode
     from .inline_keyboard import InlineKeyboardMarkup, WebAppInfo
+    from .input_rich_message import InputRichMessage
     from .message_entity import MessageEntity
     from .payment_queries import LabeledPrice
 
@@ -45,9 +46,9 @@ async def _markup(
 class InputMessageContent(Object):
     """The content of the message an inline result sends, in place of its own.
 
-    The base of :class:`InputTextMessageContent` and
-    :class:`InputInvoiceMessageContent`; pass one as an inline result's
-    ``input_message_content``.
+    The base of :class:`InputTextMessageContent`,
+    :class:`InputInvoiceMessageContent` and :class:`InputRichMessageContent`;
+    pass one as an inline result's ``input_message_content``.
     """
 
     async def _write(
@@ -95,6 +96,38 @@ class InputTextMessageContent(InputMessageContent):
             "message": text,
             "entities": entities,
             "no_webpage": bool(self.disable_web_page_preview),
+            "reply_markup": await _markup(client, reply_markup),
+        }
+
+
+class InputRichMessageContent(InputMessageContent):
+    """A rich message for an inline result to send (see
+    :meth:`Client.send_rich_message`).
+
+    Pass it as an inline result's ``input_message_content``, for an inline
+    query, a guest query or a Web App query. Its media can't be files to
+    upload: give it by an HTTP(S) URL in the Markdown or HTML. New in
+    oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        rich_message (InputRichMessage): The message.
+    """
+
+    def __init__(self, rich_message: InputRichMessage) -> None:
+        self.rich_message = rich_message
+
+    async def _write(
+        self, client: Client, reply_markup: InlineKeyboardMarkup | None
+    ) -> dict[str, Any]:
+        native, media = await client._rich_message(self.rich_message)
+        if media:
+            raise ValueError(
+                "an inline result's rich message can't carry files: "
+                "use HTTP(S) URLs in its Markdown or HTML"
+            )
+        return {
+            "kind": "rich",
+            "rich_message": native,
             "reply_markup": await _markup(client, reply_markup),
         }
 

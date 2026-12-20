@@ -10,6 +10,7 @@ from conftest import NativeRecorder, envelope
 from oxigram.types import (
     Animation,
     CopyTextButton,
+    InlineQueryResultArticle,
     InputMediaDocument,
     InputMediaPhoto,
     InputMediaVideo,
@@ -24,6 +25,7 @@ from oxigram.types import (
     InputRichBlockThinking,
     InputRichBlockVoiceNote,
     InputRichMessage,
+    InputRichMessageContent,
     InputRichMessageMedia,
     Location,
     Message,
@@ -384,3 +386,31 @@ def test_send_rich_message_draft():
     }
     with pytest.raises(ValueError, match="non-zero"):
         run(app.send_rich_message_draft(42, 0, rich))
+
+
+def test_inline_results_send_rich_messages():
+    app, native = _client(reply=True)
+    content = InputRichMessageContent(InputRichMessage(html="<b>hi</b>"))
+    run(app.answer_inline_query("5", [InlineQueryResultArticle("Rich", content, id="r1")]))
+    (written,) = native.last("answer_inline_query").args["results"]
+    assert written["send_message"] == {
+        "kind": "rich",
+        "rich_message": {
+            "is_rtl": False,
+            "skip_entity_detection": False,
+            "html": "<b>hi</b>",
+            "media": [],
+        },
+        "reply_markup": None,
+    }
+    with_file = InputRichMessage(
+        markdown="![](tg://photo?id=p)",
+        media=[InputRichMessageMedia("p", InputMediaPhoto("AgAC"))],
+    )
+    with pytest.raises(ValueError, match="can't carry files"):
+        run(
+            app.answer_inline_query(
+                "5",
+                [InlineQueryResultArticle("Rich", InputRichMessageContent(with_file), id="r2")],
+            )
+        )

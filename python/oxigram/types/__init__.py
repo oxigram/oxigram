@@ -193,6 +193,7 @@ from .inline_results import (
     InlineQueryResultVoice,
     InputInvoiceMessageContent,
     InputMessageContent,
+    InputRichMessageContent,
     InputTextMessageContent,
 )
 from .input_media import (
@@ -700,6 +701,7 @@ __all__ = [
     "InputRichBlockVideo",
     "InputRichBlockVoiceNote",
     "InputRichMessage",
+    "InputRichMessageContent",
     "InputRichMessageMedia",
     "InputSticker",
     "InputTextMessageContent",
