@@ -15,8 +15,9 @@ Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`, which:
    [griffe](https://mkdocstrings.github.io/griffe/) (with
    `scripts/griffe_client_methods.py`), which the API reference on
    [oxigram.dev](https://oxigram.dev/docs/) is built from;
-6. starts the deploy workflow of [oxigram/website](https://github.com/oxigram/website),
-   so oxigram.dev documents the new release. Pre-releases skip this.
+6. calls the deploy hook of [oxigram/website](https://github.com/oxigram/website)'s
+   Workers Builds, so oxigram.dev documents the new release. Pre-releases
+   skip this.
 
 ## Cutting a release
 
@@ -61,10 +62,11 @@ token is stored anywhere. Before the first release:
 2. On GitHub, create the `pypi` environment (Settings → Environments).
    Required reviewers on it make every upload wait for approval, and a
    deployment tag rule (`v*`) keeps other refs from using it.
-3. For the website redeploy, add a `WEBSITE_DEPLOY_TOKEN` secret to this
-   repository: a fine-grained token for `oxigram/website` with **Actions:
-   read and write**. Without it, the release still succeeds and the
-   `website` job warns that oxigram.dev needs deploying by hand.
+3. For the website redeploy, add a `WEBSITE_DEPLOY_HOOK` secret to this
+   repository: the URL of a deploy hook on the `oxigram-website` Worker's
+   builds (`cf builds deploy-hooks create`). Without it, the release still
+   succeeds and the `website` job warns that oxigram.dev needs deploying by
+   hand.
 
 ## When a release fails
 

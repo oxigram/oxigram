@@ -228,20 +228,20 @@ jobs:
             dist/*
             api/oxigram-api.json
 
-  # Redeploys oxigram.dev, whose API reference is built from the release's
-  # oxigram-api.json. Pre-releases keep the docs on the last final release.
+  # Redeploys oxigram.dev (Workers Builds), whose API reference is built from
+  # the latest release's oxigram-api.json. Pre-releases keep the docs on the
+  # last final release.
   website:
     if: needs.verify.outputs.prerelease != 'true'
     needs: [verify, github-release]
     runs-on: ubuntu-latest
     steps:
-      - name: Start the website's deploy workflow
+      - name: Call the website's deploy hook
         env:
-          GH_TOKEN: ${{ secrets.WEBSITE_DEPLOY_TOKEN }}
+          DEPLOY_HOOK: ${{ secrets.WEBSITE_DEPLOY_HOOK }}
         run: |
-          if [[ -z "$GH_TOKEN" ]]; then
-            echo "::warning::WEBSITE_DEPLOY_TOKEN is not set; deploy oxigram.dev by hand"
+          if [[ -z "$DEPLOY_HOOK" ]]; then
+            echo "::warning::WEBSITE_DEPLOY_HOOK is not set; deploy oxigram.dev by hand"
             exit 0
           fi
-          gh workflow run deploy.yml --repo oxigram/website --ref master \
-            -f release="${{ github.ref_name }}"
+          curl --fail-with-body --silent --show-error -X POST "$DEPLOY_HOOK"
