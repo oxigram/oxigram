@@ -13,6 +13,7 @@ mod answer_inline_query;
 mod answer_pre_checkout_query;
 mod answer_shipping_query;
 mod answer_web_app_query;
+mod answer_widget_query;
 mod append_todo_list;
 mod apply_boost;
 mod approve_suggested_post;

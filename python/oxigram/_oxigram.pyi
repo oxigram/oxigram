@@ -97,6 +97,12 @@ class PyClient:
         `inline_results`); returns the sent message's inline message id, if
         any.
         """
+    async def answer_widget_query(self, /, query_id: SupportsIndex, data: str | None = None) -> bool:
+        """
+        Answer a query from a widget (in a message, a shared widget or the
+        bot's profile widget) with `data` for the widget
+        (`messages.setBotWidgetQueryAnswer`).
+        """
     async def append_todo_list(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, tasks: "list[dict[str, Any]]") -> bool:
         """
         Add tasks (the Bot API's `InputChecklistTask` fields, their entities

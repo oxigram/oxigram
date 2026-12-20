@@ -31,8 +31,10 @@ from ..handlers import (
     PollAnswerHandler,
     PollHandler,
     PreCheckoutQueryHandler,
+    ProfileWidgetQueryHandler,
     PurchasedPaidMediaHandler,
     RemovedChatBoostHandler,
+    SharedWidgetQueryHandler,
     ShippingQueryHandler,
     StealthModeHandler,
     StoppedMessageGenerationHandler,
@@ -41,6 +43,7 @@ from ..handlers import (
     StoryReactionHandler,
     SubscriptionHandler,
     UserStatusHandler,
+    WidgetQueryHandler,
 )
 from ..sync import resolve
 from .base import WORKERS, ClientBase, ainput, compose, idle, random_id
@@ -58,6 +61,7 @@ from .methods.answer_inline_query import answer_inline_query
 from .methods.answer_pre_checkout_query import answer_pre_checkout_query
 from .methods.answer_shipping_query import answer_shipping_query
 from .methods.answer_web_app_query import answer_web_app_query
+from .methods.answer_widget_query import answer_widget_query
 from .methods.apply_boost import apply_boost
 from .methods.approve_all_chat_join_requests import approve_all_chat_join_requests
 from .methods.approve_chat_join_request import approve_chat_join_request
@@ -881,6 +885,7 @@ class Client(ClientBase):
     save_prepared_inline_message = save_prepared_inline_message
     save_prepared_keyboard_button = save_prepared_keyboard_button
     answer_pre_checkout_query = answer_pre_checkout_query
+    answer_widget_query = answer_widget_query
     answer_shipping_query = answer_shipping_query
     create_invoice_link = create_invoice_link
     refund_star_payment = refund_star_payment
@@ -1948,6 +1953,99 @@ class Client(ClientBase):
                 message.guest_query_id,
                 InlineQueryResultArticle("Reply", InputTextMessageContent("Hi!")),
             )
+        ```
+    """
+
+    on_widget_query = _HybridDecorator(WidgetQueryHandler)
+    """Register a handler for queries from widgets in messages sent by or through the bot.
+
+    The handler is called as ``async def handler(client, query)`` with a
+    :class:`~oxigram.types.WidgetQuery`, which the bot answers within 15
+    seconds with :meth:`~oxigram.types.WidgetQuery.answer`.
+
+    New in oxigram (not in Pyrogram 2.0.106).
+
+    Use it on a client (``@app.on_widget_query(...)``) to register the handler
+    at once, or on the class (``@Client.on_widget_query(...)``) in a plugin
+    module, where :meth:`Client.load_plugins` finds it. The handler may also be
+    a plain function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_widget_query()
+        async def query(client, query):
+            await query.answer('{"ok": true}')
+        ```
+    """
+
+    on_shared_widget_query = _HybridDecorator(SharedWidgetQueryHandler)
+    """Register a handler for queries from the bot's shared widgets in forwarded messages.
+
+    The handler is called as ``async def handler(client, query)`` with a
+    :class:`~oxigram.types.SharedWidgetQuery`, which the bot answers within
+    15 seconds with :meth:`~oxigram.types.SharedWidgetQuery.answer`.
+
+    New in oxigram (not in Pyrogram 2.0.106).
+
+    Use it on a client (``@app.on_shared_widget_query(...)``) to register the
+    handler at once, or on the class (``@Client.on_shared_widget_query(...)``)
+    in a plugin module, where :meth:`Client.load_plugins` finds it. The handler
+    may also be a plain function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_shared_widget_query()
+        async def shared_query(client, query):
+            await query.answer(query.widget_id)
+        ```
+    """
+
+    on_profile_widget_query = _HybridDecorator(ProfileWidgetQueryHandler)
+    """Register a handler for queries the bot's profile widget sends to it.
+
+    The handler is called as ``async def handler(client, query)`` with a
+    :class:`~oxigram.types.ProfileWidgetQuery`, which the bot answers within
+    15 seconds with :meth:`~oxigram.types.ProfileWidgetQuery.answer`.
+
+    New in oxigram (not in Pyrogram 2.0.106).
+
+    Use it on a client (``@app.on_profile_widget_query(...)``) to register the
+    handler at once, or on the class (``@Client.on_profile_widget_query(...)``)
+    in a plugin module, where :meth:`Client.load_plugins` finds it. The handler
+    may also be a plain function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_profile_widget_query()
+        async def profile_query(client, query):
+            await query.answer(query.data.upper())
         ```
     """
 

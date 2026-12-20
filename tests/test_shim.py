@@ -170,6 +170,9 @@ NEW_IN_OXIGRAM = {
         "widget",
     },
     "handlers": {
+        "ProfileWidgetQueryHandler",
+        "SharedWidgetQueryHandler",
+        "WidgetQueryHandler",
         "GuestMessageHandler",
         "StoppedMessageGenerationHandler",
         "SubscriptionHandler",

@@ -30,9 +30,11 @@ from .handlers import (
     PollAnswerHandler,
     PollHandler,
     PreCheckoutQueryHandler,
+    ProfileWidgetQueryHandler,
     PurchasedPaidMediaHandler,
     RawUpdateHandler,
     RemovedChatBoostHandler,
+    SharedWidgetQueryHandler,
     ShippingQueryHandler,
     StealthModeHandler,
     StoppedMessageGenerationHandler,
@@ -41,6 +43,7 @@ from .handlers import (
     StoryReactionHandler,
     SubscriptionHandler,
     UserStatusHandler,
+    WidgetQueryHandler,
 )
 from .types import (
     BotSubscriptionUpdated,
@@ -63,12 +66,15 @@ from .types import (
     Poll,
     PollAnswer,
     PreCheckoutQuery,
+    ProfileWidgetQuery,
+    SharedWidgetQuery,
     ShippingQuery,
     StealthMode,
     StoriesRead,
     Story,
     StoryReactionUpdated,
     User,
+    WidgetQuery,
 )
 from .utils import timestamp_to_datetime
 
@@ -389,6 +395,14 @@ class Dispatcher:
         if update_type == "removed_chat_boost":
             removed = ChatBoostRemoved._parse(client, raw["removed_chat_boost"])
             return removed, RemovedChatBoostHandler
+        if update_type == "widget_query":
+            return WidgetQuery._parse(client, raw["widget_query"]), WidgetQueryHandler
+        if update_type == "shared_widget_query":
+            shared = SharedWidgetQuery._parse(client, raw["shared_widget_query"])
+            return shared, SharedWidgetQueryHandler
+        if update_type == "profile_widget_query":
+            profile = ProfileWidgetQuery._parse(client, raw["profile_widget_query"])
+            return profile, ProfileWidgetQueryHandler
         if update_type == "pre_checkout_query":
             checkout = PreCheckoutQuery._parse(client, raw["pre_checkout_query"])
             return checkout, PreCheckoutQueryHandler

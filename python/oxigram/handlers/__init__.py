@@ -20,9 +20,11 @@ from .message_reaction_updated_handler import MessageReactionUpdatedHandler
 from .poll_answer_handler import PollAnswerHandler
 from .poll_handler import PollHandler
 from .pre_checkout_query_handler import PreCheckoutQueryHandler
+from .profile_widget_query_handler import ProfileWidgetQueryHandler
 from .purchased_paid_media_handler import PurchasedPaidMediaHandler
 from .raw_update_handler import RawUpdateHandler
 from .removed_chat_boost_handler import RemovedChatBoostHandler
+from .shared_widget_query_handler import SharedWidgetQueryHandler
 from .shipping_query_handler import ShippingQueryHandler
 from .stealth_mode_handler import StealthModeHandler
 from .stopped_message_generation_handler import StoppedMessageGenerationHandler
@@ -31,6 +33,7 @@ from .story_handler import StoryHandler
 from .story_reaction_handler import StoryReactionHandler
 from .subscription_handler import SubscriptionHandler
 from .user_status_handler import UserStatusHandler
+from .widget_query_handler import WidgetQueryHandler
 
 __all__ = [
     "BusinessConnectionHandler",
@@ -55,9 +58,11 @@ __all__ = [
     "PollAnswerHandler",
     "PollHandler",
     "PreCheckoutQueryHandler",
+    "ProfileWidgetQueryHandler",
     "PurchasedPaidMediaHandler",
     "RawUpdateHandler",
     "RemovedChatBoostHandler",
+    "SharedWidgetQueryHandler",
     "ShippingQueryHandler",
     "StealthModeHandler",
     "StoppedMessageGenerationHandler",
@@ -66,4 +71,5 @@ __all__ = [
     "StoryReactionHandler",
     "SubscriptionHandler",
     "UserStatusHandler",
+    "WidgetQueryHandler",
 ]

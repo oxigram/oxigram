@@ -9,15 +9,23 @@ import oxigram
 import pyrogram
 import pytest
 from conftest import NativeRecorder, envelope
-from oxigram import filters
+from oxigram import filters, raw
 from oxigram.enums import MessageMediaType
+from oxigram.handlers import RawUpdateHandler
 from oxigram.types import (
     ExternalReplyInfo,
     InlineQueryResultArticle,
     InputSharedWidgetMessageContent,
     InputWidgetMessageContent,
     Message,
+    ProfileWidgetQuery,
+    SharedWidgetQuery,
+    TonWalletCard,
     Widget,
+    WidgetQuery,
+    WidgetQueryTypeData,
+    WidgetQueryTypeSentTransaction,
+    WidgetQueryTypeSignData,
 )
 from test_message_effects import run
 
@@ -190,3 +198,129 @@ def test_inline_results_send_widgets():
         "invert_media": True,
         "reply_markup": None,
     }
+
+
+USER = {"v": 1, "id": 42, "is_bot": False, "first_name": "Alice"}
+WALLET = {"address": "UQabc", "amount": "15", "public_key": "dead", "state_init": "+/8="}
+WIDGET_QUERY = {
+    "type": "widget_query",
+    "widget_query": {
+        "id": "901",
+        "from_user": USER,
+        "chat": {"v": 1, "id": 42, "type": "private", "first_name": "Alice"},
+        "message_id": 3,
+        "inline_message_id": None,
+        "chat_instance": "-9",
+        "chat_type": None,
+        "type": {
+            "type": "data",
+            "wallet_card": {"address": "UQc", "amount": "5", "stickers": []},
+        },
+        "data": "tap",
+        "widget_id": None,
+    },
+}
+SHARED_QUERY = {
+    "type": "shared_widget_query",
+    "shared_widget_query": {
+        "id": "902",
+        "from_user": USER,
+        "type": {"type": "sign_data", "wallet": WALLET, "sign_data": '{"t":1}'},
+        "data": "x",
+        "widget_id": "77",
+    },
+}
+PROFILE_QUERY = {
+    "type": "profile_widget_query",
+    "profile_widget_query": {
+        "id": "903",
+        "from_user": USER,
+        "type": {
+            "type": "sent_transaction",
+            "wallet": {"address": "UQx", "amount": "0"},
+            "msg_hash": "h",
+        },
+        "data": "",
+    },
+}
+RAW_TL = {"raw": raw.types.UpdateConfig().write()}
+
+
+def process(app, update):
+    asyncio.run(app.dispatcher._process({"v": 1, **update, **RAW_TL}))
+
+
+def test_widget_queries_reach_their_handler_and_answer():
+    app, native = _client(reply=True)
+    seen = []
+
+    @app.on_widget_query()
+    async def on_query(client, query):
+        seen.append(query)
+        await query.answer('{"ok":1}')
+
+    process(app, WIDGET_QUERY)
+    (query,) = seen
+    assert isinstance(query, WidgetQuery)
+    assert (query.id, query.from_user.id, query.chat.id, query.message_id) == ("901", 42, 42, 3)
+    assert (query.chat_instance, query.data, query.widget_id) == ("-9", "tap", None)
+    assert isinstance(query.type, WidgetQueryTypeData)
+    assert isinstance(query.type.wallet_card, TonWalletCard)
+    assert query.type.wallet_card.address == "UQc"
+    assert native.last("answer_widget_query").args == {"query_id": 901, "data": '{"ok":1}'}
+
+
+def test_shared_and_profile_widget_queries():
+    app, native = _client(reply=True)
+    seen = []
+
+    @app.on_shared_widget_query()
+    async def shared(client, query):
+        seen.append(query)
+        await query.answer()
+
+    @app.on_profile_widget_query(group=1)
+    async def profile(client, query):
+        seen.append(query)
+
+    process(app, SHARED_QUERY)
+    process(app, PROFILE_QUERY)
+    shared_query, profile_query = seen
+    assert isinstance(shared_query, SharedWidgetQuery)
+    assert shared_query.widget_id == "77"
+    assert isinstance(shared_query.type, WidgetQueryTypeSignData)
+    assert shared_query.type.sign_data == '{"t":1}'
+    wallet = shared_query.type.wallet
+    assert (wallet.address, wallet.amount, wallet.public_key, wallet.state_init) == (
+        "UQabc",
+        "15",
+        "dead",
+        "+/8=",
+    )
+    assert native.last("answer_widget_query").args == {"query_id": 902, "data": None}
+
+    assert isinstance(profile_query, ProfileWidgetQuery)
+    assert isinstance(profile_query.type, WidgetQueryTypeSentTransaction)
+    assert profile_query.type.msg_hash == "h"
+    assert profile_query.type.wallet.public_key is None
+
+    assert run(app.answer_widget_query("5", "d"))
+    assert native.last("answer_widget_query").args == {"query_id": 5, "data": "d"}
+
+
+def test_shim_clients_get_widget_queries_as_raw_updates_only():
+    app = pyrogram.Client("t_widget_queries", api_id=1, api_hash="h", workers=1)
+    seen = []
+
+    async def raw_callback(client, update, users, chats):
+        seen.append(update)
+
+    async def other(client, update):
+        seen.append(update)
+
+    app.add_handler(RawUpdateHandler(raw_callback))
+    app.add_handler(pyrogram.handlers.CallbackQueryHandler(other), group=1)
+    for update in (WIDGET_QUERY, SHARED_QUERY, PROFILE_QUERY):
+        process(app, update)
+    assert len(seen) == 3  # the raw handler, once each
+    assert not hasattr(pyrogram.handlers, "WidgetQueryHandler")

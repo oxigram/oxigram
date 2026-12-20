@@ -195,6 +195,18 @@ pub(crate) fn raw_update_json(
         tl::enums::Update::EphemeralBotCallbackQuery(update) => {
             ephemeral::ephemeral_callback_query_json(update, users, chats)
         }
+        tl::enums::Update::BotWidgetQuery(update) => {
+            widgets::widget_query_json(update, users, chats)
+        }
+        tl::enums::Update::InlineBotWidgetQuery(update) => {
+            widgets::inline_widget_query_json(update, users, chats)
+        }
+        tl::enums::Update::BotWidgetCopyQuery(update) => {
+            widgets::shared_widget_query_json(update, users, chats)
+        }
+        tl::enums::Update::BotProfileWidgetQuery(update) => {
+            widgets::profile_widget_query_json(update, users, chats)
+        }
         tl::enums::Update::BusinessBotCallbackQuery(update) => {
             business::business_callback_query_json(update, users, chats)
         }

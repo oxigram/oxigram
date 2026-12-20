@@ -502,7 +502,15 @@ from .user import User
 from .venue import Venue
 from .web_page import WebPage
 from .widgets import (
+    ProfileWidgetQuery,
+    SharedWidgetQuery,
     Widget,
+    WidgetQuery,
+    WidgetQueryType,
+    WidgetQueryTypeData,
+    WidgetQueryTypeSentTransaction,
+    WidgetQueryTypeSignData,
+    WidgetQueryWallet,
 )
 
 __all__ = [
@@ -784,6 +792,7 @@ __all__ = [
     "PrivacyRuleDisallowChats",
     "PrivacyRuleDisallowContacts",
     "PrivacyRuleDisallowUsers",
+    "ProfileWidgetQuery",
     "ProximityAlertTriggered",
     "QuickReplyShortcut",
     "Reaction",
@@ -862,6 +871,7 @@ __all__ = [
     "SentGuestMessage",
     "SentWebAppMessage",
     "SharedUser",
+    "SharedWidgetQuery",
     "ShippingAddress",
     "ShippingOption",
     "ShippingQuery",
@@ -942,5 +952,11 @@ __all__ = [
     "WebAppInfo",
     "WebPage",
     "Widget",
+    "WidgetQuery",
+    "WidgetQueryType",
+    "WidgetQueryTypeData",
+    "WidgetQueryTypeSentTransaction",
+    "WidgetQueryTypeSignData",
+    "WidgetQueryWallet",
     "WriteAccessAllowed",
 ]
