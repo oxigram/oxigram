@@ -664,6 +664,13 @@ ton_wallet_transfer = _bool_filter("ton_wallet_transfer")
 New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
 """
 
+live_photo = _bool_filter("live_photo")
+"""Match live photo messages (``Message.live_photo``); :data:`photo` matches them
+too.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
 scheduled = _bool_filter("scheduled")
 """Match messages that were just scheduled, rather than sent
 (``Message.scheduled``).
@@ -995,6 +1002,7 @@ __all__ = [
     "invoice",
     "left_chat_member",
     "linked_channel",
+    "live_photo",
     "location",
     "managed_bot_created",
     "me",

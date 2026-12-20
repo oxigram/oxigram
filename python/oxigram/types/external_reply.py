@@ -14,6 +14,7 @@ from .contact import Contact
 from .dice import Dice
 from .game import Game
 from .giveaway import Giveaway, GiveawayWinners
+from .live_photo import LivePhoto
 from .location import Location
 from .media import MEDIA_KIND_TYPES
 from .message_origin import MessageOrigin
@@ -72,6 +73,7 @@ def media_fields(client: Client | None, data: dict[str, Any]) -> dict[str, Any]:
         invoice=Invoice._from_dict(data.get("invoice")),
         paid_media=PaidMediaInfo._from_dict(data.get("paid_media")),
         checklist=Checklist._from_dict(client, data.get("checklist")),
+        live_photo=LivePhoto._from_dict(data.get("live_photo")),
         has_media_spoiler=bool(data.get("has_media_spoiler")),
     )
     return fields
@@ -129,6 +131,8 @@ class ExternalReplyInfo(Object):
             media to be paid for in Telegram Stars. ``None`` otherwise.
         checklist (Checklist): The checklist, for a checklist message.
             ``None`` otherwise.
+        live_photo (LivePhoto): The live photo, for a live photo message,
+            whose still is also in ``photo``. ``None`` otherwise.
         has_media_spoiler (bool): Whether the media is covered by a spoiler
             animation until tapped.
 
@@ -170,6 +174,7 @@ class ExternalReplyInfo(Object):
         invoice: Invoice | None = None,
         paid_media: PaidMediaInfo | None = None,
         checklist: Checklist | None = None,
+        live_photo: LivePhoto | None = None,
         has_media_spoiler: bool | None = None,
     ) -> None:
         self.origin = origin
@@ -197,6 +202,7 @@ class ExternalReplyInfo(Object):
         self.invoice = invoice
         self.paid_media = paid_media
         self.checklist = checklist
+        self.live_photo = live_photo
         self.has_media_spoiler = has_media_spoiler
 
     @classmethod

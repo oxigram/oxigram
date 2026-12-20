@@ -8,7 +8,7 @@ from io import BytesIO
 from typing import TYPE_CHECKING, Any
 
 from .._compat import PYROGRAM_MEDIA_TYPES, PYROGRAM_SERVICE_TYPES, is_legacy, legacy_entities
-from ..enums import ChatType, MessageServiceType, ParseMode, PollType
+from ..enums import ChatType, MessageMediaType, MessageServiceType, ParseMode, PollType
 from ..errors import MessageIdsEmpty
 from ..utils import datetime_to_timestamp, get_channel_id, timestamp_to_datetime
 from .bot_services import (
@@ -55,6 +55,7 @@ from .giveaway import (
 )
 from .inline_keyboard import InlineKeyboardMarkup
 from .link_preview import LinkPreviewOptions
+from .live_photo import LivePhoto
 from .location import Location
 from .message_entity import MessageEntity
 from .message_origin import MessageOrigin
@@ -206,7 +207,10 @@ class Message(Update):
             arrived without its file details. Under the shims, kinds Pyrogram
             2.0.106 didn't know (:attr:`~oxigram.enums.MessageMediaType.STORY`)
             leave it ``None``, and the caption reads as ``text`` (its entities as
-            ``entities``), as the message would without the media.
+            ``entities``), as the message would without the media. A live photo
+            is :attr:`~oxigram.enums.MessageMediaType.LIVE_PHOTO`, its still in
+            ``photo`` too, as in the Bot API; under the shims it is the
+            :attr:`~oxigram.enums.MessageMediaType.PHOTO` Pyrogram saw.
         photo (Photo): The photo, for a photo message. ``None`` otherwise.
         video (Video): The video, for a video message. ``None`` otherwise.
         audio (Audio): The audio file, for an audio message. ``None`` otherwise.
@@ -397,6 +401,8 @@ class Message(Update):
             sent or received. ``None`` otherwise.
         gift_upgrade_sent (GiftInfo): For a service message, the gift whose upgrade was
             paid for after it was sent. ``None`` otherwise.
+        live_photo (LivePhoto): The live photo, for a live photo message, whose still is
+            also in ``photo``. ``None`` otherwise.
         checklist (Checklist): The checklist, for a checklist message. ``None``
             otherwise.
         checklist_tasks_done (ChecklistTasksDone): For a service message, the tasks of a
@@ -570,6 +576,7 @@ class Message(Update):
         self.gift: GiftInfo | None = None
         self.unique_gift: UniqueGiftInfo | None = None
         self.gift_upgrade_sent: GiftInfo | None = None
+        self.live_photo: LivePhoto | None = None
         self.checklist: Checklist | None = None
         self.checklist_tasks_done: ChecklistTasksDone | None = None
         self.checklist_tasks_added: ChecklistTasksAdded | None = None
@@ -727,6 +734,9 @@ class Message(Update):
             # a poll's caption is its description
             self.poll.description = self.caption
             self.poll.description_entities = list(entities) if entities else None
+        if is_legacy(client) and self.media is MessageMediaType.LIVE_PHOTO:
+            # Pyrogram saw a live photo as the photo it carries
+            self.media = MessageMediaType.PHOTO
         if (
             is_legacy(client)
             and self.media not in (None, True)

@@ -135,6 +135,9 @@ from .invite_link import (
     InviteLinkImporter,
 )
 from .link_preview import LinkPreviewOptions
+from .live_photo import (
+    LivePhoto,
+)
 from .location import Location
 from .media import (
     Animation,
@@ -162,6 +165,7 @@ from .payments import (
     OrderInfo,
     PaidMedia,
     PaidMediaInfo,
+    PaidMediaLivePhoto,
     PaidMediaPhoto,
     PaidMediaPreview,
     PaidMediaVideo,
@@ -353,6 +357,7 @@ __all__ = [
     "KeyboardButtonRequestUsers",
     "LinkPreviewOptions",
     "List",
+    "LivePhoto",
     "Location",
     "LocationAddress",
     "LoginUrl",
@@ -376,6 +381,7 @@ __all__ = [
     "OrderInfo",
     "PaidMedia",
     "PaidMediaInfo",
+    "PaidMediaLivePhoto",
     "PaidMediaPhoto",
     "PaidMediaPreview",
     "PaidMediaVideo",

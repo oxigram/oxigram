@@ -342,6 +342,10 @@ class MessageMediaType(AutoName):
     """A checklist (``Message.checklist``). New in oxigram: the ``pyrogram`` and
     ``hydrogram`` shims never produce it.
     """
+    LIVE_PHOTO = auto()
+    """A live photo: a photo with a short video (``Message.live_photo``, its still also in
+    ``Message.photo``). Under the shims a live photo is a :attr:`PHOTO`.
+    """
 
 
 class StoryPrivacy(AutoName):

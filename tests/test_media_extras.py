@@ -1,13 +1,16 @@
 """Media details past Pyrogram 2.0.106: a video's cover, start timestamp and
-qualities."""
+qualities, and live photos."""
 
 from __future__ import annotations
+
+import asyncio
 
 import oxigram
 import pyrogram
 from conftest import envelope
+from oxigram import filters
 from oxigram.enums import MessageMediaType
-from oxigram.types import Message, Photo, VideoQuality
+from oxigram.types import LivePhoto, Message, PaidMediaLivePhoto, Photo, VideoQuality
 
 PHOTO = {"v": 1, "file_id": "P", "file_unique_id": "PU", "width": 1280, "height": 720}
 VIDEO = {
@@ -24,7 +27,7 @@ VIDEO = {
 def message(cls=oxigram.Client, **fields):
     app = cls("t_media_extras", api_id=1, api_hash="h", workers=1)
     data = envelope("")["message"]
-    data.update(text=None, **fields)
+    data.update({"text": None, **fields})
     return app, Message._from_dict(app, data)
 
 
@@ -63,3 +66,62 @@ def test_plain_video_has_no_extras():
     assert msg.video.cover is None
     assert msg.video.start_timestamp is None
     assert msg.video.qualities is None
+
+
+LIVE_PHOTO = {
+    "v": 1,
+    "photo": PHOTO,
+    "file_id": "L",
+    "file_unique_id": "LU",
+    "width": 1080,
+    "height": 1920,
+    "duration": 3,
+    "mime_type": "video/mp4",
+    "file_size": 900,
+}
+
+
+def test_live_photo_media():
+    app, msg = message(media="live_photo", live_photo=LIVE_PHOTO, photo=PHOTO, caption="hi")
+    assert msg.media is MessageMediaType.LIVE_PHOTO
+    assert isinstance(msg.live_photo, LivePhoto)
+    assert msg.live_photo.photo.file_id == "P"
+    assert (msg.live_photo.file_id, msg.live_photo.duration) == ("L", 3)
+    # the still is the message's photo too, as in the Bot API
+    assert msg.photo is not None and msg.photo.file_id == "P"
+    assert msg.caption == "hi"
+    assert asyncio.run(filters.live_photo(app, msg))
+    assert asyncio.run(filters.photo(app, msg))
+    assert asyncio.run(filters.media(app, msg))
+
+
+def test_the_shims_see_a_live_photo_as_a_photo():
+    app, msg = message(
+        pyrogram.Client, media="live_photo", live_photo=LIVE_PHOTO, photo=PHOTO, caption="hi"
+    )
+    assert msg.media is MessageMediaType.PHOTO
+    assert msg.photo.file_id == "P"
+    assert msg.caption == "hi" and msg.text is None
+    assert asyncio.run(pyrogram.filters.photo(app, msg))
+    assert asyncio.run(pyrogram.filters.media(app, msg))
+
+
+def test_external_reply_and_paid_live_photo():
+    _, msg = message(
+        text="re",
+        external_reply={"media": "live_photo", "live_photo": LIVE_PHOTO, "photo": PHOTO},
+    )
+    assert msg.external_reply.media is MessageMediaType.LIVE_PHOTO
+    assert msg.external_reply.live_photo.file_id == "L"
+    assert msg.external_reply.photo.file_id == "P"
+    _, msg = message(
+        media="paid_media",
+        paid_media={
+            "star_count": 5,
+            "paid_media": [{"type": "live_photo", "live_photo": LIVE_PHOTO}],
+        },
+    )
+    (item,) = msg.paid_media.paid_media
+    assert isinstance(item, PaidMediaLivePhoto)
+    assert item.type == "live_photo"
+    assert item.live_photo.photo.file_id == "P"

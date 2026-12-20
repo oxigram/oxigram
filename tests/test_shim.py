@@ -166,6 +166,7 @@ NEW_IN_OXIGRAM = {
         "community_chat_removed",
         "community_chat_joined",
         "ton_wallet_transfer",
+        "live_photo",
     },
     "handlers": {
         "MessageReactionCountUpdatedHandler",

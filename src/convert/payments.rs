@@ -21,8 +21,8 @@ pub(crate) fn invoice_json(media: &tl::types::MessageMediaInvoice) -> Value {
 }
 
 /// One `MessageExtendedMedia` as schema `paid_media` item (the Bot API's
-/// `PaidMedia`): a `preview` before it's bought, else its `photo` or
-/// `video`. `None` for media of another kind.
+/// `PaidMedia`): a `preview` before it's bought, else its `photo`,
+/// `live_photo` or `video`. `None` for media of another kind.
 fn paid_media_item_json(media: &tl::enums::MessageExtendedMedia) -> Option<Value> {
     match media {
         tl::enums::MessageExtendedMedia::Preview(p) => Some(json!({
@@ -32,9 +32,10 @@ fn paid_media_item_json(media: &tl::enums::MessageExtendedMedia) -> Option<Value
             "duration": p.video_duration,
         })),
         tl::enums::MessageExtendedMedia::Media(m) => match &m.media {
-            tl::enums::MessageMedia::Photo(photo) => {
-                Some(json!({"type": "photo", "photo": photo_media_json(photo)?}))
-            }
+            tl::enums::MessageMedia::Photo(photo) => match media_extras::live_photo_json(photo) {
+                Some(live) => Some(json!({"type": "live_photo", "live_photo": live})),
+                None => Some(json!({"type": "photo", "photo": photo_media_json(photo)?})),
+            },
             tl::enums::MessageMedia::Document(document) => match document_media_json(document)? {
                 (MEDIA_KIND_VIDEO, video) => Some(json!({"type": "video", "video": video})),
                 _ => None,

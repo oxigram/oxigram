@@ -380,17 +380,25 @@ pub(crate) fn media_object_fields(
         payments::MEDIA_KIND_INVOICE,
         payments::MEDIA_KIND_PAID_MEDIA,
         checklists::MEDIA_KIND_CHECKLIST,
+        media_extras::MEDIA_KIND_LIVE_PHOTO,
     ] {
         fields.insert(kind.into(), Value::Null);
     }
 
     let (media_kind, media_value, spoiler): (Value, Value, bool) = match media {
         None | Some(tl::enums::MessageMedia::Empty) => (json!(false), Value::Null, false),
-        Some(tl::enums::MessageMedia::Photo(p)) => (
-            json!(MEDIA_KIND_PHOTO),
-            photo_media_json(p).unwrap_or(Value::Null),
-            p.spoiler,
-        ),
+        Some(tl::enums::MessageMedia::Photo(p)) => match media_extras::live_photo_json(p) {
+            // A live photo keeps its still in `photo` too, as in the Bot API.
+            Some(live) => {
+                fields.insert(MEDIA_KIND_PHOTO.into(), live["photo"].clone());
+                (json!(media_extras::MEDIA_KIND_LIVE_PHOTO), live, p.spoiler)
+            }
+            None => (
+                json!(MEDIA_KIND_PHOTO),
+                photo_media_json(p).unwrap_or(Value::Null),
+                p.spoiler,
+            ),
+        },
         Some(tl::enums::MessageMedia::Poll(p)) => (
             json!(MEDIA_KIND_POLL),
             poll_media_json(p, users, chats),

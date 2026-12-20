@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from ..utils import timestamp_to_datetime
+from .live_photo import LivePhoto
 from .media import Video
 from .object import Object
 from .photo import Photo
@@ -62,12 +63,13 @@ class Invoice(Object):
 
 class PaidMedia(Object):
     """One piece of paid media: :class:`PaidMediaPreview` until it's bought,
-    then :class:`PaidMediaPhoto` or :class:`PaidMediaVideo`.
+    then :class:`PaidMediaPhoto`, :class:`PaidMediaLivePhoto` or
+    :class:`PaidMediaVideo`.
 
     New in oxigram, past Pyrogram 2.0.106.
 
     Attributes:
-        type (str): ``"preview"``, ``"photo"`` or ``"video"``.
+        type (str): ``"preview"``, ``"photo"``, ``"live_photo"`` or ``"video"``.
     """
 
     type: str
@@ -84,6 +86,9 @@ class PaidMedia(Object):
         if kind == "photo":
             photo = Photo._from_dict(data.get("photo"))
             return PaidMediaPhoto(photo=photo) if photo is not None else None
+        if kind == "live_photo":
+            live_photo = LivePhoto._from_dict(data.get("live_photo"))
+            return PaidMediaLivePhoto(live_photo=live_photo) if live_photo is not None else None
         if kind == "video" and data.get("video"):
             return PaidMediaVideo(video=Video(**data["video"]))
         return None
@@ -128,6 +133,21 @@ class PaidMediaPhoto(PaidMedia):
     def __init__(self, *, photo: Photo) -> None:
         self.type = "photo"
         self.photo = photo
+
+
+class PaidMediaLivePhoto(PaidMedia):
+    """A bought paid live photo.
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        type (str): Always ``"live_photo"``.
+        live_photo (LivePhoto): The live photo.
+    """
+
+    def __init__(self, *, live_photo: LivePhoto) -> None:
+        self.type = "live_photo"
+        self.live_photo = live_photo
 
 
 class PaidMediaVideo(PaidMedia):
