@@ -14,10 +14,20 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Iterable
 
     from ..client import Client
+    from .chat_info import (
+        AcceptedGiftTypes,
+        Birthdate,
+        BusinessIntro,
+        BusinessLocation,
+        BusinessOpeningHours,
+        UserRating,
+    )
     from .chat_member import ChatMember
     from .gifts import UniqueGiftColors
+    from .media import Audio
     from .message import Message
     from .profile import Restriction
+    from .user import User
 
 
 class Chat(FromDict):
@@ -109,6 +119,56 @@ class Chat(FromDict):
         unique_gift_colors (UniqueGiftColors): The colors of a unique gift the
             chat uses for its name, replies and link previews. New in oxigram,
             past Pyrogram 2.0.106.
+        max_reaction_count (int): How many reactions a message of the chat
+            can have at most. Filled by :meth:`Client.get_chat`. New in
+            oxigram, past Pyrogram 2.0.106.
+        unrestrict_boost_count (int): How many boosts a member of the
+            supergroup must give it to ignore slow mode and the chat's
+            permissions. Filled by :meth:`Client.get_chat`. New in oxigram,
+            past Pyrogram 2.0.106.
+        custom_emoji_sticker_set_name (str): The name of the supergroup's
+            custom emoji set, whose emoji every member may use in it. Filled
+            by :meth:`Client.get_chat`. New in oxigram, past Pyrogram
+            2.0.106.
+        has_visible_history (bool): Whether new members of the supergroup
+            see the messages sent before they joined. Filled by
+            :meth:`Client.get_chat`. New in oxigram, past Pyrogram 2.0.106.
+        business_intro (BusinessIntro): The start page of a Telegram
+            Business account, in private chats. Filled by
+            :meth:`Client.get_chat`. New in oxigram, past Pyrogram 2.0.106.
+        business_location (BusinessLocation): Where the Telegram Business
+            account is, in private chats. Filled by :meth:`Client.get_chat`.
+            New in oxigram, past Pyrogram 2.0.106.
+        business_opening_hours (BusinessOpeningHours): When the Telegram
+            Business account is open, in private chats. Filled by
+            :meth:`Client.get_chat`. New in oxigram, past Pyrogram 2.0.106.
+        birthdate (Birthdate): The user's date of birth, in private chats.
+            Filled by :meth:`Client.get_chat`. New in oxigram, past Pyrogram
+            2.0.106.
+        personal_chat (Chat): The user's personal channel, in private chats.
+            Filled by :meth:`Client.get_chat`. New in oxigram, past Pyrogram
+            2.0.106.
+        can_send_paid_media (bool): ``True`` when paid media can be sent or
+            forwarded to the channel, ``None`` otherwise. Filled by
+            :meth:`Client.get_chat`. New in oxigram, past Pyrogram 2.0.106.
+        accepted_gift_types (AcceptedGiftTypes): The kinds of gifts the user
+            accepts, in private chats. Filled by :meth:`Client.get_chat`. New
+            in oxigram, past Pyrogram 2.0.106.
+        paid_message_star_count (int): How many Telegram Stars a message to
+            the user or supergroup costs. ``None`` when messages are free.
+            Filled by :meth:`Client.get_chat`. New in oxigram, past Pyrogram
+            2.0.106.
+        rating (UserRating): The user's rating, in private chats. Filled by
+            :meth:`Client.get_chat`. New in oxigram, past Pyrogram 2.0.106.
+        first_profile_audio (Audio): The first audio on the user's profile,
+            in private chats. Filled by :meth:`Client.get_chat`. New in
+            oxigram, past Pyrogram 2.0.106.
+        parent_chat (Chat): For a channel's direct messages chat, the
+            channel. Filled by :meth:`Client.get_chat`. New in oxigram, past
+            Pyrogram 2.0.106.
+        guard_bot (User): The bot that processes the chat's join requests,
+            when the account administers the chat. Filled by
+            :meth:`Client.get_chat`. New in oxigram, past Pyrogram 2.0.106.
     """
 
     def __init__(
@@ -152,9 +212,35 @@ class Chat(FromDict):
         emoji_status_expiration_date: int | datetime | None = None,
         active_usernames: list[str] | None = None,
         unique_gift_colors: dict[str, Any] | UniqueGiftColors | None = None,
+        max_reaction_count: int | None = None,
+        unrestrict_boost_count: int | None = None,
+        custom_emoji_sticker_set_name: str | None = None,
+        has_visible_history: bool | None = None,
+        business_intro: dict[str, Any] | BusinessIntro | None = None,
+        business_location: dict[str, Any] | BusinessLocation | None = None,
+        business_opening_hours: dict[str, Any] | BusinessOpeningHours | None = None,
+        birthdate: dict[str, Any] | Birthdate | None = None,
+        personal_chat: dict[str, Any] | Chat | None = None,
+        can_send_paid_media: bool | None = None,
+        accepted_gift_types: dict[str, Any] | AcceptedGiftTypes | None = None,
+        paid_message_star_count: int | None = None,
+        rating: dict[str, Any] | UserRating | None = None,
+        first_profile_audio: dict[str, Any] | Audio | None = None,
+        parent_chat: dict[str, Any] | Chat | None = None,
+        guard_bot: dict[str, Any] | User | None = None,
         **_extra: Any,
     ) -> None:
+        from .chat_info import (
+            AcceptedGiftTypes,
+            Birthdate,
+            BusinessIntro,
+            BusinessLocation,
+            BusinessOpeningHours,
+            UserRating,
+        )
         from .gifts import UniqueGiftColors
+        from .media import Audio
+        from .user import User
 
         self.id = id
         self.type: ChatType | None = ChatType(type) if type is not None else None
@@ -216,6 +302,53 @@ class Chat(FromDict):
             UniqueGiftColors._from_dict(unique_gift_colors)
             if isinstance(unique_gift_colors, dict)
             else unique_gift_colors
+        )
+        # past Pyrogram 2.0.106: full-chat details, filled by get_chat
+        self.max_reaction_count = max_reaction_count
+        self.unrestrict_boost_count = unrestrict_boost_count
+        self.custom_emoji_sticker_set_name = custom_emoji_sticker_set_name
+        self.has_visible_history = has_visible_history
+        self.business_intro: BusinessIntro | None = (
+            BusinessIntro._from_dict(business_intro)
+            if isinstance(business_intro, dict)
+            else business_intro
+        )
+        self.business_location: BusinessLocation | None = (
+            BusinessLocation._from_dict(business_location)
+            if isinstance(business_location, dict)
+            else business_location
+        )
+        self.business_opening_hours: BusinessOpeningHours | None = (
+            BusinessOpeningHours._from_dict(business_opening_hours)
+            if isinstance(business_opening_hours, dict)
+            else business_opening_hours
+        )
+        self.birthdate: Birthdate | None = (
+            Birthdate._from_dict(birthdate) if isinstance(birthdate, dict) else birthdate
+        )
+        self.personal_chat: Chat | None = (
+            Chat._from_dict(personal_chat) if isinstance(personal_chat, dict) else personal_chat
+        )
+        self.can_send_paid_media = can_send_paid_media
+        self.accepted_gift_types: AcceptedGiftTypes | None = (
+            AcceptedGiftTypes._from_dict(accepted_gift_types)
+            if isinstance(accepted_gift_types, dict)
+            else accepted_gift_types
+        )
+        self.paid_message_star_count = paid_message_star_count
+        self.rating: UserRating | None = (
+            UserRating._from_dict(rating) if isinstance(rating, dict) else rating
+        )
+        self.first_profile_audio: Audio | None = (
+            Audio(**first_profile_audio)
+            if isinstance(first_profile_audio, dict)
+            else first_profile_audio
+        )
+        self.parent_chat: Chat | None = (
+            Chat._from_dict(parent_chat) if isinstance(parent_chat, dict) else parent_chat
+        )
+        self.guard_bot: User | None = (
+            User._from_dict(guard_bot) if isinstance(guard_bot, dict) else guard_bot
         )
         self._client: Client | None = None
 

@@ -17,8 +17,8 @@ async def get_chat(self: Client, chat_id: int | str) -> Chat | ChatPreview:
 
     The chat comes with its full details: description, member count, invite
     link, linked chat and pinned message among them. The returned chat (and
-    its linked chat, if any) is bound to this client, so its shortcut methods
-    work.
+    the chats it leads to, if any) is bound to this client, so its shortcut
+    methods work.
 
     ``chat_id`` may also be an invite link. If you can already see the chat it
     leads to (as a member, for example), you get that chat; otherwise you get a
@@ -58,6 +58,11 @@ async def get_chat(self: Client, chat_id: int | str) -> Chat | ChatPreview:
         chat.pinned_message = cast(
             "Message | None", await self.get_messages(resolved, pinned_message_id)
         )
-    if chat.linked_chat is not None:
-        chat.linked_chat._bind(self)
+    for related in (chat.linked_chat, chat.personal_chat, chat.parent_chat):
+        if related is not None:
+            related._bind(self)
+    if chat.guard_bot is not None:
+        chat.guard_bot._client = self
+    if chat.business_intro is not None and chat.business_intro.sticker is not None:
+        await chat.business_intro.sticker._resolve_set_name(self)
     return chat._bind(self)

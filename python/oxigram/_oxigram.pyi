@@ -295,7 +295,9 @@ class PyClient:
         `dc_id`, `bio` (users), `description`, `members_count`,
         `invite_link`, `has_protected_content`, `sticker_set_name`,
         `can_set_sticker_set`, `linked_chat` (groups/channels) and
-        `pinned_message_id` (the Python layer fetches that message).
+        `pinned_message_id` (the Python layer fetches that message), and the
+        Bot API's `ChatFullInfo` fields past Pyrogram 2.0.106
+        (`src/convert/full_chat.rs`).
         """
     async def get_chat_admin_invite_links(self, /, chat_id: SupportsIndex, admin_id: SupportsIndex, revoked: bool = False, limit: SupportsIndex = 100, offset_date: SupportsIndex | None = None, offset_link: str | None = None) -> Any:
         """

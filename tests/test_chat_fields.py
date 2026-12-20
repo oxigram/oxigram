@@ -4,11 +4,19 @@ capabilities, and the newer member and administrator rights."""
 
 from __future__ import annotations
 
+import asyncio
+import inspect
 from datetime import datetime
 
 import oxigram
 from conftest import envelope
 from oxigram.types import Chat, Message, UniqueGiftColors
+
+
+def run(value):
+    """Await a coroutine; outside a loop the call already ran synchronously."""
+    return asyncio.run(value) if inspect.iscoroutine(value) else value
+
 
 COLORS = {
     "model_custom_emoji_id": "11",
@@ -56,3 +64,72 @@ def test_message_chats_carry_the_new_fields():
     assert msg.chat.accent_color_id == 3
     assert msg.chat.active_usernames == ["test_chat"]
     assert msg.chat.unique_gift_colors is None
+
+
+def test_get_chat_fills_the_full_details():
+    from conftest import NativeRecorder
+    from oxigram.types import (
+        AcceptedGiftTypes,
+        Audio,
+        Birthdate,
+        BusinessOpeningHours,
+        User,
+        UserRating,
+    )
+
+    app = oxigram.Client("t_chat_fields", api_id=1, api_hash="h", workers=1)
+    native = NativeRecorder(
+        replies={
+            "get_chat": {
+                "v": 1,
+                "id": 42,
+                "type": "private",
+                "first_name": "Alice",
+                "birthdate": {"day": 2, "month": 3, "year": None},
+                "business_intro": {"title": "Hi", "message": None, "sticker": None},
+                "business_location": {
+                    "address": "Main St",
+                    "location": {"v": 1, "latitude": 1.5, "longitude": 2.5},
+                },
+                "business_opening_hours": {
+                    "time_zone_name": "Europe/Rome",
+                    "opening_hours": [{"opening_minute": 540, "closing_minute": 1020}],
+                },
+                "personal_chat": {"v": 1, "id": -10010, "type": "channel", "title": "Blog"},
+                "accepted_gift_types": {
+                    "unlimited_gifts": True,
+                    "limited_gifts": False,
+                    "unique_gifts": True,
+                    "premium_subscription": True,
+                    "gifts_from_channels": True,
+                },
+                "paid_message_star_count": 10,
+                "rating": {"level": 2, "rating": 150, "current_level_rating": 100},
+                "first_profile_audio": {"file_id": "a", "duration": 3, "title": "Song"},
+                "guard_bot": {"v": 1, "id": 7, "is_bot": True, "first_name": "Guard"},
+                "max_reaction_count": None,
+                "pinned_message_id": None,
+            }
+        }
+    )
+    object.__setattr__(app, "_client", native)
+    chat = run(app.get_chat(42))
+    assert isinstance(chat, Chat)
+    assert isinstance(chat.birthdate, Birthdate)
+    assert (chat.birthdate.day, chat.birthdate.month, chat.birthdate.year) == (2, 3, None)
+    assert chat.business_intro is not None and chat.business_intro.title == "Hi"
+    assert chat.business_location is not None
+    assert chat.business_location.location is not None
+    assert chat.business_location.location.latitude == 1.5
+    assert isinstance(chat.business_opening_hours, BusinessOpeningHours)
+    assert chat.business_opening_hours.opening_hours[0].closing_minute == 1020
+    assert chat.personal_chat is not None and chat.personal_chat.title == "Blog"
+    assert chat.personal_chat._bound_client() is app
+    assert isinstance(chat.accepted_gift_types, AcceptedGiftTypes)
+    assert chat.accepted_gift_types.limited_gifts is False
+    assert chat.paid_message_star_count == 10
+    assert isinstance(chat.rating, UserRating) and chat.rating.next_level_rating is None
+    assert isinstance(chat.first_profile_audio, Audio)
+    assert chat.first_profile_audio.title == "Song"
+    assert isinstance(chat.guard_bot, User) and chat.guard_bot.id == 7
+    assert chat.parent_chat is None and chat.max_reaction_count is None

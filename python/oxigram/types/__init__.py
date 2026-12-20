@@ -46,6 +46,15 @@ from .chat_events import (
     ProximityAlertTriggered,
     WriteAccessAllowed,
 )
+from .chat_info import (
+    AcceptedGiftTypes,
+    Birthdate,
+    BusinessIntro,
+    BusinessLocation,
+    BusinessOpeningHours,
+    BusinessOpeningHoursInterval,
+    UserRating,
+)
 from .chat_member import ChatMember, ChatMemberUpdated
 from .chat_preview import ChatPreview
 from .checklist import (
@@ -244,6 +253,7 @@ from .venue import Venue
 from .web_page import WebPage
 
 __all__ = [
+    "AcceptedGiftTypes",
     "Animation",
     "Audio",
     "AvailableReaction",
@@ -256,6 +266,7 @@ __all__ = [
     "BackgroundTypeFill",
     "BackgroundTypePattern",
     "BackgroundTypeWallpaper",
+    "Birthdate",
     "BotCommand",
     "BotCommandScope",
     "BotCommandScopeAllChatAdministrators",
@@ -265,6 +276,10 @@ __all__ = [
     "BotCommandScopeChatAdministrators",
     "BotCommandScopeChatMember",
     "BotCommandScopeDefault",
+    "BusinessIntro",
+    "BusinessLocation",
+    "BusinessOpeningHours",
+    "BusinessOpeningHoursInterval",
     "CallbackGame",
     "CallbackQuery",
     "Chat",
@@ -450,6 +465,7 @@ __all__ = [
     "UniqueGiftSymbol",
     "Update",
     "User",
+    "UserRating",
     "UsersShared",
     "Venue",
     "Video",

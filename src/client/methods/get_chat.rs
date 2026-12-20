@@ -37,7 +37,9 @@ impl PyClient {
     /// `dc_id`, `bio` (users), `description`, `members_count`,
     /// `invite_link`, `has_protected_content`, `sticker_set_name`,
     /// `can_set_sticker_set`, `linked_chat` (groups/channels) and
-    /// `pinned_message_id` (the Python layer fetches that message).
+    /// `pinned_message_id` (the Python layer fetches that message), and the
+    /// Bot API's `ChatFullInfo` fields past Pyrogram 2.0.106
+    /// (`src/convert/full_chat.rs`).
     async fn get_chat(&self, chat_id: i64) -> PyResult<Schema> {
         self.run(move |ctx| async move {
             let peer_ref = ctx.peer_ref(chat_id).await?;
@@ -63,23 +65,21 @@ impl PyClient {
                             err_payload("other", "the full-user reply carried no user chat")
                         })?;
                     let tl::enums::UserFull::Full(full_user) = full.full_user;
-                    let chat = with_full_chat_fields(
-                        peer_json(&peer),
-                        vec![
-                            ("dc_id", json!(photo_dc(&peer))),
-                            ("bio", json!(full_user.about)),
-                            ("description", Value::Null),
-                            ("members_count", Value::Null),
-                            ("invite_link", Value::Null),
-                            ("has_protected_content", Value::Null),
-                            ("sticker_set_name", Value::Null),
-                            ("can_set_sticker_set", Value::Null),
-                            ("linked_chat", Value::Null),
-                            ("pinned_message_id", json!(full_user.pinned_msg_id)),
-                            ("available_reactions", Value::Null),
-                        ],
-                    );
-                    Ok(chat.into())
+                    let mut fields = vec![
+                        ("dc_id", json!(photo_dc(&peer))),
+                        ("bio", json!(full_user.about)),
+                        ("description", Value::Null),
+                        ("members_count", Value::Null),
+                        ("invite_link", Value::Null),
+                        ("has_protected_content", Value::Null),
+                        ("sticker_set_name", Value::Null),
+                        ("can_set_sticker_set", Value::Null),
+                        ("linked_chat", Value::Null),
+                        ("pinned_message_id", json!(full_user.pinned_msg_id)),
+                        ("available_reactions", Value::Null),
+                    ];
+                    fields.extend(user_full_info_fields(&full_user, &full.chats));
+                    Ok(with_full_chat_fields(peer_json(&peer), fields).into())
                 }
                 PeerKind::Chat => {
                     let res = ctx
@@ -123,32 +123,30 @@ impl PyClient {
                     };
                     let description =
                         (!full_chat.about.is_empty()).then(|| full_chat.about.clone());
-                    let chat = with_full_chat_fields(
-                        peer_json(&peer),
-                        vec![
-                            ("dc_id", json!(photo_dc(&peer))),
-                            ("bio", Value::Null),
-                            ("description", json!(description)),
-                            ("members_count", json!(members_count)),
-                            (
-                                "invite_link",
-                                json!(invite_link_of(&full_chat.exported_invite)),
-                            ),
-                            ("has_protected_content", json!(has_protected_content)),
-                            ("sticker_set_name", Value::Null),
-                            ("can_set_sticker_set", Value::Null),
-                            ("linked_chat", Value::Null),
-                            ("pinned_message_id", json!(full_chat.pinned_msg_id)),
-                            (
-                                "available_reactions",
-                                full_chat
-                                    .available_reactions
-                                    .as_ref()
-                                    .map_or(Value::Null, chat_reactions_json),
-                            ),
-                        ],
-                    );
-                    Ok(chat.into())
+                    let mut fields = vec![
+                        ("dc_id", json!(photo_dc(&peer))),
+                        ("bio", Value::Null),
+                        ("description", json!(description)),
+                        ("members_count", json!(members_count)),
+                        (
+                            "invite_link",
+                            json!(invite_link_of(&full_chat.exported_invite)),
+                        ),
+                        ("has_protected_content", json!(has_protected_content)),
+                        ("sticker_set_name", Value::Null),
+                        ("can_set_sticker_set", Value::Null),
+                        ("linked_chat", Value::Null),
+                        ("pinned_message_id", json!(full_chat.pinned_msg_id)),
+                        (
+                            "available_reactions",
+                            full_chat
+                                .available_reactions
+                                .as_ref()
+                                .map_or(Value::Null, chat_reactions_json),
+                        ),
+                    ];
+                    fields.extend(chat_full_info_fields(&full_chat));
+                    Ok(with_full_chat_fields(peer_json(&peer), fields).into())
                 }
                 PeerKind::Channel => {
                     let res = ctx
@@ -172,14 +170,15 @@ impl PyClient {
                     let tl::enums::ChatFull::ChannelFull(full_chat) = full.full_chat else {
                         return Err(err_payload("other", "unexpected ChatFull response"));
                     };
-                    let has_protected_content = full
+                    let raw_channel = full
                         .chats
                         .iter()
                         .find(|chat| chat.id() == full_chat.id)
                         .and_then(|chat| match chat {
-                            tl::enums::Chat::Channel(channel) => Some(channel.noforwards),
+                            tl::enums::Chat::Channel(channel) => Some(channel),
                             _ => None,
                         });
+                    let has_protected_content = raw_channel.map(|channel| channel.noforwards);
                     let description =
                         (!full_chat.about.is_empty()).then(|| full_chat.about.clone());
                     let sticker_set_name = full_chat
@@ -196,32 +195,35 @@ impl PyClient {
                             })
                             .map(peer_json)
                     });
-                    let chat = with_full_chat_fields(
-                        peer_json(&peer),
-                        vec![
-                            ("dc_id", json!(photo_dc(&peer))),
-                            ("bio", Value::Null),
-                            ("description", json!(description)),
-                            ("members_count", json!(full_chat.participants_count)),
-                            (
-                                "invite_link",
-                                json!(invite_link_of(&full_chat.exported_invite)),
-                            ),
-                            ("has_protected_content", json!(has_protected_content)),
-                            ("sticker_set_name", json!(sticker_set_name)),
-                            ("can_set_sticker_set", json!(full_chat.can_set_stickers)),
-                            ("linked_chat", json!(linked_chat)),
-                            ("pinned_message_id", json!(full_chat.pinned_msg_id)),
-                            (
-                                "available_reactions",
-                                full_chat
-                                    .available_reactions
-                                    .as_ref()
-                                    .map_or(Value::Null, chat_reactions_json),
-                            ),
-                        ],
-                    );
-                    Ok(chat.into())
+                    let mut fields = vec![
+                        ("dc_id", json!(photo_dc(&peer))),
+                        ("bio", Value::Null),
+                        ("description", json!(description)),
+                        ("members_count", json!(full_chat.participants_count)),
+                        (
+                            "invite_link",
+                            json!(invite_link_of(&full_chat.exported_invite)),
+                        ),
+                        ("has_protected_content", json!(has_protected_content)),
+                        ("sticker_set_name", json!(sticker_set_name)),
+                        ("can_set_sticker_set", json!(full_chat.can_set_stickers)),
+                        ("linked_chat", json!(linked_chat)),
+                        ("pinned_message_id", json!(full_chat.pinned_msg_id)),
+                        (
+                            "available_reactions",
+                            full_chat
+                                .available_reactions
+                                .as_ref()
+                                .map_or(Value::Null, chat_reactions_json),
+                        ),
+                    ];
+                    fields.extend(channel_full_info_fields(
+                        &full_chat,
+                        raw_channel,
+                        &full.users,
+                        &full.chats,
+                    ));
+                    Ok(with_full_chat_fields(peer_json(&peer), fields).into())
                 }
             }
         })

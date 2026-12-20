@@ -11,6 +11,7 @@ mod chats;
 mod checklists;
 mod entities;
 mod forum;
+mod full_chat;
 mod gifts;
 mod giveaways;
 mod invites;
@@ -43,6 +44,9 @@ pub(crate) use updates::*;
 
 pub(crate) use admin_log::chat_event_json;
 pub(crate) use forum::forum_topics_page_json;
+pub(crate) use full_chat::{
+    channel_full_info_fields, chat_full_info_fields, user_full_info_fields,
+};
 pub(crate) use profile::emoji_status_json;
 pub(crate) use reactions::chat_reactions_json;
 pub(crate) use stories::{
