@@ -1012,7 +1012,7 @@ fn sent_message_json_falls_back_to_the_call_arguments() {
 // -- photos ---------------------------------------------------------------
 
 /// A raw TL photo with sizes of mixed kinds, in wire order.
-fn tl_photo_media() -> tl::types::MessageMediaPhoto {
+pub(crate) fn tl_photo_media() -> tl::types::MessageMediaPhoto {
     tl::types::MessageMediaPhoto {
         spoiler: false,
         live_photo: false,
@@ -1366,7 +1366,9 @@ fn raw_message_json_routes_poll_media() {
 // -- documents ------------------------------------------------------------
 
 /// A raw TL document with the given attributes.
-fn tl_document(attributes: Vec<tl::enums::DocumentAttribute>) -> tl::enums::MessageMedia {
+pub(crate) fn tl_document(
+    attributes: Vec<tl::enums::DocumentAttribute>,
+) -> tl::enums::MessageMedia {
     tl::enums::MessageMedia::Document(tl::types::MessageMediaDocument {
         nopremium: false,
         spoiler: false,
@@ -1392,7 +1394,7 @@ fn tl_document(attributes: Vec<tl::enums::DocumentAttribute>) -> tl::enums::Mess
     })
 }
 
-fn video_attribute() -> tl::enums::DocumentAttribute {
+pub(crate) fn video_attribute() -> tl::enums::DocumentAttribute {
     tl::enums::DocumentAttribute::Video(tl::types::DocumentAttributeVideo {
         round_message: false,
         supports_streaming: true,

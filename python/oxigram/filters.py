@@ -460,6 +460,31 @@ boost_added = _bool_filter("boost_added")
 New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
 """
 
+invoice = _bool_filter("invoice")
+"""Match messages with an invoice (``Message.invoice``).
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+paid_media = _bool_filter("paid_media")
+"""Match messages with media to be paid for in Telegram Stars
+(``Message.paid_media``).
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+successful_payment = _bool_filter("successful_payment")
+"""Match service messages for a payment that went through.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+refunded_payment = _bool_filter("refunded_payment")
+"""Match service messages for a payment that was refunded.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
 scheduled = _bool_filter("scheduled")
 """Match messages that were just scheduled, rather than sent
 (``Message.scheduled``).
@@ -775,6 +800,7 @@ __all__ = [
     "group_chat_created",
     "incoming",
     "inline_keyboard",
+    "invoice",
     "left_chat_member",
     "linked_channel",
     "location",
@@ -789,10 +815,12 @@ __all__ = [
     "new_chat_photo",
     "new_chat_title",
     "outgoing",
+    "paid_media",
     "photo",
     "pinned_message",
     "poll",
     "private",
+    "refunded_payment",
     "regex",
     "reply",
     "reply_keyboard",
@@ -800,6 +828,7 @@ __all__ = [
     "service",
     "sticker",
     "story",
+    "successful_payment",
     "supergroup_chat_created",
     "text",
     "topic_message",

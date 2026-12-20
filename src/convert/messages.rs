@@ -320,8 +320,9 @@ pub(crate) fn service_action_fields(
         action => {
             let mut map = serde_json::Map::new();
             // Kinds past Pyrogram 2.0.106, each family in its own module.
-            let found =
-                forum::topic_action_fields(action).or_else(|| giveaways::action_fields(action));
+            let found = forum::topic_action_fields(action)
+                .or_else(|| giveaways::action_fields(action))
+                .or_else(|| payments::action_fields(action));
             if let Some((kind, value)) = found {
                 map.insert("service".into(), json!(kind));
                 map.insert(kind.into(), value);

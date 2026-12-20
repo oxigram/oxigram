@@ -165,6 +165,14 @@ class MessageServiceType(AutoName):
     """A user boosted the chat (``Message.boost_added``). New in oxigram: the ``pyrogram``
     and ``hydrogram`` shims never produce it.
     """
+    SUCCESSFUL_PAYMENT = auto()
+    """A payment went through (``Message.successful_payment``). New in oxigram: the
+    ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
+    REFUNDED_PAYMENT = auto()
+    """A payment was refunded (``Message.refunded_payment``). New in oxigram: the
+    ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
 
 
 class MessageMediaType(AutoName):
@@ -212,6 +220,14 @@ class MessageMediaType(AutoName):
     GIVEAWAY_WINNERS = auto()
     """The results of a giveaway with public winners (``Message.giveaway_winners``). New in
     oxigram: the ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
+    INVOICE = auto()
+    """An invoice for a payment (``Message.invoice``). New in oxigram: the ``pyrogram`` and
+    ``hydrogram`` shims never produce it.
+    """
+    PAID_MEDIA = auto()
+    """Media to be paid for in Telegram Stars (``Message.paid_media``). New in oxigram: the
+    ``pyrogram`` and ``hydrogram`` shims never produce it.
     """
 
 

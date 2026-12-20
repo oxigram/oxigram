@@ -17,6 +17,7 @@ from .location import Location
 from .media import MEDIA_KIND_TYPES
 from .message_origin import MessageOrigin
 from .object import Object
+from .payments import Invoice, PaidMediaInfo
 from .photo import Photo
 from .poll import Poll
 from .story import Story
@@ -60,6 +61,8 @@ def media_fields(client: Client | None, data: dict[str, Any]) -> dict[str, Any]:
         web_page=WebPage._from_dict(data.get("web_page")),
         giveaway=Giveaway._from_dict(client, data.get("giveaway")),
         giveaway_winners=GiveawayWinners._from_dict(client, data.get("giveaway_winners")),
+        invoice=Invoice._from_dict(data.get("invoice")),
+        paid_media=PaidMediaInfo._from_dict(data.get("paid_media")),
         has_media_spoiler=bool(data.get("has_media_spoiler")),
     )
     return fields
@@ -111,6 +114,10 @@ class ExternalReplyInfo(Object):
             ``None`` otherwise.
         giveaway_winners (GiveawayWinners): The results of a giveaway with
             public winners. ``None`` otherwise.
+        invoice (Invoice): The invoice, for a message asking for a payment.
+            ``None`` otherwise.
+        paid_media (PaidMediaInfo): The paid media, for a message holding
+            media to be paid for in Telegram Stars. ``None`` otherwise.
         has_media_spoiler (bool): Whether the media is covered by a spoiler
             animation until tapped.
 
@@ -149,6 +156,8 @@ class ExternalReplyInfo(Object):
         story: Story | None = None,
         giveaway: Giveaway | None = None,
         giveaway_winners: GiveawayWinners | None = None,
+        invoice: Invoice | None = None,
+        paid_media: PaidMediaInfo | None = None,
         has_media_spoiler: bool | None = None,
     ) -> None:
         self.origin = origin
@@ -173,6 +182,8 @@ class ExternalReplyInfo(Object):
         self.story = story
         self.giveaway = giveaway
         self.giveaway_winners = giveaway_winners
+        self.invoice = invoice
+        self.paid_media = paid_media
         self.has_media_spoiler = has_media_spoiler
 
     @classmethod

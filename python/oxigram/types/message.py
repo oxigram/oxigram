@@ -39,6 +39,12 @@ from .location import Location
 from .message_entity import MessageEntity
 from .message_origin import MessageOrigin
 from .object import pyrogram_dump
+from .payments import (
+    Invoice,
+    PaidMediaInfo,
+    RefundedPayment,
+    SuccessfulPayment,
+)
 from .photo import Photo
 from .poll import Poll
 from .reply import ReplyParameters, TextQuote
@@ -73,6 +79,8 @@ SERVICE_PARSERS: dict[str, Callable[[Client | None, dict[str, Any]], Any]] = {
     "giveaway_created": GiveawayCreated._from_dict,
     "giveaway_completed": GiveawayCompleted._from_dict,
     "boost_added": ChatBoostAdded._from_dict,
+    "successful_payment": SuccessfulPayment._from_dict,
+    "refunded_payment": RefundedPayment._from_dict,
 }
 
 
@@ -315,6 +323,14 @@ class Message(Update):
             without public winners that ended. ``None`` otherwise.
         boost_added (ChatBoostAdded): For a service message, the boosts a user added to
             the chat. ``None`` otherwise.
+        invoice (Invoice): The invoice, for a message asking for a payment. ``None``
+            otherwise.
+        paid_media (PaidMediaInfo): The paid media, for a message holding media to be
+            paid for in Telegram Stars. ``None`` otherwise.
+        successful_payment (SuccessfulPayment): For a service message, the payment that
+            went through. ``None`` otherwise.
+        refunded_payment (RefundedPayment): For a service message, the payment that was
+            refunded. ``None`` otherwise.
         media_group_id (str): The id of the album the message is part of, the
             same on every message of the album. ``None`` outside albums.
         scheduled (bool): Whether the message is scheduled and not sent yet:
@@ -426,6 +442,10 @@ class Message(Update):
         self.giveaway_created: GiveawayCreated | None = None
         self.giveaway_completed: GiveawayCompleted | None = None
         self.boost_added: ChatBoostAdded | None = None
+        self.invoice: Invoice | None = None
+        self.paid_media: PaidMediaInfo | None = None
+        self.successful_payment: SuccessfulPayment | None = None
+        self.refunded_payment: RefundedPayment | None = None
         self.media_group_id: str | None = None
         self.scheduled: bool | None = None
         self.from_scheduled: bool | None = None

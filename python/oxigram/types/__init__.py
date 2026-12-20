@@ -110,6 +110,18 @@ from .message_origin import (
 )
 from .message_reaction import MessageReactionCountUpdated, MessageReactionUpdated
 from .object import List, Object
+from .payments import (
+    Invoice,
+    OrderInfo,
+    PaidMedia,
+    PaidMediaInfo,
+    PaidMediaPhoto,
+    PaidMediaPreview,
+    PaidMediaVideo,
+    RefundedPayment,
+    ShippingAddress,
+    SuccessfulPayment,
+)
 from .photo import Photo, Thumbnail
 from .poll import Poll, PollOption
 from .profile import ChatPhoto, EmojiStatus, Restriction
@@ -252,6 +264,7 @@ __all__ = [
     "InputPhoneContact",
     "InputTextMessageContent",
     "InviteLinkImporter",
+    "Invoice",
     "KeyboardButton",
     "KeyboardButtonRequestChat",
     "KeyboardButtonRequestUsers",
@@ -275,10 +288,17 @@ __all__ = [
     "MessageReactionUpdated",
     "MessageReactions",
     "Object",
+    "OrderInfo",
+    "PaidMedia",
+    "PaidMediaInfo",
+    "PaidMediaPhoto",
+    "PaidMediaPreview",
+    "PaidMediaVideo",
     "Photo",
     "Poll",
     "PollOption",
     "Reaction",
+    "RefundedPayment",
     "ReplyKeyboardMarkup",
     "ReplyKeyboardRemove",
     "ReplyParameters",
@@ -288,6 +308,7 @@ __all__ = [
     "SentCode",
     "SentWebAppMessage",
     "SharedUser",
+    "ShippingAddress",
     "StealthMode",
     "Sticker",
     "StoriesRead",
@@ -306,6 +327,7 @@ __all__ = [
     "StoryReactionUpdated",
     "StoryViews",
     "StrippedThumbnail",
+    "SuccessfulPayment",
     "SwitchInlineQueryChosenChat",
     "TermsOfService",
     "TextQuote",

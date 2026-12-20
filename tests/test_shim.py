@@ -133,6 +133,10 @@ NEW_IN_OXIGRAM = {
         "giveaway_created",
         "giveaway_completed",
         "boost_added",
+        "invoice",
+        "paid_media",
+        "successful_payment",
+        "refunded_payment",
     },
     "handlers": {
         "MessageReactionCountUpdatedHandler",
