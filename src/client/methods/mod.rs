@@ -8,6 +8,8 @@ mod add_chat_members;
 mod add_contact;
 mod answer_callback_query;
 mod answer_inline_query;
+mod answer_pre_checkout_query;
+mod answer_shipping_query;
 mod answer_web_app_query;
 mod ban_chat_member;
 mod block_user;

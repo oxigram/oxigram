@@ -66,6 +66,16 @@ class PyClient:
         `inline_results`), their texts and entities already parsed by the
         Python layer.
         """
+    async def answer_pre_checkout_query(self, /, query_id: SupportsIndex, ok: bool, error_message: str | None = None) -> bool:
+        """
+        Confirm (`ok`) or refuse a pre-checkout query; a refusal carries the
+        error to show the user.
+        """
+    async def answer_shipping_query(self, /, query_id: SupportsIndex, ok: bool, shipping_options: "list[dict[str, Any]] | None" = None, error_message: str | None = None) -> bool:
+        """
+        Answer a shipping query: the options to ship with (`ok`), or the
+        error to show the user.
+        """
     async def answer_web_app_query(self, /, web_app_query_id: str, result: "dict[str, Any]") -> str | None:
         """
         Answer a web app query with an inline result descriptor (see

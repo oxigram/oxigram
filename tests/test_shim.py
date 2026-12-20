@@ -169,6 +169,9 @@ NEW_IN_OXIGRAM = {
         "live_photo",
     },
     "handlers": {
+        "PurchasedPaidMediaHandler",
+        "ShippingQueryHandler",
+        "PreCheckoutQueryHandler",
         "RemovedChatBoostHandler",
         "ChatBoostHandler",
         "DeletedBusinessMessagesHandler",

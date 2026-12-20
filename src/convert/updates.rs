@@ -120,6 +120,13 @@ pub(crate) fn raw_update_json(
         tl::enums::Update::BotChatBoost(update) => {
             boosts::chat_boost_update_json(update, users, chats)
         }
+        tl::enums::Update::BotPrecheckoutQuery(update) => {
+            payments::pre_checkout_query_json(update, users)
+        }
+        tl::enums::Update::BotShippingQuery(update) => payments::shipping_query_json(update, users),
+        tl::enums::Update::BotPurchasedPaidMedia(update) => {
+            payments::purchased_paid_media_json(update, users)
+        }
         tl::enums::Update::BotBusinessConnect(update) => {
             business::business_connection_update_json(update, users)
         }

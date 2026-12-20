@@ -185,6 +185,13 @@ from .message_origin import (
 )
 from .message_reaction import MessageReactionCountUpdated, MessageReactionUpdated
 from .object import List, Object
+from .payment_queries import (
+    LabeledPrice,
+    PaidMediaPurchased,
+    PreCheckoutQuery,
+    ShippingOption,
+    ShippingQuery,
+)
 from .payments import (
     Invoice,
     OrderInfo,
@@ -399,6 +406,7 @@ __all__ = [
     "KeyboardButtonRequestChat",
     "KeyboardButtonRequestManagedBot",
     "KeyboardButtonRequestUsers",
+    "LabeledPrice",
     "LinkPreviewOptions",
     "List",
     "LivePhoto",
@@ -428,6 +436,7 @@ __all__ = [
     "PaidMediaLivePhoto",
     "PaidMediaPhoto",
     "PaidMediaPreview",
+    "PaidMediaPurchased",
     "PaidMediaVideo",
     "PaidMessagePriceChanged",
     "PaidMessagesWaived",
@@ -436,6 +445,7 @@ __all__ = [
     "PollOption",
     "PollOptionAdded",
     "PollOptionDeleted",
+    "PreCheckoutQuery",
     "ProximityAlertTriggered",
     "Reaction",
     "RefundedPayment",
@@ -449,6 +459,8 @@ __all__ = [
     "SentWebAppMessage",
     "SharedUser",
     "ShippingAddress",
+    "ShippingOption",
+    "ShippingQuery",
     "StarAmount",
     "StealthMode",
     "Sticker",

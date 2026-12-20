@@ -1,5 +1,6 @@
 //! Payments and paid media (past Pyrogram 2.0.106): invoice and paid-media
-//! messages, and the successful- and refunded-payment service messages.
+//! messages, the successful- and refunded-payment service messages, and
+//! the pre-checkout, shipping and paid-media purchase updates.
 
 use grammers_tl_types as tl;
 use serde_json::{Value, json};
@@ -63,24 +64,78 @@ fn payload_text(payload: &[u8]) -> String {
     String::from_utf8_lossy(payload).into_owned()
 }
 
+fn shipping_address_json(address: &tl::enums::PostAddress) -> Value {
+    let tl::enums::PostAddress::Address(a) = address;
+    json!({
+        "country_code": a.country_iso2,
+        "state": a.state,
+        "city": a.city,
+        "street_line1": a.street_line1,
+        "street_line2": a.street_line2,
+        "post_code": a.post_code,
+    })
+}
+
 fn order_info_json(info: &tl::enums::PaymentRequestedInfo) -> Value {
     let tl::enums::PaymentRequestedInfo::Info(info) = info;
     json!({
         "name": info.name,
         "phone_number": info.phone,
         "email": info.email,
-        "shipping_address": info.shipping_address.as_ref().map(|address| {
-            let tl::enums::PostAddress::Address(a) = address;
-            json!({
-                "country_code": a.country_iso2,
-                "state": a.state,
-                "city": a.city,
-                "street_line1": a.street_line1,
-                "street_line2": a.street_line2,
-                "post_code": a.post_code,
-            })
-        }),
+        "shipping_address": info.shipping_address.as_ref().map(shipping_address_json),
     })
+}
+
+/// A user confirming a payment, before it's charged, as envelope
+/// `pre_checkout_query` (the Bot API's `PreCheckoutQuery`).
+pub(crate) fn pre_checkout_query_json(
+    update: &tl::types::UpdateBotPrecheckoutQuery,
+    users: &[tl::enums::User],
+) -> Value {
+    versioned(json!({
+        "type": "pre_checkout_query",
+        "pre_checkout_query": {
+            "id": update.query_id.to_string(),
+            "from_user": user_or_stub(users, update.user_id),
+            "currency": update.currency,
+            "total_amount": update.total_amount,
+            "invoice_payload": payload_text(&update.payload),
+            "shipping_option_id": update.shipping_option_id,
+            "order_info": update.info.as_ref().map(order_info_json),
+        },
+    }))
+}
+
+/// A user's shipping address for an invoice with a flexible price, as
+/// envelope `shipping_query` (the Bot API's `ShippingQuery`).
+pub(crate) fn shipping_query_json(
+    update: &tl::types::UpdateBotShippingQuery,
+    users: &[tl::enums::User],
+) -> Value {
+    versioned(json!({
+        "type": "shipping_query",
+        "shipping_query": {
+            "id": update.query_id.to_string(),
+            "from_user": user_or_stub(users, update.user_id),
+            "invoice_payload": payload_text(&update.payload),
+            "shipping_address": shipping_address_json(&update.shipping_address),
+        },
+    }))
+}
+
+/// A user buying paid media the bot sent with a payload, as envelope
+/// `purchased_paid_media` (the Bot API's `PaidMediaPurchased`).
+pub(crate) fn purchased_paid_media_json(
+    update: &tl::types::UpdateBotPurchasedPaidMedia,
+    users: &[tl::enums::User],
+) -> Value {
+    versioned(json!({
+        "type": "purchased_paid_media",
+        "purchased_paid_media": {
+            "from_user": user_or_stub(users, update.user_id),
+            "paid_media_payload": update.payload,
+        },
+    }))
 }
 
 /// The `(service kind, value)` of a payment action.
@@ -137,6 +192,85 @@ pub(crate) fn action_fields(action: &tl::enums::MessageAction) -> Option<(&'stat
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn address() -> tl::enums::PostAddress {
+        tl::enums::PostAddress::Address(tl::types::PostAddress {
+            street_line1: "1 Main St".into(),
+            street_line2: String::new(),
+            city: "Springfield".into(),
+            state: "IL".into(),
+            country_iso2: "US".into(),
+            post_code: "62701".into(),
+        })
+    }
+
+    #[test]
+    fn pre_checkout_queries() {
+        let update = tl::types::UpdateBotPrecheckoutQuery {
+            query_id: 77,
+            user_id: 42,
+            payload: b"order-1".to_vec(),
+            info: Some(tl::enums::PaymentRequestedInfo::Info(
+                tl::types::PaymentRequestedInfo {
+                    name: Some("Alice".into()),
+                    phone: None,
+                    email: None,
+                    shipping_address: Some(address()),
+                },
+            )),
+            shipping_option_id: Some("fast".into()),
+            currency: "USD".into(),
+            total_amount: 145,
+        };
+        let value = pre_checkout_query_json(&update, &[]);
+        assert_eq!(value["type"], "pre_checkout_query");
+        let query = &value["pre_checkout_query"];
+        assert_eq!(query["id"], "77");
+        assert_eq!(query["from_user"]["id"], 42);
+        assert_eq!(query["invoice_payload"], "order-1");
+        assert_eq!(query["shipping_option_id"], "fast");
+        assert_eq!(
+            (query["currency"].clone(), query["total_amount"].clone()),
+            (json!("USD"), json!(145))
+        );
+        assert_eq!(query["order_info"]["name"], "Alice");
+        assert_eq!(
+            query["order_info"]["shipping_address"]["city"],
+            "Springfield"
+        );
+    }
+
+    #[test]
+    fn shipping_queries() {
+        let update = tl::types::UpdateBotShippingQuery {
+            query_id: 78,
+            user_id: 42,
+            payload: b"order-2".to_vec(),
+            shipping_address: address(),
+        };
+        let value = shipping_query_json(&update, &[]);
+        assert_eq!(value["type"], "shipping_query");
+        let query = &value["shipping_query"];
+        assert_eq!(query["id"], "78");
+        assert_eq!(query["invoice_payload"], "order-2");
+        assert_eq!(query["shipping_address"]["country_code"], "US");
+    }
+
+    #[test]
+    fn purchased_paid_media() {
+        let update = tl::types::UpdateBotPurchasedPaidMedia {
+            user_id: 42,
+            payload: "pack-1".into(),
+            qts: 1,
+        };
+        let value = purchased_paid_media_json(&update, &[]);
+        assert_eq!(value["type"], "purchased_paid_media");
+        assert_eq!(value["purchased_paid_media"]["from_user"]["id"], 42);
+        assert_eq!(
+            value["purchased_paid_media"]["paid_media_payload"],
+            "pack-1"
+        );
+    }
     use crate::convert::tests::{tl_document, tl_photo_media, video_attribute};
 
     #[test]

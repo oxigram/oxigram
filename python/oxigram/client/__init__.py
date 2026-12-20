@@ -27,7 +27,10 @@ from ..handlers import (
     MessageReactionCountUpdatedHandler,
     MessageReactionUpdatedHandler,
     PollHandler,
+    PreCheckoutQueryHandler,
+    PurchasedPaidMediaHandler,
     RemovedChatBoostHandler,
+    ShippingQueryHandler,
     StealthModeHandler,
     StoriesReadHandler,
     StoryHandler,
@@ -43,6 +46,8 @@ from .methods.add_chat_members import add_chat_members
 from .methods.add_contact import add_contact
 from .methods.answer_callback_query import answer_callback_query
 from .methods.answer_inline_query import answer_inline_query
+from .methods.answer_pre_checkout_query import answer_pre_checkout_query
+from .methods.answer_shipping_query import answer_shipping_query
 from .methods.answer_web_app_query import answer_web_app_query
 from .methods.approve_all_chat_join_requests import approve_all_chat_join_requests
 from .methods.approve_chat_join_request import approve_chat_join_request
@@ -589,6 +594,8 @@ class Client(ClientBase):
     get_business_connection = get_business_connection
     get_user_chat_boosts = get_user_chat_boosts
     answer_web_app_query = answer_web_app_query
+    answer_pre_checkout_query = answer_pre_checkout_query
+    answer_shipping_query = answer_shipping_query
     set_game_score = set_game_score
     get_game_high_scores = get_game_high_scores
     get_inline_bot_results = get_inline_bot_results
@@ -1356,6 +1363,99 @@ class Client(ClientBase):
         @app.on_removed_chat_boost()
         async def unboosted(client, update):
             print(update.chat.id, update.boost_id)
+        ```
+    """
+
+    on_pre_checkout_query = _HybridDecorator(PreCheckoutQueryHandler)
+    """Register a handler for payments awaiting the bot's confirmation.
+
+    The handler is called as ``async def handler(client, query)`` with a
+    :class:`~oxigram.types.PreCheckoutQuery`, which the bot must answer
+    within 10 seconds with :meth:`~oxigram.types.PreCheckoutQuery.answer`.
+
+    New in oxigram (not in Pyrogram 2.0.106).
+
+    Use it on a client (``@app.on_pre_checkout_query(...)``) to register the
+    handler at once, or on the class (``@Client.on_pre_checkout_query(...)``) in
+    a plugin module, where :meth:`Client.load_plugins` finds it. The handler may
+    also be a plain function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_pre_checkout_query()
+        async def checkout(client, query):
+            await query.answer(True)
+        ```
+    """
+
+    on_shipping_query = _HybridDecorator(ShippingQueryHandler)
+    """Register a handler for shipping addresses entered for invoices with a flexible price.
+
+    The handler is called as ``async def handler(client, query)`` with a
+    :class:`~oxigram.types.ShippingQuery`, which the bot answers with the
+    ways to ship there through :meth:`~oxigram.types.ShippingQuery.answer`.
+
+    New in oxigram (not in Pyrogram 2.0.106).
+
+    Use it on a client (``@app.on_shipping_query(...)``) to register the handler
+    at once, or on the class (``@Client.on_shipping_query(...)``) in a plugin
+    module, where :meth:`Client.load_plugins` finds it. The handler may also be
+    a plain function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_shipping_query()
+        async def shipping(client, query):
+            await query.answer(False, error_message="We don't ship there")
+        ```
+    """
+
+    on_purchased_paid_media = _HybridDecorator(PurchasedPaidMediaHandler)
+    """Register a handler for users buying paid media the bot sent with a payload.
+
+    The handler is called as ``async def handler(client, purchase)`` with a
+    :class:`~oxigram.types.PaidMediaPurchased` naming the buyer and the
+    payload.
+
+    New in oxigram (not in Pyrogram 2.0.106).
+
+    Use it on a client (``@app.on_purchased_paid_media(...)``) to register the
+    handler at once, or on the class (``@Client.on_purchased_paid_media(...)``)
+    in a plugin module, where :meth:`Client.load_plugins` finds it. The handler
+    may also be a plain function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_purchased_paid_media()
+        async def purchased(client, purchase):
+            print(purchase.from_user.id, purchase.paid_media_payload)
         ```
     """
 

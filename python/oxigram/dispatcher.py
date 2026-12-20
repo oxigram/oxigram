@@ -26,8 +26,11 @@ from .handlers import (
     MessageReactionCountUpdatedHandler,
     MessageReactionUpdatedHandler,
     PollHandler,
+    PreCheckoutQueryHandler,
+    PurchasedPaidMediaHandler,
     RawUpdateHandler,
     RemovedChatBoostHandler,
+    ShippingQueryHandler,
     StealthModeHandler,
     StoriesReadHandler,
     StoryHandler,
@@ -48,7 +51,10 @@ from .types import (
     Message,
     MessageReactionCountUpdated,
     MessageReactionUpdated,
+    PaidMediaPurchased,
     Poll,
+    PreCheckoutQuery,
+    ShippingQuery,
     StealthMode,
     StoriesRead,
     Story,
@@ -331,6 +337,14 @@ class Dispatcher:
         if update_type == "removed_chat_boost":
             removed = ChatBoostRemoved._parse(client, raw["removed_chat_boost"])
             return removed, RemovedChatBoostHandler
+        if update_type == "pre_checkout_query":
+            checkout = PreCheckoutQuery._parse(client, raw["pre_checkout_query"])
+            return checkout, PreCheckoutQueryHandler
+        if update_type == "shipping_query":
+            return ShippingQuery._parse(client, raw["shipping_query"]), ShippingQueryHandler
+        if update_type == "purchased_paid_media":
+            purchase = PaidMediaPurchased._parse(client, raw["purchased_paid_media"])
+            return purchase, PurchasedPaidMediaHandler
         if update_type == "story":
             return Story._parse(client, raw["story"]), StoryHandler
         if update_type == "stories_read":
