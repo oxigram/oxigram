@@ -331,6 +331,7 @@ from .methods.send_reaction import send_reaction
 from .methods.send_recovery_code import send_recovery_code
 from .methods.send_resold_gift import send_resold_gift
 from .methods.send_rich_message import send_rich_message
+from .methods.send_rich_message_draft import send_rich_message_draft
 from .methods.send_sticker import send_sticker
 from .methods.send_story import send_story
 from .methods.send_story_reaction import send_story_reaction
@@ -591,6 +592,7 @@ class Client(ClientBase):
     send_message = send_message
     send_message_draft = send_message_draft
     send_rich_message = send_rich_message
+    send_rich_message_draft = send_rich_message_draft
     send_photo = send_photo
     send_live_photo = send_live_photo
     send_document = send_document

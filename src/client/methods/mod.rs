@@ -230,6 +230,7 @@ mod send_reaction;
 mod send_recovery_code;
 mod send_resold_gift;
 mod send_rich_message;
+mod send_rich_message_draft;
 mod send_sticker;
 mod send_story;
 mod send_story_message;

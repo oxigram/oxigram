@@ -1331,6 +1331,16 @@ class PyClient:
         of each file its media blocks and `tg://` links name, by index.
         Returns the sent message.
         """
+    async def send_rich_message_draft(self, /, chat_id: SupportsIndex, draft_id: SupportsIndex, rich_message: "dict[str, Any]", media: SupportsGetItem[int, tuple[Any, Any | None, Any]] | None = None, message_thread_id: SupportsIndex | None = None, can_stop: bool = False, keep_on_stop: bool = False) -> bool:
+        """
+        Stream a partial rich message to a private chat while it is being
+        generated (`messages.setTyping` with an
+        `inputSendMessageRichMessageDraftAction` whose `random_id` is
+        `draft_id`); `rich_message` and `media` are as in
+        `send_rich_message`. `can_stop` shows the user a button to stop the
+        drafts, `keep_on_stop` keeps the draft when it is pressed. Returns
+        `True` on success.
+        """
     async def send_sticker(self, /, chat_id: SupportsIndex, sticker: Any, file_name: str | None = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, progress: Any | None = None) -> Any:
         """
         Send a static `.webp` or animated `.tgs` sticker. Returns the sent

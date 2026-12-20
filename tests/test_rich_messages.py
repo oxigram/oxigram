@@ -21,6 +21,7 @@ from oxigram.types import (
     InputRichBlockParagraph,
     InputRichBlockPhoto,
     InputRichBlockTable,
+    InputRichBlockThinking,
     InputRichBlockVoiceNote,
     InputRichMessage,
     InputRichMessageMedia,
@@ -362,3 +363,24 @@ def test_edits_take_a_rich_message():
     assert native.last("edit_ephemeral_message_text")["rich_message"]["markdown"] == "**new**"
     assert run(app.edit_inline_text("AQAAAAAAAAAAAAAAAAAAAAA", rich_message=rich))
     assert native.last("edit_inline_message")["rich_message"]["markdown"] == "**new**"
+
+
+def test_send_rich_message_draft():
+    app, native = _client(reply=True)
+    rich = InputRichMessage(blocks=[InputRichBlockThinking("Thinking…")])
+    assert run(app.send_rich_message_draft(42, 7, rich, message_thread_id=3, can_stop=True))
+    assert native.last("send_rich_message_draft").args == {
+        "chat_id": 42,
+        "draft_id": 7,
+        "rich_message": {
+            "is_rtl": False,
+            "skip_entity_detection": False,
+            "blocks": [{"type": "thinking", "text": "Thinking…"}],
+        },
+        "media": None,
+        "message_thread_id": 3,
+        "can_stop": True,
+        "keep_on_stop": False,
+    }
+    with pytest.raises(ValueError, match="non-zero"):
+        run(app.send_rich_message_draft(42, 0, rich))
