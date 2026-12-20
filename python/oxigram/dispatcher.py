@@ -142,6 +142,14 @@ async def _business_message(client: Client, raw: dict) -> Message:
     return message
 
 
+async def _business_callback_query(client: Client, raw: dict) -> CallbackQuery:
+    """A press of a button on a business account's message: the query, with
+    that message (and the one it replies to) from the update itself."""
+    query = CallbackQuery._from_dict(client, raw["callback_query"])
+    query._message = await _business_message(client, raw)
+    return query
+
+
 class Dispatcher:
     def __init__(self, client: Client) -> None:
         self.client = client
@@ -308,6 +316,12 @@ class Dispatcher:
             query = CallbackQuery._from_dict(client, raw["callback_query"])
             await query._fetch_message()
             return query, CallbackQueryHandler
+        if update_type == "business_callback_query":
+            # past Pyrogram 2.0.106, which left these to raw handlers: a
+            # shim's client keeps it that way
+            if client._legacy:
+                return None, None
+            return await _business_callback_query(client, raw), CallbackQueryHandler
         if update_type == "inline_query":
             return InlineQuery._from_dict(client, raw["inline_query"]), InlineQueryHandler
         if update_type == "chosen_inline_result":

@@ -41,6 +41,10 @@ class CallbackQuery(Update):
             ``bytes`` when the data isn't valid UTF-8 text.
         game_short_name (str): The short name of the game to launch, when a
             game button was pressed.
+        business_connection_id (str): For a button on a message of a
+            connected business account's chat, the id of the business
+            connection; its ``message`` carries it too, and the bound methods
+            edit through it. New in oxigram, past Pyrogram 2.0.106.
     """
 
     def __init__(
@@ -53,6 +57,7 @@ class CallbackQuery(Update):
         inline_message_id: str | None = None,
         data: str | bytes | None = None,
         game_short_name: str | None = None,
+        business_connection_id: str | None = None,
         **_extra: Any,
     ) -> None:
         self.id = id
@@ -63,6 +68,7 @@ class CallbackQuery(Update):
         self.inline_message_id = inline_message_id
         self.data = data
         self.game_short_name = game_short_name
+        self.business_connection_id = business_connection_id
         self._client: Client | None = None
         self._message: Message | None = None
         self.__dict__.update(_extra)
@@ -85,6 +91,7 @@ class CallbackQuery(Update):
             inline_message_id=data.get("inline_message_id"),
             data=payload,
             game_short_name=data.get("game_short_name"),
+            business_connection_id=data.get("business_connection_id"),
         )
         self._client = client
         return self
@@ -97,6 +104,13 @@ class CallbackQuery(Update):
         if self._client is None:
             raise ConnectionError("this CallbackQuery is not bound to a client")
         return self._client
+
+    def _business(self) -> dict[str, Any]:
+        """The edit arguments that route a bound edit through the query's
+        business connection; none for an ordinary query."""
+        if self.business_connection_id is None:
+            return {}
+        return {"business_connection_id": self.business_connection_id}
 
     def _bound_id(self) -> str:
         if self.id is None:
@@ -256,6 +270,7 @@ class CallbackQuery(Update):
             disable_web_page_preview=disable_web_page_preview,
             reply_markup=reply_markup,
             link_preview_options=link_preview_options,
+            **self._business(),
         )
 
     async def edit_message_caption(
@@ -307,6 +322,7 @@ class CallbackQuery(Update):
             parse_mode=parse_mode,
             reply_markup=reply_markup,
             show_caption_above_media=show_caption_above_media,
+            **self._business(),
         )
 
     async def edit_message_media(
@@ -350,6 +366,7 @@ class CallbackQuery(Update):
             message_id=message.id,
             media=media,
             reply_markup=reply_markup,
+            **self._business(),
         )
 
     async def edit_message_reply_markup(
@@ -385,6 +402,7 @@ class CallbackQuery(Update):
             chat_id=message.chat.id,
             message_id=message.id,
             reply_markup=reply_markup,
+            **self._business(),
         )
 
     def __repr__(self) -> str:

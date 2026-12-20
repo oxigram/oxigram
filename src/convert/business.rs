@@ -163,6 +163,46 @@ pub(crate) fn deleted_business_messages_json(
     }))
 }
 
+/// A press of a callback button on a business account's message, as
+/// envelope `business_callback_query`: the query (`callback_query`, its
+/// `business_connection_id` set) with the message it came from and the
+/// message that one replies to, both tagged with the connection.
+pub(crate) fn business_callback_query_json(
+    update: &tl::types::UpdateBusinessBotCallbackQuery,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
+    let message = business_message_value(&update.connection_id, &update.message, users, chats);
+    let mut query = json!({
+        "id": update.query_id.to_string(),
+        "from_user": user_or_stub(users, update.user_id),
+        "chat": message["chat"].clone(),
+        "chat_instance": update.chat_instance.to_string(),
+        "message_id": message["id"].clone(),
+        "inline_message_id": null,
+        "game_short_name": null,
+        "data": null,
+        "business_connection_id": update.connection_id,
+    });
+    // Non-UTF-8 data travels as base64 (`data_b64`), as in `callback_query`.
+    if let Some(data) = update.data.as_deref() {
+        match std::str::from_utf8(data) {
+            Ok(text) => query["data"] = json!(text),
+            Err(_) => query["data_b64"] = json!(crate::file_id::b64_urlsafe_encode(data)),
+        }
+    }
+    let reply_to_message = update
+        .reply_to_message
+        .as_ref()
+        .map(|reply| business_message_value(&update.connection_id, reply, users, chats));
+    versioned(json!({
+        "type": "business_callback_query",
+        "callback_query": versioned(query),
+        "message": message,
+        "reply_to_message": reply_to_message,
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -344,5 +384,41 @@ mod tests {
         assert_eq!(deleted["chat"]["id"], 42);
         assert_eq!(deleted["chat"]["type"], "private");
         assert_eq!(deleted["message_ids"], json!([3, 4]));
+    }
+    #[test]
+    fn business_callback_queries_carry_their_message_and_connection() {
+        let update = tl::types::UpdateBusinessBotCallbackQuery {
+            query_id: 99,
+            user_id: 42,
+            connection_id: "abc".into(),
+            message: tl::enums::Message::Message(bare_message(7, 42, "pick", true)),
+            reply_to_message: Some(tl::enums::Message::Message(bare_message(
+                6, 42, "menu?", false,
+            ))),
+            chat_instance: 5,
+            data: Some(vec![0xff, 0x01]),
+        };
+        let value = business_callback_query_json(&update, &[user(42)], &[]);
+        assert_eq!(value["type"], "business_callback_query");
+        let query = &value["callback_query"];
+        assert_eq!(query["id"], "99");
+        assert_eq!(query["from_user"]["first_name"], "Alice");
+        assert_eq!(query["business_connection_id"], "abc");
+        assert_eq!(query["message_id"], 7);
+        assert_eq!(query["chat_instance"], "5");
+        assert!(query["data"].is_null());
+        assert_eq!(query["data_b64"], "_wE");
+        assert_eq!(value["message"]["business_connection_id"], "abc");
+        assert_eq!(value["reply_to_message"]["id"], 6);
+
+        let text = tl::types::UpdateBusinessBotCallbackQuery {
+            data: Some(b"ok".to_vec()),
+            reply_to_message: None,
+            ..update
+        };
+        let value = business_callback_query_json(&text, &[], &[]);
+        assert_eq!(value["callback_query"]["data"], "ok");
+        assert_eq!(value["callback_query"]["from_user"]["id"], 42);
+        assert!(value["reply_to_message"].is_null());
     }
 }
