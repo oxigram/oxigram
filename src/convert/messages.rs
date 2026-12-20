@@ -324,7 +324,8 @@ pub(crate) fn service_action_fields(
             let found = forum::topic_action_fields(action)
                 .or_else(|| giveaways::action_fields(action))
                 .or_else(|| payments::action_fields(action))
-                .or_else(|| gifts::action_fields(m, users, chats));
+                .or_else(|| gifts::action_fields(m, users, chats))
+                .or_else(|| checklists::action_fields(action, users, chats));
             if let Some((kind, value)) = found {
                 map.insert("service".into(), json!(kind));
                 map.insert(kind.into(), value);
@@ -371,6 +372,10 @@ pub(crate) fn common_message_fields(
         ),
         _ => (None, None, None),
     };
+    let reply_to_checklist_task_id = match reply_to {
+        Some(tl::enums::MessageReplyHeader::Header(h)) => h.todo_item_id,
+        _ => None,
+    };
     // the part of the replied-to message a reply quotes
     let quote = match reply_to {
         Some(tl::enums::MessageReplyHeader::Header(h)) => match &h.quote_text {
@@ -410,6 +415,7 @@ pub(crate) fn common_message_fields(
         "quote": quote,
         "external_reply": external_reply,
         "reply_to_story": reply_to_story,
+        "reply_to_checklist_task_id": reply_to_checklist_task_id,
     });
     let Value::Object(map) = value else {
         unreachable!("built as an object")

@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 mod admin_log;
 mod chats;
+mod checklists;
 mod entities;
 mod forum;
 mod gifts;

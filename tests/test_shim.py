@@ -140,6 +140,9 @@ NEW_IN_OXIGRAM = {
         "gift",
         "unique_gift",
         "gift_upgrade_sent",
+        "checklist",
+        "checklist_tasks_done",
+        "checklist_tasks_added",
     },
     "handlers": {
         "MessageReactionCountUpdatedHandler",

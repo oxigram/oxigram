@@ -20,6 +20,12 @@ from .chat import Chat, ChatPermissions, ChatPrivileges
 from .chat_event import ChatEvent, ChatEventFilter
 from .chat_member import ChatMember, ChatMemberUpdated
 from .chat_preview import ChatPreview
+from .checklist import (
+    Checklist,
+    ChecklistTask,
+    ChecklistTasksAdded,
+    ChecklistTasksDone,
+)
 from .contact import Contact, InputPhoneContact
 from .dialog import Dialog
 from .dice import Dice
@@ -223,6 +229,10 @@ __all__ = [
     "ChatReactions",
     "ChatShared",
     "ChatStories",
+    "Checklist",
+    "ChecklistTask",
+    "ChecklistTasksAdded",
+    "ChecklistTasksDone",
     "ChosenInlineResult",
     "Contact",
     "CopyTextButton",

@@ -505,6 +505,24 @@ gift_upgrade_sent = _bool_filter("gift_upgrade_sent")
 New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
 """
 
+checklist = _bool_filter("checklist")
+"""Match checklist messages (``Message.checklist``).
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+checklist_tasks_done = _bool_filter("checklist_tasks_done")
+"""Match service messages for tasks of a checklist marked as done or not done.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+checklist_tasks_added = _bool_filter("checklist_tasks_added")
+"""Match service messages for tasks added to a checklist.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
 scheduled = _bool_filter("scheduled")
 """Match messages that were just scheduled, rather than sent
 (``Message.scheduled``).
@@ -796,6 +814,9 @@ __all__ = [
     "channel_chat_created",
     "chat",
     "chat_shared",
+    "checklist",
+    "checklist_tasks_added",
+    "checklist_tasks_done",
     "command",
     "contact",
     "create",

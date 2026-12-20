@@ -12,6 +12,7 @@ from ..enums import ChatType, MessageServiceType, ParseMode, PollType
 from ..errors import MessageIdsEmpty
 from ..utils import datetime_to_timestamp, get_channel_id, timestamp_to_datetime
 from .chat import Chat
+from .checklist import Checklist, ChecklistTasksAdded, ChecklistTasksDone
 from .contact import Contact
 from .dice import Dice
 from .external_reply import ExternalReplyInfo, media_fields
@@ -85,6 +86,8 @@ SERVICE_PARSERS: dict[str, Callable[[Client | None, dict[str, Any]], Any]] = {
     "gift": GiftInfo._from_dict,
     "unique_gift": UniqueGiftInfo._from_dict,
     "gift_upgrade_sent": GiftInfo._from_dict,
+    "checklist_tasks_done": ChecklistTasksDone._from_dict,
+    "checklist_tasks_added": ChecklistTasksAdded._from_dict,
 }
 
 
@@ -278,6 +281,8 @@ class Message(Update):
             media. ``None`` otherwise.
         reply_to_story (Story): For a reply to a story, the story: its ``id``
             and ``chat``, the rest unset. ``None`` otherwise.
+        reply_to_checklist_task_id (int): For a reply to a checklist, the id of the task
+            it replies to. ``None`` otherwise.
         story (Story): The story, for a message that shares one. ``None``
             otherwise.
         effect_id (int): The id of the message effect (an animation played when
@@ -341,6 +346,12 @@ class Message(Update):
             sent or received. ``None`` otherwise.
         gift_upgrade_sent (GiftInfo): For a service message, the gift whose upgrade was
             paid for after it was sent. ``None`` otherwise.
+        checklist (Checklist): The checklist, for a checklist message. ``None``
+            otherwise.
+        checklist_tasks_done (ChecklistTasksDone): For a service message, the tasks of a
+            checklist marked as done or not done. ``None`` otherwise.
+        checklist_tasks_added (ChecklistTasksAdded): For a service message, the tasks
+            added to a checklist. ``None`` otherwise.
         media_group_id (str): The id of the album the message is part of, the
             same on every message of the album. ``None`` outside albums.
         scheduled (bool): Whether the message is scheduled and not sent yet:
@@ -429,6 +440,7 @@ class Message(Update):
         self.quote: TextQuote | None = None
         self.external_reply: ExternalReplyInfo | None = None
         self.reply_to_story: Story | None = None
+        self.reply_to_checklist_task_id: int | None = None
         self.story: Story | None = None
         self.effect_id: int | None = None
         self.sender_boost_count: int | None = None
@@ -459,6 +471,9 @@ class Message(Update):
         self.gift: GiftInfo | None = None
         self.unique_gift: UniqueGiftInfo | None = None
         self.gift_upgrade_sent: GiftInfo | None = None
+        self.checklist: Checklist | None = None
+        self.checklist_tasks_done: ChecklistTasksDone | None = None
+        self.checklist_tasks_added: ChecklistTasksAdded | None = None
         self.media_group_id: str | None = None
         self.scheduled: bool | None = None
         self.from_scheduled: bool | None = None
@@ -549,6 +564,7 @@ class Message(Update):
         self.external_reply = ExternalReplyInfo._from_dict(client, data.get("external_reply"))
         reply_to_story = data.get("reply_to_story")
         self.reply_to_story = Story._parse(client, reply_to_story) if reply_to_story else None
+        self.reply_to_checklist_task_id = data.get("reply_to_checklist_task_id")
         if self.quote is not None:
             self.quote.entities = legacy_entities(client, self.quote.entities)
         self.effect_id = data.get("effect_id")
@@ -627,6 +643,10 @@ class Message(Update):
         ):
             # the giveaway is the message this service message replies to
             self.giveaway_completed.giveaway_message = await self._fetch_replied(client)
+        checklist_service = self.checklist_tasks_done or self.checklist_tasks_added
+        if checklist_service is not None and self.reply_to_message_id is not None and replies > 0:
+            # the checklist is the message this service message replies to
+            checklist_service.checklist_message = await self._fetch_replied(client)
         if self.empty or self.service:
             return self
         if (

@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 from .._compat import legacy_entities
 from ..enums import MessageMediaType
 from .chat import Chat
+from .checklist import Checklist
 from .contact import Contact
 from .dice import Dice
 from .game import Game
@@ -63,6 +64,7 @@ def media_fields(client: Client | None, data: dict[str, Any]) -> dict[str, Any]:
         giveaway_winners=GiveawayWinners._from_dict(client, data.get("giveaway_winners")),
         invoice=Invoice._from_dict(data.get("invoice")),
         paid_media=PaidMediaInfo._from_dict(data.get("paid_media")),
+        checklist=Checklist._from_dict(client, data.get("checklist")),
         has_media_spoiler=bool(data.get("has_media_spoiler")),
     )
     return fields
@@ -118,6 +120,8 @@ class ExternalReplyInfo(Object):
             ``None`` otherwise.
         paid_media (PaidMediaInfo): The paid media, for a message holding
             media to be paid for in Telegram Stars. ``None`` otherwise.
+        checklist (Checklist): The checklist, for a checklist message.
+            ``None`` otherwise.
         has_media_spoiler (bool): Whether the media is covered by a spoiler
             animation until tapped.
 
@@ -158,6 +162,7 @@ class ExternalReplyInfo(Object):
         giveaway_winners: GiveawayWinners | None = None,
         invoice: Invoice | None = None,
         paid_media: PaidMediaInfo | None = None,
+        checklist: Checklist | None = None,
         has_media_spoiler: bool | None = None,
     ) -> None:
         self.origin = origin
@@ -184,6 +189,7 @@ class ExternalReplyInfo(Object):
         self.giveaway_winners = giveaway_winners
         self.invoice = invoice
         self.paid_media = paid_media
+        self.checklist = checklist
         self.has_media_spoiler = has_media_spoiler
 
     @classmethod

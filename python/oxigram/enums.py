@@ -185,6 +185,15 @@ class MessageServiceType(AutoName):
     """An upgrade was paid for a gift sent earlier (``Message.gift_upgrade_sent``). New in
     oxigram: the ``pyrogram`` and ``hydrogram`` shims never produce it.
     """
+    CHECKLIST_TASKS_DONE = auto()
+    """Tasks of a checklist were marked as done or not done
+    (``Message.checklist_tasks_done``). New in oxigram: the ``pyrogram`` and
+    ``hydrogram`` shims never produce it.
+    """
+    CHECKLIST_TASKS_ADDED = auto()
+    """Tasks were added to a checklist (``Message.checklist_tasks_added``). New in oxigram:
+    the ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
 
 
 class MessageMediaType(AutoName):
@@ -240,6 +249,10 @@ class MessageMediaType(AutoName):
     PAID_MEDIA = auto()
     """Media to be paid for in Telegram Stars (``Message.paid_media``). New in oxigram: the
     ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
+    CHECKLIST = auto()
+    """A checklist (``Message.checklist``). New in oxigram: the ``pyrogram`` and
+    ``hydrogram`` shims never produce it.
     """
 
 
