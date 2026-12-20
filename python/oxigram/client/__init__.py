@@ -167,6 +167,9 @@ from .methods.get_inline_bot_results import get_inline_bot_results
 from .methods.get_me import get_me
 from .methods.get_media_group import get_media_group
 from .methods.get_messages import get_messages
+from .methods.get_my_description import get_my_description
+from .methods.get_my_name import get_my_name
+from .methods.get_my_short_description import get_my_short_description
 from .methods.get_my_star_balance import get_my_star_balance
 from .methods.get_nearby_chats import get_nearby_chats
 from .methods.get_password_hint import get_password_hint
@@ -212,6 +215,7 @@ from .methods.refund_star_payment import refund_star_payment
 from .methods.remove_business_account_profile_photo import remove_business_account_profile_photo
 from .methods.remove_chat_verification import remove_chat_verification
 from .methods.remove_cloud_password import remove_cloud_password
+from .methods.remove_my_profile_photo import remove_my_profile_photo
 from .methods.remove_user_verification import remove_user_verification
 from .methods.reopen_forum_topic import reopen_forum_topic
 from .methods.reorder_story_albums import reorder_story_albums
@@ -275,6 +279,10 @@ from .methods.set_chat_title import set_chat_title
 from .methods.set_chat_username import set_chat_username
 from .methods.set_emoji_status import set_emoji_status
 from .methods.set_game_score import set_game_score
+from .methods.set_my_description import set_my_description
+from .methods.set_my_name import set_my_name
+from .methods.set_my_profile_photo import set_my_profile_photo
+from .methods.set_my_short_description import set_my_short_description
 from .methods.set_profile_photo import set_profile_photo
 from .methods.set_send_as_chat import set_send_as_chat
 from .methods.set_slow_mode import set_slow_mode
@@ -681,6 +689,14 @@ class Client(ClientBase):
     get_unique_gift = get_unique_gift
     verify_user = verify_user
     verify_chat = verify_chat
+    set_my_name = set_my_name
+    get_my_name = get_my_name
+    set_my_description = set_my_description
+    get_my_description = get_my_description
+    set_my_short_description = set_my_short_description
+    get_my_short_description = get_my_short_description
+    set_my_profile_photo = set_my_profile_photo
+    remove_my_profile_photo = remove_my_profile_photo
     remove_user_verification = remove_user_verification
     remove_chat_verification = remove_chat_verification
     set_user_emoji_status = set_user_emoji_status

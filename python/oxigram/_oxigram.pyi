@@ -363,6 +363,12 @@ class PyClient:
         The admin rights the bot suggests for groups (or channels), as
         `privileges`, or `None` when none are set.
         """
+    async def get_bot_info(self, /, language_code: str) -> Any:
+        """
+        The bot's own name, short description (`about`) and description for
+        the users of `language_code` (`bots.getBotInfo`), as schema
+        `{name, about, description}`.
+        """
     async def get_business_connection(self, /, business_connection_id: str) -> Any:
         """
         The bot's connection to a business account, as schema
@@ -725,6 +731,12 @@ class PyClient:
         `is_public` its public one (`photos.updateProfilePhoto` with an empty
         photo, through the connection).
         """
+    async def remove_my_profile_photo(self, /) -> bool:
+        """
+        Remove the account's current profile photo
+        (`photos.updateProfilePhoto` with an empty photo); the previous one,
+        if any, becomes the current.
+        """
     async def reorder_story_albums(self, /, chat_id: SupportsIndex, album_ids: SupportsGetItem[int, SupportsIndex]) -> bool:
         """
         Set the order of a chat's story albums.
@@ -961,6 +973,13 @@ class PyClient:
         `for_channels` to channels (`privileges` is a pyrogram
         `ChatPrivileges` object).
         """
+    async def set_bot_info(self, /, language_code: str, name: str | None = None, about: str | None = None, description: str | None = None) -> bool:
+        """
+        Set the bot's own name, short description (`about`) or description
+        for the users of `language_code` (all users without a dedicated one
+        when empty), through `bots.setBotInfo`. Only the fields given change;
+        an empty string removes the dedicated value for the language.
+        """
     async def set_business_account_bio(self, /, business_connection_id: str, bio: str) -> bool:
         """
         Change a business account's bio (`account.updateProfile` through the
@@ -1044,6 +1063,12 @@ class PyClient:
         """
         Set a user's score in the game of a message. Returns the edited game
         message as `message`, or `None` when the message was not edited.
+        """
+    async def set_my_profile_photo(self, /, photo: Any | None = None, video: Any | None = None, main_frame_timestamp: SupportsFloat | SupportsIndex | None = None) -> bool:
+        """
+        Upload the bot's own new profile photo, or with `video` an animated
+        one whose frame at `main_frame_timestamp` seconds is the still
+        (`photos.uploadProfilePhoto`). Each is a local path or bytes.
         """
     async def set_profile_photo(self, /, photo: Any | None = None, video: Any | None = None) -> bool:
         """

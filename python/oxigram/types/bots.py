@@ -1,5 +1,5 @@
 """Bot settings: command lists and their scopes, menu buttons, game high
-scores and web app answers."""
+scores, web app answers, and the bot's name and descriptions."""
 
 from __future__ import annotations
 
@@ -275,3 +275,53 @@ class SentWebAppMessage(Object):
 
     def __repr__(self) -> str:
         return f"SentWebAppMessage(inline_message_id={self.inline_message_id!r})"
+
+
+class BotName(Object):
+    """The bot's name, as :meth:`Client.get_my_name` returns it.
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        name (str): The bot's name.
+    """
+
+    def __init__(self, *, name: str) -> None:
+        self.name = name
+
+    def __repr__(self) -> str:
+        return f"BotName(name={self.name!r})"
+
+
+class BotDescription(Object):
+    """The bot's description, shown in an empty chat with the bot, as
+    :meth:`Client.get_my_description` returns it.
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        description (str): The bot's description.
+    """
+
+    def __init__(self, *, description: str) -> None:
+        self.description = description
+
+    def __repr__(self) -> str:
+        return f"BotDescription(description={self.description!r})"
+
+
+class BotShortDescription(Object):
+    """The bot's short description, shown on its profile page and with links
+    to the bot, as :meth:`Client.get_my_short_description` returns it.
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        short_description (str): The bot's short description.
+    """
+
+    def __init__(self, *, short_description: str) -> None:
+        self.short_description = short_description
+
+    def __repr__(self) -> str:
+        return f"BotShortDescription(short_description={self.short_description!r})"
