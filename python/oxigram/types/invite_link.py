@@ -190,6 +190,11 @@ class ChatJoinRequest(Object):
             it is empty.
         invite_link (ChatInviteLink): The invite link the request came
             through, if any.
+        query_id (str): The id of the join request query, for a bot assigned
+            to process the chat's join requests: answer it within 10 seconds
+            with :meth:`Client.answer_chat_join_request_query`, or show a
+            Mini App first with :meth:`Client.send_chat_join_request_web_app`.
+            ``None`` otherwise. New in oxigram, past Pyrogram 2.0.106.
     """
 
     def __init__(
@@ -201,12 +206,14 @@ class ChatJoinRequest(Object):
         bio: str | None = None,
         invite_link: ChatInviteLink | None = None,
         client: Client | None = None,
+        query_id: str | None = None,
     ) -> None:
         self.chat = chat
         self.from_user = from_user
         self.date = date
         self.bio = bio
         self.invite_link = invite_link
+        self.query_id = query_id
         self._client = client
 
     def _ids(self) -> tuple[Client, int, int]:

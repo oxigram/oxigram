@@ -458,6 +458,7 @@ pub(crate) fn chat_join_request_json(
             "date": update.date,
             "bio": (!update.about.is_empty()).then_some(&update.about),
             "invite_link": invite_link_json(&update.invite, Some(users)),
+            "query_id": update.query_id.map(|id| id.to_string()),
         },
     }))
 }
@@ -647,6 +648,7 @@ mod tests {
         assert_eq!(request["from_user"]["id"], 42);
         assert!(request["bio"].is_null());
         assert!(request["invite_link"].is_null());
+        assert!(request["query_id"].is_null());
         assert_eq!(request["date"], 11);
     }
 

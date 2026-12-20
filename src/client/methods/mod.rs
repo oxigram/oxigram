@@ -199,6 +199,7 @@ mod set_chats_folder;
 mod set_custom_verification;
 mod set_emoji_status;
 mod set_game_score;
+mod set_join_chat_results;
 mod set_my_profile_photo;
 mod set_profile_photo;
 mod set_send_as_chat;

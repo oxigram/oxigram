@@ -1129,6 +1129,12 @@ class PyClient:
         Set a user's score in the game of a message. Returns the edited game
         message as `message`, or `None` when the message was not edited.
         """
+    async def set_join_chat_results(self, /, query_id: SupportsIndex, result: str | None = None, web_app_url: str | None = None) -> bool:
+        """
+        Answer a join request query (`bots.setJoinChatResults`): `result` is
+        `"approve"`, `"decline"` or `"queue"`, or with `web_app_url` the
+        user is shown that Mini App first.
+        """
     async def set_my_profile_photo(self, /, photo: Any | None = None, video: Any | None = None, main_frame_timestamp: SupportsFloat | SupportsIndex | None = None) -> bool:
         """
         Upload the bot's own new profile photo, or with `video` an animated

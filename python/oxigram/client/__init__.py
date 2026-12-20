@@ -50,6 +50,7 @@ from .methods.add_chat_members import add_chat_members
 from .methods.add_checklist_tasks import add_checklist_tasks
 from .methods.add_contact import add_contact
 from .methods.answer_callback_query import answer_callback_query
+from .methods.answer_chat_join_request_query import answer_chat_join_request_query
 from .methods.answer_inline_query import answer_inline_query
 from .methods.answer_pre_checkout_query import answer_pre_checkout_query
 from .methods.answer_shipping_query import answer_shipping_query
@@ -249,6 +250,7 @@ from .methods.send_animation import send_animation
 from .methods.send_audio import send_audio
 from .methods.send_cached_media import send_cached_media
 from .methods.send_chat_action import send_chat_action
+from .methods.send_chat_join_request_web_app import send_chat_join_request_web_app
 from .methods.send_checklist import send_checklist
 from .methods.send_code import send_code
 from .methods.send_contact import send_contact
@@ -662,6 +664,8 @@ class Client(ClientBase):
     get_chat_join_requests = get_chat_join_requests
     approve_chat_join_request = approve_chat_join_request
     decline_chat_join_request = decline_chat_join_request
+    answer_chat_join_request_query = answer_chat_join_request_query
+    send_chat_join_request_web_app = send_chat_join_request_web_app
     approve_all_chat_join_requests = approve_all_chat_join_requests
     decline_all_chat_join_requests = decline_all_chat_join_requests
 

@@ -120,6 +120,7 @@ def _join_request(client: Client, data: dict) -> ChatJoinRequest:
         date=timestamp_to_datetime(data.get("date")),
         bio=data.get("bio"),
         invite_link=ChatInviteLink(**data["invite_link"]) if data.get("invite_link") else None,
+        query_id=data.get("query_id"),
         client=client,
     )
 
