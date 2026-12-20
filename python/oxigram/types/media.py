@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from ..utils import datetime_to_timestamp
 from .object import Object
-from .photo import Thumbnail
+from .photo import Photo, Thumbnail
 
 if TYPE_CHECKING:
     from ..client import Client
@@ -89,10 +89,29 @@ class Video(_DocumentMedia):
             downloads.
         ttl_seconds (int): For a self-destructing video, how many seconds it
             stays viewable once opened. ``None`` for ordinary videos.
+        cover (Photo): The cover the message shows for the video, set for
+            this message alone. ``None`` without one. New in oxigram, past
+            Pyrogram 2.0.106.
+        start_timestamp (int): The second the video starts playing from in
+            this message. ``None`` to play it from the start. New in oxigram,
+            past Pyrogram 2.0.106.
+        qualities (list[VideoQuality]): The other qualities the video is
+            available in. ``None`` when there are none. New in oxigram, past
+            Pyrogram 2.0.106.
     """
 
     def __init__(
-        self, *, duration=0, width=0, height=0, supports_streaming=None, ttl_seconds=None, **kwargs
+        self,
+        *,
+        duration=0,
+        width=0,
+        height=0,
+        supports_streaming=None,
+        ttl_seconds=None,
+        cover: dict[str, Any] | None = None,
+        start_timestamp: int | None = None,
+        qualities: list[dict[str, Any]] | None = None,
+        **kwargs,
     ) -> None:
         super().__init__(**kwargs)
         self.duration = int(duration or 0)
@@ -100,6 +119,11 @@ class Video(_DocumentMedia):
         self.height = height
         self.supports_streaming = bool(supports_streaming)
         self.ttl_seconds = ttl_seconds
+        self.cover = Photo._from_dict(cover)
+        self.start_timestamp = start_timestamp
+        self.qualities: list[VideoQuality] | None = (
+            [VideoQuality(**quality) for quality in qualities] if qualities else None
+        )
 
     def json(self) -> dict[str, Any]:
         """Return this video as a plain dict.
@@ -116,9 +140,69 @@ class Video(_DocumentMedia):
                 "height": self.height,
                 "supports_streaming": self.supports_streaming,
                 "ttl_seconds": self.ttl_seconds,
+                "cover": self.cover.json() if self.cover else None,
+                "start_timestamp": self.start_timestamp,
+                "qualities": [quality.json() for quality in self.qualities]
+                if self.qualities
+                else None,
             }
         )
         return out
+
+
+class VideoQuality(Object):
+    """One more quality a video is available in (``Video.qualities``).
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        file_id (str): An id for the file in this quality, to download it or
+            send it again.
+        file_unique_id (str): An id that stays the same for this file across
+            accounts and over time, to tell files apart. It can't be used to
+            download or send the file.
+        width (int): The width, in pixels.
+        height (int): The height, in pixels.
+        codec (str): The codec the video is encoded with, such as ``"h264"``,
+            ``"h265"`` or ``"av01"``. ``None`` when unknown.
+        file_size (int): The size of the file, in bytes.
+    """
+
+    def __init__(
+        self,
+        *,
+        file_id: str | None = None,
+        file_unique_id: str | None = None,
+        width: int | None = None,
+        height: int | None = None,
+        codec: str | None = None,
+        file_size: int | None = None,
+        **_extra: Any,
+    ) -> None:
+        self.file_id = file_id
+        self.file_unique_id = file_unique_id
+        self.width = width
+        self.height = height
+        self.codec = codec
+        self.file_size = file_size
+
+    def json(self) -> dict[str, Any]:
+        """Return this quality as a plain dict.
+
+        Returns:
+            The attributes, keyed by name.
+        """
+        return {
+            "file_id": self.file_id,
+            "file_unique_id": self.file_unique_id,
+            "width": self.width,
+            "height": self.height,
+            "codec": self.codec,
+            "file_size": self.file_size,
+        }
+
+    def __repr__(self) -> str:
+        return f"VideoQuality(width={self.width!r}, height={self.height!r}, codec={self.codec!r})"
 
 
 class Animation(_DocumentMedia):
@@ -429,5 +513,6 @@ __all__ = [
     "Sticker",
     "Video",
     "VideoNote",
+    "VideoQuality",
     "Voice",
 ]

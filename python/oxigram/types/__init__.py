@@ -143,6 +143,7 @@ from .media import (
     Sticker,
     Video,
     VideoNote,
+    VideoQuality,
     Voice,
 )
 from .message import Message
@@ -447,6 +448,7 @@ __all__ = [
     "VideoChatScheduled",
     "VideoChatStarted",
     "VideoNote",
+    "VideoQuality",
     "Voice",
     "WebAppData",
     "WebAppInfo",

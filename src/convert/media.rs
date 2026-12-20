@@ -143,6 +143,7 @@ pub(crate) fn document_media_json(
             map.insert("supports_streaming".into(), json!(video.supports_streaming));
             map.insert("ttl_seconds".into(), json!(media.ttl_seconds));
             map.insert("thumbs".into(), document_thumbs_json(&parts));
+            map.extend(media_extras::video_message_fields(media));
             (MEDIA_KIND_VIDEO, Value::Object(map))
         }
     } else if let Some(audio) = parts.audio {
