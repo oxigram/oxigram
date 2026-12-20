@@ -281,6 +281,9 @@ from .privacy import (
     PrivacyRuleDisallowUsers,
 )
 from .profile import ChatPhoto, EmojiStatus, Restriction
+from .profile_audios import (
+    UserProfileAudios,
+)
 from .reading import (
     FactCheck,
     MessageReactor,
@@ -696,6 +699,7 @@ __all__ = [
     "Update",
     "User",
     "UserChatBoosts",
+    "UserProfileAudios",
     "UserRating",
     "UsersShared",
     "Venue",

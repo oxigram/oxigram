@@ -231,6 +231,8 @@ from .methods.get_story_viewers import get_story_viewers
 from .methods.get_unique_gift import get_unique_gift
 from .methods.get_user_chat_boosts import get_user_chat_boosts
 from .methods.get_user_gifts import get_user_gifts
+from .methods.get_user_personal_chat_messages import get_user_personal_chat_messages
+from .methods.get_user_profile_audios import get_user_profile_audios
 from .methods.get_users import get_users
 from .methods.gift_premium_subscription import gift_premium_subscription
 from .methods.guess_extension import guess_extension
@@ -635,6 +637,8 @@ class Client(ClientBase):
     unblock_user = unblock_user
     delete_profile_photos = delete_profile_photos
     get_chat_photos = get_chat_photos
+    get_user_profile_audios = get_user_profile_audios
+    get_user_personal_chat_messages = get_user_personal_chat_messages
     get_chat_photos_count = get_chat_photos_count
     get_common_chats = get_common_chats
     get_default_emoji_statuses = get_default_emoji_statuses

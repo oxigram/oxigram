@@ -738,6 +738,12 @@ class PyClient:
         The stories a chat has up right now, as `{"max_read_id",
         "stories"}` (`stories` of schema `story`).
         """
+    async def get_personal_channel_history(self, /, user_id: SupportsIndex, limit: SupportsIndex) -> Any:
+        """
+        The last `limit` messages of the personal channel a user shows on
+        their profile (`messages.getPersonalChannelHistory`), newest first,
+        as a list of `message`.
+        """
     async def get_privacy(self, /, key: str) -> Any:
         """
         The rules of the privacy setting `key` (a `PrivacyKey` value) as a
@@ -864,6 +870,11 @@ class PyClient:
         """
         One page of a user's profile photos as `{"count", "photos"}`,
         newest first, skipping `offset`.
+        """
+    async def get_user_profile_audios(self, /, user_id: SupportsIndex, offset: SupportsIndex = 0, limit: SupportsIndex = 100) -> Any:
+        """
+        One page of the audios on a user's profile (`users.getSavedMusic`)
+        as `{"total_count", "audios"}`, skipping `offset`.
         """
     async def get_users(self, /, user_ids: SupportsGetItem[int, SupportsIndex]) -> Any:
         """

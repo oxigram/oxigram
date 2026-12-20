@@ -128,6 +128,7 @@ mod get_nearby_chats;
 mod get_owned_gifts;
 mod get_password_hint;
 mod get_peer_stories;
+mod get_personal_channel_history;
 mod get_privacy;
 mod get_quick_replies;
 mod get_quick_reply_messages;
@@ -151,6 +152,7 @@ mod get_story_views_page;
 mod get_unique_gift;
 mod get_user_chat_boosts;
 mod get_user_photos;
+mod get_user_profile_audios;
 mod get_users;
 mod gift_premium_subscription;
 mod hide_all_chat_join_requests;
@@ -370,14 +372,14 @@ use crate::convert::{
     global_privacy_settings_json, invite_link_json, message_reactors_json, messages_envelope_parts,
     messages_page_json, my_boosts_json, new_messages_json, owned_gifts_json,
     pack_inline_message_id, peer_from_marked, peer_json, peer_stories_json, photo_json_from_photo,
-    privacy_rules_json, quick_replies_json, raw_message_json, raw_user_json, report_result_json,
-    resale_gifts_json, saved_dialogs_json, saved_reaction_tags_json, sent_message_json,
-    star_subscriptions_json, sticker_file_json, sticker_set_json, stories_page_json,
-    stories_views_json, story_album_json, story_albums_json, story_reactions_page_json,
-    story_views_page_json, transcribed_audio_json, translated_texts_json, unique_star_gift_json,
-    unpack_inline_message_id, update_json, updates_edited_message_json, updates_poll_json,
-    updates_stealth_mode_json, updates_story_json, user_chat_boosts_json, user_full_info_fields,
-    user_json, value_to_pyobject,
+    privacy_rules_json, profile_audios_json, quick_replies_json, raw_message_json, raw_user_json,
+    report_result_json, resale_gifts_json, saved_dialogs_json, saved_reaction_tags_json,
+    sent_message_json, star_subscriptions_json, sticker_file_json, sticker_set_json,
+    stories_page_json, stories_views_json, story_album_json, story_albums_json,
+    story_reactions_page_json, story_views_page_json, transcribed_audio_json,
+    translated_texts_json, unique_star_gift_json, unpack_inline_message_id, update_json,
+    updates_edited_message_json, updates_poll_json, updates_stealth_mode_json, updates_story_json,
+    user_chat_boosts_json, user_full_info_fields, user_json, value_to_pyobject,
 };
 use crate::file_id::{
     FILE_TYPE_ANIMATION, FILE_TYPE_PHOTO, unpack_file_id_of_type, unpack_sendable_file_id,

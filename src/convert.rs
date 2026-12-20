@@ -64,7 +64,7 @@ pub(crate) use folders::{
 };
 pub(crate) use forum::forum_topics_page_json;
 pub(crate) use full_chat::{
-    channel_full_info_fields, chat_full_info_fields, user_full_info_fields,
+    channel_full_info_fields, chat_full_info_fields, profile_audios_json, user_full_info_fields,
 };
 pub(crate) use profile::emoji_status_json;
 pub(crate) use reactions::chat_reactions_json;

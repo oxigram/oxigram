@@ -124,6 +124,22 @@ fn profile_audio_json(document: &tl::enums::Document) -> Value {
     }
 }
 
+/// A user's profile audios (`users.savedMusic`) as schema
+/// `{"total_count", "audios"}`, the Bot API's `UserProfileAudios`; a
+/// not-modified reply carries the count alone.
+pub(crate) fn profile_audios_json(reply: &tl::enums::users::SavedMusic) -> Value {
+    let (count, documents) = match reply {
+        tl::enums::users::SavedMusic::Music(music) => (music.count, music.documents.as_slice()),
+        tl::enums::users::SavedMusic::NotModified(music) => (music.count, &[][..]),
+    };
+    let audios: Vec<Value> = documents
+        .iter()
+        .map(profile_audio_json)
+        .filter(|audio| !audio.is_null())
+        .collect();
+    json!({"total_count": count, "audios": audios})
+}
+
 /// A set's short name.
 fn set_name(set: &tl::enums::StickerSet) -> Value {
     let tl::enums::StickerSet::Set(set) = set;
@@ -522,5 +538,40 @@ mod tests {
             true
         );
         assert!(value(&plain, "birthdate").is_null());
+    }
+
+    #[test]
+    fn profile_audios_keep_audios_only() {
+        use crate::convert::tests::tl_document;
+        let document = |attribute| match tl_document(vec![attribute]) {
+            tl::enums::MessageMedia::Document(media) => media.document.unwrap(),
+            _ => unreachable!(),
+        };
+        let audio = |voice| {
+            tl::enums::DocumentAttribute::Audio(tl::types::DocumentAttributeAudio {
+                voice,
+                duration: 30,
+                title: Some("Song".into()),
+                performer: Some("Band".into()),
+                waveform: None,
+            })
+        };
+        let reply = tl::enums::users::SavedMusic::Music(tl::types::users::SavedMusic {
+            count: 7,
+            documents: vec![document(audio(false)), document(audio(true))],
+        });
+        let value = profile_audios_json(&reply);
+        assert_eq!(value["total_count"], 7);
+        assert_eq!(value["audios"].as_array().unwrap().len(), 1);
+        assert_eq!(value["audios"][0]["title"], "Song");
+
+        let not_modified =
+            tl::enums::users::SavedMusic::NotModified(tl::types::users::SavedMusicNotModified {
+                count: 3,
+            });
+        assert_eq!(
+            profile_audios_json(&not_modified),
+            json!({"total_count": 3, "audios": []})
+        );
     }
 }
