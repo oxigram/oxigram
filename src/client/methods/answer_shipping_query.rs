@@ -1,13 +1,7 @@
 use serde::Deserialize;
 
 use super::*;
-
-/// One price portion of a shipping option.
-#[derive(Deserialize)]
-struct LabeledPriceArg {
-    label: String,
-    amount: i64,
-}
+use crate::client::payments::LabeledPriceArg;
 
 /// One shipping option: its id, title and price portions.
 #[derive(Deserialize)]
@@ -26,12 +20,7 @@ impl ShippingOptionArg {
             prices: self
                 .prices
                 .into_iter()
-                .map(|price| {
-                    tl::enums::LabeledPrice::Price(tl::types::LabeledPrice {
-                        label: price.label,
-                        amount: price.amount,
-                    })
-                })
+                .map(LabeledPriceArg::into_tl)
                 .collect(),
         })
     }

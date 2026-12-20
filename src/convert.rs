@@ -59,6 +59,8 @@ pub(crate) use stories::{
     story_views_page_json, updates_stealth_mode_json, updates_story_json,
 };
 
+pub(crate) use payments::MEDIA_KIND_INVOICE;
+
 pub(crate) use invites::{
     admin_with_invites_json, chat_joiner_json, exported_invite_json, invite_link_json,
 };

@@ -159,15 +159,15 @@ class InlineKeyboardButton(Object):
     pressing the button does. If several are given, only the first in this
     order is sent: ``callback_data``, ``url``, ``login_url``, ``user_id``,
     ``switch_inline_query_chosen_chat``, ``switch_inline_query``,
-    ``switch_inline_query_current_chat``, ``callback_game``, ``web_app``,
-    ``copy_text``, ``disabled``. A button with none of them raises
+    ``switch_inline_query_current_chat``, ``callback_game``, ``pay``,
+    ``web_app``, ``copy_text``, ``disabled``. A button with none of them raises
     ``ValueError`` when the message is sent. ``style`` and
     ``icon_custom_emoji_id`` change only how the button looks, and go with any
     of them.
 
     ``copy_text``, ``switch_inline_query_chosen_chat``, ``disabled``,
-    ``style`` and ``icon_custom_emoji_id`` are new past Pyrogram 2.0.106 and
-    keyword-only. On received buttons, a
+    ``pay``, ``style`` and ``icon_custom_emoji_id`` are new past Pyrogram
+    2.0.106 and keyword-only. On received buttons, a
     ``switch_inline_query_chosen_chat`` button also carries its query as
     ``switch_inline_query``, as Pyrogram read it.
 
@@ -194,6 +194,9 @@ class InlineKeyboardButton(Object):
             inline mode there.
         disabled (DisabledButton): Show the button disabled: pressing it does
             nothing.
+        pay (bool): Pay the invoice the message carries
+            (:meth:`Client.send_invoice`). It must be the keyboard's first
+            button.
         style (str): The button's color: ``"primary"`` (blue), ``"danger"``
             (red) or ``"success"`` (green). ``None`` for the app's own style.
         icon_custom_emoji_id (str): The id of a custom emoji shown before the
@@ -226,6 +229,7 @@ class InlineKeyboardButton(Object):
         copy_text: CopyTextButton | None = None,
         switch_inline_query_chosen_chat: SwitchInlineQueryChosenChat | None = None,
         disabled: DisabledButton | None = None,
+        pay: bool | None = None,
         style: str | None = None,
         icon_custom_emoji_id: str | None = None,
     ) -> None:
@@ -241,6 +245,7 @@ class InlineKeyboardButton(Object):
         self.copy_text = copy_text
         self.switch_inline_query_chosen_chat = switch_inline_query_chosen_chat
         self.disabled = disabled
+        self.pay = pay
         self.style = style
         self.icon_custom_emoji_id = icon_custom_emoji_id
 
@@ -267,6 +272,7 @@ class InlineKeyboardButton(Object):
                 else None
             ),
             disabled=DisabledButton() if data.get("disabled") else None,
+            pay=True if data.get("pay") else None,
             style=data.get("style"),
             icon_custom_emoji_id=data.get("icon_custom_emoji_id"),
         )
@@ -295,6 +301,8 @@ class InlineKeyboardButton(Object):
             button["switch_inline_query_current_chat"] = self.switch_inline_query_current_chat
         elif self.callback_game is not None:
             button["callback_game"] = True
+        elif self.pay:
+            button["pay"] = True
         elif self.web_app is not None:
             button["web_app_url"] = self.web_app.url
         elif self.copy_text is not None:

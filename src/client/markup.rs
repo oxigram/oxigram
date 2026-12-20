@@ -200,6 +200,9 @@ pub(crate) struct InlineButtonArg {
     switch_inline_query_current_chat: Option<String>,
     #[serde(default, deserialize_with = "flag")]
     callback_game: bool,
+    /// Pay the invoice the message carries (past Pyrogram 2.0.106).
+    #[serde(default, deserialize_with = "flag")]
+    pay: bool,
     #[serde(default)]
     web_app_url: Option<String>,
     #[serde(default, deserialize_with = "flag")]
@@ -320,6 +323,9 @@ impl InlineButtonArg {
         }
         if self.callback_game {
             return Ok(T::Game);
+        }
+        if self.pay {
+            return Ok(T::Buy);
         }
         if let Some(url) = &self.web_app_url {
             return Ok(T::WebView(tl::types::InlineButtonTypeWebView {
@@ -541,7 +547,8 @@ mod tests {
             {"text": "i", "login_url": {"url": "https://l"}},
             {"text": "j", "copy_text": "code"},
             {"text": "k", "switch_inline_query_chosen_chat": {"query": "q",
-                "allow_user_chats": true, "allow_group_chats": true}}
+                "allow_user_chats": true, "allow_group_chats": true}},
+            {"text": "l", "pay": true}
         ]]}"#;
         let Some(tl::enums::ReplyMarkup::ReplyInlineMarkup(markup)) = decode(json).unwrap() else {
             panic!("not an inline markup");
@@ -552,7 +559,8 @@ mod tests {
             .iter()
             .map(|tl::enums::KeyboardInlineButton::Button(b)| &b.r#type)
             .collect();
-        assert_eq!(types.len(), 11);
+        assert_eq!(types.len(), 12);
+        assert!(matches!(types[11], T::Buy));
         assert!(matches!(types[9], T::Copy(b) if b.copy_text == "code"));
         assert!(matches!(
             types[10],

@@ -101,6 +101,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from ..client import Client
+    from .payment_queries import LabeledPrice
 
 log = logging.getLogger(__name__)
 
@@ -2126,6 +2127,74 @@ class Message(Update):
             game_short_name=game_short_name,
             disable_notification=disable_notification,
             reply_markup=reply_markup,
+            **kwargs,
+        )
+
+    async def reply_invoice(
+        self,
+        title: str,
+        description: str,
+        payload: str | bytes,
+        currency: str,
+        prices: list[LabeledPrice],
+        quote: bool | None = None,
+        reply_to_message_id: int | None = None,
+        **kwargs: Any,
+    ) -> Message:
+        """Reply to this message with an invoice.
+
+        A shortcut for :meth:`Client.send_invoice` that sends to this message's
+        chat and, outside private chats, replies to this message. Bots only. On a
+        business message the reply goes through its business connection; in a
+        channel's direct messages chat it goes to this message's topic. New in
+        oxigram, past Pyrogram 2.0.106.
+
+        Args:
+            title: The product's name, 1 to 32 characters.
+            description: The product's description, 1 to 255 characters.
+            payload: Data of your own, 1 to 128 bytes, that the payment updates
+                carry back to the bot; users never see it.
+            currency: The three-letter ISO 4217 code of the currency, or ``"XTR"``
+                for Telegram Stars.
+            prices: The price, in portions such as the product, a tax or a
+                discount. An invoice in Telegram Stars takes exactly one.
+            quote: Reply to this message. ``None``, the default, replies to it
+                everywhere except in private chats; ``False`` sends a plain message to
+                the chat. Ignored when ``reply_to_message_id`` is given. In a forum
+                topic the message goes to this message's topic either way.
+            reply_to_message_id: The id of a message in the same chat to reply
+                to, instead of this one. Can't be combined with ``reply_parameters``.
+            **kwargs: Other keyword arguments of :meth:`Client.send_invoice`, such as
+                ``provider_token`` or ``reply_markup``. Pass ``quote=False`` with
+                ``reply_parameters``, which can't be combined with a reply to this
+                message.
+
+        Returns:
+            The sent message.
+
+        Raises:
+            ValueError: When the message has no chat (it was built by hand).
+
+        Example:
+            ```python
+            from oxigram.types import LabeledPrice
+
+            await message.reply_invoice(
+                "Premium plan",
+                "A month of premium features",
+                "plan-premium-1m",
+                "XTR",
+                [LabeledPrice("Premium plan", 50)],
+            )
+            ```
+        """
+        return await self.client.send_invoice(
+            **self._reply_args(quote, reply_to_message_id, kwargs),
+            title=title,
+            description=description,
+            payload=payload,
+            currency=currency,
+            prices=prices,
             **kwargs,
         )
 

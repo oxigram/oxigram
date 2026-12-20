@@ -24,6 +24,7 @@ mod markup;
 mod media;
 mod messaging;
 mod methods;
+mod payments;
 mod peers;
 mod stories;
 mod updates;

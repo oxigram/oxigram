@@ -123,10 +123,11 @@ fn inline_button_action_json(button: &tl::types::KeyboardInlineButton) -> Value 
         },
         T::Copy(b) => json!({"text": text, "copy_text": b.copy_text}),
         T::Game => json!({"text": text, "callback_game": true}),
+        T::Buy => json!({"text": text, "pay": true}),
         T::WebView(b) => json!({"text": text, "web_app_url": b.url}),
         T::Disabled => json!({"text": text, "disabled": true}),
         // Kinds Pyrogram has no field for: the text alone.
-        T::InputInlineButtonTypeUrlAuth(_) | T::InputInlineButtonTypeUserProfile(_) | T::Buy => {
+        T::InputInlineButtonTypeUrlAuth(_) | T::InputInlineButtonTypeUserProfile(_) => {
             json!({"text": text})
         }
     }

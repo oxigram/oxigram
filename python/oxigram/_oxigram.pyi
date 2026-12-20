@@ -134,6 +134,11 @@ class PyClient:
         """
         Create a basic group with the given users. Returns it as `chat`.
         """
+    async def create_invoice_link(self, /, invoice: "dict[str, Any]", business_connection_id: str | None = None) -> str:
+        """
+        Export a link to an invoice (`payments.exportInvoice`), through
+        `business_connection_id` when given.
+        """
     async def create_story_album(self, /, chat_id: SupportsIndex, title: str, story_ids: SupportsGetItem[int, SupportsIndex]) -> Any:
         """
         Create a story album holding some of a chat's profile stories, as
@@ -741,6 +746,11 @@ class PyClient:
         """
         Send one of this bot's games by short name (bots only). Returns the
         sent message.
+        """
+    async def send_invoice(self, /, chat_id: SupportsIndex, invoice: "dict[str, Any]", send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> Any:
+        """
+        Send an invoice (`inputMediaInvoice`): `invoice` carries the Bot
+        API's `sendInvoice` fields. Returns the sent message.
         """
     async def send_location(self, /, chat_id: SupportsIndex, latitude: SupportsFloat | SupportsIndex, longitude: SupportsFloat | SupportsIndex, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, horizontal_accuracy: SupportsFloat | SupportsIndex | None = None, live_period: SupportsIndex | None = None, heading: SupportsIndex | None = None, proximity_alert_radius: SupportsIndex | None = None) -> Any:
         """

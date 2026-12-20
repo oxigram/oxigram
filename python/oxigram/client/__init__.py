@@ -72,6 +72,7 @@ from .methods.create_channel import create_channel
 from .methods.create_chat_invite_link import create_chat_invite_link
 from .methods.create_forum_topic import create_forum_topic
 from .methods.create_group import create_group
+from .methods.create_invoice_link import create_invoice_link
 from .methods.create_story_album import create_story_album
 from .methods.create_supergroup import create_supergroup
 from .methods.decline_all_chat_join_requests import decline_all_chat_join_requests
@@ -218,6 +219,7 @@ from .methods.send_dice import send_dice
 from .methods.send_document import send_document
 from .methods.send_game import send_game
 from .methods.send_inline_bot_result import send_inline_bot_result
+from .methods.send_invoice import send_invoice
 from .methods.send_location import send_location
 from .methods.send_media_group import send_media_group
 from .methods.send_message import send_message
@@ -452,6 +454,7 @@ class Client(ClientBase):
     send_cached_media = send_cached_media
     send_chat_action = send_chat_action
     send_game = send_game
+    send_invoice = send_invoice
     send_reaction = send_reaction
     get_available_reactions = get_available_reactions
     send_poll = send_poll
@@ -610,6 +613,7 @@ class Client(ClientBase):
     answer_web_app_query = answer_web_app_query
     answer_pre_checkout_query = answer_pre_checkout_query
     answer_shipping_query = answer_shipping_query
+    create_invoice_link = create_invoice_link
     set_game_score = set_game_score
     get_game_high_scores = get_game_high_scores
     get_inline_bot_results = get_inline_bot_results

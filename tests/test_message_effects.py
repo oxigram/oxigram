@@ -48,6 +48,12 @@ SENDS = [
     ("send_contact", lambda app, **kw: app.send_contact(111, "+1", "N", **kw)),
     ("send_dice", lambda app, **kw: app.send_dice(111, **kw)),
     ("send_game", lambda app, **kw: app.send_game(111, "game", **kw)),
+    (
+        "send_invoice",
+        lambda app, **kw: app.send_invoice(
+            111, "T", "D", "p", "XTR", [types.LabeledPrice("Item", 5)], **kw
+        ),
+    ),
     ("send_poll", lambda app, **kw: app.send_poll(111, "Q?", ["a", "b"], **kw)),
     (
         "send_media_group",
