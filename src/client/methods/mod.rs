@@ -45,6 +45,7 @@ mod delete_user_history;
 mod download_chunk;
 mod download_media;
 mod edit_chat_invite_link;
+mod edit_chat_participant_rank;
 mod edit_forum_topic;
 mod edit_inline_message;
 mod edit_message_checklist;

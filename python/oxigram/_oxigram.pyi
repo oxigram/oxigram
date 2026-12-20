@@ -256,6 +256,11 @@ class PyClient:
         the resulting link (the replacement, for a revoked primary link) as
         `chat_invite_link`.
         """
+    async def edit_chat_participant_rank(self, /, chat_id: SupportsIndex, user_id: SupportsIndex, rank: str) -> bool:
+        """
+        Set the tag (rank) of a regular member of a group or supergroup, or
+        remove it with an empty `rank` (`messages.editChatParticipantRank`).
+        """
     async def edit_forum_topic(self, /, chat_id: SupportsIndex, topic_id: SupportsIndex, name: str | None = None, icon_custom_emoji_id: SupportsIndex | None = None, closed: bool | None = None, hidden: bool | None = None) -> None:
         """
         Rename, re-icon, close, reopen, hide or unhide a forum topic; the

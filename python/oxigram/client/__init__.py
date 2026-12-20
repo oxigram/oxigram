@@ -277,6 +277,7 @@ from .methods.set_business_account_name import set_business_account_name
 from .methods.set_business_account_profile_photo import set_business_account_profile_photo
 from .methods.set_business_account_username import set_business_account_username
 from .methods.set_chat_description import set_chat_description
+from .methods.set_chat_member_tag import set_chat_member_tag
 from .methods.set_chat_menu_button import set_chat_menu_button
 from .methods.set_chat_permissions import set_chat_permissions
 from .methods.set_chat_photo import set_chat_photo
@@ -618,6 +619,7 @@ class Client(ClientBase):
     set_send_as_chat = set_send_as_chat
     delete_user_history = delete_user_history
     set_administrator_title = set_administrator_title
+    set_chat_member_tag = set_chat_member_tag
     archive_chats = archive_chats
     unarchive_chats = unarchive_chats
     set_chat_permissions = set_chat_permissions
