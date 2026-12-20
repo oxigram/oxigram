@@ -10,6 +10,7 @@ from ...types import Message
 from ...utils import datetime_to_timestamp
 
 if TYPE_CHECKING:
+    from ...types import SuggestedPostParameters
     from .. import Client
 
 
@@ -26,6 +27,8 @@ async def forward_messages(
     message_thread_id: int | None = None,
     allow_paid_broadcast: bool | None = None,
     paid_message_star_count: int | None = None,
+    direct_messages_topic_id: int | None = None,
+    suggested_post_parameters: SuggestedPostParameters | None = None,
 ) -> Message: ...
 
 
@@ -42,6 +45,8 @@ async def forward_messages(
     message_thread_id: int | None = None,
     allow_paid_broadcast: bool | None = None,
     paid_message_star_count: int | None = None,
+    direct_messages_topic_id: int | None = None,
+    suggested_post_parameters: SuggestedPostParameters | None = None,
 ) -> list[Message]: ...
 
 
@@ -57,6 +62,8 @@ async def forward_messages(
     message_thread_id: int | None = None,
     allow_paid_broadcast: bool | None = None,
     paid_message_star_count: int | None = None,
+    direct_messages_topic_id: int | None = None,
+    suggested_post_parameters: SuggestedPostParameters | None = None,
 ) -> Message | list[Message]:
     """Forward messages from one chat to another.
 
@@ -81,6 +88,12 @@ async def forward_messages(
         paid_message_star_count: The Telegram Stars to pay for sending the messages, in
             total, in a chat that charges for messages
             (:attr:`~oxigram.types.Chat.paid_message_star_count`); user accounts only.
+        direct_messages_topic_id: The topic of a channel's direct messages chat to
+            forward to, by the id of the user it is with
+            (:attr:`~oxigram.types.DirectMessagesTopic.topic_id`). The channel's admins
+            must name one there.
+        suggested_post_parameters: Forward the message as a post suggested to the
+            channel, on these terms; in a channel's direct messages chat only.
 
     Returns:
         The forwarded message when ``message_ids`` is a single id, otherwise
@@ -111,6 +124,8 @@ async def forward_messages(
             None,
             allow_paid_broadcast=allow_paid_broadcast,
             paid_message_star_count=paid_message_star_count,
+            direct_messages_topic_id=direct_messages_topic_id,
+            suggested_post_parameters=suggested_post_parameters,
         ),
     )
     messages = [await Message._parse(self, data) for data in payload]

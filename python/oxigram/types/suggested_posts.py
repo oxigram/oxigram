@@ -1,8 +1,8 @@
 """Suggested posts and channel direct messages, past Pyrogram 2.0.106:
-`SuggestedPostInfo`, `SuggestedPostPrice`, `StarAmount`, `DirectMessagesTopic`,
-and the `SuggestedPostApproved`, `SuggestedPostApprovalFailed`,
-`SuggestedPostDeclined`, `SuggestedPostPaid` and `SuggestedPostRefunded`
-service messages."""
+`SuggestedPostInfo`, `SuggestedPostPrice`, `SuggestedPostParameters`,
+`StarAmount`, `DirectMessagesTopic`, and the `SuggestedPostApproved`,
+`SuggestedPostApprovalFailed`, `SuggestedPostDeclined`, `SuggestedPostPaid`
+and `SuggestedPostRefunded` service messages."""
 
 from __future__ import annotations
 
@@ -99,6 +99,43 @@ class SuggestedPostInfo(Object):
             price=SuggestedPostPrice._from_dict(data.get("price")),
             send_date=timestamp_to_datetime(data.get("send_date")),
         )
+
+
+class SuggestedPostParameters(Object):
+    """The terms of a post suggested to a channel: pass one as the
+    ``suggested_post_parameters`` of a send to a channel's direct messages
+    chat.
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        price (SuggestedPostPrice): The price offered for publishing the post.
+            ``None`` offers it for free.
+        send_date (datetime): When the post is to be published: from 5 minutes
+            to 30 days from now. ``None`` lets the channel's admins pick the
+            time.
+
+    Example:
+        ```python
+        from oxigram.types import SuggestedPostParameters, SuggestedPostPrice
+
+        await app.send_message(
+            direct_messages_chat_id,
+            "Please publish this",
+            suggested_post_parameters=SuggestedPostParameters(
+                price=SuggestedPostPrice(currency="XTR", amount=100)
+            ),
+        )
+        ```
+    """
+
+    def __init__(
+        self,
+        price: SuggestedPostPrice | None = None,
+        send_date: datetime | None = None,
+    ) -> None:
+        self.price = price
+        self.send_date = send_date
 
 
 class DirectMessagesTopic(Object):

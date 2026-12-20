@@ -38,6 +38,11 @@ pub(crate) struct SendOptions {
     /// The Telegram Stars paid to message a chat that charges for messages
     /// (`paid_message_star_count`).
     pub paid_stars: Option<i64>,
+    /// The topic of a channel's direct messages chat to send to: the id of
+    /// the user it is with (`direct_messages_topic_id`).
+    pub direct_topic: Option<i64>,
+    /// The post to suggest to a channel (`suggested_post_parameters`).
+    pub suggested_post: Option<tl::enums::SuggestedPost>,
 }
 
 /// A send's options as the Python layer passes them (`send_options`),
@@ -54,6 +59,54 @@ pub(crate) struct SendOptionsArg {
     business_connection_id: Option<String>,
     allow_paid_broadcast: bool,
     paid_message_star_count: Option<i64>,
+    direct_messages_topic_id: Option<i64>,
+    suggested_post: Option<SuggestedPostArg>,
+}
+
+/// A suggested post's terms as the Python layer passes them
+/// (`SuggestedPostParameters`): the price, and when to publish it.
+#[derive(Deserialize, Default)]
+#[serde(default)]
+pub(crate) struct SuggestedPostArg {
+    price: Option<SuggestedPostPriceArg>,
+    send_date: Option<i32>,
+}
+
+/// A `SuggestedPostPrice`: Telegram Stars (`XTR`) or nanograms of TON.
+#[derive(Deserialize)]
+pub(crate) struct SuggestedPostPriceArg {
+    currency: String,
+    amount: i64,
+}
+
+impl SuggestedPostArg {
+    /// The wire `suggestedPost`; a currency other than Stars and TON is
+    /// refused.
+    fn into_tl(self) -> PyResult<tl::enums::SuggestedPost> {
+        let price = match self.price {
+            None => None,
+            Some(price) => Some(match price.currency.as_str() {
+                "XTR" => tl::enums::StarsAmount::Amount(tl::types::StarsAmount {
+                    amount: price.amount,
+                    nanos: 0,
+                }),
+                "TON" => tl::enums::StarsAmount::StarsTonAmount(tl::types::StarsTonAmount {
+                    amount: price.amount,
+                }),
+                other => {
+                    return Err(config_err(format!(
+                        "a suggested post's price is in \"XTR\" or \"TON\", not {other:?}"
+                    )));
+                }
+            }),
+        };
+        Ok(tl::enums::SuggestedPost::Post(tl::types::SuggestedPost {
+            accepted: false,
+            rejected: false,
+            price,
+            schedule_date: self.send_date,
+        }))
+    }
 }
 
 impl SendOptions {
@@ -70,17 +123,30 @@ impl SendOptions {
             business: options.business_connection_id,
             paid_floodskip: options.allow_paid_broadcast,
             paid_stars: options.paid_message_star_count,
+            direct_topic: options.direct_messages_topic_id,
+            suggested_post: options
+                .suggested_post
+                .map(SuggestedPostArg::into_tl)
+                .transpose()?,
         })
     }
 
-    /// The wire reply target, resolving the chats it names.
+    /// The wire reply target, resolving the chats it names. In a direct
+    /// messages chat it names the topic too, replying or not.
     pub(crate) async fn input_reply_to(
         &self,
         ctx: &Ctx,
     ) -> CoreResult<Option<tl::enums::InputReplyTo>> {
-        match &self.reply_to {
-            Some(reply_to) => reply_to.input(ctx).await,
-            None => Ok(None),
+        let topic: Option<tl::enums::InputPeer> = match self.direct_topic {
+            Some(user_id) => Some(ctx.peer_ref(user_id).await?.into()),
+            None => None,
+        };
+        match (&self.reply_to, topic) {
+            (Some(reply_to), topic) => reply_to.input(ctx, topic).await,
+            (None, Some(monoforum_peer_id)) => Ok(Some(tl::enums::InputReplyTo::MonoForum(
+                tl::types::InputReplyToMonoForum { monoforum_peer_id },
+            ))),
+            (None, None) => Ok(None),
         }
     }
 
@@ -156,8 +222,13 @@ impl ReplyTo {
         self.message_id.or(self.thread())
     }
 
-    /// The wire form, resolving the other chat and quote mentions.
-    pub(crate) async fn input(&self, ctx: &Ctx) -> CoreResult<Option<tl::enums::InputReplyTo>> {
+    /// The wire form, resolving the other chat and quote mentions;
+    /// `topic` is the direct messages topic the reply goes to.
+    pub(crate) async fn input(
+        &self,
+        ctx: &Ctx,
+        topic: Option<tl::enums::InputPeer>,
+    ) -> CoreResult<Option<tl::enums::InputReplyTo>> {
         let Some(reply_to_msg_id) = self.message_id() else {
             return Ok(None);
         };
@@ -175,7 +246,7 @@ impl ReplyTo {
                 quote_entities: resolve_mention_entities(&ctx.session, self.quote_entities.clone())
                     .await,
                 quote_offset: self.quote_position,
-                monoforum_peer_id: None,
+                monoforum_peer_id: topic,
                 todo_item_id: None,
                 poll_option: None,
             },
@@ -598,6 +669,7 @@ mod tests {
         let paid = SendOptions::new(Some(Arg(serde_json::from_value(paid).unwrap()))).unwrap();
         assert!(paid.paid_floodskip);
         assert_eq!(paid.paid_stars, Some(25));
+        assert!(paid.direct_topic.is_none() && paid.suggested_post.is_none());
         let arg = serde_json::from_value(serde_json::json!({"business_connection_id": "bc"}));
         let options = SendOptions::new(Some(Arg(arg.unwrap()))).unwrap();
         assert_eq!(options.business(), Some("bc"));
@@ -609,6 +681,47 @@ mod tests {
         assert!(plain.get("business_connection_id").is_none());
         let soon = serde_json::json!({"schedule_date": "soon"});
         assert!(serde_json::from_value::<SendOptionsArg>(soon).is_err());
+    }
+
+    fn suggested(value: serde_json::Value) -> PyResult<tl::enums::SuggestedPost> {
+        serde_json::from_value::<SuggestedPostArg>(value)
+            .unwrap()
+            .into_tl()
+    }
+
+    /// Suggested posts are priced in Stars or TON, and may name a date.
+    #[test]
+    fn suggested_posts_carry_their_price_and_date() {
+        let stars = suggested(serde_json::json!({
+            "price": {"currency": "XTR", "amount": 50}, "send_date": 1_800_000_000,
+        }))
+        .unwrap();
+        let tl::enums::SuggestedPost::Post(post) = stars;
+        assert!(!post.accepted && !post.rejected);
+        assert_eq!(post.schedule_date, Some(1_800_000_000));
+        assert!(matches!(
+            post.price,
+            Some(tl::enums::StarsAmount::Amount(tl::types::StarsAmount {
+                amount: 50,
+                nanos: 0
+            }))
+        ));
+        let tl::enums::SuggestedPost::Post(ton) =
+            suggested(serde_json::json!({"price": {"currency": "TON", "amount": 10}})).unwrap();
+        assert!(matches!(
+            ton.price,
+            Some(tl::enums::StarsAmount::StarsTonAmount(
+                tl::types::StarsTonAmount { amount: 10 }
+            ))
+        ));
+        let tl::enums::SuggestedPost::Post(free) = suggested(serde_json::json!({})).unwrap();
+        assert!(free.price.is_none() && free.schedule_date.is_none());
+        assert!(suggested(serde_json::json!({"price": {"currency": "USD", "amount": 1}})).is_err());
+
+        let arg = serde_json::json!({"direct_messages_topic_id": 42, "suggested_post": {}});
+        let options = SendOptions::new(Some(Arg(serde_json::from_value(arg).unwrap()))).unwrap();
+        assert_eq!(options.direct_topic, Some(42));
+        assert!(options.suggested_post.is_some());
     }
 
     #[test]

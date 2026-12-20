@@ -55,6 +55,7 @@ from .methods.answer_shipping_query import answer_shipping_query
 from .methods.answer_web_app_query import answer_web_app_query
 from .methods.approve_all_chat_join_requests import approve_all_chat_join_requests
 from .methods.approve_chat_join_request import approve_chat_join_request
+from .methods.approve_suggested_post import approve_suggested_post
 from .methods.archive_chats import archive_chats
 from .methods.authorize import _authorize
 from .methods.ban_chat_member import ban_chat_member
@@ -74,6 +75,7 @@ from .methods.create_story_album import create_story_album
 from .methods.create_supergroup import create_supergroup
 from .methods.decline_all_chat_join_requests import decline_all_chat_join_requests
 from .methods.decline_chat_join_request import decline_chat_join_request
+from .methods.decline_suggested_post import decline_suggested_post
 from .methods.delete_bot_commands import delete_bot_commands
 from .methods.delete_channel import delete_channel
 from .methods.delete_chat_admin_invite_links import delete_chat_admin_invite_links
@@ -457,6 +459,8 @@ class Client(ClientBase):
     delete_messages = delete_messages
     forward_messages = forward_messages
     copy_message = copy_message
+    approve_suggested_post = approve_suggested_post
+    decline_suggested_post = decline_suggested_post
     copy_media_group = copy_media_group
     get_media_group = get_media_group
     read_chat_history = read_chat_history

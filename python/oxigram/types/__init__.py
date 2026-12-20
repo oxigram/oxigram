@@ -271,6 +271,7 @@ from .suggested_posts import (
     SuggestedPostDeclined,
     SuggestedPostInfo,
     SuggestedPostPaid,
+    SuggestedPostParameters,
     SuggestedPostPrice,
     SuggestedPostRefunded,
 )
@@ -495,6 +496,7 @@ __all__ = [
     "SuggestedPostDeclined",
     "SuggestedPostInfo",
     "SuggestedPostPaid",
+    "SuggestedPostParameters",
     "SuggestedPostPrice",
     "SuggestedPostRefunded",
     "SwitchInlineQueryChosenChat",

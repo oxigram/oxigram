@@ -39,6 +39,7 @@ from ..types import (
     ReplyKeyboardMarkup,
     ReplyKeyboardRemove,
     ReplyParameters,
+    SuggestedPostParameters,
     User,
 )
 from ..types.reply_keyboard import ReplyMarkup
@@ -346,6 +347,8 @@ class ClientBase:
         business_connection_id: str | None = None,
         allow_paid_broadcast: bool | None = None,
         paid_message_star_count: int | None = None,
+        direct_messages_topic_id: int | None = None,
+        suggested_post_parameters: SuggestedPostParameters | None = None,
     ) -> dict[str, Any] | None:
         """A send's options as the core's ``send_options`` (``None`` for a
         plain send): ``reply_to``, the reply target, ``effect_id``,
@@ -353,9 +356,11 @@ class ClientBase:
         media (or a link preview above the text), the delivery flags
         ``disable_notification``, ``schedule_date`` and ``protect_content``,
         ``business_connection_id``, the business connection to send
-        through, and the paid sends ``allow_paid_broadcast`` and
-        ``paid_message_star_count``. Options left out are not sent at all, so a Pyrogram-style
-        call sends what it always did."""
+        through, the paid sends ``allow_paid_broadcast`` and
+        ``paid_message_star_count``, and, in a channel's direct messages
+        chat, ``direct_messages_topic_id`` and ``suggested_post``. Options
+        left out are not sent at all, so a Pyrogram-style call sends what it
+        always did."""
         options: dict[str, Any] = {}
         if disable_notification:
             options["disable_notification"] = True
@@ -376,6 +381,16 @@ class ClientBase:
             options["allow_paid_broadcast"] = True
         if paid_message_star_count:
             options["paid_message_star_count"] = int(paid_message_star_count)
+        if direct_messages_topic_id:
+            options["direct_messages_topic_id"] = int(direct_messages_topic_id)
+        if suggested_post_parameters is not None:
+            price = suggested_post_parameters.price
+            options["suggested_post"] = {
+                "price": None
+                if price is None
+                else {"currency": price.currency, "amount": int(price.amount)},
+                "send_date": datetime_to_timestamp(suggested_post_parameters.send_date),
+            }
         return options or None
 
     async def _reply_to(

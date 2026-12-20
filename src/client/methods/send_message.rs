@@ -64,7 +64,7 @@ impl PyClient {
                 effect: options.effect,
                 allow_paid_floodskip: options.paid_floodskip,
                 allow_paid_stars: options.paid_stars,
-                suggested_post: None,
+                suggested_post: options.suggested_post.clone(),
                 rich_message: None,
             };
             let updates = ctx.invoke_as(options.business(), request).await?;

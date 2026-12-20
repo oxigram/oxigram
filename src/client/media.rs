@@ -698,7 +698,7 @@ pub(crate) async fn send_media_and_echo(
         quick_reply_shortcut: None,
         effect: options.effect,
         allow_paid_stars: options.paid_stars,
-        suggested_post: None,
+        suggested_post: options.suggested_post.clone(),
     };
     let updates = ctx.invoke_as(options.business(), request).await?;
 

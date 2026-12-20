@@ -5,8 +5,8 @@ impl PyClient {
     /// Forward messages from one chat to another. Returns the forwarded
     /// messages as a list of `message`; `message_thread_id` posts
     /// them in a forum topic. `send_options` carries the send options
-    /// Pyrogram's forwards lacked (paid sends); the delivery flags stay the
-    /// arguments before it.
+    /// Pyrogram's forwards lacked (paid sends, a direct messages topic, a
+    /// suggested post); the delivery flags stay the arguments before it.
     #[pyo3(signature = (chat_id, from_chat_id, message_ids, disable_notification = false, schedule_date = None, protect_content = false, message_thread_id = None, send_options: "dict[str, Any] | None" = None))]
     #[allow(clippy::too_many_arguments)]
     async fn forward_messages(
@@ -41,7 +41,8 @@ impl PyClient {
                     to_peer: to_ref.into(),
                     // the General topic (1) takes none
                     top_msg_id: message_thread_id.filter(|&id| id != 1),
-                    reply_to: None,
+                    // a direct messages topic, when sent to one
+                    reply_to: options.input_reply_to(&ctx).await?,
                     schedule_date,
                     schedule_repeat_period: None,
                     send_as: None,
@@ -49,7 +50,7 @@ impl PyClient {
                     effect: None,
                     video_timestamp: None,
                     allow_paid_stars: options.paid_stars,
-                    suggested_post: None,
+                    suggested_post: options.suggested_post.clone(),
                 })
                 .await?;
             Ok(Value::from(new_messages_json(&updates)).into())

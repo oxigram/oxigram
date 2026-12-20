@@ -89,6 +89,7 @@ from .suggested_posts import (
     SuggestedPostDeclined,
     SuggestedPostInfo,
     SuggestedPostPaid,
+    SuggestedPostParameters,
     SuggestedPostRefunded,
 )
 from .update import Update
@@ -912,7 +913,8 @@ class Message(Update):
     ) -> dict[str, Any]:
         """Target chat and reply id for a ``reply_*`` call, applying the quote
         rule. With the call's other ``kwargs``, it also sends through the
-        message's business connection, unless the call names its own."""
+        message's business connection and to its direct messages topic,
+        unless the call names its own."""
         if reply_to_message_id is None:
             if quote is None:
                 quote = self.chat is not None and self.chat.type != ChatType.PRIVATE
@@ -927,7 +929,13 @@ class Message(Update):
         if self.is_topic_message and self.message_thread_id and not is_legacy(self._client):
             args["message_thread_id"] = self.message_thread_id
         if kwargs is not None:
-            for key, value in self._business_args().items():
+            extra = self._business_args()
+            # Past Pyrogram 2.0.106, which knew no direct messages chats: the
+            # reply stays in this message's topic.
+            topic = self.direct_messages_topic
+            if topic is not None and topic.topic_id and not is_legacy(self._client):
+                extra["direct_messages_topic_id"] = topic.topic_id
+            for key, value in extra.items():
                 if key not in kwargs:
                     args[key] = value
         return args
@@ -950,7 +958,8 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_message` that sends to this message's
         chat and, outside private chats, replies to this message. ``reply`` is an alias.
-        On a business message the reply goes through its business connection.
+        On a business message the reply goes through its business connection;
+        in a channel's direct messages chat it goes to this message's topic.
 
         Args:
             text: The message text.
@@ -1030,7 +1039,8 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_photo` that sends to this message's
         chat and, outside private chats, replies to this message.
-        On a business message the reply goes through its business connection.
+        On a business message the reply goes through its business connection;
+        in a channel's direct messages chat it goes to this message's topic.
 
         Args:
             photo: The photo to send: a local file path, an HTTP(S) URL for Telegram
@@ -1118,7 +1128,8 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_document` that sends to this message's
         chat and, outside private chats, replies to this message.
-        On a business message the reply goes through its business connection.
+        On a business message the reply goes through its business connection;
+        in a channel's direct messages chat it goes to this message's topic.
 
         Args:
             document: The document to send: a local file path, an HTTP(S) URL for Telegram
@@ -1210,7 +1221,8 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_video` that sends to this message's
         chat and, outside private chats, replies to this message.
-        On a business message the reply goes through its business connection.
+        On a business message the reply goes through its business connection;
+        in a channel's direct messages chat it goes to this message's topic.
 
         Args:
             video: The video to send: a local file path, an HTTP(S) URL for Telegram
@@ -1304,7 +1316,8 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_audio` that sends to this message's
         chat and, outside private chats, replies to this message.
-        On a business message the reply goes through its business connection.
+        On a business message the reply goes through its business connection;
+        in a channel's direct messages chat it goes to this message's topic.
 
         Args:
             audio: The audio file to send: a local file path, an HTTP(S) URL for Telegram
@@ -1387,7 +1400,8 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_voice` that sends to this message's
         chat and, outside private chats, replies to this message.
-        On a business message the reply goes through its business connection.
+        On a business message the reply goes through its business connection;
+        in a channel's direct messages chat it goes to this message's topic.
 
         Args:
             voice: The voice note to send: a local file path, an HTTP(S) URL for Telegram
@@ -1467,7 +1481,8 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_animation` that sends to this message's
         chat and, outside private chats, replies to this message.
-        On a business message the reply goes through its business connection.
+        On a business message the reply goes through its business connection;
+        in a channel's direct messages chat it goes to this message's topic.
 
         Args:
             animation: The animation to send: a local file path, an HTTP(S) URL for Telegram
@@ -1560,7 +1575,8 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_poll` that sends to this message's
         chat and, outside private chats, replies to this message.
-        On a business message the reply goes through its business connection.
+        On a business message the reply goes through its business connection;
+        in a channel's direct messages chat it goes to this message's topic.
 
         Args:
             question: The poll's question.
@@ -1641,7 +1657,8 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_sticker` that sends to this message's
         chat and, outside private chats, replies to this message.
-        On a business message the reply goes through its business connection.
+        On a business message the reply goes through its business connection;
+        in a channel's direct messages chat it goes to this message's topic.
 
         Args:
             sticker: The sticker to send: a local file path, an HTTP(S) URL for Telegram
@@ -1705,7 +1722,8 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_video_note` that sends to this message's
         chat and, outside private chats, replies to this message.
-        On a business message the reply goes through its business connection.
+        On a business message the reply goes through its business connection;
+        in a channel's direct messages chat it goes to this message's topic.
 
         Args:
             video_note: The video note to send: a local file path, the ``file_id`` of a video note
@@ -1771,7 +1789,8 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_location` that sends to this message's
         chat and, outside private chats, replies to this message.
-        On a business message the reply goes through its business connection.
+        On a business message the reply goes through its business connection;
+        in a channel's direct messages chat it goes to this message's topic.
 
         Args:
             latitude: The location's latitude.
@@ -1826,7 +1845,8 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_venue` that sends to this message's
         chat and, outside private chats, replies to this message.
-        On a business message the reply goes through its business connection.
+        On a business message the reply goes through its business connection;
+        in a channel's direct messages chat it goes to this message's topic.
 
         Args:
             latitude: The venue's latitude.
@@ -1887,7 +1907,8 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_contact` that sends to this message's
         chat and, outside private chats, replies to this message.
-        On a business message the reply goes through its business connection.
+        On a business message the reply goes through its business connection;
+        in a channel's direct messages chat it goes to this message's topic.
 
         Args:
             phone_number: The contact's phone number.
@@ -1940,7 +1961,8 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_media_group` that sends to this message's
         chat and, outside private chats, replies to this message.
-        On a business message the reply goes through its business connection.
+        On a business message the reply goes through its business connection;
+        in a channel's direct messages chat it goes to this message's topic.
 
         Args:
             media: The album's items: :class:`~oxigram.types.InputMediaPhoto`,
@@ -1991,7 +2013,8 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_cached_media` that sends to this message's
         chat and, outside private chats, replies to this message.
-        On a business message the reply goes through its business connection.
+        On a business message the reply goes through its business connection;
+        in a channel's direct messages chat it goes to this message's topic.
 
         Args:
             file_id: The ``file_id`` of the media to send, of any kind (a photo, a
@@ -2070,7 +2093,8 @@ class Message(Update):
 
         A shortcut for :meth:`Client.send_game` that sends to this message's
         chat and, outside private chats, replies to this message. Bots only.
-        On a business message the reply goes through its business connection.
+        On a business message the reply goes through its business connection;
+        in a channel's direct messages chat it goes to this message's topic.
 
         Args:
             game_short_name: The game's short name, as set up with @BotFather.
@@ -2457,6 +2481,8 @@ class Message(Update):
         reply_parameters: ReplyParameters | None = None,
         allow_paid_broadcast: bool | None = None,
         paid_message_star_count: int | None = None,
+        direct_messages_topic_id: int | None = None,
+        suggested_post_parameters: SuggestedPostParameters | None = None,
     ) -> Message | None:
         """Send a copy of this message to a chat, without the forward header.
 
@@ -2506,6 +2532,13 @@ class Message(Update):
                 in a chat that charges for messages
                 (:attr:`~oxigram.types.Chat.paid_message_star_count`); user accounts
                 only.
+            direct_messages_topic_id: The topic of a channel's direct messages chat to
+                send to, by the id of the user it is with
+                (:attr:`~oxigram.types.DirectMessagesTopic.topic_id`). The channel's
+                admins must name one there.
+            suggested_post_parameters: Send the message as a post suggested to the
+                channel, on these terms; in a channel's direct messages chat only. Polls
+                can't be suggested.
 
         Returns:
             The copy, or ``None`` when the message can't be copied (see above).
@@ -2536,6 +2569,10 @@ class Message(Update):
             common["allow_paid_broadcast"] = allow_paid_broadcast
         if paid_message_star_count:
             common["paid_message_star_count"] = paid_message_star_count
+        if direct_messages_topic_id:
+            common["direct_messages_topic_id"] = direct_messages_topic_id
+        if suggested_post_parameters is not None:
+            common["suggested_post_parameters"] = suggested_post_parameters
         sent: dict[str, Any] = {
             **common,
             "reply_to_message_id": reply_to_message_id,
@@ -2619,6 +2656,8 @@ class Message(Update):
                 **common,
             )
         if self.poll:
+            # polls can't be suggested posts
+            common.pop("suggested_post_parameters", None)
             return await client.send_poll(
                 chat_id,
                 question=self.poll.question or "",

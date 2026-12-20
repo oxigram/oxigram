@@ -9,7 +9,7 @@ from ...types import Message
 from ...types.reply_keyboard import ReplyMarkup
 
 if TYPE_CHECKING:
-    from ...types import ReplyParameters
+    from ...types import ReplyParameters, SuggestedPostParameters
     from .. import Client
 
 
@@ -29,6 +29,8 @@ async def send_dice(
     business_connection_id: str | None = None,
     allow_paid_broadcast: bool | None = None,
     paid_message_star_count: int | None = None,
+    direct_messages_topic_id: int | None = None,
+    suggested_post_parameters: SuggestedPostParameters | None = None,
 ) -> Message:
     """Send an animated emoji that lands on a random value, like a dice roll.
 
@@ -65,6 +67,12 @@ async def send_dice(
         paid_message_star_count: The Telegram Stars to pay for sending the message, in a
             chat that charges for messages
             (:attr:`~oxigram.types.Chat.paid_message_star_count`); user accounts only.
+        direct_messages_topic_id: The topic of a channel's direct messages chat to send
+            to, by the id of the user it is with
+            (:attr:`~oxigram.types.DirectMessagesTopic.topic_id`). The channel's admins
+            must name one there.
+        suggested_post_parameters: Send the message as a post suggested to the channel,
+            on these terms; in a channel's direct messages chat only.
 
     Returns:
         The sent message.
@@ -93,6 +101,8 @@ async def send_dice(
             business_connection_id=business_connection_id,
             allow_paid_broadcast=allow_paid_broadcast,
             paid_message_star_count=paid_message_star_count,
+            direct_messages_topic_id=direct_messages_topic_id,
+            suggested_post_parameters=suggested_post_parameters,
             disable_notification=disable_notification,
             schedule_date=schedule_date,
             protect_content=protect_content,

@@ -29,6 +29,7 @@ async def send_game(
     business_connection_id: str | None = None,
     allow_paid_broadcast: bool | None = None,
     paid_message_star_count: int | None = None,
+    direct_messages_topic_id: int | None = None,
 ) -> Message:
     """Send a game.
 
@@ -64,6 +65,10 @@ async def send_game(
         paid_message_star_count: The Telegram Stars to pay for sending the message, in a
             chat that charges for messages
             (:attr:`~oxigram.types.Chat.paid_message_star_count`); user accounts only.
+        direct_messages_topic_id: The topic of a channel's direct messages chat to send
+            to, by the id of the user it is with
+            (:attr:`~oxigram.types.DirectMessagesTopic.topic_id`). The channel's admins
+            must name one there.
 
     Returns:
         The sent message.
@@ -89,6 +94,7 @@ async def send_game(
             business_connection_id=business_connection_id,
             allow_paid_broadcast=allow_paid_broadcast,
             paid_message_star_count=paid_message_star_count,
+            direct_messages_topic_id=direct_messages_topic_id,
             disable_notification=disable_notification,
             schedule_date=schedule_date,
             protect_content=protect_content,

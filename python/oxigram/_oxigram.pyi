@@ -82,6 +82,11 @@ class PyClient:
         `inline_results`); returns the sent message's inline message id, if
         any.
         """
+    async def approve_suggested_post(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, send_date: SupportsIndex | None = None) -> None:
+        """
+        Approve a suggested post in a channel's direct messages chat, to be
+        published at `send_date` (unix time), or at once without one.
+        """
     async def ban_chat_member(self, /, chat_id: SupportsIndex, user_id: SupportsIndex, until_date: SupportsIndex | None = None) -> Any | None:
         """
         Ban (and kick) a member. `until_date` is a unix timestamp, if any.
@@ -133,6 +138,11 @@ class PyClient:
         """
         Create a story album holding some of a chat's profile stories, as
         schema `story_album`.
+        """
+    async def decline_suggested_post(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, comment: str | None = None) -> None:
+        """
+        Decline a suggested post in a channel's direct messages chat,
+        telling its author why with `comment`.
         """
     async def delete_bot_commands(self, /, scope: "dict[str, Any]", language_code: str = ...) -> bool:
         """
@@ -275,8 +285,8 @@ class PyClient:
         Forward messages from one chat to another. Returns the forwarded
         messages as a list of `message`; `message_thread_id` posts
         them in a forum topic. `send_options` carries the send options
-        Pyrogram's forwards lacked (paid sends); the delivery flags stay the
-        arguments before it.
+        Pyrogram's forwards lacked (paid sends, a direct messages topic, a
+        suggested post); the delivery flags stay the arguments before it.
         """
     async def get_album_stories_page(self, /, chat_id: SupportsIndex, album_id: SupportsIndex, offset: SupportsIndex = 0, limit: SupportsIndex = 100) -> Any:
         """
