@@ -1180,6 +1180,14 @@ class PyClient:
         `web_page` picks its link preview (see [`web_page_media`]).
         Returns the sent message.
         """
+    async def send_message_draft(self, /, chat_id: SupportsIndex, draft_id: SupportsIndex, text: str, entities: "list[dict[str, Any]] | None" = None, message_thread_id: SupportsIndex | None = None, can_stop: bool = False, keep_on_stop: bool = False) -> bool:
+        """
+        Stream a partial message to a private chat while it is being
+        generated (`messages.setTyping` with a `sendMessageTextDraftAction`
+        whose `random_id` is `draft_id`). `can_stop` shows the user a button
+        to stop the drafts, `keep_on_stop` keeps the draft when it is
+        pressed. Returns `True` on success.
+        """
     async def send_paid_media(self, /, chat_id: SupportsIndex, star_count: SupportsIndex, items: SupportsGetItem[int, tuple[Any, Any | None, Any]], caption: str, entities: "list[dict[str, Any]] | None" = None, payload: str | None = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, covers: SupportsGetItem[int, Any | None] | None = None) -> Any:
         """
         Send photos and videos that users pay `star_count` Telegram Stars to

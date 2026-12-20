@@ -310,6 +310,7 @@ from .methods.send_invoice import send_invoice
 from .methods.send_location import send_location
 from .methods.send_media_group import send_media_group
 from .methods.send_message import send_message
+from .methods.send_message_draft import send_message_draft
 from .methods.send_paid_media import send_paid_media
 from .methods.send_paid_reaction import send_paid_reaction
 from .methods.send_photo import send_photo
@@ -572,6 +573,7 @@ class Client(ClientBase):
     get_chat_history = get_chat_history
     get_chat_history_count = get_chat_history_count
     send_message = send_message
+    send_message_draft = send_message_draft
     send_photo = send_photo
     send_document = send_document
     send_video = send_video

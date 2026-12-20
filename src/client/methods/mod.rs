@@ -208,6 +208,7 @@ mod send_invoice;
 mod send_location;
 mod send_media_group;
 mod send_message;
+mod send_message_draft;
 mod send_paid_media;
 mod send_paid_reaction;
 mod send_photo;
