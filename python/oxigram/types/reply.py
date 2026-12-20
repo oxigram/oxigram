@@ -37,6 +37,9 @@ class ReplyParameters(Object):
             UTF-16 code units.
         ephemeral_message_id (int): The ephemeral message to reply to instead,
             by its :attr:`~oxigram.types.Message.ephemeral_message_id`.
+        quote_rich_texts (list[str | list | RichText]): The part of a rich
+            message (:class:`~oxigram.types.RichMessage`) to quote, as its rich
+            texts, instead of ``quote``. New in oxigram, past Pyrogram 2.0.106.
 
     Example:
         ```python
@@ -60,9 +63,11 @@ class ReplyParameters(Object):
         quote_position: int | None = None,
         *,
         ephemeral_message_id: int | None = None,
+        quote_rich_texts: list[str | list[Any] | RichText] | None = None,
     ) -> None:
         self.message_id = message_id
         self.ephemeral_message_id = ephemeral_message_id
+        self.quote_rich_texts = quote_rich_texts
         self.chat_id = chat_id
         self.quote = quote
         self.quote_parse_mode = quote_parse_mode

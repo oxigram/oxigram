@@ -271,7 +271,7 @@ impl InlineButtonArg {
         ))
     }
 
-    fn button_type(&self) -> PyResult<tl::enums::InlineButtonType> {
+    pub(crate) fn button_type(&self) -> PyResult<tl::enums::InlineButtonType> {
         use tl::enums::InlineButtonType as T;
         if let Some(data) = &self.callback_data {
             return Ok(callback_type(data.as_bytes().to_vec()));

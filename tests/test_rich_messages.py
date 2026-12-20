@@ -5,22 +5,40 @@ from __future__ import annotations
 
 import oxigram
 import pyrogram
-from conftest import envelope
+import pytest
+from conftest import NativeRecorder, envelope
 from oxigram.types import (
     Animation,
     CopyTextButton,
+    InputMediaDocument,
+    InputMediaPhoto,
+    InputMediaVideo,
+    InputMediaVoiceNote,
+    InputRichBlockButtons,
+    InputRichBlockCollage,
+    InputRichBlockList,
+    InputRichBlockListItem,
+    InputRichBlockParagraph,
+    InputRichBlockPhoto,
+    InputRichBlockTable,
+    InputRichBlockVoiceNote,
+    InputRichMessage,
+    InputRichMessageMedia,
     Location,
     Message,
     Photo,
+    ReplyParameters,
     RichBlockAnimation,
     RichBlockBlockQuotation,
     RichBlockButtons,
+    RichBlockCaption,
     RichBlockList,
     RichBlockMap,
     RichBlockParagraph,
     RichBlockPhoto,
     RichBlockSectionHeading,
     RichBlockTable,
+    RichBlockTableCell,
     RichMessage,
     RichMessageButton,
     RichTextAnchorLink,
@@ -32,6 +50,7 @@ from oxigram.types import (
     RichTextUrl,
     User,
 )
+from test_message_effects import run
 
 PHOTO = {"v": 1, "file_id": "AgAC", "file_unique_id": "AQAD", "width": 800, "height": 600}
 ANIMATION = {"v": 1, "file_id": "CgAC", "file_unique_id": "AgAD", "duration": 3}
@@ -198,3 +217,148 @@ def test_the_shims_keep_the_text():
     msg = message(pyrogram.Client, rich_message=RICH)
     assert msg.text == "Report\nHi there"
     assert msg.media is None and msg.service is None
+
+
+# -- sending ---------------------------------------------------------------
+
+
+def _client(reply=None):
+    app = oxigram.Client("t_rich_send", api_id=1, api_hash="h", workers=1)
+    sent = envelope("")["message"]
+    native = NativeRecorder(
+        {"resolve_peer": {"type": "user", "id": 7, "access_hash": 77}},
+        default=reply if reply is not None else sent,
+    )
+    object.__setattr__(app, "_client", native)
+    return app, native
+
+
+def test_send_rich_message_markdown_and_options():
+
+    app, native = _client()
+    msg = run(
+        app.send_rich_message(
+            42,
+            InputRichMessage(markdown="# Hi", is_rtl=True),
+            disable_notification=True,
+            reply_parameters=ReplyParameters(
+                5, quote_rich_texts=["he", RichTextBold("llo")], quote_position=0
+            ),
+        )
+    )
+    assert isinstance(msg, Message)
+    call = native.last("send_rich_message")
+    assert call["chat_id"] == 42
+    assert call["rich_message"] == {
+        "is_rtl": True,
+        "skip_entity_detection": False,
+        "markdown": "# Hi",
+        "media": [],
+    }
+    assert call["media"] is None
+    assert call["send_options"]["disable_notification"] is True
+    assert call["send_options"]["reply_to"]["quote_rich_texts"] == [
+        "he",
+        {"type": "bold", "text": "llo"},
+    ]
+
+
+def test_send_rich_message_blocks_with_media_and_buttons():
+
+    app, native = _client()
+    blocks = [
+        InputRichBlockParagraph(["a ", RichTextTextMention("you", User(id=9))]),
+        InputRichBlockList(
+            [InputRichBlockListItem([InputRichBlockParagraph("x")], has_checkbox=True, type="1")]
+        ),
+        InputRichBlockCollage(
+            [InputRichBlockPhoto(InputMediaPhoto(b"\x89PNG", has_spoiler=True))],
+            caption=RichBlockCaption("pics", credit="me"),
+        ),
+        InputRichBlockVoiceNote(InputMediaVoiceNote("AwACAgIAAxkBAAI", duration=3)),
+        InputRichBlockTable([[RichBlockTableCell("c", align="center")]], is_bordered=True),
+        InputRichBlockButtons(
+            [
+                RichMessageButton("Go", callback_data="go", style="link"),
+                RichMessageButton("Me", url="tg://user?id=7"),
+            ],
+            align="right",
+        ),
+    ]
+    run(app.send_rich_message(42, InputRichMessage(blocks=blocks)))
+    call = native.last("send_rich_message")
+    sent = call["rich_message"]["blocks"]
+    assert sent[0] == {
+        "type": "paragraph",
+        "text": ["a ", {"type": "text_mention", "text": "you", "user": 9}],
+    }
+    assert sent[1]["items"] == [
+        {"blocks": [{"type": "paragraph", "text": "x"}], "has_checkbox": True, "type": "1"}
+    ]
+    assert sent[2] == {
+        "type": "collage",
+        "blocks": [{"type": "photo", "photo": 0}],
+        "caption": {"text": "pics", "credit": "me"},
+    }
+    assert sent[3] == {"type": "voice_note", "voice_note": 1}
+    assert sent[4]["cells"] == [[{"text": "c", "align": "center", "valign": "top"}]]
+    go, me = sent[5]["buttons"]
+    assert go == {"text": "Go", "style": "link", "button": {"text": "", "callback_data": "go"}}
+    # a user link becomes a user button, with the user's access hash
+    assert me["button"] == {"text": "", "user_id": 7, "access_hash": 77}
+    media = call["media"]
+    assert media[0][0] == b"\x89PNG" and media[0][2]["kind"] == "photo"
+    assert media[0][2]["has_spoiler"] is True
+    assert media[1][0] == "AwACAgIAAxkBAAI"
+    assert media[1][2] == {"kind": "voice", "duration": 3, "file_name": None}
+
+
+def test_rich_message_html_media_and_errors():
+
+    app, native = _client()
+    run(
+        app.send_rich_message(
+            42,
+            InputRichMessage(
+                html='<img src="tg://photo?id=a"/>',
+                media=[InputRichMessageMedia("a", InputMediaDocument("doc.zip"))],
+                skip_entity_detection=True,
+            ),
+        )
+    )
+    call = native.last("send_rich_message")
+    assert call["rich_message"]["media"] == [{"id": "a", "media": 0}]
+    assert call["rich_message"]["skip_entity_detection"] is True
+    assert call["media"][0][0] == "doc.zip"
+    with pytest.raises(ValueError, match="exactly one"):
+        run(app.send_rich_message(42, InputRichMessage(markdown="a", html="b")))
+    with pytest.raises(ValueError, match="photo block"):
+        run(
+            app.send_rich_message(
+                42, InputRichMessage(blocks=[InputRichBlockPhoto(InputMediaVideo("v"))])
+            )
+        )
+    with pytest.raises(TypeError):
+        run(app.send_rich_message(42, "# plain text"))
+
+
+def test_edits_take_a_rich_message():
+
+    app, native = _client()
+    rich = InputRichMessage(markdown="**new**")
+    run(app.edit_message_text(42, 7, rich_message=rich))
+    call = native.last("edit_message_text")
+    assert call["rich_message"]["markdown"] == "**new**"
+    assert call["rich_media"] is None
+    run(app.edit_message_text(42, 7, "plain"))
+    assert native.last("edit_message_text")["rich_message"] is None
+    with pytest.raises(ValueError, match="text or rich_message"):
+        run(app.edit_message_text(42, 7))
+    with pytest.raises(ValueError, match="text or rich_message"):
+        run(app.edit_message_text(42, 7, "x", rich_message=rich))
+
+    app, native = _client(reply=True)
+    assert run(app.edit_ephemeral_message_text(42, 9, 3, rich_message=rich))
+    assert native.last("edit_ephemeral_message_text")["rich_message"]["markdown"] == "**new**"
+    assert run(app.edit_inline_text("AQAAAAAAAAAAAAAAAAAAAAA", rich_message=rich))
+    assert native.last("edit_inline_message")["rich_message"]["markdown"] == "**new**"

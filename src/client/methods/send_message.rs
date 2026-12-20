@@ -32,6 +32,7 @@ impl PyClient {
                     caption,
                     web_page,
                     reply_markup,
+                    None,
                     &options,
                 )
                 .await

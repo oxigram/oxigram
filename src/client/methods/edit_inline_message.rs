@@ -1,4 +1,6 @@
 use super::*;
+use crate::client::media::AlbumItem;
+use crate::client::rich_messages::{InputRichMessageArg, RichSend};
 
 #[pymethods]
 impl PyClient {
@@ -7,8 +9,10 @@ impl PyClient {
     /// `edit_message_media`), and its inline keyboard; `invert_media` shows
     /// a caption above the media (or the link preview above the text), and
     /// `web_page` picks a text's link preview (see [`web_page_media`]).
+    /// `rich_message` (with the `media` it names, as in
+    /// `send_rich_message`) replaces the text with a rich message.
     /// Returns whether Telegram applied the edit.
-    #[pyo3(signature = (inline_message_id, text = None, entities: "list[dict[str, Any]] | None" = None, link_preview = true, media = None, media_meta: "dict[str, Any] | None" = None, thumb = None, reply_markup: "dict[str, Any] | None" = None, invert_media = false, web_page: "dict[str, Any] | None" = None))]
+    #[pyo3(signature = (inline_message_id, text = None, entities: "list[dict[str, Any]] | None" = None, link_preview = true, media = None, media_meta: "dict[str, Any] | None" = None, thumb = None, reply_markup: "dict[str, Any] | None" = None, invert_media = false, web_page: "dict[str, Any] | None" = None, rich_message: "dict[str, Any] | None" = None, rich_media = None))]
     #[allow(clippy::too_many_arguments)]
     async fn edit_inline_message(
         &self,
@@ -22,7 +26,12 @@ impl PyClient {
         reply_markup: Option<Arg<ReplyMarkupArg>>,
         mut invert_media: bool,
         web_page: Option<Arg<WebPageArg>>,
+        rich_message: Option<Arg<InputRichMessageArg>>,
+        rich_media: Option<Vec<AlbumItem>>,
     ) -> PyResult<bool> {
+        let rich = rich_message
+            .map(|rich_message| RichSend::new(rich_message, rich_media))
+            .transpose()?;
         let id = unpack_inline_message_id(&inline_message_id).ok_or_else(|| {
             config_err(format!("invalid inline_message_id {inline_message_id:?}"))
         })?;
@@ -52,6 +61,10 @@ impl PyClient {
         };
 
         self.run(move |ctx| async move {
+            let rich_message = match rich {
+                Some(rich) => Some(rich.input(&ctx, None, None).await?),
+                None => None,
+            };
             let media = match media {
                 Some((kind, fields, input, thumb)) => {
                     let spoiler = fields.spoiler;
@@ -81,11 +94,12 @@ impl PyClient {
                         no_webpage: !link_preview,
                         invert_media,
                         id,
-                        message: text,
+                        // a rich message replaces the text
+                        message: if rich_message.is_some() { None } else { text },
                         media,
                         reply_markup,
                         entities,
-                        rich_message: None,
+                        rich_message,
                     },
                 )
                 .await

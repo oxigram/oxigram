@@ -117,6 +117,8 @@ impl MediaKind {
                 supports_streaming: meta.supports_streaming.unwrap_or(true),
             },
             "audio" => Self::Audio,
+            // InputMediaVoiceNote (past Pyrogram 2.0.106; rich messages)
+            "voice" => Self::Voice,
             "animation" => Self::Animation,
             "document" => Self::Document,
             _ => return None,
@@ -1033,6 +1035,7 @@ pub(crate) async fn send_media_and_echo(
             caption,
             media,
             reply_markup,
+            None,
             &options,
         )
         .await;

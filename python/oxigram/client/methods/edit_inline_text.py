@@ -6,20 +6,21 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from ...enums import ParseMode
-    from ...types import InlineKeyboardMarkup, LinkPreviewOptions
+    from ...types import InlineKeyboardMarkup, InputRichMessage, LinkPreviewOptions
     from .. import Client
 
 
 async def edit_inline_text(
     self: Client,
     inline_message_id: str,
-    text: str,
+    text: str | None = None,
     parse_mode: ParseMode | None = None,
     disable_web_page_preview: bool | None = None,
     reply_markup: InlineKeyboardMarkup | None = None,
     *,
     show_caption_above_media: bool | None = None,
     link_preview_options: LinkPreviewOptions | None = None,
+    rich_message: InputRichMessage | None = None,
 ) -> bool:
     """Edit the text of a message sent through inline mode.
 
@@ -30,7 +31,7 @@ async def edit_inline_text(
     Args:
         inline_message_id: The id of the inline message to edit, from the
             callback query or chosen inline result it came with.
-        text: The new message text.
+        text: The new message text. Required unless ``rich_message`` is given.
         parse_mode: How to parse ``text``; :attr:`~oxigram.enums.ParseMode.DEFAULT`
             (Markdown and HTML) unless :meth:`Client.set_parse_mode` changed it.
         disable_web_page_preview: Show no link preview. Can't be combined with
@@ -40,13 +41,17 @@ async def edit_inline_text(
             below it, when the message is a media message.
         link_preview_options: Which link to preview and how: its size, and
             whether it goes above the text.
+        rich_message: A rich message to put in place of the text (see
+            :meth:`Client.send_rich_message`), instead of ``text``. New in
+            oxigram, past Pyrogram 2.0.106.
 
     Returns:
         Whether Telegram applied the edit (``True`` on success).
 
     Raises:
         ValueError: When both ``disable_web_page_preview`` and
-            ``link_preview_options`` are given.
+            ``link_preview_options`` are given, or not exactly one of ``text``
+            and ``rich_message``.
 
     Example:
         ```python
@@ -56,7 +61,12 @@ async def edit_inline_text(
                 await client.edit_inline_text(query.inline_message_id, "Pressed!")
         ```
     """
-    message, parsed_entities = await self._parse_text_entities(text, parse_mode, None)
+    if (text is None) == (rich_message is None):
+        raise ValueError("pass text or rich_message")
+    rich, rich_media = (None, None)
+    if rich_message is not None:
+        rich, rich_media = await self._rich_message(rich_message)
+    message, parsed_entities = await self._parse_text_entities(text or "", parse_mode, None)
     link_preview, above_text, web_page = self._link_preview(
         message, parsed_entities, disable_web_page_preview, link_preview_options
     )
@@ -69,4 +79,6 @@ async def edit_inline_text(
         reply_markup=await self._reply_markup(reply_markup),
         invert_media=bool(show_caption_above_media) or above_text,
         web_page=web_page,
+        rich_message=rich,
+        rich_media=rich_media or None,
     )

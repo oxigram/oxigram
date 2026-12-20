@@ -32,6 +32,7 @@ mod methods;
 mod payments;
 mod peers;
 mod polls;
+mod rich_messages;
 mod stickers;
 mod stories;
 mod updates;

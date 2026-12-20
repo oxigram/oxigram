@@ -12,8 +12,9 @@ use pyo3::prelude::*;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::client::bridge::{Arg, CoreResult, config_err, err_payload, flag};
+use crate::client::bridge::{Arg, CoreResult, config_err, err_payload, flag, to_py_err};
 use crate::client::context::Ctx;
+use crate::client::rich_messages::{RichTextArg, quote_rich_texts};
 use crate::convert::{chat_json_stub, edited_message_json, peer_json};
 
 /// The delivery flags every `messages.send*` takes.
@@ -269,6 +270,8 @@ pub(crate) struct ReplyToArg {
     quote_entities: Option<Vec<Entity>>,
     quote_position: Option<i32>,
     ephemeral_message_id: Option<i32>,
+    /// A quote of a rich message, as its rich texts (past Pyrogram 2.0.106).
+    quote_rich_texts: Option<Vec<RichTextArg>>,
 }
 
 /// A resolved [`ReplyToArg`]: its quote entities in TL form.
@@ -281,6 +284,7 @@ pub(crate) struct ReplyTo {
     quote: Option<String>,
     quote_entities: Vec<tl::enums::MessageEntity>,
     quote_position: Option<i32>,
+    quote_rich: Option<Vec<tl::enums::RichText>>,
 }
 
 impl ReplyTo {
@@ -295,6 +299,11 @@ impl ReplyTo {
             quote_entities: tl_entities(arg.quote_entities.map(Arg))?,
             quote_position: arg.quote_position,
             ephemeral_message_id: arg.ephemeral_message_id,
+            quote_rich: arg
+                .quote_rich_texts
+                .map(|texts| quote_rich_texts(&texts))
+                .transpose()
+                .map_err(to_py_err)?,
         };
         let replies = reply.message_id().is_some() || reply.ephemeral_message_id.is_some();
         Ok(replies.then_some(reply))
@@ -336,7 +345,7 @@ impl ReplyTo {
                 top_msg_id: self.thread(),
                 reply_to_peer_id,
                 quote_text: self.quote.clone(),
-                quote_rich: None,
+                quote_rich: self.quote_rich.clone(),
                 quote_entities: resolve_mention_entities(&ctx.session, self.quote_entities.clone())
                     .await,
                 quote_offset: self.quote_position,
@@ -603,7 +612,7 @@ pub(crate) fn tl_entities(
 
 /// Whether `format` is a Bot API `date_time_format`: `r`, or an optional
 /// `w`, then `d` or `D`, then `t` or `T`.
-fn is_date_time_format(format: &str) -> bool {
+pub(crate) fn is_date_time_format(format: &str) -> bool {
     if format == "r" {
         return true;
     }
@@ -914,6 +923,24 @@ mod tests {
         assert_eq!(quoted.quote.as_deref(), Some("part"));
         assert_eq!(quoted.quote_entities.len(), 1);
         assert_eq!(quoted.quote_position, Some(3));
+    }
+
+    #[test]
+    fn replies_quote_rich_texts() {
+        let arg: SendOptionsArg = serde_json::from_value(serde_json::json!({
+            "reply_to": {"message_id": 3, "quote_rich_texts": ["a", {"type": "bold", "text": "b"}]},
+        }))
+        .unwrap();
+        let options = SendOptions::new(Some(Arg(arg))).unwrap();
+        let quote = options
+            .reply_to
+            .as_ref()
+            .unwrap()
+            .quote_rich
+            .as_ref()
+            .unwrap();
+        assert!(matches!(&quote[0], tl::enums::RichText::TextPlain(t) if t.text == "a"));
+        assert!(matches!(&quote[1], tl::enums::RichText::TextBold(_)));
     }
 
     #[test]

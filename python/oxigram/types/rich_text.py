@@ -32,8 +32,9 @@ if TYPE_CHECKING:
 # `kind` -> how a schema value of that kind becomes its Python value; the
 # block kinds are added by `rich_message`.
 _PARSERS: dict[str, Callable[[Client | None, Any], Any]] = {}
-# `kind` -> how a Python value of that kind becomes the core's JSON
-_NATIVE: dict[str, Callable[[Any], Any]] = {}
+# `kind` -> how a Python value of that kind becomes the core's JSON; media
+# collects the files a rich message to send names, which go beside it
+_NATIVE: dict[str, Callable[[Any, list[Any] | None], Any]] = {}
 
 
 class _RichObject(Object):
@@ -50,7 +51,7 @@ class _RichObject(Object):
             values[name] = None if value is None else _PARSERS.get(kind, _same)(client, value)
         return cls(**values)
 
-    def _to_native(self) -> dict[str, Any]:
+    def _to_native(self, media: list[Any] | None = None) -> dict[str, Any]:
         out: dict[str, Any] = {}
         kind_name = getattr(type(self), "type", None)
         if kind_name:
@@ -58,7 +59,7 @@ class _RichObject(Object):
         for name, kind in self._fields:
             value = getattr(self, name)
             if value is not None:
-                out[name] = _NATIVE.get(kind, _plain)(value)
+                out[name] = _NATIVE.get(kind, _plain)(value, media)
         return out
 
     def __repr__(self) -> str:
@@ -74,7 +75,7 @@ def _same(_client: Client | None, value: Any) -> Any:
     return value
 
 
-def _plain(value: Any) -> Any:
+def _plain(value: Any, _media: list[Any] | None) -> Any:
     return value
 
 
@@ -109,19 +110,19 @@ def _parse_rich_text(client: Client | None, data: Any) -> str | list[Any] | Rich
     return kind._from_dict(client, data)
 
 
-def _rich_text_native(value: Any) -> Any:
+def _rich_text_native(value: Any, media: list[Any] | None = None) -> Any:
     """A rich text as the core takes it: strings and lists as they are,
     the kinds as tagged objects."""
     if isinstance(value, str):
         return value
     if isinstance(value, (list, tuple)):
-        return [_rich_text_native(item) for item in value]
+        return [_rich_text_native(item, media) for item in value]
     if isinstance(value, RichText):
-        return value._to_native()
+        return value._to_native(media)
     raise TypeError(f"unsupported rich text {value!r}: use a str, a list or a RichText")
 
 
-def _user_native(value: Any) -> int:
+def _user_native(value: Any, _media: list[Any] | None) -> int:
     if isinstance(value, User):
         if value.id is None:
             raise ValueError("a mentioned user needs an id")
@@ -851,8 +852,8 @@ _PARSERS.update(
 _NATIVE.update(
     rt=_rich_text_native,
     user=_user_native,
-    button=lambda button: button._to_native(),
-    buttons=lambda buttons: [button._to_native() for button in buttons],
+    button=lambda button, _media: button._to_native(),
+    buttons=lambda buttons, _media: [button._to_native() for button in buttons],
 )
 
 __all__ = [

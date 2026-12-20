@@ -31,8 +31,10 @@ async fn ephemeral_target(
 
 /// Send a message as an ephemeral one that only its receiver (or the user
 /// whose callback query it answers) sees, instead of an ordinary send:
-/// the text or caption, the media if any, and the markup, reply target and
-/// delivery flags of `options` that apply. Returns the sent message.
+/// the text or caption (or the rich message), the media if any, and the
+/// markup, reply target and delivery flags of `options` that apply.
+/// Returns the sent message.
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn send_ephemeral(
     ctx: &Ctx,
     chat_id: i64,
@@ -40,6 +42,7 @@ pub(crate) async fn send_ephemeral(
     caption: Caption,
     media: Option<tl::enums::InputMedia>,
     reply_markup: Option<tl::enums::ReplyMarkup>,
+    rich_message: Option<tl::enums::InputRichMessage>,
     options: &SendOptions,
 ) -> CoreResult<Value> {
     if options.business().is_some() {
@@ -73,7 +76,7 @@ pub(crate) async fn send_ephemeral(
             entities,
             media,
             reply_markup,
-            rich_message: None,
+            rich_message,
             random_id: generate_random_id(),
             reply_to,
         })
@@ -100,6 +103,8 @@ pub(crate) struct EphemeralEdit {
     pub media: Option<tl::enums::InputMedia>,
     pub reply_markup: Option<tl::enums::ReplyMarkup>,
     pub invert_media: bool,
+    /// The rich message replacing the text (past Pyrogram 2.0.106).
+    pub rich_message: Option<tl::enums::InputRichMessage>,
 }
 
 /// Edit the ephemeral message `ephemeral_message_id` that `receiver_user_id`
@@ -127,7 +132,7 @@ pub(crate) async fn edit_ephemeral(
             media: edit.media,
             entities,
             reply_markup: edit.reply_markup,
-            rich_message: None,
+            rich_message: edit.rich_message,
         })
         .await?;
     ctx.ingest_updates(&updates).await;

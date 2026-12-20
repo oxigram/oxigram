@@ -74,6 +74,7 @@ pub(crate) use reactions::chat_reactions_json;
 pub(crate) use reading::{
     fact_check_json, message_reactors_json, transcribed_audio_json, translated_texts_json,
 };
+pub(crate) use rich_messages::ordered_list_label;
 pub(crate) use saved::{saved_dialogs_json, saved_reaction_tags_json};
 pub(crate) use share_themes::share_theme_backdrops_json;
 pub(crate) use stories::{

@@ -33,6 +33,7 @@ from ..types import (
     EphemeralMessageParameters,
     ForceReply,
     InlineKeyboardMarkup,
+    InputRichMessage,
     LinkPreviewOptions,
     Message,
     MessageEntity,
@@ -44,6 +45,7 @@ from ..types import (
     User,
 )
 from ..types.reply_keyboard import ReplyMarkup
+from ..types.rich_text import _rich_text_native
 from ..utils import datetime_to_timestamp
 from ._progress import UploadProgress
 
@@ -323,16 +325,45 @@ class ClientBase:
         native = reply_markup._to_native()
         for row in native.get("rows", []) if native["type"] == "inline" else []:
             for button in row:
-                if "user_id" in button:
-                    peer = await cast("Client", self).resolve_peer(button["user_id"])
-                    button["access_hash"] = getattr(peer, "access_hash", 0)
-                login = button.get("login_url")
-                if login is not None and "bot_username" in login:
-                    bot = await cast("Client", self).resolve_peer(login.pop("bot_username"))
-                    if hasattr(bot, "user_id"):  # else the account itself ("me")
-                        login["bot_id"] = bot.user_id
-                        login["bot_access_hash"] = bot.access_hash
+                await self._resolve_inline_button(button)
         return native
+
+    async def _resolve_inline_button(self, button: dict[str, Any]) -> None:
+        """Give an inline button's core JSON the access hashes it needs:
+        its user's (``user_id``) or its login bot's (``login_url``)."""
+        if "user_id" in button:
+            peer = await cast("Client", self).resolve_peer(button["user_id"])
+            button["access_hash"] = getattr(peer, "access_hash", 0)
+        login = button.get("login_url")
+        if login is not None and "bot_username" in login:
+            bot = await cast("Client", self).resolve_peer(login.pop("bot_username"))
+            if hasattr(bot, "user_id"):  # else the account itself ("me")
+                login["bot_id"] = bot.user_id
+                login["bot_access_hash"] = bot.access_hash
+
+    async def _rich_message(
+        self, rich_message: InputRichMessage
+    ) -> tuple[dict[str, Any], list[Any]]:
+        """A rich message as the core takes it, with the files it names
+        (see :meth:`InputRichMessage._to_native`); its buttons get the
+        access hashes they need."""
+        if not isinstance(rich_message, InputRichMessage):
+            raise TypeError(f"unsupported rich_message {rich_message!r}: use an InputRichMessage")
+        native, media = rich_message._to_native()
+
+        async def walk(value: Any) -> None:
+            if isinstance(value, list):
+                for item in value:
+                    await walk(item)
+            elif isinstance(value, dict):
+                button = value.get("button")
+                if isinstance(button, dict):
+                    await self._resolve_inline_button(button)
+                for item in value.values():
+                    await walk(item)
+
+        await walk(native.get("blocks"))
+        return native, media
 
     async def _send_options(
         self,
@@ -437,6 +468,10 @@ class ClientBase:
                 )
                 reply["quote"] = quote
                 reply["quote_entities"] = entities
+            if reply_parameters.quote_rich_texts is not None:
+                reply["quote_rich_texts"] = [
+                    _rich_text_native(text) for text in reply_parameters.quote_rich_texts
+                ]
             reply["quote_position"] = reply_parameters.quote_position
         if (
             reply["message_id"] is None

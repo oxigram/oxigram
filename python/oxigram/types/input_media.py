@@ -337,6 +337,46 @@ class InputMediaAudio(InputMedia):
         }
 
 
+class InputMediaVoiceNote(InputMedia):
+    """A voice note to send in a rich message (:class:`~oxigram.types.InputRichBlockVoiceNote`,
+    :class:`~oxigram.types.InputRichMessageMedia`).
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        media (str | BinaryIO): The voice note, in OGG with Opus (other
+            formats are sent as audio or documents): a local file path (a
+            ``str`` naming a file that exists, or a :class:`~pathlib.Path`),
+            an HTTP(S) URL for Telegram to download, the ``file_id`` of a file
+            already on Telegram, or raw bytes or a binary file object (its
+            ``.name``, if any, names the upload).
+        caption (str): The caption to send with it; rich messages ignore it.
+        parse_mode (ParseMode): How to parse ``caption``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML)
+            unless :meth:`Client.set_parse_mode` changed it.
+        caption_entities (list[MessageEntity]): Formatting entities to send
+            with ``caption``, instead of parsing it. ``caption`` is then sent
+            verbatim.
+        duration (int): The voice note's length in seconds.
+    """
+
+    _kind: ClassVar[str] = "voice"
+
+    def __init__(
+        self,
+        media: str | BinaryIO | Any,
+        caption: str | None = "",
+        parse_mode: ParseMode | None = None,
+        caption_entities: list[MessageEntity] | None = None,
+        duration: int = 0,
+    ) -> None:
+        super().__init__(media, caption, parse_mode, caption_entities)
+        self.duration = duration
+
+    def _to_native_meta(self) -> dict[str, Any]:
+        return {"kind": self._kind, "duration": int(self.duration or 0)}
+
+
 class InputMediaAnimation(InputMedia):
     """An animation (a GIF or a silent video) to put in an edited message.
 

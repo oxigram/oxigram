@@ -364,7 +364,7 @@ fn list_type(kind: Option<&str>) -> String {
 
 /// The label of the item numbered `num` in an ordered list of `kind`, as
 /// TDLib makes it: letters, Roman numerals or digits, and a period.
-fn ordered_label(num: i32, kind: &str) -> String {
+pub(crate) fn ordered_list_label(num: i32, kind: &str) -> String {
     if matches!(kind, "a" | "A") && num > 0 {
         let mut letters = Vec::new();
         let mut n = num;
@@ -537,7 +537,7 @@ fn block_json(ctx: &mut RichCtx<'_>, block: &tl::enums::PageBlock) -> Option<Val
                 };
                 let label = match num {
                     Some(num) if !num.is_empty() => format!("{num}."),
-                    _ => ordered_label(value, &kind),
+                    _ => ordered_list_label(value, &kind),
                 };
                 next = if b.reversed { value - 1 } else { value + 1 };
                 items.push(list_item_json(
@@ -1066,9 +1066,9 @@ mod tests {
                 "align": "right", "valign": "top",
             }]])
         );
-        assert_eq!(ordered_label(28, "a"), "ab.");
-        assert_eq!(ordered_label(1994, "i"), "mcmxciv.");
-        assert_eq!(ordered_label(0, "I"), "0.");
+        assert_eq!(ordered_list_label(28, "a"), "ab.");
+        assert_eq!(ordered_list_label(1994, "i"), "mcmxciv.");
+        assert_eq!(ordered_list_label(0, "I"), "0.");
         assert_eq!(percent_decode("caf%C3%A9").as_deref(), Some("café"));
     }
 }

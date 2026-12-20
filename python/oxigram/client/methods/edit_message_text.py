@@ -9,7 +9,7 @@ from ...types import Message, MessageEntity
 from ...types.reply_keyboard import ReplyMarkup
 
 if TYPE_CHECKING:
-    from ...types import LinkPreviewOptions
+    from ...types import InputRichMessage, LinkPreviewOptions
     from .. import Client
 
 
@@ -17,7 +17,7 @@ async def edit_message_text(
     self: Client,
     chat_id: int | str,
     message_id: int,
-    text: str,
+    text: str | None = None,
     parse_mode: ParseMode | None = None,
     entities: list[MessageEntity] | None = None,
     disable_web_page_preview: bool | None = None,
@@ -26,6 +26,7 @@ async def edit_message_text(
     show_caption_above_media: bool | None = None,
     link_preview_options: LinkPreviewOptions | None = None,
     business_connection_id: str | None = None,
+    rich_message: InputRichMessage | None = None,
 ) -> Message:
     """Edit the text of a message.
 
@@ -38,7 +39,7 @@ async def edit_message_text(
         chat_id: The chat the message is in: a numeric chat id, a username (with
             or without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
         message_id: The id of the message to edit.
-        text: The new message text.
+        text: The new message text. Required unless ``rich_message`` is given.
         parse_mode: How to parse ``text``; :attr:`~oxigram.enums.ParseMode.DEFAULT`
             (Markdown and HTML) unless :meth:`Client.set_parse_mode` changed it.
         entities: Formatting entities to send with ``text``, instead of
@@ -55,13 +56,17 @@ async def edit_message_text(
         business_connection_id: The id of the business connection to edit the message
             through, when it is a business account's message; bots only. A business
             message's :attr:`~oxigram.types.Message.business_connection_id` names it.
+        rich_message: A rich message to put in place of the text (see
+            :meth:`Client.send_rich_message`), instead of ``text``. New in
+            oxigram, past Pyrogram 2.0.106.
 
     Returns:
         The edited message.
 
     Raises:
         ValueError: When both ``disable_web_page_preview`` and
-            ``link_preview_options`` are given.
+            ``link_preview_options`` are given, or not exactly one of ``text``
+            and ``rich_message``.
 
     Example:
         ```python
@@ -73,7 +78,12 @@ async def edit_message_text(
         )
         ```
     """
-    message, parsed_entities = await self._parse_text_entities(text, parse_mode, entities)
+    if (text is None) == (rich_message is None):
+        raise ValueError("pass text or rich_message")
+    rich, rich_media = (None, None)
+    if rich_message is not None:
+        rich, rich_media = await self._rich_message(rich_message)
+    message, parsed_entities = await self._parse_text_entities(text or "", parse_mode, entities)
     link_preview, above_text, web_page = self._link_preview(
         message, parsed_entities, disable_web_page_preview, link_preview_options
     )
@@ -88,4 +98,6 @@ async def edit_message_text(
         bool(show_caption_above_media) or above_text,
         web_page,
         business_connection_id,
+        rich,
+        rich_media or None,
     )

@@ -792,9 +792,12 @@ _PARSERS.update(
     voice=lambda _client, data: Voice(**data),
 )
 _NATIVE.update(
-    cells=lambda rows: [[cell._to_native() for cell in row] for row in rows],
-    caption=lambda caption: caption._to_native(),
-    location=lambda location: {"latitude": location.latitude, "longitude": location.longitude},
+    cells=lambda rows, media: [[cell._to_native(media) for cell in row] for row in rows],
+    caption=lambda caption, media: caption._to_native(media),
+    location=lambda location, _media: {
+        "latitude": location.latitude,
+        "longitude": location.longitude,
+    },
 )
 
 __all__ = [

@@ -365,11 +365,13 @@ class PyClient:
         `ephemeral_message_id` that `receiver_user_id` received in `chat_id`;
         `None` removes it. Returns `True`.
         """
-    async def edit_ephemeral_message_text(self, /, chat_id: SupportsIndex, receiver_user_id: SupportsIndex, ephemeral_message_id: SupportsIndex, text: str, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> bool:
+    async def edit_ephemeral_message_text(self, /, chat_id: SupportsIndex, receiver_user_id: SupportsIndex, ephemeral_message_id: SupportsIndex, text: str, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None, rich_message: "dict[str, Any] | None" = None, rich_media: SupportsGetItem[int, tuple[Any, Any | None, Any]] | None = None) -> bool:
         """
         Edit the text of the ephemeral message `ephemeral_message_id` that
         `receiver_user_id` received in `chat_id` (`ephemeral.editMessage`),
-        with the entities the Python layer parsed. Returns `True`.
+        with the entities the Python layer parsed, or `rich_message` (with
+        the `media` it names, as in `send_rich_message`) in its place.
+        Returns `True`.
         """
     async def edit_folder_invite_link(self, /, folder_id: SupportsIndex, slug: str, chat_ids: SupportsGetItem[int, SupportsIndex] | None = None, name: str | None = None) -> Any:
         """
@@ -382,13 +384,15 @@ class PyClient:
         Rename, re-icon, close, reopen, hide or unhide a forum topic; the
         fields left `None` stay as they are.
         """
-    async def edit_inline_message(self, /, inline_message_id: str, text: str | None = None, entities: "list[dict[str, Any]] | None" = None, link_preview: bool = True, media: Any | None = None, media_meta: "dict[str, Any] | None" = None, thumb: Any | None = None, reply_markup: "dict[str, Any] | None" = None, invert_media: bool = False, web_page: "dict[str, Any] | None" = None) -> bool:
+    async def edit_inline_message(self, /, inline_message_id: str, text: str | None = None, entities: "list[dict[str, Any]] | None" = None, link_preview: bool = True, media: Any | None = None, media_meta: "dict[str, Any] | None" = None, thumb: Any | None = None, reply_markup: "dict[str, Any] | None" = None, invert_media: bool = False, web_page: "dict[str, Any] | None" = None, rich_message: "dict[str, Any] | None" = None, rich_media: SupportsGetItem[int, tuple[Any, Any | None, Any]] | None = None) -> bool:
         """
         Edit a message sent through inline mode, on the DC its id names:
         its text (or caption) with `entities`, its media (as in
         `edit_message_media`), and its inline keyboard; `invert_media` shows
         a caption above the media (or the link preview above the text), and
         `web_page` picks a text's link preview (see [`web_page_media`]).
+        `rich_message` (with the `media` it names, as in
+        `send_rich_message`) replaces the text with a rich message.
         Returns whether Telegram applied the edit.
         """
     async def edit_message_checklist(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, checklist: "dict[str, Any]", reply_markup: "dict[str, Any] | None" = None, business_connection_id: str | None = None) -> Any:
@@ -423,14 +427,15 @@ class PyClient:
         Edit only the reply markup of a message; returns the edited message.
         `business_connection_id` edits a business account's message.
         """
-    async def edit_message_text(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, text: str, link_preview: bool = True, reply_markup: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None, invert_media: bool = False, web_page: "dict[str, Any] | None" = None, business_connection_id: str | None = None) -> Any:
+    async def edit_message_text(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, text: str, link_preview: bool = True, reply_markup: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None, invert_media: bool = False, web_page: "dict[str, Any] | None" = None, business_connection_id: str | None = None, rich_message: "dict[str, Any] | None" = None, rich_media: SupportsGetItem[int, tuple[Any, Any | None, Any]] | None = None) -> Any:
         """
         Edit the text (or caption) of an existing message; `invert_media`
         shows a caption above the media (or the link preview above the
         text), and `web_page` picks the link preview (see
         [`web_page_media`]). Returns the edited message.
         `business_connection_id` edits a business account's message through
-        its bot's connection.
+        its bot's connection. `rich_message` (with the `media` it names, as
+        in `send_rich_message`) replaces the text with a rich message.
         """
     async def edit_profile_widget_chat_data(self, /, user_id: SupportsIndex, chat_data: str) -> bool:
         """
@@ -1316,6 +1321,15 @@ class PyClient:
         Buy the unique gift named `name` from its seller for the chat
         `new_owner_chat_id`, paying up to `star_count` Telegram Stars
         (`inputInvoiceStarGiftResale`).
+        """
+    async def send_rich_message(self, /, chat_id: SupportsIndex, rich_message: "dict[str, Any]", media: SupportsGetItem[int, tuple[Any, Any | None, Any]] | None = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> Any:
+        """
+        Send a rich message (`messages.sendMessage` with `rich_message`, or
+        `ephemeral.sendMessage` for an ephemeral send): `rich_message` is
+        the Bot API's `InputRichMessage` (blocks, or Markdown or HTML the
+        server parses), and `media` holds the `(media, thumb, meta)` tuple
+        of each file its media blocks and `tg://` links name, by index.
+        Returns the sent message.
         """
     async def send_sticker(self, /, chat_id: SupportsIndex, sticker: Any, file_name: str | None = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, progress: Any | None = None) -> Any:
         """
