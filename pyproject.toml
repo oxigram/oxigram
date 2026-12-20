@@ -37,7 +37,7 @@ Repository = "https://github.com/oxigram/oxigram"
 Issues = "https://github.com/oxigram/oxigram/issues"
 
 [dependency-groups]
-dev = ["maturin>=1.9.4,<2", "pytest", "ruff", "mypy", "pyright"]
+dev = ["maturin>=1.9.4,<2", "pytest", "ruff", "mypy", "pyright", "griffe>=2.4,<3"]
 
 [tool.maturin]
 python-source = "python"
