@@ -31,7 +31,8 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/oxigram/oxigram"
+Homepage = "https://oxigram.dev"
+Documentation = "https://oxigram.dev/docs/"
 Repository = "https://github.com/oxigram/oxigram"
 Issues = "https://github.com/oxigram/oxigram/issues"
 
