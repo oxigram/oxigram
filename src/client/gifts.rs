@@ -237,10 +237,15 @@ impl AcceptedGiftTypesArg {
     /// The privacy settings TDLib sends for a business account's gift
     /// settings: the gift button and the gifts it refuses (none when it
     /// accepts every kind).
+    /// `current` with its gift settings replaced; every other flag of the
+    /// account's global privacy settings is kept, since the server takes
+    /// the whole object.
     pub(crate) fn privacy_settings(
         &self,
+        current: tl::enums::GlobalPrivacySettings,
         show_gift_button: bool,
     ) -> tl::enums::GlobalPrivacySettings {
+        let tl::enums::GlobalPrivacySettings::Settings(current) = current;
         let disallowed = tl::types::DisallowedGiftsSettings {
             disallow_unlimited_stargifts: !self.unlimited_gifts,
             disallow_limited_stargifts: !self.limited_gifts,
@@ -254,15 +259,10 @@ impl AcceptedGiftTypesArg {
             || disallowed.disallow_premium_gifts
             || disallowed.disallow_stargifts_from_channels;
         tl::enums::GlobalPrivacySettings::Settings(tl::types::GlobalPrivacySettings {
-            archive_and_mute_new_noncontact_peers: false,
-            keep_archived_unmuted: false,
-            keep_archived_folders: false,
-            hide_read_marks: false,
-            new_noncontact_peers_require_premium: false,
             display_gifts_button: show_gift_button,
-            noncontact_peers_paid_stars: None,
             disallowed_gifts: refuses_some
                 .then_some(tl::enums::DisallowedGiftsSettings::Settings(disallowed)),
+            ..current
         })
     }
 }
@@ -309,13 +309,29 @@ mod tests {
             "gifts_from_channels": true,
         }))
         .unwrap();
-        let tl::enums::GlobalPrivacySettings::Settings(settings) = all.privacy_settings(true);
+        let current =
+            tl::enums::GlobalPrivacySettings::Settings(tl::types::GlobalPrivacySettings {
+                archive_and_mute_new_noncontact_peers: true,
+                keep_archived_unmuted: false,
+                keep_archived_folders: false,
+                hide_read_marks: true,
+                new_noncontact_peers_require_premium: false,
+                display_gifts_button: false,
+                noncontact_peers_paid_stars: Some(10),
+                disallowed_gifts: None,
+            });
+        let tl::enums::GlobalPrivacySettings::Settings(settings) =
+            all.privacy_settings(current.clone(), true);
         assert!(settings.display_gifts_button);
+        // the account's other settings survive
+        assert!(settings.archive_and_mute_new_noncontact_peers && settings.hide_read_marks);
+        assert_eq!(settings.noncontact_peers_paid_stars, Some(10));
         assert!(settings.disallowed_gifts.is_none());
 
         let some: AcceptedGiftTypesArg =
             serde_json::from_value(serde_json::json!({"unique_gifts": true})).unwrap();
-        let tl::enums::GlobalPrivacySettings::Settings(settings) = some.privacy_settings(false);
+        let tl::enums::GlobalPrivacySettings::Settings(settings) =
+            some.privacy_settings(current, false);
         let Some(tl::enums::DisallowedGiftsSettings::Settings(refused)) = settings.disallowed_gifts
         else {
             panic!("nothing refused");

@@ -969,8 +969,9 @@ class PyClient:
     async def set_business_account_gift_settings(self, /, business_connection_id: str, show_gift_button: bool, accepted_gift_types: "dict[str, Any]") -> bool:
         """
         Set which gifts a business account accepts and whether its gift
-        button always shows (`account.setGlobalPrivacySettings` through the
-        connection, as TDLib sends it).
+        button always shows: the account's global privacy settings are read
+        and written back with only the gift fields changed, through the
+        connection (`account.setGlobalPrivacySettings` replaces them whole).
         """
     async def set_business_account_name(self, /, business_connection_id: str, first_name: str, last_name: str) -> bool:
         """
