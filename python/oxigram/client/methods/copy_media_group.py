@@ -42,11 +42,50 @@ async def copy_media_group(
     message_thread_id: int | None = None,
     reply_parameters: ReplyParameters | None = None,
 ) -> list[Message]:
-    """Copy the album ``message_id`` belongs to into ``chat_id``.
+    """Send a copy of an album, without the forward header.
+
+    The album is the one ``message_id`` belongs to (see
+    :meth:`Client.get_media_group`), sent anew with
+    :meth:`Client.send_media_group`. Only albums of photos, videos, audios and
+    documents can be copied.
+
+    Args:
+        chat_id: The chat to send the copy to: a numeric chat id, a username
+            (with or without ``@``), or ``"me"`` / ``"self"`` for your own Saved
+            Messages.
+        from_chat_id: The chat the album is in, in the same forms as
+            ``chat_id``.
+        message_id: The id of any message of the album.
+        captions: New captions. A list sets one per item, in order; a missing
+            or empty entry keeps that item's original caption. A string sets the
+            caption of the first item only. ``None`` keeps every original
+            caption, with its formatting.
+        disable_notification: Deliver the messages silently: recipients get a
+            notification with no sound.
+        reply_to_message_id: The id of a message in the same chat to reply to.
+            Can't be combined with ``reply_parameters``.
+        schedule_date: When to send the album, instead of now. Telegram holds it
+            in the chat's scheduled messages until then.
+        message_thread_id: The forum topic to send to, by the id of its first
+            message.
+        reply_parameters: What to reply to, when ``reply_to_message_id`` is not
+            enough: a message in another chat, or a quote of part of it.
+
+    Returns:
+        The sent messages of the copied album.
 
     Raises:
-        ValueError: the message is not part of an album, or the album holds
-            media other than photos, videos, audios and documents.
+        ValueError: When ``message_id`` is not positive, the message is not part
+            of an album, or the album holds media other than photos, videos,
+            audios and documents.
+
+    Example:
+        ```python
+        await app.copy_media_group("me", chat_id, message.id)
+
+        # New captions for the first two items
+        await app.copy_media_group("me", chat_id, message.id, captions=["One", "Two"])
+        ```
     """
     media: list[InputMedia] = []
     for index, message in enumerate(await self.get_media_group(from_chat_id, message_id)):

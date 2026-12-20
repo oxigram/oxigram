@@ -30,11 +30,24 @@ def _next_position(dialog: Dialog) -> tuple[int, int, int] | None:
 
 
 async def get_dialogs(self: Client, limit: int = 0) -> AsyncIterator[Dialog]:
-    """Iterate over the account's dialogs, newest first.
+    """Iterate over your dialogs, newest first.
 
-    Pyrogram's contract: a generator paging ``messages.getDialogs`` 100
-    at a time, each window positioned after the last dialog's top
-    message.
+    Dialogs are fetched 100 at a time as you iterate, each page starting after
+    the last dialog of the previous one. User accounts only: bots have no
+    dialog list.
+
+    Args:
+        limit: How many dialogs to yield at most. ``0``, the default, yields
+            all of them.
+
+    Yields:
+        Your dialogs, the most recently active first.
+
+    Example:
+        ```python
+        async for dialog in app.get_dialogs(limit=20):
+            print(dialog.chat.id, dialog.unread_messages_count)
+        ```
     """
     current = 0
     total = limit or (1 << 31) - 1

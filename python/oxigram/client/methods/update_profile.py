@@ -14,7 +14,24 @@ async def update_profile(
     last_name: str | None = None,
     bio: str | None = None,
 ) -> bool:
-    """Change the account's first and last name and bio; arguments left out
-    keep their value."""
+    """Change your account's name or bio.
+
+    Only the fields you pass change; the ones left out keep their value.
+
+    Args:
+        first_name: The new first name.
+        last_name: The new last name.
+        bio: The new bio, the text shown in your profile's "About" section.
+
+    Returns:
+        ``True`` on success.
+
+    Example:
+        ```python
+        await app.update_profile(first_name="Ada", last_name="Lovelace")
+
+        await app.update_profile(bio="Writing bots with oxigram")
+        ```
+    """
     await self._call(self._require_client().update_profile, first_name, last_name, bio)
     return True

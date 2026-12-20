@@ -9,11 +9,29 @@ if TYPE_CHECKING:
 
 
 async def set_chat_username(self: Client, chat_id: int | str, username: str | None) -> bool:
-    """Set the public username of a supergroup or channel; ``None`` makes
-    it private.
+    """Set or remove the public username of a supergroup or channel.
+
+    A chat with a username is public; removing it makes the chat private.
+
+    Args:
+        chat_id: The supergroup or channel: a numeric chat id or a username
+            (with or without ``@``).
+        username: The new username, without ``@``. ``None`` (or an empty
+            string) removes it.
+
+    Returns:
+        ``True`` on success.
 
     Raises:
-        ValueError: ``chat_id`` is a user or a basic group.
+        ValueError: When ``chat_id`` is a user or a basic group.
+
+    Example:
+        ```python
+        await app.set_chat_username(chat_id, "my_public_group")
+
+        # Make it private
+        await app.set_chat_username(chat_id, None)
+        ```
     """
     resolved = await self._resolve_chat_id(chat_id)
     return bool(

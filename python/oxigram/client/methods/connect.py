@@ -16,17 +16,34 @@ log = logging.getLogger(__name__)
 
 
 async def connect(self: Client) -> bool:
-    """Open the session file and connect to Telegram. Returns whether the
-    session is already signed in; :meth:`start` also signs in and starts
-    handling updates.
+    """Open the session and connect to Telegram, without signing in.
+
+    This is the first step of :meth:`Client.start`, which also signs in and
+    starts handling updates. Use it directly to drive the sign-in yourself
+    (:meth:`Client.send_code`, :meth:`Client.sign_in`, ...) and then call
+    :meth:`Client.initialize`.
 
     The session is Pyrogram's ``{name}.session`` sqlite file in ``workdir``,
-    which Pyrogram can open too; a ``session_string`` or ``in_memory`` keeps
-    it in memory instead.
+    which Pyrogram can open too; with ``session_string`` or ``in_memory`` it is
+    kept in memory instead. A ``proxy`` is used only if its scheme is
+    ``socks5``; any other scheme is ignored with a warning and the client
+    connects directly.
+
+    Returns:
+        ``True`` if the session is already signed in, ``False`` otherwise.
 
     Raises:
-        ConnectionError: the client is already connected.
-        ValueError: ``api_id``/``api_hash`` are missing.
+        ConnectionError: When the client is already connected.
+        ValueError: When ``api_id`` or ``api_hash`` is missing, or a SOCKS5
+            ``proxy`` lacks its hostname or port.
+
+    Example:
+        ```python
+        if not await app.connect():
+            sent = await app.send_code("+1 555 010 0000")
+            await app.sign_in("+1 555 010 0000", sent.phone_code_hash, input("Code: "))
+        await app.initialize()
+        ```
     """
     if self.is_connected:
         raise ConnectionError("Client is already connected")

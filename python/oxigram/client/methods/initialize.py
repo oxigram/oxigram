@@ -12,12 +12,22 @@ log = logging.getLogger(__name__)
 
 
 async def initialize(self: Client) -> None:
-    """Load the plugins and start receiving and dispatching updates, on a
-    connected, signed-in client.
+    """Load the plugins and start receiving and dispatching updates.
+
+    The last step of :meth:`Client.start`, for a client that is connected and
+    signed in. Plugins are loaded before the first update is dispatched, so
+    none is missed. With ``no_updates``, no updates are received.
 
     Raises:
-        ConnectionError: the client is not connected, or already
+        ConnectionError: When the client isn't connected, or is already
             initialized.
+
+    Example:
+        ```python
+        await app.connect()
+        await app.sign_in_bot("123456:ABC-DEF")
+        await app.initialize()
+        ```
     """
     if not self.is_connected:
         raise ConnectionError("Can't initialize a disconnected client")

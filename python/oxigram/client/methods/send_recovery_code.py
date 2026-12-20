@@ -9,6 +9,20 @@ if TYPE_CHECKING:
 
 
 async def send_recovery_code(self: Client) -> str:
-    """E-mail a two-step verification recovery code to the account's
-    recovery address; returns that address's pattern."""
+    """E-mail a recovery code for a forgotten two-step verification password.
+
+    Telegram sends the code to the recovery e-mail address set with the
+    password; pass it to :meth:`Client.recover_password`. Use it while signing
+    in, after :meth:`Client.sign_in` raised
+    :class:`~oxigram.errors.SessionPasswordNeeded`. User accounts only.
+
+    Returns:
+        The address the code went to, partly masked.
+
+    Example:
+        ```python
+        pattern = await app.send_recovery_code()
+        user = await app.recover_password(input(f"Code sent to {pattern}: "))
+        ```
+    """
     return await self._call(self._require_client().send_recovery_code)

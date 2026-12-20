@@ -32,11 +32,62 @@ async def send_message(
     message_effect_id: int | None = None,
     link_preview_options: LinkPreviewOptions | None = None,
 ) -> Message:
-    """Send a text message. Returns the sent Message.
+    """Send a text message.
 
-    The Pyrogram dialect parser runs here —
-    ``parse_mode=ParseMode.DEFAULT`` parses Markdown *and* HTML together,
-    ``MARKDOWN`` is strict Markdown, and ``entities`` overrides both.
+    The text is parsed with ``parse_mode``: the default parses Markdown and
+    HTML together, as Pyrogram does. Links in the text get a preview unless it
+    is turned off.
+
+    Args:
+        chat_id: The chat to send to: a numeric chat id, a username (with or
+            without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
+        text: The message text, 1-4096 characters after parsing.
+        parse_mode: How to parse ``text``; :attr:`~oxigram.enums.ParseMode.DEFAULT`
+            (Markdown and HTML) unless :meth:`Client.set_parse_mode` changed it.
+        entities: Formatting entities to send with ``text``, instead of
+            parsing it. ``text`` is then sent verbatim.
+        disable_web_page_preview: Send no link preview. Can't be combined
+            with ``link_preview_options``.
+        disable_notification: Deliver the message silently: recipients get a
+            notification with no sound.
+        reply_to_message_id: The id of a message in the same chat to reply to.
+            Can't be combined with ``reply_parameters``.
+        schedule_date: When to send the message, instead of now. Telegram
+            holds it in the chat's scheduled messages until then.
+        protect_content: Keep the message from being forwarded or saved.
+        reply_markup: An inline keyboard, a custom reply keyboard, or an
+            instruction to remove the reply keyboard or force a reply.
+        message_thread_id: The forum topic to send to, by the id of its
+            first message.
+        reply_parameters: What to reply to, when ``reply_to_message_id`` is not
+            enough: a message in another chat, or a quote of part of it.
+        message_effect_id: The id of a message effect (an animation played
+            when the message is shown), in private chats only.
+        link_preview_options: Which link to preview and how: its size, and
+            whether it goes above the text.
+
+    Returns:
+        The sent message.
+
+    Raises:
+        ValueError: When both ``reply_to_message_id`` and ``reply_parameters``
+            are given, or both ``disable_web_page_preview`` and
+            ``link_preview_options``.
+
+    Example:
+        ```python
+        await app.send_message("me", "Hello from **oxigram**!")
+
+        # Reply to a message, with a button under the reply
+        await app.send_message(
+            message.chat.id,
+            "Pick one",
+            reply_to_message_id=message.id,
+            reply_markup=InlineKeyboardMarkup(
+                [[InlineKeyboardButton("Docs", url="https://oxigram.dev/docs/")]]
+            ),
+        )
+        ```
     """
     message, parsed_entities = await self._parse_text_entities(text, parse_mode, entities)
     link_preview, above_text, web_page = self._link_preview(

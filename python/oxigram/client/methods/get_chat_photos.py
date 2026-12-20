@@ -14,9 +14,27 @@ if TYPE_CHECKING:
 
 
 async def get_chat_photos(self: Client, chat_id: int | str, limit: int = 0) -> AsyncIterator[Photo]:
-    """Iterate over the profile photos of a user, newest first, or of a
-    group or channel (from its photo-change messages). ``limit`` 0 means
-    all of them."""
+    """Iterate over the profile photos of a user, group or channel.
+
+    A user's photos are fetched 100 at a time as you iterate. A group's or
+    channel's photos come from the service messages announcing each photo
+    change, so a photo whose message was deleted is not yielded.
+
+    Args:
+        chat_id: The user, group or channel: a numeric id, a username (with or
+            without ``@``), or ``"me"`` / ``"self"`` for yourself.
+        limit: How many photos to yield at most. ``0``, the default, yields all
+            of them.
+
+    Yields:
+        The profile photos, newest first.
+
+    Example:
+        ```python
+        async for photo in app.get_chat_photos("me"):
+            print(photo.file_id, photo.date)
+        ```
+    """
     resolved = await self._resolve_chat_id(chat_id)
     current = 0
     total = limit or 1 << 31

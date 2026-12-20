@@ -18,8 +18,28 @@ async def stop_poll(
     message_id: int,
     reply_markup: InlineKeyboardMarkup | None = None,
 ) -> Poll:
-    """Close a poll the account sent, optionally replacing the message's
-    inline keyboard. Returns the final poll."""
+    """Close a poll, so no one can vote in it anymore.
+
+    Only a poll you sent can be closed.
+
+    Args:
+        chat_id: The chat the poll is in: a numeric chat id, a username (with or
+            without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
+        message_id: The id of the message that holds the poll.
+        reply_markup: A new inline keyboard for the poll's message.
+
+    Returns:
+        The closed poll, with its final results.
+
+    Raises:
+        oxigram.errors.OxigramError: When the message holds no poll, or
+            Telegram's reply carries none.
+
+    Example:
+        ```python
+        poll = await app.stop_poll(chat_id, message.id)
+        ```
+    """
     fetched: Any = await self.get_messages(chat_id, message_id)
     poll = fetched.poll if fetched is not None else None
     if poll is None or poll.id is None:

@@ -20,14 +20,43 @@ async def edit_message_media(
     reply_markup: ReplyMarkup | None = None,
     file_name: str | None = None,
 ) -> Message:
-    """Replace a message's animation/audio/document/photo/video.
+    """Replace the media of a message.
 
-    ``media`` is one of the :class:`~oxigram.types.InputMedia` descriptors;
-    its ``media`` field accepts the same four input
-    kinds every send method does — a local path, an HTTP(S) URL, a
-    ``file_id``, or the raw bytes / a binary file object. A caption of
-    ``None`` keeps the original (``""`` clears it). Returns the edited
-    Message.
+    The new media can be an animation, audio, document, photo or video.
+
+    Args:
+        chat_id: The chat the message is in: a numeric chat id, a username (with
+            or without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
+        message_id: The id of the message to edit.
+        media: The new media, as an :class:`~oxigram.types.InputMediaAnimation`,
+            :class:`~oxigram.types.InputMediaAudio`,
+            :class:`~oxigram.types.InputMediaDocument`,
+            :class:`~oxigram.types.InputMediaPhoto` or
+            :class:`~oxigram.types.InputMediaVideo`. Its ``media`` takes what the
+            send methods take: a local file path, an HTTP(S) URL for Telegram to
+            download, the ``file_id`` of a file already on Telegram, or raw bytes
+            or a binary file object. Its ``caption`` replaces the message's
+            caption: ``None`` keeps the current one, and ``""`` (the descriptors'
+            default) clears it.
+        reply_markup: An inline keyboard, a custom reply keyboard, or an
+            instruction to remove the reply keyboard or force a reply.
+        file_name: The name to give an uploaded file. For a binary file object
+            it overrides the object's ``.name``.
+
+    Returns:
+        The edited message.
+
+    Raises:
+        TypeError: When ``media.media`` is a file object opened in text mode.
+
+    Example:
+        ```python
+        from oxigram.types import InputMediaPhoto
+
+        await app.edit_message_media(
+            chat_id, message.id, InputMediaPhoto("photo.jpg", caption="A new photo")
+        )
+        ```
     """
     meta = media._to_native_meta()
     value, name = _normalize_media_input(media.media, file_name, "media")

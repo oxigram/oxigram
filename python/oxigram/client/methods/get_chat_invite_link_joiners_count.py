@@ -13,7 +13,22 @@ if TYPE_CHECKING:
 async def get_chat_invite_link_joiners_count(
     self: Client, chat_id: int | str, invite_link: str
 ) -> int:
-    """How many users joined a chat by ``invite_link``."""
+    """Count the users who joined a chat through an invite link.
+
+    Args:
+        chat_id: The group, supergroup or channel: a numeric chat id or a
+            username (with or without ``@``).
+        invite_link: The invite link, in full (``"https://t.me/+..."``), as
+            :attr:`~oxigram.types.ChatInviteLink.invite_link` holds it.
+
+    Returns:
+        How many users joined through the link.
+
+    Example:
+        ```python
+        count = await app.get_chat_invite_link_joiners_count(chat_id, "https://t.me/+AbCdEf123")
+        ```
+    """
     resolved = await self._resolve_chat_id(chat_id)
     page = await _joiners_page(self, resolved, invite_link, False, None, 1)
     return page["count"]

@@ -21,9 +21,41 @@ async def edit_inline_text(
     show_caption_above_media: bool | None = None,
     link_preview_options: LinkPreviewOptions | None = None,
 ) -> bool:
-    """Edit the text of a message sent through inline mode (bots only).
-    ``show_caption_above_media`` applies when the text is a caption (see
-    :meth:`edit_inline_caption`)."""
+    """Edit the text of a message sent through inline mode.
+
+    Bots only. The new text is parsed with ``parse_mode``, as in
+    :meth:`Client.send_message`. On a media message this edits the caption (see
+    :meth:`Client.edit_inline_caption`).
+
+    Args:
+        inline_message_id: The id of the inline message to edit, from the
+            callback query or chosen inline result it came with.
+        text: The new message text.
+        parse_mode: How to parse ``text``; :attr:`~oxigram.enums.ParseMode.DEFAULT`
+            (Markdown and HTML) unless :meth:`Client.set_parse_mode` changed it.
+        disable_web_page_preview: Show no link preview. Can't be combined with
+            ``link_preview_options``.
+        reply_markup: An inline keyboard to attach to the message.
+        show_caption_above_media: Show the caption above the media instead of
+            below it, when the message is a media message.
+        link_preview_options: Which link to preview and how: its size, and
+            whether it goes above the text.
+
+    Returns:
+        Whether Telegram applied the edit (``True`` on success).
+
+    Raises:
+        ValueError: When both ``disable_web_page_preview`` and
+            ``link_preview_options`` are given.
+
+    Example:
+        ```python
+        @app.on_callback_query()
+        async def on_press(client, query):
+            if query.inline_message_id:
+                await client.edit_inline_text(query.inline_message_id, "Pressed!")
+        ```
+    """
     message, parsed_entities = await self._parse_text_entities(text, parse_mode, None)
     link_preview, above_text, web_page = self._link_preview(
         message, parsed_entities, disable_web_page_preview, link_preview_options

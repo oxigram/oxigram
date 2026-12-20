@@ -28,7 +28,41 @@ async def send_location(
     reply_parameters: ReplyParameters | None = None,
     message_effect_id: int | None = None,
 ) -> Message:
-    """Send a location. Returns the sent Message."""
+    """Send a point on the map.
+
+    Args:
+        chat_id: The chat to send to: a numeric chat id, a username (with or
+            without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
+        latitude: The point's latitude, in degrees.
+        longitude: The point's longitude, in degrees.
+        disable_notification: Deliver the message silently: recipients get a
+            notification with no sound.
+        reply_to_message_id: The id of a message in the same chat to reply to.
+            Can't be combined with ``reply_parameters``.
+        schedule_date: When to send the message, instead of now. Telegram
+            holds it in the chat's scheduled messages until then.
+        protect_content: Keep the message from being forwarded or saved.
+        reply_markup: An inline keyboard, a custom reply keyboard, or an
+            instruction to remove the reply keyboard or force a reply.
+        message_thread_id: The forum topic to send to, by the id of its
+            first message.
+        reply_parameters: What to reply to, when ``reply_to_message_id`` is not
+            enough: a message in another chat, or a quote of part of it.
+        message_effect_id: The id of a message effect (an animation played
+            when the message is shown), in private chats only.
+
+    Returns:
+        The sent message.
+
+    Raises:
+        ValueError: When both ``reply_to_message_id`` and ``reply_parameters``
+            are given.
+
+    Example:
+        ```python
+        await app.send_location("me", 51.500729, -0.124625)
+        ```
+    """
     return await self._send(
         self._require_client().send_location,
         chat_id,

@@ -43,7 +43,83 @@ async def send_video(
     message_effect_id: int | None = None,
     show_caption_above_media: bool | None = None,
 ) -> Message | None:
-    """Send a video. Returns the sent Message."""
+    """Send a video.
+
+    ``duration``, ``width``, ``height``, ``thumb``, ``file_name`` and
+    ``supports_streaming`` describe a file being uploaded; they're ignored
+    when ``video`` is a URL or a ``file_id``.
+
+    Args:
+        chat_id: The chat to send to: a numeric chat id, a username (with or
+            without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
+        video: The video to send, tried in this order: a path to a local file
+            (``str`` or ``pathlib.Path``), an HTTP(S) URL for Telegram to
+            download, the ``file_id`` of a video already on Telegram (such as
+            ``message.video.file_id``), or raw bytes or a binary file object
+            (its ``.name``, if any, names the upload).
+        caption: A caption for the video.
+        parse_mode: How to parse ``caption``; :attr:`~oxigram.enums.ParseMode.DEFAULT`
+            (Markdown and HTML) unless :meth:`Client.set_parse_mode` changed it.
+        caption_entities: Formatting entities to send with ``caption``, instead
+            of parsing it. ``caption`` is then sent verbatim.
+        has_spoiler: Cover the video with a spoiler animation until it's
+            tapped.
+        ttl_seconds: Make the video self-destruct this many seconds after the
+            recipient opens it.
+        duration: The video's length, in seconds.
+        width: The video's width, in pixels.
+        height: The video's height, in pixels.
+        thumb: A thumbnail for the video: a path to a local file, raw bytes or
+            a binary file object. It should be a small JPEG image.
+        file_name: The name to upload the file under; its extension also sets
+            the file's MIME type. Defaults to the local file's name or the file
+            object's ``.name``. Unnamed bytes are uploaded as ``video.mp4``.
+        supports_streaming: Mark the video as suitable for streaming, so it
+            can play while it downloads. Turn it off for files that can't.
+        disable_notification: Deliver the message silently: recipients get a
+            notification with no sound.
+        reply_to_message_id: The id of a message in the same chat to reply to.
+            Can't be combined with ``reply_parameters``.
+        schedule_date: When to send the message, instead of now. Telegram
+            holds it in the chat's scheduled messages until then.
+        protect_content: Keep the message from being forwarded or saved.
+        reply_markup: An inline keyboard, a custom reply keyboard, or an
+            instruction to remove the reply keyboard or force a reply.
+        progress: A callback to follow the upload, called as
+            ``progress(current, total, *progress_args)`` with the bytes sent so
+            far and the file's size. It may be a coroutine function. Calling
+            :meth:`Client.stop_transmission` in it cancels the upload.
+        progress_args: Extra arguments for ``progress``, passed after
+            ``current`` and ``total``.
+        message_thread_id: The forum topic to send to, by the id of its
+            first message.
+        reply_parameters: What to reply to, when ``reply_to_message_id`` is not
+            enough: a message in another chat, or a quote of part of it.
+        message_effect_id: The id of a message effect (an animation played
+            when the message is shown), in private chats only.
+        show_caption_above_media: Show the caption above the media instead of
+            below it.
+
+    Returns:
+        The sent message, or ``None`` if ``progress`` stopped the upload.
+
+    Raises:
+        ValueError: When ``video`` is a string that is neither an existing
+            file, an HTTP(S) URL nor a valid video ``file_id``, or when both
+            ``reply_to_message_id`` and ``reply_parameters`` are given.
+        TypeError: When ``video`` or ``thumb`` is a file object opened in text
+            mode.
+
+    Example:
+        ```python
+        await app.send_video("me", "clip.mp4", caption="Look at this")
+
+        # With its metadata and a thumbnail
+        await app.send_video(
+            chat_id, "clip.mp4", duration=12, width=1280, height=720, thumb="clip.jpg"
+        )
+        ```
+    """
     thumb = _normalize_thumb(thumb)
     video, file_name = _normalize_media_input(video, file_name, "video")
     caption, parsed_entities = await self._parse_text_entities(

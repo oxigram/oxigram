@@ -32,26 +32,72 @@ async def send_story(
     music: Audio | str | None = None,
     album_ids: Iterable[int] | None = None,
 ) -> Story:
-    """Post a story and return it.
+    """Post a story.
 
-    Parameters:
-        chat_id: Where to post it: ``"me"`` for the account's own stories,
-            or a channel it may post stories in.
-        media: An :obj:`~oxigram.types.InputMediaPhoto` or
-            :obj:`~oxigram.types.InputMediaVideo` (a path, bytes, a binary
-            file or a ``file_id``; not a URL).
-        caption: The caption, replacing the media's own.
-        period: Seconds the story stays up: 6, 12, 24 (the default) or 48
-            hours; other than 24 needs Premium.
-        privacy: Who may see it (:obj:`~oxigram.enums.StoryPrivacy`, public
-            by default).
-        allowed_users: With ``SELECTED_USERS``, who may see it.
-        disallowed_users: Users left out of a public or contacts story.
-        pinned: Keep it on the profile after it expires.
-        protect_content: Forbid forwarding and saving it.
-        areas: Clickable areas on it (``StoryArea*``).
-        music: An audio (or its ``file_id``) to play with it.
-        album_ids: The story albums to add it to.
+    Stories are photos or videos shown on a profile for a limited time. You
+    can post on your own profile or in a channel that lets you post stories
+    (see :meth:`Client.get_chats_to_send_stories`).
+
+    Args:
+        chat_id: Where to post: ``"me"`` / ``"self"`` for your own stories, or
+            a channel you may post stories in, by numeric chat id or username
+            (with or without ``@``).
+        media: The photo or video, as an :class:`~oxigram.types.InputMediaPhoto`
+            or :class:`~oxigram.types.InputMediaVideo`. Its media can be a
+            local file path, the ``file_id`` of a photo or video already on
+            Telegram, or raw bytes or a binary file object; stories can't be
+            posted from a URL. Its caption is used unless ``caption`` is given.
+        caption: The story's caption, replacing the one in ``media``.
+        parse_mode: How to parse ``caption``; :attr:`~oxigram.enums.ParseMode.DEFAULT`
+            (Markdown and HTML) unless :meth:`Client.set_parse_mode` changed it.
+        caption_entities: Formatting entities to send with ``caption``,
+            instead of parsing it. ``caption`` is then sent verbatim.
+        period: How long the story stays up, in seconds: 6, 12, 24 or 48
+            hours. Telegram's default is 24 hours; the others need Premium.
+        privacy: Who may see the story. Everyone
+            (:attr:`~oxigram.enums.StoryPrivacy.PUBLIC`) if omitted.
+        allowed_users: The users who may see the story, with
+            :attr:`~oxigram.enums.StoryPrivacy.SELECTED_USERS` (required
+            then): numeric user ids or usernames.
+        disallowed_users: Users to leave out of the audience, such as from a
+            public or contacts-only story: numeric user ids or usernames.
+        pinned: Keep the story on the profile after it expires. Turn it off
+            to let it disappear.
+        protect_content: Keep the story from being forwarded or saved.
+        areas: Clickable areas to place on the story, such as a
+            :class:`~oxigram.types.StoryAreaLink`, a
+            :class:`~oxigram.types.StoryAreaLocation` or a
+            :class:`~oxigram.types.StoryAreaSuggestedReaction`.
+        music: An audio to play with the story: an
+            :class:`~oxigram.types.Audio` or the ``file_id`` of one already on
+            Telegram.
+        album_ids: The ids of the story albums to add the story to.
+
+    Returns:
+        The posted story.
+
+    Raises:
+        ValueError: When ``media`` is not a photo or a video, or ``privacy``
+            is :attr:`~oxigram.enums.StoryPrivacy.SELECTED_USERS` without
+            ``allowed_users``.
+        TypeError: When ``media`` holds a file object opened in text mode.
+        ~oxigram.errors.OxigramError: When Telegram's reply carries no story.
+
+    Example:
+        ```python
+        from oxigram import enums
+        from oxigram.types import InputMediaPhoto, InputMediaVideo
+
+        await app.send_story("me", InputMediaPhoto("photo.jpg"), caption="Hello!")
+
+        # A video only your contacts see, gone after it expires
+        await app.send_story(
+            "me",
+            InputMediaVideo("clip.mp4"),
+            privacy=enums.StoryPrivacy.CONTACTS,
+            pinned=False,
+        )
+        ```
     """
     value, thumb, meta = await story_media(self, media, caption, parse_mode, caption_entities)
     payload = await self._call(

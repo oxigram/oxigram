@@ -10,11 +10,21 @@ if TYPE_CHECKING:
 
 
 async def disconnect(self: Client) -> None:
-    """Close the connection to Telegram and the session file.
+    """Close the connection to Telegram and the session.
+
+    The last step of :meth:`Client.stop`. A client that is handling updates
+    must be terminated first, with :meth:`Client.terminate`.
 
     Raises:
-        ConnectionError: the client is not connected, or still initialized
-            (:meth:`terminate` it first).
+        ConnectionError: When the client isn't connected, or is still
+            handling updates.
+
+    Example:
+        ```python
+        await app.connect()
+        me = await app.get_me()
+        await app.disconnect()
+        ```
     """
     if not self.is_connected:
         raise ConnectionError("Client is already disconnected")

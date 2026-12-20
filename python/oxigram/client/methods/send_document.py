@@ -37,12 +37,72 @@ async def send_document(
     reply_parameters: ReplyParameters | None = None,
     message_effect_id: int | None = None,
 ) -> Message | None:
-    """Send a document (a file, sent as-is). Returns the sent Message.
+    """Send a file as a document.
 
-    ``document`` accepts what Pyrogram does: a local path, an HTTP(S)
-    URL (Telegram fetches it), a document ``file_id``, or a binary
-    file object. ``force_document`` stops Telegram from re-rendering
-    media (e.g. a photo sent as a compressed file).
+    The file is sent as it is, uncompressed. ``thumb`` and ``file_name``
+    apply when the file is uploaded; they're ignored when ``document`` is a
+    URL or a ``file_id``.
+
+    Args:
+        chat_id: The chat to send to: a numeric chat id, a username (with or
+            without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
+        document: The file to send, tried in this order: a path to a local
+            file (``str`` or ``pathlib.Path``), an HTTP(S) URL for Telegram to
+            download, the ``file_id`` of a document already on Telegram, or
+            raw bytes or a binary file object (its ``.name``, if any, names the
+            upload). A ``file_id`` of another kind, such as a video's, is
+            refused: send those with :meth:`Client.send_cached_media`.
+        thumb: A thumbnail for the document: a path to a local file, raw bytes
+            or a binary file object. It should be a small JPEG image.
+        caption: A caption for the document.
+        parse_mode: How to parse ``caption``; :attr:`~oxigram.enums.ParseMode.DEFAULT`
+            (Markdown and HTML) unless :meth:`Client.set_parse_mode` changed it.
+        caption_entities: Formatting entities to send with ``caption``, instead
+            of parsing it. ``caption`` is then sent verbatim.
+        file_name: The name to upload the file under; its extension also sets
+            the file's MIME type. Defaults to the local file's name or the file
+            object's ``.name``. Unnamed bytes are uploaded as ``file.zip``.
+        force_document: Keep the file a plain document: Telegram won't treat it
+            as the media kind its type suggests (a video, an audio, a GIF).
+        disable_notification: Deliver the message silently: recipients get a
+            notification with no sound.
+        reply_to_message_id: The id of a message in the same chat to reply to.
+            Can't be combined with ``reply_parameters``.
+        schedule_date: When to send the message, instead of now. Telegram
+            holds it in the chat's scheduled messages until then.
+        protect_content: Keep the message from being forwarded or saved.
+        reply_markup: An inline keyboard, a custom reply keyboard, or an
+            instruction to remove the reply keyboard or force a reply.
+        progress: A callback to follow the upload, called as
+            ``progress(current, total, *progress_args)`` with the bytes sent so
+            far and the file's size. It may be a coroutine function. Calling
+            :meth:`Client.stop_transmission` in it cancels the upload.
+        progress_args: Extra arguments for ``progress``, passed after
+            ``current`` and ``total``.
+        message_thread_id: The forum topic to send to, by the id of its
+            first message.
+        reply_parameters: What to reply to, when ``reply_to_message_id`` is not
+            enough: a message in another chat, or a quote of part of it.
+        message_effect_id: The id of a message effect (an animation played
+            when the message is shown), in private chats only.
+
+    Returns:
+        The sent message, or ``None`` if ``progress`` stopped the upload.
+
+    Raises:
+        ValueError: When ``document`` is a string that is neither an existing
+            file, an HTTP(S) URL nor a valid document ``file_id``, or when both
+            ``reply_to_message_id`` and ``reply_parameters`` are given.
+        TypeError: When ``document`` or ``thumb`` is a file object opened in
+            text mode.
+
+    Example:
+        ```python
+        await app.send_document("me", "report.pdf", caption="This month's report")
+
+        # Bytes built in memory, named so the file gets the right type
+        await app.send_document(chat_id, csv_bytes, file_name="export.csv")
+        ```
     """
     thumb = _normalize_thumb(thumb)
     document, file_name = _normalize_media_input(document, file_name, "document")

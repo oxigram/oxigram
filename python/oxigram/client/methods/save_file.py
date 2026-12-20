@@ -22,12 +22,49 @@ async def save_file(
     progress: Callable[..., Any] | None = None,
     progress_args: tuple = (),
 ) -> Any:
-    """Upload a local file (a path or a binary file object) and return the
-    raw ``InputFile`` that raw requests (``Client.invoke``) take; ``None``
-    for no ``path``. ``progress(current, total, *progress_args)`` follows
-    the upload; stopping it from there raises `StopTransmission`. Uploads
-    stream inside the native core, so ``file_id`` and ``file_part``
-    (resuming) are not used."""
+    """Upload a file to Telegram, for use in raw API calls.
+
+    The typed ``send_*`` methods upload files themselves; this is for building
+    raw requests with :meth:`Client.invoke`, which take the uploaded file as a
+    raw ``InputFile`` object.
+
+    Args:
+        path: The file to upload: a local file path, raw bytes, or a binary
+            file object (its ``.name``, if any, names the upload). ``None``
+            uploads nothing.
+        file_id: Not used: oxigram can't resume an upload. Accepted for
+            compatibility.
+        file_part: Not used, like ``file_id``.
+        progress: A callback to follow the upload, called as
+            ``progress(current, total, *progress_args)`` with the bytes sent so
+            far and the file's size. It may be a coroutine function. Calling
+            :meth:`Client.stop_transmission` in it cancels the upload.
+        progress_args: Extra arguments for ``progress``, passed after
+            ``current`` and ``total``.
+
+    Returns:
+        The uploaded file as a raw ``InputFile`` object, or ``None`` when
+        ``path`` is ``None``.
+
+    Raises:
+        StopTransmission: When ``progress`` stopped the upload.
+        TypeError: When a file object isn't opened in binary mode.
+
+    Example:
+        ```python
+        from oxigram import raw
+
+        file = await app.save_file("report.pdf")
+        await app.invoke(
+            raw.functions.messages.UploadMedia(
+                peer=await app.resolve_peer("me"),
+                media=raw.types.InputMediaUploadedDocument(
+                    file=file, mime_type="application/pdf", attributes=[]
+                ),
+            )
+        )
+        ```
+    """
     if path is None:
         return None
     from ...dispatcher import _read_tl

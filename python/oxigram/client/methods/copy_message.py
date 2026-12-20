@@ -30,8 +30,56 @@ async def copy_message(
     message_thread_id: int | None = None,
     reply_parameters: ReplyParameters | None = None,
 ) -> Message | None:
-    """Copy a message of ``from_chat_id`` into ``chat_id``: the same
-    content, sent anew (see :meth:`Message.copy`)."""
+    """Send a copy of a message, without the forward header.
+
+    The message is fetched from ``from_chat_id`` and sent anew to ``chat_id``
+    with the same text or media, as :meth:`~oxigram.types.Message.copy` does.
+    Service and empty messages, and game messages when you are a user account,
+    can't be copied: a warning is logged and ``None`` returned, as in Pyrogram.
+
+    Args:
+        chat_id: The chat to send the copy to: a numeric chat id, a username
+            (with or without ``@``), or ``"me"`` / ``"self"`` for your own Saved
+            Messages.
+        from_chat_id: The chat the message is in, in the same forms as
+            ``chat_id``.
+        message_id: The id of the message to copy.
+        caption: A new caption for a media message. ``None`` keeps the original
+            caption with its formatting.
+        parse_mode: How to parse ``caption``; :attr:`~oxigram.enums.ParseMode.DEFAULT`
+            (Markdown and HTML) unless :meth:`Client.set_parse_mode` changed it.
+        caption_entities: Formatting entities to send with ``caption``, instead
+            of parsing it. ``caption`` is then sent verbatim.
+        disable_notification: Deliver the message silently: recipients get a
+            notification with no sound.
+        reply_to_message_id: The id of a message in the same chat to reply to.
+            Can't be combined with ``reply_parameters``.
+        schedule_date: When to send the message, instead of now. Telegram holds
+            it in the chat's scheduled messages until then.
+        protect_content: Keep the message from being forwarded or saved.
+        reply_markup: An inline keyboard, a custom reply keyboard, or an
+            instruction to remove the reply keyboard or force a reply. Left out,
+            the original message's keyboard is copied; ``None`` sends the copy
+            without one.
+        message_thread_id: The forum topic to send to, by the id of its first
+            message.
+        reply_parameters: What to reply to, when ``reply_to_message_id`` is not
+            enough: a message in another chat, or a quote of part of it.
+
+    Returns:
+        The sent copy, or ``None`` if the message can't be copied.
+
+    Raises:
+        ValueError: When the message holds media that can't be copied.
+
+    Example:
+        ```python
+        await app.copy_message("me", chat_id, message.id)
+
+        # Copy a photo with a different caption
+        await app.copy_message("me", chat_id, message.id, caption="Copied")
+        ```
+    """
     fetched: Any = await self.get_messages(from_chat_id, message_id)
     message: Message = fetched
     return await message.copy(

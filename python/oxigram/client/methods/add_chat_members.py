@@ -15,8 +15,29 @@ async def add_chat_members(
     user_ids: int | str | Iterable[int | str],
     forward_limit: int = 100,
 ) -> bool:
-    """Add one user or several to a group or channel. In a basic group the
-    new members see up to ``forward_limit`` earlier messages."""
+    """Add users to a group, supergroup or channel.
+
+    Args:
+        chat_id: The group, supergroup or channel: a numeric chat id or a
+            username (with or without ``@``).
+        user_ids: The user to add, or an iterable of users: each a numeric user
+            id or a username (with or without ``@``).
+        forward_limit: How many of the latest messages the new members can see,
+            in basic groups only. Supergroups and channels ignore it.
+
+    Returns:
+        ``True`` on success.
+
+    Raises:
+        ValueError: When ``chat_id`` is a user.
+
+    Example:
+        ```python
+        await app.add_chat_members(chat_id, user_id)
+
+        await app.add_chat_members(chat_id, [user_id, "username"])
+        ```
+    """
     if isinstance(user_ids, (int, str)):
         user_ids = [user_ids]
     resolved = await self._resolve_chat_id(chat_id)

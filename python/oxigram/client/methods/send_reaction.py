@@ -29,15 +29,32 @@ async def send_reaction(
     *,
     add_to_recent: bool = False,
 ) -> bool:
-    """Send a reaction to a message.
+    """React to a message, or take your reactions back.
 
-    Returns ``True`` on success.
+    The reactions given replace the ones you had on the message.
 
-    ``emoji`` is an emoji, a custom emoji id (``int``), or a list of them
-    (Premium accounts and channels set several at once); ``""`` (the
-    default) retracts the account's reactions. ``big=True`` shows a bigger
-    and longer animation, and ``add_to_recent`` puts the reaction among the
-    account's recently used ones.
+    Args:
+        chat_id: The chat the message is in: a numeric chat id, a username
+            (with or without ``@``), or ``"me"`` / ``"self"`` for your own
+            Saved Messages.
+        message_id: The id of the message to react to.
+        emoji: The reaction: an emoji, a custom emoji id (an ``int``), or a
+            list of them to set several at once (Premium accounts and
+            channels can). ``""`` (the default), ``None`` or an empty list
+            removes your reactions.
+        big: Play a bigger, longer animation for the reaction.
+        add_to_recent: Add the reaction to your recently used ones.
+
+    Returns:
+        ``True`` on success.
+
+    Example:
+        ```python
+        await app.send_reaction(chat_id, message.id, "👍")
+
+        # Take it back
+        await app.send_reaction(chat_id, message.id)
+        ```
     """
     resolved = await self._resolve_chat_id(chat_id)
     return bool(

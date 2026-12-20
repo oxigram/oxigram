@@ -10,6 +10,21 @@ if TYPE_CHECKING:
 
 
 def guess_mime_type(self: Client, filename: str) -> str | None:
-    """The MIME type a file name's extension stands for (``"photo.jpg"`` ->
-    ``"image/jpeg"``), or None for an unknown one."""
+    """Guess the MIME type of a file from its name's extension.
+
+    The guess comes from Python's :mod:`mimetypes` registry, including its
+    non-standard types.
+
+    Args:
+        filename: A file name or path, such as ``"photo.jpg"``.
+
+    Returns:
+        The MIME type, such as ``"image/jpeg"``, or ``None`` for an unknown
+        extension.
+
+    Example:
+        ```python
+        app.guess_mime_type("photo.jpg")  # "image/jpeg"
+        ```
+    """
     return mimetypes.guess_type(filename, strict=False)[0]

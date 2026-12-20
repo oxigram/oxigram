@@ -87,11 +87,61 @@ async def download_media(
 ) -> str | io.BytesIO | None:
     """Download the media of a message, a media object or a ``file_id``.
 
-    ``file_name`` ending in a separator is a directory (default
-    ``downloads/``). Returns the absolute path of the written file, or a
-    named ``BytesIO`` with ``in_memory``. ``progress(current, total,
-    *progress_args)`` is called after every chunk. With ``block=False`` the
-    download runs in the background and this returns ``None``.
+    A message's media is looked for in this order: audio, document, photo,
+    sticker, animation, video, voice, video note, new chat photo; the first one
+    found is downloaded.
+
+    When ``file_name`` names a directory, the file keeps the media's own file
+    name, or else gets one like ``photo_2024-01-31_12-00-00_<random>.jpg``,
+    with an extension guessed from its MIME type or its kind (a bare
+    ``file_id`` gets no extension). A bare file name with no directory goes
+    into ``downloads/``. Relative paths are relative to the current working
+    directory, and missing directories are created.
+
+    Args:
+        message: What to download: a :class:`~oxigram.types.Message` with
+            media, a media object such as :class:`~oxigram.types.Photo` or
+            :class:`~oxigram.types.Document`, or the ``file_id`` of a file on
+            Telegram.
+        file_name: Where to save the file. A path ending in a separator
+            (``/``, the default ``"downloads/"``) is a directory to save it
+            in under its own name; anything else is the file's path.
+        in_memory: Keep the file in memory instead of writing it to disk:
+            a :class:`io.BytesIO` is returned, named after the file
+            (its ``.name``) and positioned at the start.
+        block: Wait until the download is done. Turn it off to download in the
+            background: this then returns ``None`` at once.
+        progress: A callback to follow the download, called as
+            ``progress(current, total, *progress_args)`` with the bytes
+            received so far and the file's size (``0`` when unknown, as for a
+            bare ``file_id``). It may be a coroutine function. Calling
+            :meth:`Client.stop_transmission` in it cancels the download.
+        progress_args: Extra arguments for ``progress``, passed after
+            ``current`` and ``total``.
+
+    Returns:
+        The absolute path of the downloaded file; with ``in_memory``, the
+        file as a :class:`io.BytesIO`. ``None`` if ``block`` is off or
+        ``progress`` stopped the download.
+
+    Raises:
+        ValueError: When ``message`` holds no downloadable media.
+
+    Example:
+        ```python
+        # Into downloads/, under the file's own name
+        path = await app.download_media(message)
+
+        # To a chosen path, following the progress
+        async def progress(current, total):
+            print(f"{current * 100 / total:.1f}%")
+
+        await app.download_media(message, "files/photo.jpg", progress=progress)
+
+        # In memory
+        file = await app.download_media(message, in_memory=True)
+        data = file.getvalue()
+        ```
     """
     if isinstance(message, str):
         kind, media, file_id = "document", None, message

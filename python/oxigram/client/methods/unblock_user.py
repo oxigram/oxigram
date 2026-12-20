@@ -9,6 +9,19 @@ if TYPE_CHECKING:
 
 
 async def unblock_user(self: Client, user_id: int | str) -> bool:
-    """Unblock a user."""
+    """Unblock a user blocked with :meth:`Client.block_user`.
+
+    Args:
+        user_id: The user to unblock: a numeric user id or a username (with or
+            without ``@``).
+
+    Returns:
+        ``True`` on success.
+
+    Example:
+        ```python
+        await app.unblock_user("username")
+        ```
+    """
     resolved = await self._resolve_chat_id(user_id)
     return bool(await self._call(self._require_client().block_user, resolved, False))

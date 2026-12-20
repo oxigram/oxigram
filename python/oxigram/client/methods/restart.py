@@ -9,8 +9,33 @@ if TYPE_CHECKING:
 
 
 async def restart(self: Client, block: bool = True) -> Client:
-    """Stop the client and start it again (with ``block=False``, in the
-    background)."""
+    """Stop the client and start it again.
+
+    This is :meth:`Client.stop` followed by :meth:`Client.start`.
+
+    Args:
+        block: Wait until the client has restarted. Turn it off to restart from
+            inside a handler (a blocking stop waits for the running handlers,
+            including that one): the restart then runs in the background and
+            this returns at once.
+
+    Returns:
+        The client itself.
+
+    Raises:
+        ConnectionError: When the client isn't started (raised here only when
+            ``block`` is on).
+
+    Example:
+        ```python
+        await app.restart()
+
+        # From inside a handler
+        @app.on_message(filters.command("restart") & filters.me)
+        async def restart(client, message):
+            await client.restart(block=False)
+        ```
+    """
 
     async def cycle() -> None:
         await self.stop()

@@ -12,9 +12,25 @@ if TYPE_CHECKING:
 
 
 async def get_all_stories(self: Client, hidden: bool = False) -> AsyncIterator[ChatStories]:
-    """Iterate over the chats the account follows that have stories up,
-    each with its stories, as the story list shows them. ``hidden`` lists
-    the chats whose stories the account hid instead."""
+    """Iterate over the chats you follow that have stories up, each with its stories.
+
+    Chats come in the order the story list at the top of Telegram's chat
+    list shows them, fetched page by page as you iterate.
+
+    Args:
+        hidden: List the chats whose stories you hid instead (see
+            :meth:`Client.hide_chat_stories`).
+
+    Yields:
+        One :class:`~oxigram.types.ChatStories` per chat: the chat, its
+        active stories, and the id of the last one you have seen.
+
+    Example:
+        ```python
+        async for chat_stories in app.get_all_stories():
+            print(chat_stories.chat.id, len(chat_stories.stories))
+        ```
+    """
     state: str | None = None
     first = True
     while True:

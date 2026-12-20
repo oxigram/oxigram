@@ -15,12 +15,32 @@ if TYPE_CHECKING:
 async def get_chat(self: Client, chat_id: int | str) -> Chat | ChatPreview:
     """Get up to date information about a chat.
 
-    The core fetches the full chat and the pinned message's id; the pinned
-    message itself is then fetched with ``get_messages``. The returned Chat
-    (and its linked chat, if any) is bound to this client.
+    The chat comes with its full details: description, member count, invite
+    link, linked chat and pinned message among them. The returned chat (and
+    its linked chat, if any) is bound to this client, so its shortcut methods
+    work.
 
-    ``chat_id`` may also be an invite link: the chat it leads to, or a
-    :class:`ChatPreview` when the account has not joined it.
+    ``chat_id`` may also be an invite link. If you can already see the chat it
+    leads to (as a member, for example), you get that chat; otherwise you get a
+    :class:`~oxigram.types.ChatPreview` with what the link shows to
+    non-members.
+
+    Args:
+        chat_id: The chat to look up: a numeric chat id, a username (with or
+            without ``@``), ``"me"`` / ``"self"`` for your own account, or an
+            invite link (``https://t.me/+...`` or ``https://t.me/joinchat/...``).
+
+    Returns:
+        The chat, or a preview of it when ``chat_id`` is an invite link to a
+        chat you haven't joined.
+
+    Example:
+        ```python
+        chat = await app.get_chat("username")
+        print(chat.title, chat.members_count)
+
+        preview = await app.get_chat("https://t.me/+AbCdEf123456")
+        ```
     """
     match = self.INVITE_LINK_RE.match(str(chat_id))
     if match:

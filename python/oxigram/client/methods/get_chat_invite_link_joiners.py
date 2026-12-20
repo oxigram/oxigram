@@ -71,7 +71,27 @@ async def _joiners(
 async def get_chat_invite_link_joiners(
     self: Client, chat_id: int | str, invite_link: str, limit: int = 0
 ) -> AsyncIterator[ChatJoiner]:
-    """Iterate over the users who joined a chat by ``invite_link``, latest
-    first. ``limit`` 0 means all of them."""
+    """Iterate over the users who joined a chat through an invite link.
+
+    The most recent joiners come first. They are fetched 100 at a time as you
+    iterate.
+
+    Args:
+        chat_id: The group, supergroup or channel: a numeric chat id or a
+            username (with or without ``@``).
+        invite_link: The invite link, in full (``"https://t.me/+..."``), as
+            :attr:`~oxigram.types.ChatInviteLink.invite_link` holds it.
+        limit: How many joiners to yield at most. ``0``, the default, yields
+            all of them.
+
+    Yields:
+        The users who joined through the link, with when they joined.
+
+    Example:
+        ```python
+        async for joiner in app.get_chat_invite_link_joiners(chat_id, "https://t.me/+AbCdEf123"):
+            print(joiner.user.first_name, joiner.date)
+        ```
+    """
     async for joiner in _joiners(self, chat_id, limit, invite_link=invite_link):
         yield joiner

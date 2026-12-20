@@ -23,11 +23,32 @@ async def edit_message_caption(
     *,
     show_caption_above_media: bool | None = None,
 ) -> Message:
-    """Edit the caption of a media message. Returns the edited Message.
+    """Edit the caption of a media message.
 
-    The caption travels the same raw path a text edit does — exactly
-    Pyrogram's implementation, which is a plain delegation to
-    :meth:`edit_message_text`.
+    This is :meth:`Client.edit_message_text` applied to the caption, as in
+    Pyrogram: the caption is parsed and sent the same way a text edit is.
+
+    Args:
+        chat_id: The chat the message is in: a numeric chat id, a username (with
+            or without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
+        message_id: The id of the message to edit.
+        caption: The new caption.
+        parse_mode: How to parse ``caption``; :attr:`~oxigram.enums.ParseMode.DEFAULT`
+            (Markdown and HTML) unless :meth:`Client.set_parse_mode` changed it.
+        caption_entities: Formatting entities to send with ``caption``, instead
+            of parsing it. ``caption`` is then sent verbatim.
+        reply_markup: An inline keyboard, a custom reply keyboard, or an
+            instruction to remove the reply keyboard or force a reply.
+        show_caption_above_media: Show the caption above the media instead of
+            below it. Left out, the caption goes below.
+
+    Returns:
+        The edited message.
+
+    Example:
+        ```python
+        await app.edit_message_caption(chat_id, message.id, "A new caption")
+        ```
     """
     return await self.edit_message_text(
         chat_id=chat_id,

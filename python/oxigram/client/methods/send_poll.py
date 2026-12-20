@@ -41,16 +41,74 @@ async def send_poll(
     reply_parameters: ReplyParameters | None = None,
     message_effect_id: int | None = None,
 ) -> Message:
-    """Send a new poll. Returns the sent Message.
+    """Send a poll, or a quiz with one correct answer.
 
-    ``type`` picks ``PollType.QUIZ`` or ``PollType.REGULAR``,
-    ``is_anonymous`` inverts into the wire's ``public_voters``,
-    ``correct_option_id`` is the 0-based correct answer of a quiz, and
-    ``explanation`` parses with the client's parse mode
-    (``explanation_entities`` overrides it).
+    Telegram checks the poll itself (how many options, how long each one
+    is): an invalid poll raises the error Telegram replies with.
 
-    The option count and lengths are Telegram's to judge: invalid polls
-    come back as the mapped RPC errors.
+    Args:
+        chat_id: The chat to send to: a numeric chat id, a username (with or
+            without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
+        question: The poll's question.
+        options: The answer options, in order.
+        is_anonymous: Hide who voted for what. Turn it off to make votes
+            visible.
+        type: :attr:`~oxigram.enums.PollType.REGULAR` for a poll,
+            :attr:`~oxigram.enums.PollType.QUIZ` for a quiz with one correct
+            answer.
+        allows_multiple_answers: Let voters pick more than one option.
+        correct_option_id: The position of the correct answer in ``options``,
+            counting from 0. Required for a quiz.
+        explanation: Text shown to the quiz's voters to explain the correct
+            answer.
+        explanation_parse_mode: How to parse ``explanation``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML) unless
+            :meth:`Client.set_parse_mode` changed it.
+        explanation_entities: Formatting entities to send with
+            ``explanation``, instead of parsing it. ``explanation`` is then
+            sent verbatim.
+        open_period: How long the poll stays open after it's sent, in seconds.
+        close_date: When the poll closes.
+        is_closed: Send the poll already closed.
+        disable_notification: Deliver the message silently: recipients get a
+            notification with no sound.
+        protect_content: Keep the message from being forwarded or saved.
+        reply_to_message_id: The id of a message in the same chat to reply to.
+            Can't be combined with ``reply_parameters``.
+        schedule_date: When to send the message, instead of now. Telegram
+            holds it in the chat's scheduled messages until then.
+        reply_markup: An inline keyboard, a custom reply keyboard, or an
+            instruction to remove the reply keyboard or force a reply.
+        message_thread_id: The forum topic to send to, by the id of its
+            first message.
+        reply_parameters: What to reply to, when ``reply_to_message_id`` is not
+            enough: a message in another chat, or a quote of part of it.
+        message_effect_id: The id of a message effect (an animation played
+            when the message is shown), in private chats only.
+
+    Returns:
+        The sent message.
+
+    Raises:
+        ValueError: When both ``reply_to_message_id`` and ``reply_parameters``
+            are given.
+
+    Example:
+        ```python
+        from oxigram import enums
+
+        await app.send_poll(chat_id, "Lunch?", ["Pizza", "Sushi", "Salad"])
+
+        # A quiz
+        await app.send_poll(
+            chat_id,
+            "2 + 2 = ?",
+            ["3", "4", "5"],
+            type=enums.PollType.QUIZ,
+            correct_option_id=1,
+            explanation="Basic arithmetic.",
+        )
+        ```
     """
     # A None explanation stays unset on the wire instead of parsing to "".
     if explanation is not None:

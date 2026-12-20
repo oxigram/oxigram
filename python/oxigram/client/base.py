@@ -254,6 +254,22 @@ class ClientBase:
     # -- parse mode --------------------------------------------------------------
 
     def set_parse_mode(self, parse_mode: ParseMode | None) -> None:
+        """Set how text and captions are parsed when a method gets no ``parse_mode``.
+
+        A ``parse_mode`` passed to a method still wins for that call.
+
+        Args:
+            parse_mode: The new default; ``None`` restores
+                :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML).
+
+        Example:
+            ```python
+            from oxigram import enums
+
+            app.set_parse_mode(enums.ParseMode.HTML)
+            await app.send_message("me", "<b>bold</b>, and **this stays as typed**")
+            ```
+        """
         self.parse_mode = parse_mode
 
     def _parse_mode_enum(self, parse_mode: ParseMode | None) -> ParseMode:
@@ -504,8 +520,35 @@ class ClientBase:
     # -- handler registry -----------------------------------------------------------
 
     def add_handler(self, handler: Any, group: int = 0) -> Any:
-        """Register a handler in ``group``. A :class:`DisconnectHandler` is
-        the client's one disconnect callback instead, replacing any other."""
+        """Register a handler for updates.
+
+        The ``on_*`` decorators (:meth:`Client.on_message`, ...) call this for you;
+        use it to register handlers built by hand. Groups run in ascending order.
+        Within a group, an update goes to the first handler whose filters match,
+        then on to the next group. A :class:`~oxigram.handlers.DisconnectHandler`
+        isn't put in a group: it becomes the client's one disconnect callback,
+        replacing any other.
+
+        Args:
+            handler: The handler, such as a
+                :class:`~oxigram.handlers.MessageHandler`.
+            group: The group to add it to.
+
+        Returns:
+            The handler, to pass to :meth:`Client.remove_handler` later.
+
+        Example:
+            ```python
+            from oxigram import filters
+            from oxigram.handlers import MessageHandler
+
+
+            async def echo(client, message):
+                await message.reply(message.text)
+
+            handler = app.add_handler(MessageHandler(echo, filters.private), group=1)
+            ```
+        """
         if isinstance(handler, DisconnectHandler):
             self.disconnect_handler = handler.callback
         else:
@@ -513,6 +556,25 @@ class ClientBase:
         return handler
 
     def remove_handler(self, handler: Any, group: int = 0) -> None:
+        """Unregister a handler added with :meth:`Client.add_handler`.
+
+        Removing a :class:`~oxigram.handlers.DisconnectHandler` clears the
+        client's disconnect callback, whatever the group.
+
+        Args:
+            handler: The handler to remove.
+            group: The group it was added to.
+
+        Raises:
+            ValueError: When the group doesn't exist, or the handler isn't in it.
+
+        Example:
+            ```python
+            handler = app.add_handler(MessageHandler(echo, filters.private), group=1)
+            ...
+            app.remove_handler(handler, group=1)
+            ```
+        """
         if isinstance(handler, DisconnectHandler):
             self.disconnect_handler = None
         else:
@@ -544,7 +606,27 @@ async def ainput(prompt: str = "", *, hide: bool = False) -> str:
 
 
 async def idle() -> None:
-    """Block until SIGINT/SIGTERM/SIGABRT is received."""
+    """Wait until the process is asked to stop.
+
+    Blocks until the process receives SIGINT (Ctrl+C), SIGTERM or SIGABRT,
+    leaving started clients to handle updates meanwhile. :meth:`Client.run`
+    uses it; call it yourself when you start and stop clients by hand. Like
+    the client methods, it can be called without ``await`` from synchronous
+    code. Exported as ``oxigram.idle``.
+
+    Example:
+        ```python
+        from oxigram import Client, idle
+
+        app = Client("my_bot", api_id=12345, api_hash="...", bot_token="...")
+
+
+        async def main():
+            await app.start()
+            await idle()
+            await app.stop()
+        ```
+    """
     loop = asyncio.get_running_loop()
     stop = asyncio.Event()
 
@@ -559,9 +641,33 @@ async def idle() -> None:
 
 
 async def compose(clients: Iterable[Client], sequential: bool = False) -> None:
-    """Start several clients, wait in :func:`idle` until a stop signal,
-    then stop them all. With ``sequential`` the clients start and stop one
-    after another instead of concurrently."""
+    """Run several clients together until the process is asked to stop.
+
+    Starts every client, waits in :func:`~oxigram.idle` until SIGINT, SIGTERM
+    or SIGABRT, then stops them all (also when waiting is interrupted by an
+    error). Like the client methods, it can be called without ``await`` from
+    synchronous code. Exported as ``oxigram.compose``.
+
+    Args:
+        clients: The clients to run.
+        sequential: Start the clients one after another, and stop them the same
+            way, instead of all at once.
+
+    Example:
+        ```python
+        from oxigram import Client, compose
+
+        bot = Client("bot", api_id=12345, api_hash="...", bot_token="...")
+        user = Client("user", api_id=12345, api_hash="...")
+
+
+        async def main():
+            await compose([bot, user])
+
+        # or, in a plain script, without an event loop
+        compose([bot, user])
+        ```
+    """
     clients = list(clients)
 
     async def each(method: str) -> None:

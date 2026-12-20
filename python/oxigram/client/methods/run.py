@@ -14,10 +14,42 @@ if TYPE_CHECKING:
 
 
 def run(self: Client, coroutine: Coroutine[Any, Any, Any] | None = None) -> None:
-    """Start the client, idle until a signal, then stop.
+    """Start the client, wait for a stop signal, then stop it.
 
-    If a coroutine is passed, run it to completion instead (Pyrogram
-    semantics).
+    This is the usual last line of a bot script: it calls :meth:`Client.start`
+    (unless the client is already started), blocks in :func:`~oxigram.idle`
+    until the process gets SIGINT (Ctrl+C), SIGTERM or SIGABRT, then calls
+    :meth:`Client.stop`. Given a coroutine, it runs that coroutine to
+    completion instead, without starting the client, as Pyrogram does.
+
+    It runs its own event loop (with :func:`asyncio.run`), so call it from
+    plain synchronous code, not from inside a running event loop.
+
+    Args:
+        coroutine: A coroutine to run to completion instead of starting the
+            client and idling.
+
+    Example:
+        ```python
+        from oxigram import Client, filters
+
+        app = Client("my_bot", api_id=12345, api_hash="0123456789abcdef", bot_token="...")
+
+
+        @app.on_message(filters.private)
+        async def echo(client, message):
+            await message.reply(message.text)
+
+
+        app.run()
+
+        # Or, instead of app.run(), run your own entry point
+        async def main():
+            async with app:
+                await app.send_message("me", "Hi")
+
+        app.run(main())
+        ```
     """
     if coroutine is not None:
         asyncio.run(coroutine)

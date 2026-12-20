@@ -18,6 +18,33 @@ async def search_messages_count(
     filter: MessagesFilter = MessagesFilter.EMPTY,
     from_user: int | str | None = None,
 ) -> int:
-    """How many messages of a chat :meth:`search_messages` would find."""
+    """Count the messages of a chat that match a search.
+
+    The count is what :meth:`Client.search_messages` would find with the same
+    arguments.
+
+    Args:
+        chat_id: The chat to search: a numeric chat id, a username (with or
+            without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
+        query: The text to search for. Empty, the default, matches every
+            message, so ``filter`` and ``from_user`` alone pick the results.
+        filter: The kind of message to count, such as
+            :attr:`~oxigram.enums.MessagesFilter.PHOTO`;
+            :attr:`~oxigram.enums.MessagesFilter.EMPTY`, the default, counts every
+            kind. See :class:`~oxigram.enums.MessagesFilter`.
+        from_user: Count only the messages sent by this user: a numeric user id,
+            a username (with or without ``@``), or ``"me"`` / ``"self"`` for
+            yourself.
+
+    Returns:
+        How many messages match.
+
+    Example:
+        ```python
+        from oxigram import enums
+
+        photos = await app.search_messages_count(chat_id, filter=enums.MessagesFilter.PHOTO)
+        ```
+    """
     page = await _search_page(self, chat_id, query, filter, 0, 1, from_user)
     return page["count"]

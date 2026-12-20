@@ -11,6 +11,17 @@ if TYPE_CHECKING:
 
 
 async def get_contacts(self: Client) -> list[User]:
-    """The account's contacts."""
+    """Get your contacts.
+
+    Returns:
+        The users in your contact list.
+
+    Example:
+        ```python
+        contacts = await app.get_contacts()
+        for user in contacts:
+            print(user.id, user.first_name, user.phone_number)
+        ```
+    """
     payload = await self._call(self._require_client().get_contacts)
     return [user for data in payload if (user := User._parse(self, data))]

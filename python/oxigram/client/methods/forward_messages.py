@@ -52,9 +52,36 @@ async def forward_messages(
     *,
     message_thread_id: int | None = None,
 ) -> Message | list[Message]:
-    """Forward messages of ``from_chat_id`` to ``chat_id``. One id returns
-    the forwarded Message, an iterable a list of them; ``message_thread_id``
-    posts them in a forum topic."""
+    """Forward messages from one chat to another.
+
+    The forwarded messages keep the forward header that names where they came
+    from; :meth:`Client.copy_message` sends a copy without it.
+
+    Args:
+        chat_id: The chat to forward to: a numeric chat id, a username (with or
+            without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
+        from_chat_id: The chat to forward from, in the same forms as ``chat_id``.
+        message_ids: The id of a message, or an iterable of ids, to forward.
+        disable_notification: Deliver the messages silently: recipients get a
+            notification with no sound.
+        schedule_date: When to send the messages, instead of now. Telegram
+            holds them in the chat's scheduled messages until then.
+        protect_content: Keep the messages from being forwarded or saved.
+        message_thread_id: The forum topic to send to, by the id of its first
+            message.
+
+    Returns:
+        The forwarded message when ``message_ids`` is a single id, otherwise
+        the list of forwarded messages.
+
+    Example:
+        ```python
+        await app.forward_messages("me", chat_id, message.id)
+
+        # Several messages at once
+        await app.forward_messages("me", chat_id, [1, 2, 3])
+        ```
+    """
     single = isinstance(message_ids, int)
     ids = [message_ids] if isinstance(message_ids, int) else list(message_ids)
     to_chat = await self._resolve_chat_id(chat_id)

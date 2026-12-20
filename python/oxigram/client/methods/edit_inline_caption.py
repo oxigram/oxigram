@@ -19,8 +19,28 @@ async def edit_inline_caption(
     *,
     show_caption_above_media: bool | None = None,
 ) -> bool:
-    """Edit the caption of a media message sent through inline mode (bots
-    only)."""
+    """Edit the caption of a media message sent through inline mode.
+
+    Bots only. This is :meth:`Client.edit_inline_text` applied to the caption.
+
+    Args:
+        inline_message_id: The id of the inline message to edit, from the
+            callback query or chosen inline result it came with.
+        caption: The new caption.
+        parse_mode: How to parse ``caption``; :attr:`~oxigram.enums.ParseMode.DEFAULT`
+            (Markdown and HTML) unless :meth:`Client.set_parse_mode` changed it.
+        reply_markup: An inline keyboard to attach to the message.
+        show_caption_above_media: Show the caption above the media instead of
+            below it.
+
+    Returns:
+        Whether Telegram applied the edit (``True`` on success).
+
+    Example:
+        ```python
+        await app.edit_inline_caption(query.inline_message_id, "A new caption")
+        ```
+    """
     return await self.edit_inline_text(
         inline_message_id,
         caption,

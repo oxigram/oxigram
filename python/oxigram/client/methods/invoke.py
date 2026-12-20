@@ -25,19 +25,45 @@ async def invoke(
     timeout: float = WAIT_TIMEOUT,
     sleep_threshold: float | None = None,
 ) -> Any:
-    """Invoke a raw TL function object (``oxigram.raw.functions.…`` /
-    ``pyrogram.raw.functions.…``) and return the parsed response object
-    — the escape hatch for anything the typed surface does not cover.
+    """Call a raw Telegram API function.
 
-    As in Pyrogram, a flood wait of up to ``sleep_threshold`` seconds (the
-    client's by default) is slept through and the request sent again, and
-    a request that times out after ``timeout`` seconds, loses its
-    connection or meets a Telegram server error (500, 503) is sent again
-    up to ``retries`` times. The ``users`` and ``chats`` a response carries
-    are cached, so those peers resolve afterwards.
+    The escape hatch for anything the typed methods don't cover: build a
+    function object from ``oxigram.raw.functions`` (``pyrogram.raw.functions``
+    through the shim) and get Telegram's answer back as raw objects from
+    ``oxigram.raw.types``. Peers for raw arguments come from
+    :meth:`Client.resolve_peer`, uploaded files from :meth:`Client.save_file`.
+
+    As in Pyrogram, a flood wait of up to ``sleep_threshold`` seconds is slept
+    through and the request sent again, while a longer one is raised as
+    :class:`~oxigram.errors.FloodWait`. A request that times out, loses its
+    connection or meets a Telegram server error (500 or 503) is sent again, up
+    to ``retries`` times. The users and chats in the answer are remembered, so
+    those peers can be used by id afterwards.
+
+    Args:
+        query: The raw function object to call, such as
+            ``raw.functions.updates.GetState()``.
+        retries: How many times to resend the request after a timeout, a lost
+            connection or a server error before raising it.
+        timeout: How many seconds to wait for each answer.
+        sleep_threshold: The longest flood wait, in seconds, to sleep through
+            instead of raising. Defaults to the client's ``sleep_threshold``.
+
+    Returns:
+        Telegram's answer, as the raw object the function returns.
 
     Raises:
-        TimeoutError: no answer within ``timeout`` seconds, ``retries`` times over.
+        TypeError: When ``query`` isn't a raw function object.
+        TimeoutError: When no answer arrives within ``timeout`` seconds, after
+            ``retries`` retries.
+
+    Example:
+        ```python
+        from oxigram import raw
+
+        state = await app.invoke(raw.functions.updates.GetState())
+        print(state.pts, state.date)
+        ```
     """
     from ... import raw as _raw
 

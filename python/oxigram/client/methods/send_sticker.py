@@ -30,13 +30,57 @@ async def send_sticker(
     reply_parameters: ReplyParameters | None = None,
     message_effect_id: int | None = None,
 ) -> Message | None:
-    """Send a sticker. Returns the sent Message.
+    """Send a sticker.
 
-    ``sticker`` accepts what Pyrogram does: a local file path
-    (``str`` / ``Path``), an HTTP(S) URL (Telegram fetches a .webp from
-    the Internet), a sticker ``file_id`` (e.g. ``message.sticker.file_id``),
-    or the raw bytes / a binary file object (its ``.name``, if any, names
-    the upload).
+    Args:
+        chat_id: The chat to send to: a numeric chat id, a username (with or
+            without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
+        sticker: The sticker to send, tried in this order: a path to a local
+            file (``str`` or ``pathlib.Path``), an HTTP(S) URL of a ``.webp``
+            file for Telegram to download, the ``file_id`` of a sticker
+            already on Telegram (such as ``message.sticker.file_id``), or raw
+            bytes or a binary file object (its ``.name``, if any, names the
+            upload). Telegram recognizes an uploaded sticker by its file type,
+            taken from the file's name; unnamed bytes are sent as a ``.webp``
+            image.
+        disable_notification: Deliver the message silently: recipients get a
+            notification with no sound.
+        reply_to_message_id: The id of a message in the same chat to reply to.
+            Can't be combined with ``reply_parameters``.
+        schedule_date: When to send the message, instead of now. Telegram
+            holds it in the chat's scheduled messages until then.
+        protect_content: Keep the message from being forwarded or saved.
+        reply_markup: An inline keyboard, a custom reply keyboard, or an
+            instruction to remove the reply keyboard or force a reply.
+        progress: A callback to follow the upload, called as
+            ``progress(current, total, *progress_args)`` with the bytes sent so
+            far and the file's size. It may be a coroutine function. Calling
+            :meth:`Client.stop_transmission` in it cancels the upload.
+        progress_args: Extra arguments for ``progress``, passed after
+            ``current`` and ``total``.
+        message_thread_id: The forum topic to send to, by the id of its
+            first message.
+        reply_parameters: What to reply to, when ``reply_to_message_id`` is not
+            enough: a message in another chat, or a quote of part of it.
+        message_effect_id: The id of a message effect (an animation played
+            when the message is shown), in private chats only.
+
+    Returns:
+        The sent message, or ``None`` if ``progress`` stopped the upload.
+
+    Raises:
+        ValueError: When ``sticker`` is a string that is neither an existing
+            file, an HTTP(S) URL nor a valid sticker ``file_id``, or when both
+            ``reply_to_message_id`` and ``reply_parameters`` are given.
+        TypeError: When ``sticker`` is a file object opened in text mode.
+
+    Example:
+        ```python
+        await app.send_sticker("me", "sticker.webp")
+
+        # Send back the sticker you received
+        await app.send_sticker(message.chat.id, message.sticker.file_id)
+        ```
     """
     sticker, file_name = _normalize_media_input(sticker, None, "sticker")
     return await self._send_upload(

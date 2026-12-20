@@ -10,7 +10,25 @@ if TYPE_CHECKING:
 
 
 async def unarchive_chats(self: Client, chat_ids: int | str | Iterable[int | str]) -> bool:
-    """Move archived dialogs back to the main list. ``chat_ids`` is one chat or several."""
+    """Move archived dialogs back to the main chat list.
+
+    User accounts only.
+
+    Args:
+        chat_ids: The chat to unarchive, or an iterable of chats: each a numeric
+            chat id, a username (with or without ``@``), or ``"me"`` /
+            ``"self"`` for your own Saved Messages.
+
+    Returns:
+        ``True`` on success.
+
+    Example:
+        ```python
+        await app.unarchive_chats(chat_id)
+
+        await app.unarchive_chats([chat_id, "username"])
+        ```
+    """
     if isinstance(chat_ids, (int, str)):
         chat_ids = [chat_ids]
     resolved = [await self._resolve_chat_id(chat_id) for chat_id in chat_ids]

@@ -14,11 +14,28 @@ _ALBUM_REACH = 9
 
 
 async def get_media_group(self: Client, chat_id: int | str, message_id: int) -> list[Message]:
-    """The messages of the album ``message_id`` belongs to, in order.
+    """Get the messages of an album.
+
+    The album is the one ``message_id`` belongs to; it is found by looking at
+    the messages up to 9 ids around it, since an album holds at most 10.
+
+    Args:
+        chat_id: The chat the album is in: a numeric chat id, a username (with
+            or without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
+        message_id: The id of any message of the album.
+
+    Returns:
+        The album's messages, in order.
 
     Raises:
-        ValueError: ``message_id`` is not positive, or the message is not
+        ValueError: When ``message_id`` is not positive, or the message is not
             part of an album.
+
+    Example:
+        ```python
+        album = await app.get_media_group(chat_id, message.id)
+        print(len(album), "items")
+        ```
     """
     if message_id <= 0:
         raise ValueError("Passed message_id is negative or equal to zero.")

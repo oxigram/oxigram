@@ -31,12 +31,51 @@ async def repost_story(
     protect_content: bool = False,
     areas: Iterable[StoryArea] | None = None,
 ) -> Story:
-    """Repost a story of ``from_chat_id`` as a story of ``chat_id``
-    (``"me"`` or a channel), credited to the original. A new ``caption`` or
-    ``areas`` mark it as modified; the rest is as in :meth:`send_story`.
+    """Repost someone's story as a story of your own, credited to them.
+
+    The story's photo or video is posted again with its caption, unless you
+    give a new one. A new ``caption`` or ``areas`` marks the repost as
+    modified. The other arguments work as in :meth:`Client.send_story`.
+
+    Args:
+        chat_id: Where to post: ``"me"`` / ``"self"`` for your own stories, or
+            a channel you may post stories in, by numeric chat id or username
+            (with or without ``@``).
+        from_chat_id: The user or channel that posted the original story: a
+            numeric chat id or a username (with or without ``@``).
+        story_id: The id of the story to repost.
+        caption: A new caption, replacing the original's.
+        parse_mode: How to parse ``caption``; :attr:`~oxigram.enums.ParseMode.DEFAULT`
+            (Markdown and HTML) unless :meth:`Client.set_parse_mode` changed it.
+        caption_entities: Formatting entities to send with ``caption``,
+            instead of parsing it. ``caption`` is then sent verbatim.
+        period: How long the repost stays up, in seconds: 6, 12, 24 or 48
+            hours. Telegram's default is 24 hours; the others need Premium.
+        privacy: Who may see the repost. Everyone
+            (:attr:`~oxigram.enums.StoryPrivacy.PUBLIC`) if omitted.
+        allowed_users: The users who may see the repost, with
+            :attr:`~oxigram.enums.StoryPrivacy.SELECTED_USERS` (required
+            then): numeric user ids or usernames.
+        disallowed_users: Users to leave out of the audience: numeric user
+            ids or usernames.
+        pinned: Keep the repost on the profile after it expires.
+        protect_content: Keep the repost from being forwarded or saved.
+        areas: Clickable areas to place on the repost.
+
+    Returns:
+        The posted story.
 
     Raises:
-        ValueError: the story is gone, or has no photo or video to repost.
+        ValueError: When the story no longer exists or has no photo or video
+            to repost, or ``privacy`` is
+            :attr:`~oxigram.enums.StoryPrivacy.SELECTED_USERS` without
+            ``allowed_users``.
+        ~oxigram.errors.OxigramError: When Telegram's reply carries no story.
+
+    Example:
+        ```python
+        await app.repost_story("me", "username", story_id)
+        ```
     """
     original = await self.get_stories(from_chat_id, story_id)
     if not isinstance(original, Story) or original.is_deleted:

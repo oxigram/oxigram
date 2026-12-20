@@ -11,8 +11,20 @@ if TYPE_CHECKING:
 
 
 async def log_out(self: Client) -> bool:
-    """Log out of the account and remove the session file (an in-memory
-    session just ends)."""
+    """Log out of the account and delete the session.
+
+    The session ends on Telegram's side, the client is stopped if it was
+    started, and the session file is removed (an in-memory session or session
+    string simply ends). The client has to sign in again to be used.
+
+    Returns:
+        ``True`` on success.
+
+    Example:
+        ```python
+        await app.log_out()
+        ```
+    """
     await self._call(self._require_client().sign_out)
     if self.is_started:
         with contextlib.suppress(ConnectionError):

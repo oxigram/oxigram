@@ -32,14 +32,57 @@ async def send_cached_media(
     message_effect_id: int | None = None,
     show_caption_above_media: bool | None = None,
 ) -> Message:
-    """Send any media stored on the Telegram servers using a ``file_id``.
+    """Send media already on Telegram by its ``file_id``, whatever its kind.
 
-    Returns the sent Message.
+    It does what the matching sender (:meth:`Client.send_photo`,
+    :meth:`Client.send_video`, :meth:`Client.send_sticker`, ...) does with a
+    ``file_id``, so you don't need to know which kind of media the id points
+    to.
 
-    This convenience method works with any valid ``file_id`` only: it does
-    the same as calling the relevant method for sending media using a
-    ``file_id``, saving the hassle of using the correct method for the
-    media the ``file_id`` is pointing to.
+    Args:
+        chat_id: The chat to send to: a numeric chat id, a username (with or
+            without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
+        file_id: The ``file_id`` of a photo, video, audio, voice message,
+            animation, sticker, video note or document, such as
+            ``message.document.file_id``.
+        caption: A caption for the media.
+        parse_mode: How to parse ``caption``; :attr:`~oxigram.enums.ParseMode.DEFAULT`
+            (Markdown and HTML) unless :meth:`Client.set_parse_mode` changed it.
+        caption_entities: Formatting entities to send with ``caption``, instead
+            of parsing it. ``caption`` is then sent verbatim.
+        disable_notification: Deliver the message silently: recipients get a
+            notification with no sound.
+        reply_to_message_id: The id of a message in the same chat to reply to.
+            Can't be combined with ``reply_parameters``.
+        schedule_date: When to send the message, instead of now. Telegram
+            holds it in the chat's scheduled messages until then.
+        protect_content: Keep the message from being forwarded or saved.
+        reply_markup: An inline keyboard, a custom reply keyboard, or an
+            instruction to remove the reply keyboard or force a reply.
+        message_thread_id: The forum topic to send to, by the id of its
+            first message.
+        reply_parameters: What to reply to, when ``reply_to_message_id`` is not
+            enough: a message in another chat, or a quote of part of it.
+        message_effect_id: The id of a message effect (an animation played
+            when the message is shown), in private chats only.
+        show_caption_above_media: Show the caption above the media instead of
+            below it.
+
+    Returns:
+        The sent message.
+
+    Raises:
+        ValueError: When ``file_id`` can't be decoded or can only be used to
+            download (a thumbnail's or a chat photo's), or when both
+            ``reply_to_message_id`` and ``reply_parameters`` are given.
+
+    Example:
+        ```python
+        await app.send_cached_media("me", message.document.file_id)
+
+        # Any kind of media works the same way
+        await app.send_cached_media(chat_id, message.sticker.file_id)
+        ```
     """
     caption, parsed_entities = await self._parse_text_entities(
         caption or "", parse_mode, caption_entities

@@ -29,13 +29,62 @@ async def send_media_group(
     reply_parameters: ReplyParameters | None = None,
     message_effect_id: int | None = None,
 ) -> list[Message]:
-    """Send photos, videos, audios or documents as an album; returns the
-    sent Messages.
+    """Send photos, videos, audios or documents together as an album.
 
-    ``media`` is a list of :obj:`~oxigram.types.InputMediaPhoto`,
-    :obj:`~oxigram.types.InputMediaVideo`, :obj:`~oxigram.types.InputMediaAudio`
-    and :obj:`~oxigram.types.InputMediaDocument` (2-10 of them; Telegram
-    enforces the count). Each caption parses with its own ``parse_mode``.
+    An album holds 2 to 10 items; Telegram enforces the count. Photos and
+    videos can be mixed, while audios and documents only form albums of
+    their own kind. Each item's ``media`` accepts the same forms as the
+    single-media senders (a local path, an HTTP(S) URL, a ``file_id``, raw
+    bytes or a binary file object), and its caption is parsed with its own
+    ``parse_mode``. An item sent by ``file_id`` loses its ``has_spoiler``.
+
+    Args:
+        chat_id: The chat to send to: a numeric chat id, a username (with or
+            without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
+        media: The album's items, in order: :class:`~oxigram.types.InputMediaPhoto`,
+            :class:`~oxigram.types.InputMediaVideo`,
+            :class:`~oxigram.types.InputMediaAudio` and
+            :class:`~oxigram.types.InputMediaDocument` objects. If any of them
+            sets ``show_caption_above_media``, it applies to the whole album.
+        disable_notification: Deliver the messages silently: recipients get a
+            notification with no sound.
+        reply_to_message_id: The id of a message in the same chat to reply to.
+            Can't be combined with ``reply_parameters``.
+        schedule_date: When to send the album, instead of now. Telegram holds
+            it in the chat's scheduled messages until then.
+        protect_content: Keep the messages from being forwarded or saved.
+        message_thread_id: The forum topic to send to, by the id of its
+            first message.
+        reply_parameters: What to reply to, when ``reply_to_message_id`` is not
+            enough: a message in another chat, or a quote of part of it.
+        message_effect_id: The id of a message effect (an animation played
+            when the message is shown), in private chats only.
+
+    Returns:
+        The sent messages, one per item, in order.
+
+    Raises:
+        ValueError: When an item isn't one of the four accepted types (an
+            :class:`~oxigram.types.InputMediaAnimation` can't be in an album),
+            when an item's ``media`` is a string that is neither an existing
+            file, an HTTP(S) URL nor a valid ``file_id`` of its kind, or when
+            both ``reply_to_message_id`` and ``reply_parameters`` are given.
+        TypeError: When an item's ``media`` or ``thumb`` is a file object
+            opened in text mode.
+
+    Example:
+        ```python
+        from oxigram.types import InputMediaPhoto, InputMediaVideo
+
+        await app.send_media_group(
+            "me",
+            [
+                InputMediaPhoto("photo1.jpg", caption="Our trip"),
+                InputMediaPhoto("photo2.jpg"),
+                InputMediaVideo("video.mp4"),
+            ],
+        )
+        ```
     """
     items: list[tuple[Any, Any | None, dict[str, Any]]] = []
     for descriptor in media:

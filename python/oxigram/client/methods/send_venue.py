@@ -32,7 +32,47 @@ async def send_venue(
     reply_parameters: ReplyParameters | None = None,
     message_effect_id: int | None = None,
 ) -> Message:
-    """Send a venue. Returns the sent Message."""
+    """Send a venue: a place on the map with a name and an address.
+
+    Args:
+        chat_id: The chat to send to: a numeric chat id, a username (with or
+            without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
+        latitude: The venue's latitude, in degrees.
+        longitude: The venue's longitude, in degrees.
+        title: The venue's name.
+        address: The venue's address.
+        foursquare_id: The venue's id on Foursquare.
+        foursquare_type: The venue's category on Foursquare.
+        disable_notification: Deliver the message silently: recipients get a
+            notification with no sound.
+        reply_to_message_id: The id of a message in the same chat to reply to.
+            Can't be combined with ``reply_parameters``.
+        schedule_date: When to send the message, instead of now. Telegram
+            holds it in the chat's scheduled messages until then.
+        protect_content: Keep the message from being forwarded or saved.
+        reply_markup: An inline keyboard, a custom reply keyboard, or an
+            instruction to remove the reply keyboard or force a reply.
+        message_thread_id: The forum topic to send to, by the id of its
+            first message.
+        reply_parameters: What to reply to, when ``reply_to_message_id`` is not
+            enough: a message in another chat, or a quote of part of it.
+        message_effect_id: The id of a message effect (an animation played
+            when the message is shown), in private chats only.
+
+    Returns:
+        The sent message.
+
+    Raises:
+        ValueError: When both ``reply_to_message_id`` and ``reply_parameters``
+            are given.
+
+    Example:
+        ```python
+        await app.send_venue(
+            "me", 48.858370, 2.294481, "Eiffel Tower", "Champ de Mars, 75007 Paris"
+        )
+        ```
+    """
     return await self._send(
         self._require_client().send_venue,
         chat_id,

@@ -16,12 +16,38 @@ async def get_inline_bot_results(
     latitude: float | None = None,
     longitude: float | None = None,
 ) -> Any:
-    """Ask an inline bot for its results to ``query`` (user accounts only).
-    Returns the raw ``messages.BotResults``, as Pyrogram does; send one with
-    :meth:`send_inline_bot_result`.
+    """Ask an inline bot for its results to a query.
+
+    For user accounts. This is what typing ``@bot query`` in a chat does; send
+    one of the results with :meth:`Client.send_inline_bot_result`. The request
+    is sent once and not retried if the bot is late.
+
+    Args:
+        bot: The inline bot: a numeric user id or a username (with or without
+            ``@``).
+        query: The query, as if typed after the bot's username.
+        offset: Which page of results to get: the ``next_offset`` of a previous
+            reply. Empty, the default, gets the first page.
+        latitude: Your latitude, for bots that ask for your location. Sent only
+            together with ``longitude``.
+        longitude: Your longitude, for bots that ask for your location. Sent only
+            together with ``latitude``.
+
+    Returns:
+        The bot's answer as Telegram's raw ``messages.BotResults``, as Pyrogram
+        returns it: its ``query_id`` and its ``results``, each with an ``id``.
 
     Raises:
-        TimeoutError: the bot did not answer in time.
+        TimeoutError: When the bot doesn't answer in time.
+
+    Example:
+        ```python
+        results = await app.get_inline_bot_results("gif", "cats")
+
+        await app.send_inline_bot_result(
+            "me", results.query_id, results.results[0].id
+        )
+        ```
     """
     from ... import errors, raw
 

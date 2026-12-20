@@ -11,11 +11,25 @@ if TYPE_CHECKING:
 
 
 async def remove_cloud_password(self: Client, password: str) -> bool:
-    """Turn off two-step verification (user accounts).
+    """Turn off two-step verification.
+
+    Signing in then needs only the login code. User accounts only.
+
+    Args:
+        password: The password in use now.
+
+    Returns:
+        ``True`` on success.
 
     Raises:
-        ValueError: no cloud password is set.
-        PasswordHashInvalid: ``password`` is wrong.
+        ValueError: When the account has no password.
+        PasswordHashInvalid: When ``password`` is wrong (from
+            :mod:`oxigram.errors`).
+
+    Example:
+        ```python
+        await app.remove_cloud_password("password")
+        ```
     """
     from ... import raw
 

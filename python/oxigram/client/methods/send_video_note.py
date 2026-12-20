@@ -33,14 +33,62 @@ async def send_video_note(
     reply_parameters: ReplyParameters | None = None,
     message_effect_id: int | None = None,
 ) -> Message | None:
-    """Send a video note (round video). Returns the sent Message.
+    """Send a video note: a short round video.
 
-    ``video_note`` accepts a local file path (``str`` / ``Path``), a video
-    note ``file_id``, or the raw bytes / a binary file object (its
-    ``.name``, if any, names the upload). Sending video notes by a URL is
-    unsupported.
+    Unlike the other media senders, ``video_note`` can't be a URL.
+    ``duration``, ``length`` and ``thumb`` describe a file being uploaded;
+    they're ignored when ``video_note`` is a ``file_id``.
 
-    ``length`` is the video's width and height.
+    Args:
+        chat_id: The chat to send to: a numeric chat id, a username (with or
+            without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
+        video_note: The video note to send, tried in this order: a path to a
+            local file (``str`` or ``pathlib.Path``), the ``file_id`` of a
+            video note already on Telegram (such as
+            ``message.video_note.file_id``), or raw bytes or a binary file
+            object (its ``.name``, if any, names the upload).
+        duration: The video's length, in seconds.
+        length: The video's width and height, in pixels (a video note is
+            square).
+        thumb: A thumbnail for the video note: a path to a local file, raw
+            bytes or a binary file object. It should be a small JPEG image.
+        disable_notification: Deliver the message silently: recipients get a
+            notification with no sound.
+        reply_to_message_id: The id of a message in the same chat to reply to.
+            Can't be combined with ``reply_parameters``.
+        schedule_date: When to send the message, instead of now. Telegram
+            holds it in the chat's scheduled messages until then.
+        protect_content: Keep the message from being forwarded or saved.
+        reply_markup: An inline keyboard, a custom reply keyboard, or an
+            instruction to remove the reply keyboard or force a reply.
+        progress: A callback to follow the upload, called as
+            ``progress(current, total, *progress_args)`` with the bytes sent so
+            far and the file's size. It may be a coroutine function. Calling
+            :meth:`Client.stop_transmission` in it cancels the upload.
+        progress_args: Extra arguments for ``progress``, passed after
+            ``current`` and ``total``.
+        message_thread_id: The forum topic to send to, by the id of its
+            first message.
+        reply_parameters: What to reply to, when ``reply_to_message_id`` is not
+            enough: a message in another chat, or a quote of part of it.
+        message_effect_id: The id of a message effect (an animation played
+            when the message is shown), in private chats only.
+
+    Returns:
+        The sent message, or ``None`` if ``progress`` stopped the upload.
+
+    Raises:
+        ValueError: When ``video_note`` is an HTTP(S) URL, or a string that is
+            neither an existing file nor a valid video note ``file_id``, or
+            when both ``reply_to_message_id`` and ``reply_parameters`` are
+            given.
+        TypeError: When ``video_note`` or ``thumb`` is a file object opened in
+            text mode.
+
+    Example:
+        ```python
+        await app.send_video_note("me", "round.mp4", duration=8, length=360)
+        ```
     """
     thumb = _normalize_thumb(thumb)
     video_note, file_name = _normalize_media_input(video_note, None, "video_note")

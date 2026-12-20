@@ -15,9 +15,29 @@ if TYPE_CHECKING:
 async def get_forum_topics(
     self: Client, chat_id: int | str, limit: int = 0, query: str | None = None
 ) -> AsyncIterator[ForumTopic]:
-    """Iterate over a forum's topics, pinned ones first, then the most
-    recently active. ``limit`` 0 means all of them; ``query`` keeps only
-    the topics whose name matches it."""
+    """Iterate over a forum's topics.
+
+    Pinned topics come first, then the rest, most recently active first.
+    Topics are fetched 100 at a time as you iterate.
+
+    New in oxigram: Pyrogram 2.0.106 has no forum topic methods.
+
+    Args:
+        chat_id: The forum: a numeric chat id or a username (with or without
+            ``@``).
+        limit: How many topics to yield at most. ``0``, the default, yields
+            all of them.
+        query: Only yield the topics whose name matches this text.
+
+    Yields:
+        The forum's topics.
+
+    Example:
+        ```python
+        async for topic in app.get_forum_topics(chat_id):
+            print(topic.message_thread_id, topic.name)
+        ```
+    """
     resolved = await self._resolve_chat_id(chat_id)
     total = abs(limit) or (1 << 31) - 1
     current = 0

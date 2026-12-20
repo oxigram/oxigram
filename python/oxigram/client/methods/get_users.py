@@ -23,8 +23,35 @@ async def get_users(
 
 
 async def get_users(self: Client, user_ids: int | str | Iterable[int | str]) -> User | list[User]:
-    """Fetch users by id, username or ``"me"``: one User for a single
-    identifier, a list for an iterable of them."""
+    """Get one or more users.
+
+    Pass one identifier to get one user, or an iterable of identifiers (such as
+    a list or tuple) to get a list of users. Identifiers that belong to a group
+    or channel instead of a user are left out of the list.
+
+    Args:
+        user_ids: The user, or an iterable of users, to get. Each is a numeric
+            user id, a username (with or without ``@``), or ``"me"`` / ``"self"``
+            for yourself.
+
+    Returns:
+        The user when ``user_ids`` is a single identifier, otherwise a list of
+        the users found, in the order asked for.
+
+    Raises:
+        errors.PeerIdInvalid: When ``user_ids`` is a single identifier that
+            doesn't belong to a user.
+
+    Example:
+        ```python
+        me = await app.get_users("me")
+        print(me.first_name)
+
+        users = await app.get_users([user_id, "username"])
+        for user in users:
+            print(user.id, user.username)
+        ```
+    """
     single = isinstance(user_ids, (int, str))
     wanted = [user_ids] if isinstance(user_ids, (int, str)) else list(user_ids)
     ids = [await self._resolve_chat_id(user_id) for user_id in wanted]

@@ -11,16 +11,40 @@ if TYPE_CHECKING:
 
 
 async def resolve_peer(self: Client, peer_id: int | str) -> Any:
-    """The raw ``InputPeer*`` of a known peer, with its access hash, for
-    :meth:`invoke` calls.
+    """Get the raw input peer of a chat or user, for raw API calls.
 
-    ``peer_id`` is a marked chat id, a username or ``"me"``/``"self"``.
-    Phone numbers raise :class:`PeerIdInvalid` (see ``_resolve_chat_id``).
+    Raw functions called with :meth:`Client.invoke` identify chats and users by
+    an ``InputPeer`` object, which carries the access hash Telegram requires.
+    The peer must be known to the client: seen in an update or a reply before,
+    or resolvable by its username.
+
+    Args:
+        peer_id: The chat or user: a numeric id (``-100``-prefixed for
+            supergroups and channels, negative for basic groups), a username
+            (with or without ``@``), or ``"me"`` / ``"self"`` for yourself.
+            Phone numbers aren't supported.
+
+    Returns:
+        A raw ``InputPeerUser``, ``InputPeerChat`` (a basic group),
+        ``InputPeerChannel`` (a supergroup or channel), or ``InputPeerSelf``
+        for yourself.
 
     Raises:
-        ConnectionError: the client is not started.
-        PeerIdInvalid: the peer cannot be resolved (never seen,
-            deleted account, wrong prefix).
+        ConnectionError: When the client isn't started.
+        PeerIdInvalid: When the peer can't be resolved (never
+            seen, a deleted account, a wrong id prefix) or ``peer_id`` is a phone
+            number.
+        UsernameNotOccupied: When no chat has the username.
+
+    Example:
+        ```python
+        from oxigram import raw
+
+        peer = await app.resolve_peer(chat_id)
+        await app.invoke(
+            raw.functions.messages.SetTyping(peer=peer, action=raw.types.SendMessageTypingAction())
+        )
+        ```
     """
     from ... import raw as _raw
 

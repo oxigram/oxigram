@@ -14,8 +14,30 @@ if TYPE_CHECKING:
 async def answer_web_app_query(
     self: Client, web_app_query_id: str, result: InlineQueryResult
 ) -> SentWebAppMessage:
-    """Answer a query from a Web App by sending ``result`` (any inline
-    result) on the user's behalf."""
+    """Answer a query from a Web App by sending a message on the user's behalf.
+
+    For bots.
+
+    Args:
+        web_app_query_id: The query id the Web App received from Telegram when it
+            was opened.
+        result: The message to send, as any of the ``InlineQueryResult*`` types,
+            such as :class:`~oxigram.types.InlineQueryResultArticle`.
+
+    Returns:
+        The sent message's details: its ``inline_message_id``, when Telegram
+        returns one.
+
+    Example:
+        ```python
+        from oxigram.types import InlineQueryResultArticle, InputTextMessageContent
+
+        await app.answer_web_app_query(
+            web_app_query_id,
+            InlineQueryResultArticle("Order", InputTextMessageContent("Order placed!")),
+        )
+        ```
+    """
     inline_message_id = await self._call(
         self._require_client().answer_web_app_query,
         web_app_query_id,

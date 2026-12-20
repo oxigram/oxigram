@@ -44,11 +44,28 @@ async def get_chat_history(
 ) -> AsyncIterator[Message]:
     """Iterate over a chat's messages, newest first.
 
-    Pyrogram's contract: a generator paging ``messages.getHistory`` 100 at
-    a time, each window positioned after the previous one's last message.
-    ``offset`` is the wire's ``add_offset`` (negative values become useful
-    once ``offset_id``/``offset_date`` pick a starting point), and a
-    ``datetime`` ``offset_date`` starts below that date.
+    Messages are fetched 100 at a time as you iterate, each page starting
+    where the previous one ended.
+
+    Args:
+        chat_id: The chat to read: a numeric chat id, a username (with or
+            without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
+        limit: How many messages to yield at most. ``0``, the default, yields
+            the whole history.
+        offset: How many messages to skip from the starting point. A negative
+            value starts that many messages newer than it, which is useful
+            with ``offset_id`` or ``offset_date``.
+        offset_id: Start below the message with this id (it is not included).
+        offset_date: Start below the messages sent at this date.
+
+    Yields:
+        The chat's messages, newest first.
+
+    Example:
+        ```python
+        async for message in app.get_chat_history("me", limit=10):
+            print(message.id, message.text)
+        ```
     """
     current = 0
     total = limit or (1 << 31) - 1

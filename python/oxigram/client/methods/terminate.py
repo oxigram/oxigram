@@ -10,12 +10,21 @@ if TYPE_CHECKING:
 
 
 async def terminate(self: Client) -> None:
-    """Stop receiving updates and let the in-flight handlers finish; the
-    client stays connected, so they can still make requests. A connection
-    takes updates once: after this, :meth:`disconnect`.
+    """Stop receiving updates and let the running handlers finish.
+
+    The first step of :meth:`Client.stop`. The client stays connected, so the
+    handlers can still make requests while they finish. A connection receives
+    updates only once: to get them again, :meth:`Client.disconnect` and
+    connect anew.
 
     Raises:
-        ConnectionError: the client is not initialized.
+        ConnectionError: When the client isn't handling updates.
+
+    Example:
+        ```python
+        await app.terminate()
+        await app.disconnect()
+        ```
     """
     if not self.is_initialized:
         raise ConnectionError("Client is already terminated")

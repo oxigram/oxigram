@@ -14,9 +14,28 @@ if TYPE_CHECKING:
 async def search_stories(
     self: Client, hashtag: str, chat_id: int | str | None = None, limit: int = 0
 ) -> AsyncIterator[Story]:
-    """Iterate over public stories whose caption has ``hashtag`` (``#tag``,
-    or a ``$CASHTAG``), across Telegram or in one chat's stories.
-    ``limit`` 0 means all of them."""
+    """Iterate over public stories with a hashtag or cashtag in their caption.
+
+    The search covers all of Telegram, or one chat's stories with
+    ``chat_id``. Stories are fetched 100 at a time as you iterate.
+
+    Args:
+        hashtag: The hashtag (``"#tag"``) or cashtag (``"$TAG"``) to search
+            for.
+        chat_id: Search only the stories of this user or channel: a numeric
+            chat id or a username (with or without ``@``).
+        limit: How many stories to yield at most. ``0``, the default, yields
+            all of them.
+
+    Yields:
+        The matching stories.
+
+    Example:
+        ```python
+        async for story in app.search_stories("#travel", limit=20):
+            print(story.chat.id, story.id)
+        ```
+    """
     resolved = await self._resolve_chat_id(chat_id) if chat_id is not None else None
     total = abs(limit) or (1 << 31) - 1
     current = 0

@@ -17,8 +17,37 @@ async def edit_inline_media(
     media: InputMedia,
     reply_markup: InlineKeyboardMarkup | None = None,
 ) -> bool:
-    """Replace the media of a message sent through inline mode (bots only);
-    ``media`` takes the same descriptors as :meth:`edit_message_media`."""
+    """Replace the media of a message sent through inline mode.
+
+    Bots only.
+
+    Args:
+        inline_message_id: The id of the inline message to edit, from the
+            callback query or chosen inline result it came with.
+        media: The new media, as in :meth:`Client.edit_message_media`: an
+            :class:`~oxigram.types.InputMediaAnimation`,
+            :class:`~oxigram.types.InputMediaAudio`,
+            :class:`~oxigram.types.InputMediaDocument`,
+            :class:`~oxigram.types.InputMediaPhoto` or
+            :class:`~oxigram.types.InputMediaVideo`. Its ``caption`` replaces the
+            message's caption; ``None`` keeps the current one.
+        reply_markup: An inline keyboard to attach to the message.
+
+    Returns:
+        Whether Telegram applied the edit (``True`` on success).
+
+    Raises:
+        TypeError: When ``media.media`` is a file object opened in text mode.
+
+    Example:
+        ```python
+        from oxigram.types import InputMediaPhoto
+
+        await app.edit_inline_media(
+            query.inline_message_id, InputMediaPhoto("https://example.com/photo.jpg")
+        )
+        ```
+    """
     meta = media._to_native_meta()
     value, name = _normalize_media_input(media.media, None, "media")
     if name is not None:

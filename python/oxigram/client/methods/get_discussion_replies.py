@@ -25,8 +25,28 @@ async def _replies_page(
 async def get_discussion_replies(
     self: Client, chat_id: int | str, message_id: int, limit: int = 0
 ) -> AsyncIterator[Message]:
-    """Iterate over the replies to a message, such as the comments on a
-    channel post, newest first. ``limit`` 0 means all of them."""
+    """Iterate over the replies to a message, newest first.
+
+    For a channel post, these are its comments in the linked discussion group.
+    Replies are fetched 100 at a time as you iterate.
+
+    Args:
+        chat_id: The chat the message is in, such as the channel of a post: a
+            numeric chat id, a username (with or without ``@``), or ``"me"`` /
+            ``"self"`` for your own Saved Messages.
+        message_id: The id of the message whose replies to get.
+        limit: How many replies to yield at most. ``0``, the default, yields
+            all of them.
+
+    Yields:
+        The replies, newest first.
+
+    Example:
+        ```python
+        async for comment in app.get_discussion_replies(channel_id, post.id, limit=10):
+            print(comment.from_user.first_name, comment.text)
+        ```
+    """
     current = 0
     total = limit or (1 << 31) - 1
     page_size = min(100, total)

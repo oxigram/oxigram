@@ -15,8 +15,27 @@ if TYPE_CHECKING:
 async def get_pinned_stories(
     self: Client, chat_id: int | str, limit: int = 0
 ) -> AsyncIterator[Story]:
-    """Iterate over the stories a user or channel keeps on its profile,
-    newest first. ``limit`` 0 means all of them."""
+    """Iterate over the stories a user or channel keeps on its profile.
+
+    These stay visible after they expire. Stories are fetched 100 at a time
+    as you iterate.
+
+    Args:
+        chat_id: The user or channel whose stories to get: a numeric chat id, a
+            username (with or without ``@``), or ``"me"`` / ``"self"`` for your
+            own.
+        limit: How many stories to yield at most. ``0``, the default, yields
+            all of them.
+
+    Yields:
+        The profile's stories, newest first.
+
+    Example:
+        ```python
+        async for story in app.get_pinned_stories("username", limit=10):
+            print(story.id, story.caption)
+        ```
+    """
     resolved = await self._resolve_chat_id(chat_id)
     total = abs(limit) or (1 << 31) - 1
     current = 0

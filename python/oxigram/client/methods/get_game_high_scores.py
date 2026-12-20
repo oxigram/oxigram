@@ -13,7 +13,32 @@ if TYPE_CHECKING:
 async def get_game_high_scores(
     self: Client, user_id: int | str, chat_id: int | str, message_id: int | None = None
 ) -> list[GameHighScore]:
-    """The high scores of the game in ``message_id`` around ``user_id``'s."""
+    """Get the high scores of a game around a user's score.
+
+    For bots. The game is the one in the message ``message_id`` of ``chat_id``,
+    which the bot sent with :meth:`Client.send_game`.
+
+    Args:
+        user_id: The user whose neighborhood in the table to get: a numeric user
+            id or a username (with or without ``@``).
+        chat_id: The chat with the game message: a numeric chat id or a
+            username (with or without ``@``).
+        message_id: The id of the game message. Required.
+
+    Returns:
+        The high scores, each with the user, their score and their position in
+        the table.
+
+    Raises:
+        ValueError: When ``message_id`` is missing.
+
+    Example:
+        ```python
+        scores = await app.get_game_high_scores(user_id, message.chat.id, message.id)
+        for entry in scores:
+            print(entry.position, entry.user.first_name, entry.score)
+        ```
+    """
     if message_id is None:
         raise ValueError("get_game_high_scores needs the message_id of the game")
     payload = await self._call(

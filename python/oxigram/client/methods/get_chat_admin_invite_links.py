@@ -41,8 +41,31 @@ async def get_chat_admin_invite_links(
     revoked: bool = False,
     limit: int = 0,
 ) -> AsyncIterator[ChatInviteLink]:
-    """Iterate over the invite links ``admin_id`` made in a chat (the
-    revoked ones with ``revoked``). ``limit`` 0 means all of them."""
+    """Iterate over the invite links an administrator made in a chat.
+
+    Links are fetched 100 at a time as you iterate. Active and revoked links
+    are listed separately: pick which with ``revoked``.
+
+    Args:
+        chat_id: The group, supergroup or channel: a numeric chat id or a
+            username (with or without ``@``).
+        admin_id: The administrator who made the links: a numeric user id,
+            a username (with or without ``@``), or ``"me"`` / ``"self"`` for
+            yourself.
+        revoked: List the administrator's revoked links instead of the active
+            ones.
+        limit: How many links to yield at most. ``0``, the default, yields all
+            of them.
+
+    Yields:
+        The administrator's invite links.
+
+    Example:
+        ```python
+        async for link in app.get_chat_admin_invite_links(chat_id, "me"):
+            print(link.invite_link, link.member_count)
+        ```
+    """
     current = 0
     total = abs(limit) or (1 << 31) - 1
     page_size = min(100, total)

@@ -40,9 +40,29 @@ async def search_global(
     filter: MessagesFilter = MessagesFilter.EMPTY,
     limit: int = 0,
 ) -> AsyncIterator[Message]:
-    """Iterate over the messages of every chat matching ``query`` (and
-    ``filter``), newest first (user accounts only). ``limit`` 0 means all
-    of them."""
+    """Iterate over the messages of all your chats that match a search, newest first.
+
+    User accounts only. Results are fetched 100 at a time as you iterate.
+
+    Args:
+        query: The text to search for. Empty, the default, matches every
+            message, so ``filter`` alone picks the results.
+        filter: The kind of message to keep, such as
+            :attr:`~oxigram.enums.MessagesFilter.PHOTO`;
+            :attr:`~oxigram.enums.MessagesFilter.EMPTY`, the default, keeps every
+            kind. See :class:`~oxigram.enums.MessagesFilter`.
+        limit: How many messages to yield at most. ``0``, the default, yields
+            all of them.
+
+    Yields:
+        The matching messages, newest first.
+
+    Example:
+        ```python
+        async for message in app.search_global("oxigram", limit=50):
+            print(message.chat.id, message.text)
+        ```
+    """
     current = 0
     total = abs(limit) or 1 << 31
     page_size = min(100, total)

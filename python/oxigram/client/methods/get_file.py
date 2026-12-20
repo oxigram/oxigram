@@ -17,9 +17,36 @@ async def get_file(
     offset: int = 0,
     chunk_size: int = 524288,
 ) -> AsyncIterator[bytes]:
-    """Stream a file in chunks — the generator counterpart of
-    ``download_media`` (Pyrogram's `get_file`): yields up to ``limit``
-    chunks, ``offset`` chunks in.
+    """Iterate over a file's content in chunks of a chosen size.
+
+    The lower-level counterpart of :meth:`Client.download_media`, which uses it
+    when following progress: chunks are downloaded as you iterate. Every chunk
+    is ``chunk_size`` bytes except possibly the last.
+    :meth:`Client.stream_media` does the same with 1 MiB chunks, starting from
+    a message.
+
+    Args:
+        file_id: The ``file_id`` of the file on Telegram.
+        file_size: Accepted for compatibility and not used.
+        limit: How many chunks to yield at most. ``0``, the default, yields all
+            of them.
+        offset: How many chunks to skip from the start.
+        chunk_size: The size of each chunk in bytes, 512 KiB by default. It must
+            be a power of two from 4096 (4 KiB) to 524288 (512 KiB).
+
+    Yields:
+        The file's content, one chunk of bytes at a time.
+
+    Raises:
+        OxigramError: When ``chunk_size`` isn't a power of two
+            from 4096 to 524288.
+
+    Example:
+        ```python
+        data = b""
+        async for chunk in app.get_file(message.document.file_id):
+            data += chunk
+        ```
     """
     served = 0
     chunk_offset = offset

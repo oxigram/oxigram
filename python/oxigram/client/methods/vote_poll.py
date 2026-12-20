@@ -15,8 +15,29 @@ if TYPE_CHECKING:
 async def vote_poll(
     self: Client, chat_id: int | str, message_id: int, options: int | Iterable[int]
 ) -> Poll:
-    """Vote for one option of a poll, or several of a multiple-answer poll
-    (0-based indices). Returns the updated poll."""
+    """Vote in a poll.
+
+    Pick one option, or several in a poll that allows multiple answers.
+
+    Args:
+        chat_id: The chat the poll is in: a numeric chat id, a username (with or
+            without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
+        message_id: The id of the message that holds the poll.
+        options: The index of the option to vote for, counting from ``0``, or an
+            iterable of indices.
+
+    Returns:
+        The poll, updated with your vote.
+
+    Raises:
+        oxigram.errors.OxigramError: When the message holds no poll.
+
+    Example:
+        ```python
+        # Vote for the first option
+        await app.vote_poll(chat_id, message.id, 0)
+        ```
+    """
     fetched: Any = await self.get_messages(chat_id, message_id)
     poll = fetched.poll if fetched is not None else None
     if poll is None:

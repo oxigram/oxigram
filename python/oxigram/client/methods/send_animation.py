@@ -42,10 +42,79 @@ async def send_animation(
     message_effect_id: int | None = None,
     show_caption_above_media: bool | None = None,
 ) -> Message | None:
-    """Send an animation (GIF). Returns the sent Message.
+    """Send an animation: a GIF, or a short silent video that plays like one.
 
-    ``unsave=True`` drops the animation from the chat's saved ones, like
-    Pyrogram's post-send ``messages.saveGif``.
+    ``duration``, ``width``, ``height``, ``thumb`` and ``file_name`` describe
+    a file being uploaded; they're ignored when ``animation`` is a URL or a
+    ``file_id``.
+
+    Args:
+        chat_id: The chat to send to: a numeric chat id, a username (with or
+            without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
+        animation: The animation to send, tried in this order: a path to a
+            local file (``str`` or ``pathlib.Path``), an HTTP(S) URL for
+            Telegram to download, the ``file_id`` of an animation already on
+            Telegram (such as ``message.animation.file_id``), or raw bytes or
+            a binary file object (its ``.name``, if any, names the upload).
+        caption: A caption for the animation.
+        unsave: Remove the animation from your account's saved GIFs once it's
+            sent. A failure to remove it is ignored.
+        parse_mode: How to parse ``caption``; :attr:`~oxigram.enums.ParseMode.DEFAULT`
+            (Markdown and HTML) unless :meth:`Client.set_parse_mode` changed it.
+        caption_entities: Formatting entities to send with ``caption``, instead
+            of parsing it. ``caption`` is then sent verbatim.
+        has_spoiler: Cover the animation with a spoiler effect until it's
+            tapped.
+        duration: The animation's length, in seconds.
+        width: The animation's width, in pixels.
+        height: The animation's height, in pixels.
+        thumb: A thumbnail for the animation: a path to a local file, raw
+            bytes or a binary file object. It should be a small JPEG image.
+        file_name: The name to upload the file under; its extension also sets
+            the file's MIME type. Defaults to the local file's name or the file
+            object's ``.name``. Unnamed bytes are uploaded as
+            ``animation.mp4``.
+        disable_notification: Deliver the message silently: recipients get a
+            notification with no sound.
+        reply_to_message_id: The id of a message in the same chat to reply to.
+            Can't be combined with ``reply_parameters``.
+        schedule_date: When to send the message, instead of now. Telegram
+            holds it in the chat's scheduled messages until then.
+        protect_content: Keep the message from being forwarded or saved.
+        reply_markup: An inline keyboard, a custom reply keyboard, or an
+            instruction to remove the reply keyboard or force a reply.
+        progress: A callback to follow the upload, called as
+            ``progress(current, total, *progress_args)`` with the bytes sent so
+            far and the file's size. It may be a coroutine function. Calling
+            :meth:`Client.stop_transmission` in it cancels the upload.
+        progress_args: Extra arguments for ``progress``, passed after
+            ``current`` and ``total``.
+        message_thread_id: The forum topic to send to, by the id of its
+            first message.
+        reply_parameters: What to reply to, when ``reply_to_message_id`` is not
+            enough: a message in another chat, or a quote of part of it.
+        message_effect_id: The id of a message effect (an animation played
+            when the message is shown), in private chats only.
+        show_caption_above_media: Show the caption above the media instead of
+            below it.
+
+    Returns:
+        The sent message, or ``None`` if ``progress`` stopped the upload.
+
+    Raises:
+        ValueError: When ``animation`` is a string that is neither an existing
+            file, an HTTP(S) URL nor a valid animation ``file_id``, or when both
+            ``reply_to_message_id`` and ``reply_parameters`` are given.
+        TypeError: When ``animation`` or ``thumb`` is a file object opened in
+            text mode.
+
+    Example:
+        ```python
+        await app.send_animation("me", "dance.gif", caption="Friday mood")
+
+        # Send it again without keeping it among your saved GIFs
+        await app.send_animation(chat_id, message.animation.file_id, unsave=True)
+        ```
     """
     thumb = _normalize_thumb(thumb)
     animation, file_name = _normalize_media_input(animation, file_name, "animation")

@@ -38,16 +38,44 @@ async def get_messages(
     reply_to_message_ids: int | Iterable[int] | None = None,
     replies: int = 1,
 ) -> Message | list[Message] | None:
-    """Get one or more messages from a chat by message id.
+    """Get one or more messages of a chat by id.
 
-    A single id returns one Message (or ``None`` when the chat has no such
-    message), an iterable returns a list; passing
-    ``reply_to_message_ids`` fetches the messages *those ids reply to*
-    (this is what resolves ``Message.reply_to_message``); ``replies``
-    chains further — ``0`` skips the reply fetch, ``-1`` follows the whole
-    chain (default ``1``).
+    Pass ``message_ids`` to get those messages, or ``reply_to_message_ids`` to
+    get the messages *those ids reply to*. The messages each returned message
+    replies to are fetched too and set as its
+    :attr:`~oxigram.types.Message.reply_to_message`, as deep as ``replies``
+    says. Deleted messages come back with ``empty`` set to ``True``.
 
-    Deleted messages come back with ``empty=True``.
+    Args:
+        chat_id: The chat the messages are in: a numeric chat id, a username
+            (with or without ``@``), or ``"me"`` / ``"self"`` for your own Saved
+            Messages.
+        message_ids: The id of a message, or an iterable of ids, to get. Takes
+            precedence over ``reply_to_message_ids``; an empty iterable counts as
+            not given.
+        reply_to_message_ids: The id of a message, or an iterable of ids, whose
+            replied-to messages to get.
+        replies: How many levels of replies to fetch: ``0`` fetches none,
+            ``1``, the default, the message each one replies to, and a negative
+            value follows the whole chain.
+
+    Returns:
+        A single message when one id is given (``None`` if Telegram returns
+        nothing for it), otherwise a list of messages.
+
+    Raises:
+        ValueError: When neither ``message_ids`` nor ``reply_to_message_ids``
+            is given.
+
+    Example:
+        ```python
+        message = await app.get_messages(chat_id, 123)
+
+        messages = await app.get_messages(chat_id, [123, 124, 125])
+
+        # The message 123 replies to
+        original = await app.get_messages(chat_id, reply_to_message_ids=123)
+        ```
     """
     # message_ids wins; an empty one falls through to the reply form.
     ids: int | Iterable[int] | None

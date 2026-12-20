@@ -38,13 +38,72 @@ async def send_photo(
     message_effect_id: int | None = None,
     show_caption_above_media: bool | None = None,
 ) -> Message | None:
-    """Send a photo. Returns the sent Message, or None when ``progress``
-    stops the upload.
+    """Send a photo.
 
-    ``photo`` is, in resolution order: a local
-    file path (``str`` / ``Path``), an HTTP(S) URL, a photo ``file_id``
-    (e.g. ``message.photo.file_id``), or the raw bytes / a binary file
-    object (its ``.name``, if any, names the upload).
+    Telegram compresses the photo; send it with :meth:`Client.send_document`
+    to keep the original file.
+
+    Args:
+        chat_id: The chat to send to: a numeric chat id, a username (with or
+            without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
+        photo: The photo to send, tried in this order: a path to a local file
+            (``str`` or ``pathlib.Path``), an HTTP(S) URL for Telegram to
+            download, the ``file_id`` of a photo already on Telegram (such as
+            ``message.photo.file_id``), or raw bytes or a binary file object
+            (its ``.name``, if any, names the upload).
+        caption: A caption for the photo.
+        parse_mode: How to parse ``caption``; :attr:`~oxigram.enums.ParseMode.DEFAULT`
+            (Markdown and HTML) unless :meth:`Client.set_parse_mode` changed it.
+        caption_entities: Formatting entities to send with ``caption``, instead
+            of parsing it. ``caption`` is then sent verbatim.
+        has_spoiler: Cover the photo with a spoiler animation until it's
+            tapped.
+        ttl_seconds: Make the photo self-destruct this many seconds after the
+            recipient opens it.
+        disable_notification: Deliver the message silently: recipients get a
+            notification with no sound.
+        reply_to_message_id: The id of a message in the same chat to reply to.
+            Can't be combined with ``reply_parameters``.
+        schedule_date: When to send the message, instead of now. Telegram
+            holds it in the chat's scheduled messages until then.
+        protect_content: Keep the message from being forwarded or saved.
+        reply_markup: An inline keyboard, a custom reply keyboard, or an
+            instruction to remove the reply keyboard or force a reply.
+        progress: A callback to follow the upload, called as
+            ``progress(current, total, *progress_args)`` with the bytes sent so
+            far and the file's size. It may be a coroutine function. Calling
+            :meth:`Client.stop_transmission` in it cancels the upload.
+        progress_args: Extra arguments for ``progress``, passed after
+            ``current`` and ``total``.
+        message_thread_id: The forum topic to send to, by the id of its
+            first message.
+        reply_parameters: What to reply to, when ``reply_to_message_id`` is not
+            enough: a message in another chat, or a quote of part of it.
+        message_effect_id: The id of a message effect (an animation played
+            when the message is shown), in private chats only.
+        show_caption_above_media: Show the caption above the media instead of
+            below it.
+
+    Returns:
+        The sent message, or ``None`` if ``progress`` stopped the upload.
+
+    Raises:
+        ValueError: When ``photo`` is a string that is neither an existing
+            file, an HTTP(S) URL nor a valid photo ``file_id``, or when both
+            ``reply_to_message_id`` and ``reply_parameters`` are given.
+        TypeError: When ``photo`` is a file object opened in text mode.
+
+    Example:
+        ```python
+        # From a local file, with a caption
+        await app.send_photo("me", "photo.jpg", caption="Holidays")
+
+        # Send again a photo that is already on Telegram
+        await app.send_photo(chat_id, message.photo.file_id)
+
+        # From a URL, hidden behind a spoiler
+        await app.send_photo(chat_id, "https://example.com/cat.jpg", has_spoiler=True)
+        ```
     """
     file_name: str | None = None
     if isinstance(photo, Path):

@@ -11,7 +11,25 @@ if TYPE_CHECKING:
 
 
 def stop_transmission(self: Client) -> NoReturn:
-    """Abort the download or upload whose progress callback calls this:
-    ``download_media`` and the ``send_*`` methods then return ``None``,
-    and ``save_file`` raises `StopTransmission`."""
+    """Stop the upload or download whose progress callback calls this.
+
+    Call it from inside a ``progress`` callback. It works by raising
+    :class:`~oxigram.StopTransmission`, so nothing after it in the callback runs.
+    :meth:`Client.download_media` and the ``send_*`` upload methods then return
+    ``None``, while :meth:`Client.save_file` lets the exception propagate.
+
+    Raises:
+        StopTransmission: Always; this is how the transfer is stopped.
+
+    Example:
+        ```python
+        async def progress(current, total):
+            if current > 10 * 1024 * 1024:
+                app.stop_transmission()
+
+        message = await app.send_document("me", "big_file.zip", progress=progress)
+        if message is None:
+            print("Upload stopped")
+        ```
+    """
     raise StopTransmission

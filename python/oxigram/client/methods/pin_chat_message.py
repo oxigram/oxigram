@@ -17,9 +17,33 @@ async def pin_chat_message(
     disable_notification: bool = False,
     both_sides: bool = False,
 ) -> Message | None:
-    """Pin a message. In private chats it is pinned for the other side too
-    only with ``both_sides``. Returns the service message announcing the
-    pin, when Telegram sends one."""
+    """Pin a message in a chat.
+
+    In groups you need the right to pin messages.
+
+    Args:
+        chat_id: The chat to pin in: a numeric chat id, a username (with or
+            without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
+        message_id: The id of the message to pin.
+        disable_notification: Pin silently: members get no notification about
+            the pin.
+        both_sides: In a private chat, pin the message for the other person
+            too. Without it the pin is only on your side.
+
+    Returns:
+        The service message announcing the pin, or ``None`` when Telegram sends
+        none.
+
+    Example:
+        ```python
+        await app.pin_chat_message(chat_id, message.id)
+
+        # In a private chat, for both sides and without a notification
+        await app.pin_chat_message(
+            chat_id, message.id, disable_notification=True, both_sides=True
+        )
+        ```
+    """
     resolved = await self._resolve_chat_id(chat_id)
     payload = await self._call(
         self._require_client().pin_chat_message,

@@ -29,10 +29,59 @@ async def edit_story(
     areas: Iterable[StoryArea] | None = None,
     music: Audio | str | None = None,
 ) -> Story:
-    """Edit a story and return it. What is left None stays: ``media``
-    swaps the photo or video, ``caption`` the caption (an empty one removes
-    it), ``privacy`` (with its users) who may see it, ``areas`` the
-    clickable areas (an empty list removes them), ``music`` the audio."""
+    """Edit a story.
+
+    Only what you pass changes; arguments left ``None`` keep the story's
+    current media, caption, audience, areas and music.
+
+    Args:
+        chat_id: The chat that posted the story: ``"me"`` / ``"self"`` for
+            your own, or a channel you manage, by numeric chat id or username
+            (with or without ``@``).
+        story_id: The id of the story to edit.
+        media: A new photo or video, as an
+            :class:`~oxigram.types.InputMediaPhoto` or
+            :class:`~oxigram.types.InputMediaVideo` (accepted as in
+            :meth:`Client.send_story`). Its own caption is ignored: use
+            ``caption`` to change the caption.
+        caption: A new caption. An empty string removes it.
+        parse_mode: How to parse ``caption``; :attr:`~oxigram.enums.ParseMode.DEFAULT`
+            (Markdown and HTML) unless :meth:`Client.set_parse_mode` changed it.
+        caption_entities: Formatting entities to send with ``caption``,
+            instead of parsing it. ``caption`` is then sent verbatim.
+        privacy: Who may see the story from now on. ``allowed_users`` and
+            ``disallowed_users`` are only used with it.
+        allowed_users: The users who may see the story, with
+            :attr:`~oxigram.enums.StoryPrivacy.SELECTED_USERS` (required
+            then): numeric user ids or usernames.
+        disallowed_users: Users to leave out of the audience: numeric user
+            ids or usernames.
+        areas: New clickable areas, replacing the current ones. An empty list
+            removes them.
+        music: A new audio to play with the story: an
+            :class:`~oxigram.types.Audio` or the ``file_id`` of one already on
+            Telegram.
+
+    Returns:
+        The edited story.
+
+    Raises:
+        ValueError: When ``media`` is not a photo or a video, or ``privacy``
+            is :attr:`~oxigram.enums.StoryPrivacy.SELECTED_USERS` without
+            ``allowed_users``.
+        TypeError: When ``media`` holds a file object opened in text mode.
+        ~oxigram.errors.OxigramError: When Telegram's reply carries no story.
+
+    Example:
+        ```python
+        from oxigram import enums
+
+        await app.edit_story("me", story_id, caption="New caption")
+
+        # Show it to close friends only
+        await app.edit_story("me", story_id, privacy=enums.StoryPrivacy.CLOSE_FRIENDS)
+        ```
+    """
     value: Any = None
     thumb: Any = None
     meta: dict[str, Any] | None = None

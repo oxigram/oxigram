@@ -11,7 +11,20 @@ if TYPE_CHECKING:
 
 
 async def get_available_reactions(self: Client) -> list[AvailableReaction]:
-    """Every emoji reaction Telegram offers, Premium-only and retired
-    ones included (see ``is_premium`` and ``is_active``)."""
+    """Get every emoji reaction Telegram offers.
+
+    The list includes reactions only Premium accounts can send
+    (``is_premium``) and ones Telegram no longer offers (``is_active`` is
+    ``False``).
+
+    Returns:
+        The reactions, as :class:`~oxigram.types.AvailableReaction` objects.
+
+    Example:
+        ```python
+        reactions = await app.get_available_reactions()
+        usable = [r.emoji for r in reactions if r.is_active and not r.is_premium]
+        ```
+    """
     payload = await self._call(self._require_client().get_available_reactions)
     return [AvailableReaction(**reaction) for reaction in payload]

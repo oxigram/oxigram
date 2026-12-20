@@ -11,7 +11,25 @@ if TYPE_CHECKING:
 async def delete_chat_admin_invite_links(
     self: Client, chat_id: int | str, admin_id: int | str
 ) -> bool:
-    """Delete every revoked invite link ``admin_id`` made in a chat."""
+    """Delete every revoked invite link an administrator made in a chat.
+
+    Links that are still active are left alone.
+
+    Args:
+        chat_id: The group, supergroup or channel: a numeric chat id or a
+            username (with or without ``@``).
+        admin_id: The administrator who made the links: a numeric user id,
+            a username (with or without ``@``), or ``"me"`` / ``"self"`` for
+            yourself.
+
+    Returns:
+        ``True`` on success.
+
+    Example:
+        ```python
+        await app.delete_chat_admin_invite_links(chat_id, "me")
+        ```
+    """
     resolved = await self._resolve_chat_id(chat_id)
     admin = await self._resolve_chat_id(admin_id)
     return bool(

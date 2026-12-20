@@ -15,9 +15,27 @@ if TYPE_CHECKING:
 async def get_stories_archive(
     self: Client, chat_id: int | str, limit: int = 0
 ) -> AsyncIterator[Story]:
-    """Iterate over every story the account (or a channel it administers)
-    posted, expired ones included, newest first. ``limit`` 0 means all of
-    them."""
+    """Iterate over every story you or a channel you manage posted.
+
+    Expired stories are included. Stories are fetched 100 at a time as you
+    iterate.
+
+    Args:
+        chat_id: Whose archive to read: ``"me"`` / ``"self"`` for your own, or
+            a channel you manage, by numeric chat id or username (with or
+            without ``@``).
+        limit: How many stories to yield at most. ``0``, the default, yields
+            all of them.
+
+    Yields:
+        The stories, newest first.
+
+    Example:
+        ```python
+        async for story in app.get_stories_archive("me"):
+            print(story.id, story.date)
+        ```
+    """
     resolved = await self._resolve_chat_id(chat_id)
     total = abs(limit) or (1 << 31) - 1
     current = 0

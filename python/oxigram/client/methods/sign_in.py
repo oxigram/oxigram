@@ -18,12 +18,40 @@ async def sign_in(
     phone_code_hash: str,
     phone_code: str,
 ) -> User | TermsOfService | bool:
-    """Submit the login code.
+    """Sign in to a user account with the login code.
 
-    Returns the signed-in :class:`User`; the :class:`TermsOfService`
-    (or ``False``) when the account does not exist yet (sign up with an
-    official client first); raises :class:`SessionPasswordNeeded` when
-    the account has 2FA — continue with :meth:`check_password`.
+    The second step after :meth:`Client.send_code`. If the account has
+    two-step verification, this raises
+    :class:`~oxigram.errors.SessionPasswordNeeded`: continue with
+    :meth:`Client.check_password`. If no account uses the phone number yet,
+    this returns the terms of service to accept instead: register with
+    :meth:`Client.sign_up` (or sign up in an official Telegram app first).
+
+    Args:
+        phone_number: The phone number the code was sent to. Spaces and ``+``
+            are ignored.
+        phone_code_hash: The ``phone_code_hash`` from :meth:`Client.send_code`.
+        phone_code: The login code the user received.
+
+    Returns:
+        The signed-in user. For a phone number with no account yet, the
+        :class:`~oxigram.types.TermsOfService` a new account must accept, or
+        ``False`` when Telegram sent none.
+
+    Raises:
+        SessionPasswordNeeded: When the account has two-step verification
+            (from :mod:`oxigram.errors`).
+
+    Example:
+        ```python
+        from oxigram.errors import SessionPasswordNeeded
+
+        sent = await app.send_code(phone_number)
+        try:
+            user = await app.sign_in(phone_number, sent.phone_code_hash, input("Code: "))
+        except SessionPasswordNeeded:
+            user = await app.check_password(input("Password: "))
+        ```
     """
     phone_number = re.sub(r"[ +]", "", str(phone_number))
     data = await self._call(

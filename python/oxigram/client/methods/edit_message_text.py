@@ -26,10 +26,49 @@ async def edit_message_text(
     show_caption_above_media: bool | None = None,
     link_preview_options: LinkPreviewOptions | None = None,
 ) -> Message:
-    """Edit the text of a message. Returns the edited Message.
+    """Edit the text of a message.
 
-    ``show_caption_above_media`` applies when the text is a caption (see
-    :meth:`edit_message_caption`); left out, the caption goes below."""
+    The new text is parsed with ``parse_mode``, as in :meth:`Client.send_message`.
+    On a media message this edits the caption (see
+    :meth:`Client.edit_message_caption`). Links in the text get a preview unless
+    it is turned off.
+
+    Args:
+        chat_id: The chat the message is in: a numeric chat id, a username (with
+            or without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
+        message_id: The id of the message to edit.
+        text: The new message text.
+        parse_mode: How to parse ``text``; :attr:`~oxigram.enums.ParseMode.DEFAULT`
+            (Markdown and HTML) unless :meth:`Client.set_parse_mode` changed it.
+        entities: Formatting entities to send with ``text``, instead of
+            parsing it. ``text`` is then sent verbatim.
+        disable_web_page_preview: Show no link preview. Can't be combined with
+            ``link_preview_options``.
+        reply_markup: An inline keyboard, a custom reply keyboard, or an
+            instruction to remove the reply keyboard or force a reply.
+        show_caption_above_media: Show the caption above the media instead of
+            below it, when the message is a media message. Left out, the caption
+            goes below.
+        link_preview_options: Which link to preview and how: its size, and
+            whether it goes above the text.
+
+    Returns:
+        The edited message.
+
+    Raises:
+        ValueError: When both ``disable_web_page_preview`` and
+            ``link_preview_options`` are given.
+
+    Example:
+        ```python
+        await app.edit_message_text(chat_id, message.id, "New **text**")
+
+        # Edit without a link preview
+        await app.edit_message_text(
+            chat_id, message.id, "https://oxigram.dev", disable_web_page_preview=True
+        )
+        ```
+    """
     message, parsed_entities = await self._parse_text_entities(text, parse_mode, entities)
     link_preview, above_text, web_page = self._link_preview(
         message, parsed_entities, disable_web_page_preview, link_preview_options

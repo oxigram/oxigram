@@ -29,9 +29,37 @@ async def send_chat_action(
     chat_id: int | str,
     action: Any,
 ) -> bool:
-    """Tell the other party that something is happening on your side
-    (a :obj:`~oxigram.enums.ChatAction`; ``CANCEL`` stops the current one).
-    Returns ``True`` on success."""
+    """Show a status such as "typing…" or "sending a photo…" in a chat.
+
+    Telegram shows the action for a few seconds, or until you send a
+    message; repeat the call to keep it showing during a long task.
+
+    Args:
+        chat_id: The chat to show the action in: a numeric chat id, a
+            username (with or without ``@``), or ``"me"`` / ``"self"`` for
+            your own Saved Messages.
+        action: The action to show: a :class:`~oxigram.enums.ChatAction`
+            member, or its value or name as a string (``"typing"``,
+            ``"UPLOAD_PHOTO"``). :attr:`~oxigram.enums.ChatAction.CANCEL` stops
+            the current action.
+
+    Returns:
+        ``True`` on success.
+
+    Raises:
+        ValueError: When ``action`` isn't a :class:`~oxigram.enums.ChatAction`
+            or the value or name of one.
+
+    Example:
+        ```python
+        from oxigram import enums
+
+        await app.send_chat_action(chat_id, enums.ChatAction.TYPING)
+
+        # Stop showing it
+        await app.send_chat_action(chat_id, enums.ChatAction.CANCEL)
+        ```
+    """
     name = _action_name(action)
     resolved = await self._resolve_chat_id(chat_id)
     return bool(await self._call(self._require_client().send_chat_action, resolved, name))

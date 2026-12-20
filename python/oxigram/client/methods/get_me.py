@@ -12,6 +12,17 @@ if TYPE_CHECKING:
 
 
 async def get_me(self: Client) -> User:
+    """Get the account the client is logged in as.
+
+    Returns:
+        The logged-in user or bot.
+
+    Example:
+        ```python
+        me = await app.get_me()
+        print(me.id, me.first_name, me.username)
+        ```
+    """
     me = User._parse(self, await self._call(self._require_client().get_me))
     if me is None:
         raise errors.OxigramError("the native core returned an empty user")

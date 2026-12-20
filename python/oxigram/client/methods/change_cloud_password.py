@@ -13,11 +13,28 @@ if TYPE_CHECKING:
 async def change_cloud_password(
     self: Client, current_password: str, new_password: str, new_hint: str = ""
 ) -> bool:
-    """Replace the two-step verification password (user accounts).
+    """Change the two-step verification password.
+
+    User accounts only.
+
+    Args:
+        current_password: The password in use now.
+        new_password: The password to use from now on.
+        new_hint: A hint shown when the new password is asked for.
+
+    Returns:
+        ``True`` on success.
 
     Raises:
-        ValueError: no cloud password is set.
-        PasswordHashInvalid: ``current_password`` is wrong.
+        ValueError: When the account has no password; use
+            :meth:`Client.enable_cloud_password` instead.
+        PasswordHashInvalid: When ``current_password`` is wrong (from
+            :mod:`oxigram.errors`).
+
+    Example:
+        ```python
+        await app.change_cloud_password("old password", "new password", new_hint="the new one")
+        ```
     """
     from ... import raw
 

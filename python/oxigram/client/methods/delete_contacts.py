@@ -21,8 +21,24 @@ async def delete_contacts(self: Client, user_ids: list[int | str]) -> list[User]
 async def delete_contacts(
     self: Client, user_ids: int | str | list[int | str]
 ) -> User | list[User] | None:
-    """Remove one user from the contacts, or a list of them. Returns the
-    removed user(s), or ``None`` when none was a contact."""
+    """Remove one or more users from your contacts.
+
+    Args:
+        user_ids: The user, or a list of users, to remove: each a numeric user
+            id or a username (with or without ``@``).
+
+    Returns:
+        The removed user when ``user_ids`` is a single user, or the list of
+        removed users when it is a list. ``None`` when none of them was a
+        contact.
+
+    Example:
+        ```python
+        await app.delete_contacts(user_id)
+
+        await app.delete_contacts([user_id, "username"])
+        ```
+    """
     single = not isinstance(user_ids, list)
     wanted = [user_ids] if isinstance(user_ids, (int, str)) else user_ids
     ids = [await self._resolve_chat_id(user_id) for user_id in wanted]

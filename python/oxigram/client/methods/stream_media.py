@@ -21,14 +21,38 @@ _PART = 512 * 1024
 async def stream_media(
     self: Client, message: Message | str, limit: int = 0, offset: int = 0
 ) -> AsyncIterator[bytes]:
-    """Stream the media of a message (or a ``file_id``) in 1 MiB chunks:
-    up to ``limit`` of them (0: all), starting ``offset`` chunks in. A
-    negative ``offset`` counts from the end, which needs the file size a
-    Message carries.
+    """Iterate over the media of a message in 1 MiB chunks.
+
+    Chunks are downloaded as you iterate, so you can process or forward a large
+    file without holding it all in memory. Every chunk is 1 MiB except possibly
+    the last.
+
+    Args:
+        message: The message whose media to stream, or the ``file_id`` of a file
+            on Telegram.
+        limit: How many chunks to yield at most. ``0``, the default, yields all
+            of them.
+        offset: How many chunks to skip from the start. A negative value counts
+            from the end (``-1`` yields the last chunk), which needs the file
+            size a message carries: it can't be used with a bare ``file_id``.
+
+    Yields:
+        The file's content, one chunk of bytes at a time.
 
     Raises:
-        ValueError: the message holds no downloadable media, or a negative
-            ``offset`` came with a bare file_id.
+        ValueError: When ``message`` holds no downloadable media, or a negative
+            ``offset`` is given with a ``file_id``.
+
+    Example:
+        ```python
+        with open("video.mp4", "wb") as f:
+            async for chunk in app.stream_media(message):
+                f.write(chunk)
+
+        # Only the first 3 MiB
+        async for chunk in app.stream_media(message, limit=3):
+            ...
+        ```
     """
     media: Any = None
     if isinstance(message, str):

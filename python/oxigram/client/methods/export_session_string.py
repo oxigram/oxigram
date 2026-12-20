@@ -11,13 +11,27 @@ if TYPE_CHECKING:
 
 
 async def export_session_string(self: Client) -> str:
-    """The signed-in session as a Pyrogram session string: pass it as
-    ``Client(name, session_string=...)`` (here or in Pyrogram) to sign in
-    without logging in again. Keep it secret: it grants full access.
+    """Export the signed-in session as a Pyrogram session string.
+
+    Pass the string as ``Client(name, session_string=...)``, in oxigram or in
+    Pyrogram, to sign in later without logging in again. Keep it secret: it
+    gives full access to the account.
+
+    Returns:
+        The session string.
 
     Raises:
-        ConnectionError: the client is not connected.
-        ValueError: the session is not signed in.
+        ConnectionError: When the client isn't connected.
+        ValueError: When the session isn't signed in.
+
+    Example:
+        ```python
+        async with app:
+            session = await app.export_session_string()
+
+        # Later, without logging in again
+        app = Client("my_account", api_id=12345, api_hash="...", session_string=session)
+        ```
     """
     exported = self._require_client().export_session()
     if exported is None:

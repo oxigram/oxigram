@@ -15,8 +15,27 @@ if TYPE_CHECKING:
 async def get_album_stories(
     self: Client, chat_id: int | str, album_id: int, limit: int = 0
 ) -> AsyncIterator[Story]:
-    """Iterate over the stories in a story album, in the album's order.
-    ``limit`` 0 means all of them."""
+    """Iterate over the stories in a story album.
+
+    Stories are fetched 100 at a time as you iterate.
+
+    Args:
+        chat_id: The user or channel the album belongs to: a numeric chat id,
+            a username (with or without ``@``), or ``"me"`` / ``"self"`` for
+            your own.
+        album_id: The id of the album.
+        limit: How many stories to yield at most. ``0``, the default, yields
+            all of them.
+
+    Yields:
+        The album's stories, in the album's order.
+
+    Example:
+        ```python
+        async for story in app.get_album_stories("username", album_id):
+            print(story.id)
+        ```
+    """
     resolved = await self._resolve_chat_id(chat_id)
     total = abs(limit) or (1 << 31) - 1
     current = 0

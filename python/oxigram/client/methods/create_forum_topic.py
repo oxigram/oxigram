@@ -18,15 +18,33 @@ async def create_forum_topic(
     icon_color: int | None = None,
     icon_custom_emoji_id: int | None = None,
 ) -> ForumTopic:
-    """Create a topic in a forum and return it.
+    """Create a topic in a forum.
 
-    Parameters:
+    New in oxigram: Pyrogram 2.0.106 has no forum topic methods.
+
+    Args:
         chat_id: The forum (a supergroup with topics enabled, or a private
-            chat with a bot that has topics).
+            chat with a bot that has topics): a numeric chat id or a username
+            (with or without ``@``).
         name: The topic's name, 1-128 characters.
-        icon_color: The icon's color as an RGB integer; Telegram accepts
-            0x6FB9F0, 0xFFD67E, 0xCB86DB, 0x8EEE98, 0xFF93B2 and 0xFB6F5F.
-        icon_custom_emoji_id: A custom emoji to use as the icon instead.
+        icon_color: The icon's color as an RGB integer. Telegram accepts
+            ``0x6FB9F0``, ``0xFFD67E``, ``0xCB86DB``, ``0x8EEE98``, ``0xFF93B2``
+            and ``0xFB6F5F``.
+        icon_custom_emoji_id: A custom emoji to use as the icon instead of a
+            colored one.
+
+    Returns:
+        The new topic. Its ``message_thread_id`` is what sends take to post
+        in it.
+
+    Raises:
+        errors.OxigramError: When Telegram's reply carries no new topic.
+
+    Example:
+        ```python
+        topic = await app.create_forum_topic(chat_id, "Announcements", icon_color=0x6FB9F0)
+        await app.send_message(chat_id, "Welcome!", message_thread_id=topic.message_thread_id)
+        ```
     """
     resolved = await self._resolve_chat_id(chat_id)
     payload = await self._call(

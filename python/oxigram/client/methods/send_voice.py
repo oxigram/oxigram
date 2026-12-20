@@ -35,7 +35,62 @@ async def send_voice(
     reply_parameters: ReplyParameters | None = None,
     message_effect_id: int | None = None,
 ) -> Message | None:
-    """Send a voice note. Returns the sent Message."""
+    """Send a voice message.
+
+    ``duration`` describes a file being uploaded; it's ignored when ``voice``
+    is a URL or a ``file_id``. To send music, use :meth:`Client.send_audio`.
+
+    Args:
+        chat_id: The chat to send to: a numeric chat id, a username (with or
+            without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
+        voice: The voice message to send, tried in this order: a path to a
+            local file (``str`` or ``pathlib.Path``), an HTTP(S) URL for
+            Telegram to download, the ``file_id`` of a voice message already
+            on Telegram (such as ``message.voice.file_id``), or raw bytes or a
+            binary file object. The file's type is taken from a local path's
+            extension; bytes and file objects are sent as ``audio/mpeg``.
+        caption: A caption for the voice message.
+        parse_mode: How to parse ``caption``; :attr:`~oxigram.enums.ParseMode.DEFAULT`
+            (Markdown and HTML) unless :meth:`Client.set_parse_mode` changed it.
+        caption_entities: Formatting entities to send with ``caption``, instead
+            of parsing it. ``caption`` is then sent verbatim.
+        duration: The voice message's length, in seconds.
+        disable_notification: Deliver the message silently: recipients get a
+            notification with no sound.
+        reply_to_message_id: The id of a message in the same chat to reply to.
+            Can't be combined with ``reply_parameters``.
+        schedule_date: When to send the message, instead of now. Telegram
+            holds it in the chat's scheduled messages until then.
+        protect_content: Keep the message from being forwarded or saved.
+        reply_markup: An inline keyboard, a custom reply keyboard, or an
+            instruction to remove the reply keyboard or force a reply.
+        progress: A callback to follow the upload, called as
+            ``progress(current, total, *progress_args)`` with the bytes sent so
+            far and the file's size. It may be a coroutine function. Calling
+            :meth:`Client.stop_transmission` in it cancels the upload.
+        progress_args: Extra arguments for ``progress``, passed after
+            ``current`` and ``total``.
+        message_thread_id: The forum topic to send to, by the id of its
+            first message.
+        reply_parameters: What to reply to, when ``reply_to_message_id`` is not
+            enough: a message in another chat, or a quote of part of it.
+        message_effect_id: The id of a message effect (an animation played
+            when the message is shown), in private chats only.
+
+    Returns:
+        The sent message, or ``None`` if ``progress`` stopped the upload.
+
+    Raises:
+        ValueError: When ``voice`` is a string that is neither an existing
+            file, an HTTP(S) URL nor a valid voice ``file_id``, or when both
+            ``reply_to_message_id`` and ``reply_parameters`` are given.
+        TypeError: When ``voice`` is a file object opened in text mode.
+
+    Example:
+        ```python
+        await app.send_voice("me", "note.ogg", duration=5)
+        ```
+    """
     voice, _ = _normalize_media_input(voice, None, "voice")
     caption, parsed_entities = await self._parse_text_entities(
         caption or "", parse_mode, caption_entities
