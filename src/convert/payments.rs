@@ -32,17 +32,23 @@ fn paid_media_item_json(media: &tl::enums::MessageExtendedMedia) -> Option<Value
             "height": p.h,
             "duration": p.video_duration,
         })),
-        tl::enums::MessageExtendedMedia::Media(m) => match &m.media {
-            tl::enums::MessageMedia::Photo(photo) => match media_extras::live_photo_json(photo) {
-                Some(live) => Some(json!({"type": "live_photo", "live_photo": live})),
-                None => Some(json!({"type": "photo", "photo": photo_media_json(photo)?})),
-            },
-            tl::enums::MessageMedia::Document(document) => match document_media_json(document)? {
-                (MEDIA_KIND_VIDEO, video) => Some(json!({"type": "video", "video": video})),
-                _ => None,
-            },
+        tl::enums::MessageExtendedMedia::Media(m) => bought_paid_media_json(&m.media),
+    }
+}
+
+/// Bought paid media as schema `paid_media` item: its `photo`,
+/// `live_photo` or `video`. `None` for media of another kind.
+pub(crate) fn bought_paid_media_json(media: &tl::enums::MessageMedia) -> Option<Value> {
+    match media {
+        tl::enums::MessageMedia::Photo(photo) => match media_extras::live_photo_json(photo) {
+            Some(live) => Some(json!({"type": "live_photo", "live_photo": live})),
+            None => Some(json!({"type": "photo", "photo": photo_media_json(photo)?})),
+        },
+        tl::enums::MessageMedia::Document(document) => match document_media_json(document)? {
+            (MEDIA_KIND_VIDEO, video) => Some(json!({"type": "video", "video": video})),
             _ => None,
         },
+        _ => None,
     }
 }
 

@@ -106,6 +106,7 @@ from .methods.edit_message_reply_markup import edit_message_reply_markup
 from .methods.edit_message_text import edit_message_text
 from .methods.edit_story import edit_story
 from .methods.edit_story_album import edit_story_album
+from .methods.edit_user_star_subscription import edit_user_star_subscription
 from .methods.enable_cloud_password import enable_cloud_password
 from .methods.export_chat_invite_link import export_chat_invite_link
 from .methods.export_session_string import export_session_string
@@ -156,10 +157,12 @@ from .methods.get_inline_bot_results import get_inline_bot_results
 from .methods.get_me import get_me
 from .methods.get_media_group import get_media_group
 from .methods.get_messages import get_messages
+from .methods.get_my_star_balance import get_my_star_balance
 from .methods.get_nearby_chats import get_nearby_chats
 from .methods.get_password_hint import get_password_hint
 from .methods.get_pinned_stories import get_pinned_stories
 from .methods.get_send_as_chats import get_send_as_chats
+from .methods.get_star_transactions import get_star_transactions
 from .methods.get_stories import get_stories
 from .methods.get_stories_archive import get_stories_archive
 from .methods.get_stories_max_ids import get_stories_max_ids
@@ -190,6 +193,7 @@ from .methods.promote_chat_member import promote_chat_member
 from .methods.read_chat_history import read_chat_history
 from .methods.read_stories import read_stories
 from .methods.recover_password import recover_password
+from .methods.refund_star_payment import refund_star_payment
 from .methods.remove_cloud_password import remove_cloud_password
 from .methods.reopen_forum_topic import reopen_forum_topic
 from .methods.reorder_story_albums import reorder_story_albums
@@ -614,6 +618,10 @@ class Client(ClientBase):
     answer_pre_checkout_query = answer_pre_checkout_query
     answer_shipping_query = answer_shipping_query
     create_invoice_link = create_invoice_link
+    refund_star_payment = refund_star_payment
+    get_my_star_balance = get_my_star_balance
+    get_star_transactions = get_star_transactions
+    edit_user_star_subscription = edit_user_star_subscription
     set_game_score = set_game_score
     get_game_high_scores = get_game_high_scores
     get_inline_bot_results = get_inline_bot_results

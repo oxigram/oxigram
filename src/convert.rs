@@ -29,6 +29,7 @@ mod profile;
 mod queries;
 mod reactions;
 mod shared_peers;
+mod stars;
 mod stories;
 mod suggested_posts;
 #[cfg(test)]
@@ -60,6 +61,7 @@ pub(crate) use stories::{
 };
 
 pub(crate) use payments::MEDIA_KIND_INVOICE;
+pub(crate) use stars::{star_amount_json, star_transactions_json};
 
 pub(crate) use invites::{
     admin_with_invites_json, chat_joiner_json, exported_invite_json, invite_link_json,

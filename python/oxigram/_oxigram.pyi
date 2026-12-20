@@ -279,6 +279,12 @@ class PyClient:
         left `None` stays; `areas` replaces the clickable areas and
         `music_file_id` the audio. Returns the story as schema `story`.
         """
+    async def edit_user_star_subscription(self, /, user_id: SupportsIndex, telegram_payment_charge_id: str, is_canceled: bool) -> bool:
+        """
+        Cancel a user's subscription paid in Telegram Stars, or with
+        `is_canceled` false take the cancellation back
+        (`payments.botCancelStarsSubscription`).
+        """
     async def export_chat_invite_link(self, /, chat_id: SupportsIndex) -> str:
         """
         Replace a chat's primary invite link with a new one, revoking the
@@ -490,6 +496,11 @@ class PyClient:
         Fetch messages as a list of `message`: those in `message_ids`,
         or else the messages that `reply_to_message_ids` reply to.
         """
+    async def get_my_star_balance(self, /) -> Any:
+        """
+        The account's balance in Telegram Stars (`payments.getStarsStatus`),
+        as schema `star_amount`.
+        """
     async def get_nearby_chats(self, /, latitude: SupportsFloat | SupportsIndex, longitude: SupportsFloat | SupportsIndex) -> Any:
         """
         The groups near a location, as a list of `chat` objects with
@@ -508,6 +519,12 @@ class PyClient:
         """
         The identities the account can send as in a chat, as a list of
         `chat` objects.
+        """
+    async def get_star_transactions(self, /, offset: str, limit: SupportsIndex) -> Any:
+        """
+        A page of the account's Telegram Stars transactions, newest first
+        (`payments.getStarsTransactions`), as schema `star_transactions`:
+        `offset` is the previous page's `next_offset` (empty for the first).
         """
     async def get_sticker_set_name(self, /, set_id: SupportsIndex, access_hash: SupportsIndex) -> str:
         """
@@ -646,6 +663,11 @@ class PyClient:
         """
         Sign in with the 2FA recovery code e-mailed by
         `send_recovery_code`. Returns the user as `user`.
+        """
+    async def refund_star_payment(self, /, user_id: SupportsIndex, telegram_payment_charge_id: str) -> None:
+        """
+        Refund a successful payment in Telegram Stars
+        (`payments.refundStarsCharge`).
         """
     async def reorder_story_albums(self, /, chat_id: SupportsIndex, album_ids: SupportsGetItem[int, SupportsIndex]) -> bool:
         """
