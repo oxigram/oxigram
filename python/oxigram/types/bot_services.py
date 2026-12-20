@@ -1,12 +1,16 @@
-"""Bots, communities and TON, past Pyrogram 2.0.106: `Community`, and the
+"""Bots, communities and TON, past Pyrogram 2.0.106: `Community`, the
 `ManagedBotCreated`, `CommunityChatAdded`, `CommunityChatRemoved`,
-`CommunityChatJoined` and `TonWalletTransfer` service messages."""
+`CommunityChatJoined` and `TonWalletTransfer` service messages, and TON
+wallet cards (`TonWalletCard`, `TonWalletCardSticker`, `TonNft`,
+`TonNftAttribute`)."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from .gifts import UniqueGift
 from .object import Object
+from .story_area import StoryAreaPosition
 from .user import User
 
 if TYPE_CHECKING:
@@ -137,4 +141,143 @@ class TonWalletTransfer(Object):
             peer_address=data.get("peer_address") or "",
             amount=data.get("amount") or "0",
             comment=data.get("comment"),
+        )
+
+
+class TonNftAttribute(Object):
+    """An attribute of an NFT in the TON blockchain (``TonNft.attributes``).
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        trait_type (str): The attribute's trait type.
+        value (str): The attribute's value.
+    """
+
+    def __init__(self, *, trait_type: str, value: str) -> None:
+        self.trait_type = trait_type
+        self.value = value
+
+
+class TonNft(Object):
+    """An NFT in the TON blockchain.
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        address (str): The NFT's address.
+        collection_address (str): The address of the collection the NFT
+            belongs to. ``None`` when unknown.
+        index (str): The NFT's index in its collection, as a decimal number.
+        name (str): The NFT's name.
+        description (str): The NFT's description.
+        attributes (list[TonNftAttribute]): The NFT's attributes. ``None``
+            without any.
+        gift (UniqueGift): The unique gift the NFT is. ``None`` if it is no
+            gift.
+    """
+
+    def __init__(
+        self,
+        *,
+        address: str,
+        index: str,
+        name: str = "",
+        description: str = "",
+        collection_address: str | None = None,
+        attributes: list[TonNftAttribute] | None = None,
+        gift: UniqueGift | None = None,
+    ) -> None:
+        self.address = address
+        self.collection_address = collection_address
+        self.index = index
+        self.name = name
+        self.description = description
+        self.attributes = attributes
+        self.gift = gift
+
+    @classmethod
+    def _from_dict(cls, client: Client | None, data: dict[str, Any]) -> TonNft:
+        attributes = data.get("attributes")
+        return cls(
+            address=data.get("address") or "",
+            collection_address=data.get("collection_address"),
+            index=data.get("index") or "0",
+            name=data.get("name") or "",
+            description=data.get("description") or "",
+            attributes=(
+                [
+                    TonNftAttribute(
+                        trait_type=a.get("trait_type") or "", value=a.get("value") or ""
+                    )
+                    for a in attributes
+                ]
+                if attributes is not None
+                else None
+            ),
+            gift=UniqueGift._from_dict(client, data.get("gift")),
+        )
+
+
+class TonWalletCardSticker(Object):
+    """A sticker on a TON wallet card (``TonWalletCard.stickers``).
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        position (StoryAreaPosition): Where the sticker sits on the card, in
+            percent of the card's size (the Bot API's ``AreaPosition``).
+        nft (TonNft): The NFT the sticker shows.
+    """
+
+    def __init__(self, *, position: StoryAreaPosition, nft: TonNft) -> None:
+        self.position = position
+        self.nft = nft
+
+
+class TonWalletCard(Object):
+    """The TON wallet card a user shows everyone on their profile page
+    (``Chat.ton_wallet_card``).
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        address (str): The wallet's address.
+        amount (str): The wallet's balance, in nanotons, as a decimal
+            number.
+        stickers (list[TonWalletCardSticker]): The stickers placed on the
+            card.
+        background_nft_address (str): The address of the NFT, among the
+            stickers', whose colors make the card's background. ``None`` for
+            the default background.
+    """
+
+    def __init__(
+        self,
+        *,
+        address: str,
+        amount: str,
+        stickers: list[TonWalletCardSticker] | None = None,
+        background_nft_address: str | None = None,
+    ) -> None:
+        self.address = address
+        self.amount = amount
+        self.stickers = stickers or []
+        self.background_nft_address = background_nft_address
+
+    @classmethod
+    def _from_dict(cls, client: Client | None, data: dict[str, Any] | None) -> TonWalletCard | None:
+        if not data:
+            return None
+        return cls(
+            address=data.get("address") or "",
+            amount=data.get("amount") or "0",
+            stickers=[
+                TonWalletCardSticker(
+                    position=StoryAreaPosition(**sticker["position"]),
+                    nft=TonNft._from_dict(client, sticker.get("nft") or {}),
+                )
+                for sticker in data.get("stickers") or []
+            ],
+            background_nft_address=data.get("background_nft_address"),
         )

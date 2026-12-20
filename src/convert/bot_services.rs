@@ -8,7 +8,7 @@ use super::*;
 
 /// A community as schema `community` (the Bot API's `Community`): its id
 /// and, when the reply carried it, its name.
-fn community_json(community_id: i64, chats: &[tl::enums::Chat]) -> Value {
+pub(crate) fn community_json(community_id: i64, chats: &[tl::enums::Chat]) -> Value {
     let name = match find_chat(chats, community_id) {
         Some(tl::enums::Chat::Community(c)) => Some(c.title.as_str()),
         Some(tl::enums::Chat::CommunityForbidden(c)) => Some(c.title.as_str()),

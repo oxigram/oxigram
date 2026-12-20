@@ -33,6 +33,7 @@ mod queries;
 mod reactions;
 mod reading;
 mod saved;
+mod share_themes;
 mod shared_peers;
 mod stars;
 mod stickers;
@@ -73,6 +74,7 @@ pub(crate) use reading::{
     fact_check_json, message_reactors_json, transcribed_audio_json, translated_texts_json,
 };
 pub(crate) use saved::{saved_dialogs_json, saved_reaction_tags_json};
+pub(crate) use share_themes::share_theme_backdrops_json;
 pub(crate) use stories::{
     all_stories_json, found_stories_json, peer_stories_json, report_result_json, stories_page_json,
     stories_views_json, story_album_json, story_albums_json, story_reactions_page_json,

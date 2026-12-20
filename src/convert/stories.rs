@@ -93,7 +93,7 @@ pub(crate) fn story_json(
 }
 
 /// Where an area sits on a story, in percent of the media's size.
-fn position_json(coordinates: &tl::enums::MediaAreaCoordinates) -> Value {
+pub(crate) fn position_json(coordinates: &tl::enums::MediaAreaCoordinates) -> Value {
     let tl::enums::MediaAreaCoordinates::Coordinates(c) = coordinates;
     json!({
         "x": c.x,

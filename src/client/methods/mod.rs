@@ -145,6 +145,7 @@ mod get_saved_dialogs;
 mod get_saved_history;
 mod get_saved_reaction_tags;
 mod get_send_as_chats;
+mod get_share_theme_backdrops;
 mod get_similar_channels;
 mod get_star_subscriptions;
 mod get_star_transactions;
@@ -387,12 +388,13 @@ use crate::convert::{
     owned_gifts_json, pack_inline_message_id, peer_from_marked, peer_json, peer_stories_json,
     photo_json_from_photo, privacy_rules_json, profile_audios_json, quick_replies_json,
     raw_message_json, raw_user_json, report_result_json, resale_gifts_json, saved_dialogs_json,
-    saved_reaction_tags_json, sent_message_json, star_subscriptions_json, sticker_file_json,
-    sticker_set_json, stories_page_json, stories_views_json, story_album_json, story_albums_json,
-    story_reactions_page_json, story_views_page_json, transcribed_audio_json,
-    translated_texts_json, unique_star_gift_json, unpack_inline_message_id, update_json,
-    updates_edited_message_json, updates_poll_json, updates_stealth_mode_json, updates_story_json,
-    user_chat_boosts_json, user_full_info_fields, user_json, value_to_pyobject,
+    saved_reaction_tags_json, sent_message_json, share_theme_backdrops_json,
+    star_subscriptions_json, sticker_file_json, sticker_set_json, stories_page_json,
+    stories_views_json, story_album_json, story_albums_json, story_reactions_page_json,
+    story_views_page_json, transcribed_audio_json, translated_texts_json, unique_star_gift_json,
+    unpack_inline_message_id, update_json, updates_edited_message_json, updates_poll_json,
+    updates_stealth_mode_json, updates_story_json, user_chat_boosts_json, user_full_info_fields,
+    user_json, value_to_pyobject,
 };
 use crate::file_id::{
     FILE_TYPE_ANIMATION, FILE_TYPE_PHOTO, unpack_file_id_of_type, unpack_sendable_file_id,

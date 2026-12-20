@@ -78,7 +78,16 @@ impl PyClient {
                         ("pinned_message_id", json!(full_user.pinned_msg_id)),
                         ("available_reactions", Value::Null),
                     ];
-                    fields.extend(user_full_info_fields(&full_user, &full.chats));
+                    let raw_user = full.users.iter().find_map(|user| match user {
+                        tl::enums::User::User(user) if user.id == full_user.id => Some(user),
+                        _ => None,
+                    });
+                    fields.extend(user_full_info_fields(
+                        &full_user,
+                        raw_user,
+                        &full.users,
+                        &full.chats,
+                    ));
                     Ok(with_full_chat_fields(peer_json(&peer), fields).into())
                 }
                 PeerKind::Chat => {

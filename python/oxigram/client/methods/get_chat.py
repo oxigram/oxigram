@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, cast
 
 from ... import errors
-from ...types import Chat, ChatPreview
+from ...types import Chat, ChatPreview, ChatShareTheme, TonWalletCard
 
 if TYPE_CHECKING:
     from ...types import Message
@@ -63,6 +63,11 @@ async def get_chat(self: Client, chat_id: int | str) -> Chat | ChatPreview:
             related._bind(self)
     if chat.guard_bot is not None:
         chat.guard_bot._client = self
+    # their unique gifts' publisher chats are bound to this client
+    if data.get("share_theme"):
+        chat.share_theme = ChatShareTheme._from_dict(self, data["share_theme"])
+    if data.get("ton_wallet_card"):
+        chat.ton_wallet_card = TonWalletCard._from_dict(self, data["ton_wallet_card"])
     if chat.business_intro is not None and chat.business_intro.sticker is not None:
         await chat.business_intro.sticker._resolve_set_name(self)
     return chat._bind(self)

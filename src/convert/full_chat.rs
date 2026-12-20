@@ -5,11 +5,13 @@
 use grammers_tl_types as tl;
 use serde_json::{Value, json};
 
+use super::bot_services::community_json;
+use super::share_themes::{share_theme_json, ton_wallet_card_json};
 use super::*;
 
 /// The keys every full chat carries (`null` when unset), so the shape is
 /// the same for every kind of chat.
-const FULL_INFO_KEYS: [&str; 17] = [
+const FULL_INFO_KEYS: [&str; 20] = [
     "max_reaction_count",
     "unrestrict_boost_count",
     "custom_emoji_sticker_set_name",
@@ -27,6 +29,9 @@ const FULL_INFO_KEYS: [&str; 17] = [
     "parent_chat",
     "guard_bot",
     "profile_widget",
+    "community",
+    "ton_wallet_card",
+    "share_theme",
 ];
 
 /// Every full-info key, set from `fields` or `null`.
@@ -161,9 +166,26 @@ fn set_name(set: &tl::enums::StickerSet) -> Value {
     json!(set.short_name)
 }
 
-/// The full-info fields of a user (a private chat or a bot).
+/// The community a chat or bot belongs to, as schema `community`.
+fn community(community_id: Option<i64>, chats: &[tl::enums::Chat]) -> Value {
+    community_id.map_or(Value::Null, |id| community_json(id, chats))
+}
+
+/// A share theme, `null` without one.
+fn share_theme(
+    theme: Option<&tl::enums::ShareTheme>,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
+    theme.map_or(Value::Null, |theme| share_theme_json(theme, users, chats))
+}
+
+/// The full-info fields of a user (a private chat or a bot); `user` is its
+/// raw user object, when the reply carried it.
 pub(crate) fn user_full_info_fields(
     full: &tl::types::UserFull,
+    user: Option<&tl::types::User>,
+    users: &[tl::enums::User],
     chats: &[tl::enums::Chat],
 ) -> Vec<(&'static str, Value)> {
     full_info(vec![
@@ -219,6 +241,20 @@ pub(crate) fn user_full_info_fields(
                 .as_ref()
                 .map_or(Value::Null, profile_widget_json),
         ),
+        (
+            "community",
+            community(user.and_then(|u| u.linked_community_id), chats),
+        ),
+        (
+            "ton_wallet_card",
+            full.wallet_card
+                .as_ref()
+                .map_or(Value::Null, |card| ton_wallet_card_json(card, users, chats)),
+        ),
+        (
+            "share_theme",
+            share_theme(full.share_theme.as_ref(), users, chats),
+        ),
     ])
 }
 
@@ -268,6 +304,14 @@ pub(crate) fn channel_full_info_fields(
             full.guard_bot_id
                 .and_then(|id| find_user(users, id))
                 .map_or(Value::Null, raw_user_json),
+        ),
+        (
+            "community",
+            community(channel.and_then(|c| c.linked_community_id), chats),
+        ),
+        (
+            "share_theme",
+            share_theme(full.share_theme.as_ref(), users, chats),
         ),
     ])
 }
@@ -535,7 +579,7 @@ mod tests {
             next_level_stars: Some(300),
         }));
         full.personal_channel_id = Some(10);
-        let fields = user_full_info_fields(&full, &[tl_channel(10, "Blog", false)]);
+        let fields = user_full_info_fields(&full, None, &[], &[tl_channel(10, "Blog", false)]);
         assert_eq!(
             value(&fields, "birthdate"),
             json!({"day": 2, "month": 3, "year": null})
@@ -558,7 +602,7 @@ mod tests {
         assert!(value(&fields, "first_profile_audio").is_null());
         assert!(value(&fields, "profile_widget").is_null());
 
-        let plain = user_full_info_fields(&full_user(), &[]);
+        let plain = user_full_info_fields(&full_user(), None, &[], &[]);
         assert_eq!(
             value(&plain, "accepted_gift_types")["premium_subscription"],
             true
@@ -579,12 +623,60 @@ mod tests {
                 chat_data: None,
             },
         ));
-        let fields = user_full_info_fields(&full, &[]);
+        let fields = user_full_info_fields(&full, None, &[], &[]);
         assert_eq!(
             value(&fields, "profile_widget"),
             json!({"html": "<b>hi</b>", "public_data": "{}", "chat_data": "",
                    "can_send_queries": true, "can_send_background_queries": false})
         );
+    }
+
+    #[test]
+    fn communities_wallet_cards_and_share_themes() {
+        let tl::enums::User::User(mut user) = raw_user(None) else {
+            unreachable!("raw_user builds a user")
+        };
+        user.linked_community_id = Some(77);
+        let hub = tl::enums::Chat::CommunityForbidden(tl::types::CommunityForbidden {
+            id: 77,
+            access_hash: None,
+            title: "Hub".into(),
+        });
+        let mut full = full_user();
+        full.share_theme = Some(tl::enums::ShareTheme::EmojiBackdrop(
+            tl::types::ShareThemeEmojiBackdrop {
+                backdrop_id: None,
+                emojis: None,
+            },
+        ));
+        full.wallet_card = Some(tl::enums::wallet::Card::Card(tl::types::wallet::Card {
+            stickers: None,
+            bg_nft_item: None,
+            address: "UQwallet".into(),
+            balance: 5,
+        }));
+        let fields = user_full_info_fields(&full, Some(&user), &[], std::slice::from_ref(&hub));
+        assert_eq!(
+            value(&fields, "community"),
+            json!({"id": 77, "name": "Hub"})
+        );
+        assert_eq!(value(&fields, "share_theme")["type"], "emoji");
+        assert_eq!(value(&fields, "share_theme")["emojis"], json!([]));
+        assert_eq!(value(&fields, "ton_wallet_card")["amount"], "5");
+        assert_eq!(value(&fields, "ton_wallet_card")["stickers"], json!([]));
+
+        let plain = user_full_info_fields(&full_user(), None, &[], &[]);
+        assert!(value(&plain, "community").is_null());
+        assert!(value(&plain, "share_theme").is_null());
+        assert!(value(&plain, "ton_wallet_card").is_null());
+
+        let tl::enums::Chat::Channel(mut channel) = tl_channel(10, "News", true) else {
+            unreachable!("tl_channel builds a channel")
+        };
+        channel.linked_community_id = Some(77);
+        let fields = channel_full_info_fields(&full_channel(), Some(&channel), &[], &[hub]);
+        assert_eq!(value(&fields, "community")["name"], "Hub");
+        assert!(value(&fields, "ton_wallet_card").is_null());
     }
 
     #[test]

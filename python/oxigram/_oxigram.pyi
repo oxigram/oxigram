@@ -839,6 +839,12 @@ class PyClient:
         The identities the account can send as in a chat, as a list of
         `chat` objects.
         """
+    async def get_share_theme_backdrops(self, /) -> Any:
+        """
+        The backdrops a share theme may use as its background
+        (`messages.getShareThemeBackdrops`), as schema
+        `{backdrops: [{id, name, colors}]}`.
+        """
     async def get_similar_channels(self, /, chat_id: SupportsIndex | None = None) -> Any:
         """
         Channels like `chat_id`, or like the channels the account joined

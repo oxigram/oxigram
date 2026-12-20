@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Iterable
 
     from ..client import Client
+    from .bot_services import Community, TonWalletCard
     from .bots import BotProfileWidget
     from .chat_info import (
         AcceptedGiftTypes,
@@ -28,6 +29,7 @@ if TYPE_CHECKING:
     from .media import Audio
     from .message import Message
     from .profile import Restriction
+    from .share_themes import ChatShareTheme
     from .user import User
 
 
@@ -173,6 +175,15 @@ class Chat(FromDict):
         profile_widget (BotProfileWidget): The widget a bot shows instead of
             its profile page. Filled by :meth:`Client.get_chat`. New in
             oxigram, past Pyrogram 2.0.106.
+        community (Community): The community the chat or bot belongs to.
+            Filled by :meth:`Client.get_chat`. New in oxigram, past Pyrogram
+            2.0.106.
+        ton_wallet_card (TonWalletCard): The TON wallet card the user shows
+            on their profile page, in private chats. Filled by
+            :meth:`Client.get_chat`. New in oxigram, past Pyrogram 2.0.106.
+        share_theme (ChatShareTheme): The theme of the screen for sharing a
+            link to the user or chat; ``None`` for the default one. Filled by
+            :meth:`Client.get_chat`. New in oxigram, past Pyrogram 2.0.106.
     """
 
     def __init__(
@@ -233,8 +244,12 @@ class Chat(FromDict):
         parent_chat: dict[str, Any] | Chat | None = None,
         guard_bot: dict[str, Any] | User | None = None,
         profile_widget: dict[str, Any] | BotProfileWidget | None = None,
+        community: dict[str, Any] | Community | None = None,
+        ton_wallet_card: dict[str, Any] | TonWalletCard | None = None,
+        share_theme: dict[str, Any] | ChatShareTheme | None = None,
         **_extra: Any,
     ) -> None:
+        from .bot_services import Community, TonWalletCard
         from .bots import BotProfileWidget
         from .chat_info import (
             AcceptedGiftTypes,
@@ -246,6 +261,7 @@ class Chat(FromDict):
         )
         from .gifts import UniqueGiftColors
         from .media import Audio
+        from .share_themes import ChatShareTheme
         from .user import User
 
         self.id = id
@@ -360,6 +376,19 @@ class Chat(FromDict):
             BotProfileWidget._from_dict(profile_widget)
             if isinstance(profile_widget, dict)
             else profile_widget
+        )
+        self.community: Community | None = (
+            Community._from_dict(community) if isinstance(community, dict) else community
+        )
+        self.ton_wallet_card: TonWalletCard | None = (
+            TonWalletCard._from_dict(None, ton_wallet_card)
+            if isinstance(ton_wallet_card, dict)
+            else ton_wallet_card
+        )
+        self.share_theme: ChatShareTheme | None = (
+            ChatShareTheme._from_dict(None, share_theme)
+            if isinstance(share_theme, dict)
+            else share_theme
         )
         self._client: Client | None = None
 

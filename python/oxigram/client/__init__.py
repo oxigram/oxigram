@@ -179,6 +179,7 @@ from .methods.get_chat_menu_button import get_chat_menu_button
 from .methods.get_chat_online_count import get_chat_online_count
 from .methods.get_chat_photos import get_chat_photos
 from .methods.get_chat_photos_count import get_chat_photos_count
+from .methods.get_chat_share_theme_backdrops import get_chat_share_theme_backdrops
 from .methods.get_chat_stories import get_chat_stories
 from .methods.get_chats_to_send_stories import get_chats_to_send_stories
 from .methods.get_common_chats import get_common_chats
@@ -894,6 +895,7 @@ class Client(ClientBase):
     invite_users_to_bot = invite_users_to_bot
     set_profile_widget_data = set_profile_widget_data
     set_profile_widget_chat_data = set_profile_widget_chat_data
+    get_chat_share_theme_backdrops = get_chat_share_theme_backdrops
     remove_user_verification = remove_user_verification
     remove_chat_verification = remove_chat_verification
     set_user_emoji_status = set_user_emoji_status
