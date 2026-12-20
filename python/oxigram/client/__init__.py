@@ -256,6 +256,7 @@ from .methods.remove_user_verification import remove_user_verification
 from .methods.reopen_forum_topic import reopen_forum_topic
 from .methods.reorder_folders import reorder_folders
 from .methods.reorder_story_albums import reorder_story_albums
+from .methods.reorder_usernames import reorder_usernames
 from .methods.replace_managed_bot_token import replace_managed_bot_token
 from .methods.replace_sticker_in_set import replace_sticker_in_set
 from .methods.report_stories import report_stories
@@ -315,6 +316,7 @@ from .methods.set_business_account_name import set_business_account_name
 from .methods.set_business_account_profile_photo import set_business_account_profile_photo
 from .methods.set_business_account_username import set_business_account_username
 from .methods.set_chat_description import set_chat_description
+from .methods.set_chat_emoji_status import set_chat_emoji_status
 from .methods.set_chat_member_tag import set_chat_member_tag
 from .methods.set_chat_menu_button import set_chat_menu_button
 from .methods.set_chat_permissions import set_chat_permissions
@@ -354,6 +356,7 @@ from .methods.stop_poll import stop_poll
 from .methods.stop_transmission import stop_transmission
 from .methods.stream_media import stream_media
 from .methods.terminate import terminate
+from .methods.toggle_username import toggle_username
 from .methods.transcribe_audio import transcribe_audio
 from .methods.transfer_business_account_stars import transfer_business_account_stars
 from .methods.transfer_gift import transfer_gift
@@ -366,6 +369,8 @@ from .methods.unhide_general_forum_topic import unhide_general_forum_topic
 from .methods.unpin_all_chat_messages import unpin_all_chat_messages
 from .methods.unpin_chat_message import unpin_chat_message
 from .methods.unpin_stories import unpin_stories
+from .methods.update_chat_color import update_chat_color
+from .methods.update_color import update_color
 from .methods.update_profile import update_profile
 from .methods.upgrade_gift import upgrade_gift
 from .methods.upload_sticker_file import upload_sticker_file
@@ -769,6 +774,11 @@ class Client(ClientBase):
     transcribe_audio = transcribe_audio
     get_fact_checks = get_fact_checks
     search_posts = search_posts
+    update_color = update_color
+    update_chat_color = update_chat_color
+    set_chat_emoji_status = set_chat_emoji_status
+    toggle_username = toggle_username
+    reorder_usernames = reorder_usernames
     answer_web_app_query = answer_web_app_query
     get_managed_bot_token = get_managed_bot_token
     replace_managed_bot_token = replace_managed_bot_token

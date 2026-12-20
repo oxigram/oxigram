@@ -939,6 +939,12 @@ class PyClient:
         """
         Set the order of a chat's story albums.
         """
+    async def reorder_usernames(self, /, order: SupportsGetItem[int, str], chat_id: SupportsIndex | None = None) -> bool:
+        """
+        Put the active usernames of the account, or of the channel or
+        supergroup `chat_id`, in `order` (`account.reorderUsernames`,
+        `channels.reorderUsernames`).
+        """
     async def replace_sticker_in_set(self, /, user_id: SupportsIndex, old_sticker: str, sticker: Any, item: "dict[str, Any]") -> bool:
         """
         Replace the sticker `old_sticker` (a file_id) of a set owned by
@@ -1249,6 +1255,11 @@ class PyClient:
         Set the description of a group or channel; a user raises
         `ValueError`.
         """
+    async def set_chat_emoji_status(self, /, chat_id: SupportsIndex, custom_emoji_id: SupportsIndex | None = None, until_date: SupportsIndex | None = None) -> None:
+        """
+        Set a channel's emoji status (a custom emoji id, optionally until a
+        date), or with no emoji clear it (`channels.updateEmojiStatus`).
+        """
     async def set_chat_menu_button(self, /, chat_id: SupportsIndex | None, button: "dict[str, Any]") -> None:
         """
         Set the bot's menu button in one private chat, or (no `chat_id`) the
@@ -1429,6 +1440,12 @@ class PyClient:
         Mark tasks of a checklist as done (`completed`) or not done
         (`incompleted`), by their ids (`messages.toggleTodoCompleted`).
         """
+    async def toggle_username(self, /, username: str, active: bool, chat_id: SupportsIndex | None = None) -> bool:
+        """
+        Show (`active`) or hide one of the usernames of the account, or of
+        the channel or supergroup `chat_id` (`account.toggleUsername`,
+        `channels.toggleUsername`).
+        """
     async def transcribe_audio(self, /, chat_id: SupportsIndex, message_id: SupportsIndex) -> Any:
         """
         The text of the voice or video note `message_id`, as schema
@@ -1471,6 +1488,19 @@ class PyClient:
         """
         Unpin one message (in a business account's chat with
         `business_connection_id`).
+        """
+    async def update_chat_color(self, /, chat_id: SupportsIndex, color: SupportsIndex | None = None, background_emoji_id: SupportsIndex | None = None, for_profile: bool = False) -> None:
+        """
+        Set a channel's or supergroup's name color (or with `for_profile`
+        its profile color) to `color` with the pattern
+        `background_emoji_id`, or reset it when both are `None`
+        (`channels.updateColor`).
+        """
+    async def update_color(self, /, color: SupportsIndex | None = None, background_emoji_id: SupportsIndex | None = None, for_profile: bool = False) -> bool:
+        """
+        Set the account's name color (or with `for_profile` its profile
+        color) to `color` with the pattern `background_emoji_id`, or reset
+        it when both are `None` (`account.updateColor`).
         """
     async def update_folder(self, /, folder_id: SupportsIndex, folder: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None) -> bool:
         """
