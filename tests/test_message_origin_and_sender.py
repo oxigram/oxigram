@@ -1,5 +1,6 @@
-"""Where a message came from, past Pyrogram 2.0.106: ``Message.forward_origin``
-next to the ``forward_*`` attributes Pyrogram had."""
+"""Where a message came from and who sent it, past Pyrogram 2.0.106:
+``Message.forward_origin`` next to the ``forward_*`` attributes Pyrogram had,
+external replies, story replies and the newer sender details."""
 
 from __future__ import annotations
 
@@ -103,3 +104,21 @@ def test_story_replies():
     assert message.reply_to_story is not None
     assert (message.reply_to_story.id, message.reply_to_story.chat.id) == (3, 7)
     assert message.external_reply is None
+
+
+def test_sender_details():
+    message = reply(
+        sender_boost_count=3,
+        sender_tag="mod",
+        sender_business_bot={"v": 1, "id": 77, "is_bot": True},
+        is_from_offline=True,
+        paid_star_count=10,
+        is_paid_post=True,
+    )
+    assert (message.sender_boost_count, message.sender_tag) == (3, "mod")
+    assert message.sender_business_bot.id == 77
+    assert message.is_from_offline and message.is_paid_post
+    assert message.paid_star_count == 10
+    plain = reply()
+    assert plain.sender_boost_count is None and plain.sender_business_bot is None
+    assert plain.is_from_offline is False

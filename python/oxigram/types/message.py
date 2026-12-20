@@ -255,6 +255,20 @@ class Message(Update):
             otherwise.
         effect_id (int): The id of the message effect (an animation played when
             the message is shown) sent with it. ``None`` without one.
+        sender_boost_count (int): How many times the sender boosted the
+            supergroup, when they did. ``None`` otherwise.
+        sender_tag (str): The sender's tag in the supergroup (a member's tag, or
+            an admin's custom title). ``None`` without one.
+        sender_business_bot (User): The bot that sent the message on behalf of
+            the business account it manages. ``None`` otherwise.
+        is_from_offline (bool): Whether the message was sent automatically, by
+            a business account's away or greeting message, or as a scheduled
+            message.
+        paid_star_count (int): How many Telegram Stars the sender paid to send
+            the message, in a chat that charges for messages. ``None`` otherwise.
+        is_paid_post (bool): Whether the message is a paid post (a suggested
+            post that was paid for). It must not be deleted for 24 hours, or the
+            payment is refunded.
         show_caption_above_media (bool): Whether the caption is shown above the
             media instead of below it.
         link_preview_options (LinkPreviewOptions): How the link preview is
@@ -366,6 +380,12 @@ class Message(Update):
         self.reply_to_story: Story | None = None
         self.story: Story | None = None
         self.effect_id: int | None = None
+        self.sender_boost_count: int | None = None
+        self.sender_tag: str | None = None
+        self.sender_business_bot: User | None = None
+        self.is_from_offline: bool | None = None
+        self.paid_star_count: int | None = None
+        self.is_paid_post: bool | None = None
         self.show_caption_above_media: bool | None = None
         self.link_preview_options: LinkPreviewOptions | None = None
         self.forum_topic_created: ForumTopicCreated | None = None
@@ -470,6 +490,12 @@ class Message(Update):
             self.quote.entities = legacy_entities(client, self.quote.entities)
         self.effect_id = data.get("effect_id")
         self.show_caption_above_media = bool(data.get("show_caption_above_media"))
+        self.sender_boost_count = data.get("sender_boost_count")
+        self.sender_tag = data.get("sender_tag")
+        self.sender_business_bot = User._parse(client, data.get("sender_business_bot"))
+        self.is_from_offline = bool(data.get("is_from_offline"))
+        self.paid_star_count = data.get("paid_star_count")
+        self.is_paid_post = bool(data.get("is_paid_post"))
         self.link_preview_options = LinkPreviewOptions._from_dict(data.get("link_preview_options"))
         for key, service_cls in TOPIC_SERVICE_TYPES.items():
             value = data.get(key)

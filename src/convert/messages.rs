@@ -142,6 +142,19 @@ pub(crate) fn message_extra_fields(
     set("views", json!(m.views));
     set("forwards", json!(m.forwards));
     set("effect_id", json!(m.effect));
+    set("sender_boost_count", json!(m.from_boosts_applied));
+    set("sender_tag", json!(m.from_rank));
+    set("is_from_offline", json!(m.offline));
+    set("paid_star_count", json!(m.paid_message_stars));
+    set(
+        "is_paid_post",
+        json!(m.paid_suggested_post_stars || m.paid_suggested_post_ton),
+    );
+    set(
+        "sender_business_bot",
+        m.via_business_bot_id
+            .map_or(Value::Null, |id| user_or_stub(users, id)),
+    );
     // On a link preview the flag places the preview, not a caption.
     set(
         "show_caption_above_media",

@@ -37,6 +37,32 @@ fn messages_carry_their_effect() {
 }
 
 #[test]
+fn messages_carry_their_sender_details() {
+    let mut message = bare_message(4, 42, "hi", false);
+    message.from_boosts_applied = Some(3);
+    message.from_rank = Some("mod".into());
+    message.offline = true;
+    message.paid_message_stars = Some(10);
+    message.paid_suggested_post_ton = true;
+    message.via_business_bot_id = Some(77);
+    let value = raw_message_json(&tl::enums::Message::Message(message), &[], &[]);
+    assert_eq!(value["sender_boost_count"], 3);
+    assert_eq!(value["sender_tag"], "mod");
+    assert_eq!(value["is_from_offline"], true);
+    assert_eq!(value["paid_star_count"], 10);
+    assert_eq!(value["is_paid_post"], true);
+    assert_eq!(value["sender_business_bot"]["id"], 77);
+
+    let value = raw_message_json(
+        &tl::enums::Message::Message(bare_message(4, 42, "hi", false)),
+        &[],
+        &[],
+    );
+    assert!(value["sender_boost_count"].is_null() && value["sender_business_bot"].is_null());
+    assert_eq!(value["is_paid_post"], false);
+}
+
+#[test]
 fn inverted_media_shows_the_caption_above_unless_it_is_a_link_preview() {
     let mut message = bare_message(4, 42, "caption", false);
     message.invert_media = true;
