@@ -169,6 +169,10 @@ NEW_IN_OXIGRAM = {
         "live_photo",
     },
     "handlers": {
+        "DeletedBusinessMessagesHandler",
+        "EditedBusinessMessageHandler",
+        "BusinessMessageHandler",
+        "BusinessConnectionHandler",
         "MessageReactionCountUpdatedHandler",
         "MessageReactionUpdatedHandler",
         "StealthModeHandler",

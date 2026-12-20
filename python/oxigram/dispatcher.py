@@ -9,11 +9,15 @@ from typing import TYPE_CHECKING, Any
 
 from .errors import ContinuePropagation, StopPropagation, Unauthorized
 from .handlers import (
+    BusinessConnectionHandler,
+    BusinessMessageHandler,
     CallbackQueryHandler,
     ChatJoinRequestHandler,
     ChatMemberUpdatedHandler,
     ChosenInlineResultHandler,
+    DeletedBusinessMessagesHandler,
     DeletedMessagesHandler,
+    EditedBusinessMessageHandler,
     EditedMessageHandler,
     Handler,
     InlineQueryHandler,
@@ -29,6 +33,8 @@ from .handlers import (
     UserStatusHandler,
 )
 from .types import (
+    BusinessConnection,
+    BusinessMessagesDeleted,
     CallbackQuery,
     Chat,
     ChatJoinRequest,
@@ -98,6 +104,23 @@ def _join_request(client: Client, data: dict) -> ChatJoinRequest:
         invite_link=ChatInviteLink(**data["invite_link"]) if data.get("invite_link") else None,
         client=client,
     )
+
+
+async def _business_message(client: Client, raw: dict) -> Message:
+    """A business account's message with the one it replies to, when the
+    update carries it. Neither is cached nor fetched: their ids live in the
+    business account's chats, not in the bot's own."""
+
+    async def build(data: dict) -> Message:
+        message = Message._from_dict(client, data)
+        if message.sticker is not None:
+            await message.sticker._resolve_set_name(client)
+        return message
+
+    message = await build(raw["message"])
+    if raw.get("reply_to_message"):
+        message.reply_to_message = await build(raw["reply_to_message"])
+    return message
 
 
 class Dispatcher:
@@ -289,6 +312,16 @@ class Dispatcher:
         if update_type == "message_reaction_count":
             counts = MessageReactionCountUpdated._parse(client, raw["message_reaction_count"])
             return counts, MessageReactionCountUpdatedHandler
+        if update_type == "business_connection":
+            connection = BusinessConnection._parse(client, raw["business_connection"])
+            return connection, BusinessConnectionHandler
+        if update_type == "business_message":
+            return await _business_message(client, raw), BusinessMessageHandler
+        if update_type == "edited_business_message":
+            return await _business_message(client, raw), EditedBusinessMessageHandler
+        if update_type == "deleted_business_messages":
+            deleted = BusinessMessagesDeleted._parse(client, raw["deleted_business_messages"])
+            return deleted, DeletedBusinessMessagesHandler
         if update_type == "story":
             return Story._parse(client, raw["story"]), StoryHandler
         if update_type == "stories_read":

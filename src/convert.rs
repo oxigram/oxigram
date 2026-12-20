@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 mod admin_log;
 mod bot_services;
+mod business;
 mod chat_events;
 mod chats;
 mod checklists;
@@ -43,6 +44,7 @@ pub(crate) use queries::*;
 pub(crate) use updates::*;
 
 pub(crate) use admin_log::chat_event_json;
+pub(crate) use business::business_connection_from_updates;
 pub(crate) use forum::forum_topics_page_json;
 pub(crate) use full_chat::{
     channel_full_info_fields, chat_full_info_fields, user_full_info_fields,

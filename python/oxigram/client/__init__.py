@@ -11,11 +11,15 @@ import contextlib
 from typing import Any
 
 from ..handlers import (
+    BusinessConnectionHandler,
+    BusinessMessageHandler,
     CallbackQueryHandler,
     ChatJoinRequestHandler,
     ChatMemberUpdatedHandler,
     ChosenInlineResultHandler,
+    DeletedBusinessMessagesHandler,
     DeletedMessagesHandler,
+    EditedBusinessMessageHandler,
     EditedMessageHandler,
     InlineQueryHandler,
     MessageHandler,
@@ -97,6 +101,7 @@ from .methods.get_all_stories import get_all_stories
 from .methods.get_available_reactions import get_available_reactions
 from .methods.get_bot_commands import get_bot_commands
 from .methods.get_bot_default_privileges import get_bot_default_privileges
+from .methods.get_business_connection import get_business_connection
 from .methods.get_chat import get_chat
 from .methods.get_chat_admin_invite_links import get_chat_admin_invite_links
 from .methods.get_chat_admin_invite_links_count import get_chat_admin_invite_links_count
@@ -578,6 +583,7 @@ class Client(ClientBase):
     get_chat_menu_button = get_chat_menu_button
     set_bot_default_privileges = set_bot_default_privileges
     get_bot_default_privileges = get_bot_default_privileges
+    get_business_connection = get_business_connection
     answer_web_app_query = answer_web_app_query
     set_game_score = set_game_score
     get_game_high_scores = get_game_high_scores
@@ -1156,6 +1162,134 @@ class Client(ClientBase):
         @app.on_stealth_mode()
         async def stealth(client, stealth_mode):
             print(stealth_mode.active_until_date)
+        ```
+    """
+
+    on_business_connection = _HybridDecorator(BusinessConnectionHandler)
+    """Register a handler for business accounts connecting or disconnecting the bot.
+
+    The handler is called as ``async def handler(client, connection)`` with
+    a :class:`~oxigram.types.BusinessConnection`; ``is_enabled`` is
+    ``False`` once the account disconnected the bot.
+
+    New in oxigram (not in Pyrogram 2.0.106).
+
+    Use it on a client (``@app.on_business_connection(...)``) to register the
+    handler at once, or on the class (``@Client.on_business_connection(...)``)
+    in a plugin module, where :meth:`Client.load_plugins` finds it. The handler
+    may also be a plain function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_business_connection()
+        async def connected(client, connection):
+            print(connection.user.id, connection.is_enabled)
+        ```
+    """
+
+    on_business_message = _HybridDecorator(BusinessMessageHandler)
+    """Register a handler for new messages in a connected business account's chats.
+
+    The handler is called as ``async def handler(client, message)`` with the
+    :class:`~oxigram.types.Message`, whose ``business_connection_id`` names
+    the connection. Business messages reach only this handler, never
+    :attr:`~oxigram.Client.on_message`.
+
+    New in oxigram (not in Pyrogram 2.0.106).
+
+    Use it on a client (``@app.on_business_message(...)``) to register the
+    handler at once, or on the class (``@Client.on_business_message(...)``) in a
+    plugin module, where :meth:`Client.load_plugins` finds it. The handler may
+    also be a plain function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_business_message()
+        async def business_message(client, message):
+            print(message.business_connection_id, message.text)
+        ```
+    """
+
+    on_edited_business_message = _HybridDecorator(EditedBusinessMessageHandler)
+    """Register a handler for edited messages in a connected business account's chats.
+
+    The handler is called as ``async def handler(client, message)`` with the
+    edited :class:`~oxigram.types.Message`, whose ``business_connection_id``
+    names the connection. They reach only this handler, never
+    :attr:`~oxigram.Client.on_edited_message`.
+
+    New in oxigram (not in Pyrogram 2.0.106).
+
+    Use it on a client (``@app.on_edited_business_message(...)``) to register
+    the handler at once, or on the class
+    (``@Client.on_edited_business_message(...)``) in a plugin module, where
+    :meth:`Client.load_plugins` finds it. The handler may also be a plain
+    function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_edited_business_message()
+        async def business_edit(client, message):
+            print(message.id, message.text)
+        ```
+    """
+
+    on_deleted_business_messages = _HybridDecorator(DeletedBusinessMessagesHandler)
+    """Register a handler for messages deleted from a connected business account's chats.
+
+    The handler is called as ``async def handler(client, update)`` with a
+    :class:`~oxigram.types.BusinessMessagesDeleted` naming the chat and the
+    deleted message ids.
+
+    New in oxigram (not in Pyrogram 2.0.106).
+
+    Use it on a client (``@app.on_deleted_business_messages(...)``) to register
+    the handler at once, or on the class
+    (``@Client.on_deleted_business_messages(...)``) in a plugin module, where
+    :meth:`Client.load_plugins` finds it. The handler may also be a plain
+    function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_deleted_business_messages()
+        async def business_deleted(client, update):
+            print(update.chat.id, update.message_ids)
         ```
     """
 

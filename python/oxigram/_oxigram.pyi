@@ -289,6 +289,11 @@ class PyClient:
         The admin rights the bot suggests for groups (or channels), as
         `privileges`, or `None` when none are set.
         """
+    async def get_business_connection(self, /, business_connection_id: str) -> Any:
+        """
+        The bot's connection to a business account, as schema
+        `business_connection`.
+        """
     async def get_chat(self, /, chat_id: SupportsIndex) -> Any:
         """
         Full chat information as schema `chat`: the `peer_json` fields plus

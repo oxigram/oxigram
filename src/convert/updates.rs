@@ -117,6 +117,18 @@ pub(crate) fn raw_update_json(
         tl::enums::Update::BotMessageReactions(update) => {
             updates::message_reaction_count_json(update, users, chats)
         }
+        tl::enums::Update::BotBusinessConnect(update) => {
+            business::business_connection_update_json(update, users)
+        }
+        tl::enums::Update::BotNewBusinessMessage(update) => {
+            business::business_message_json(update, users, chats)
+        }
+        tl::enums::Update::BotEditBusinessMessage(update) => {
+            business::edited_business_message_json(update, users, chats)
+        }
+        tl::enums::Update::BotDeleteBusinessMessage(update) => {
+            business::deleted_business_messages_json(update, users, chats)
+        }
         other => {
             updates::chat_member_updated_json(other, users, chats).unwrap_or_else(raw_envelope)
         }

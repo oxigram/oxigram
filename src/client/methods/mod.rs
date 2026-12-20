@@ -49,6 +49,7 @@ mod get_all_stories_page;
 mod get_available_reactions;
 mod get_bot_commands;
 mod get_bot_default_privileges;
+mod get_business_connection;
 mod get_chat;
 mod get_chat_admin_invite_links;
 mod get_chat_admins_with_invite_links;
@@ -227,17 +228,17 @@ use crate::client::stories::{
 use crate::client::updates::{StreamGuard, peer_map_lists};
 use crate::convert::{
     MEDIA_KIND_WEB_PAGE, admin_rights_json, admin_with_invites_json, all_stories_json,
-    channel_full_info_fields, channel_member_json, chat_event_json, chat_full_info_fields,
-    chat_joiner_json, chat_member_json, chat_reactions_json, custom_emoji_sticker_json,
-    dialog_json, edited_message_json, emoji_status_json, entities_value, exported_invite_json,
-    first_new_message_json, forum_topics_page_json, found_stories_json, invite_link_json,
-    messages_envelope_parts, messages_page_json, new_messages_json, pack_inline_message_id,
-    peer_from_marked, peer_json, peer_stories_json, photo_json_from_photo, raw_message_json,
-    raw_user_json, report_result_json, sent_message_json, stories_page_json, stories_views_json,
-    story_album_json, story_albums_json, story_reactions_page_json, story_views_page_json,
-    unpack_inline_message_id, update_json, updates_edited_message_json, updates_poll_json,
-    updates_stealth_mode_json, updates_story_json, user_full_info_fields, user_json,
-    value_to_pyobject,
+    business_connection_from_updates, channel_full_info_fields, channel_member_json,
+    chat_event_json, chat_full_info_fields, chat_joiner_json, chat_member_json,
+    chat_reactions_json, custom_emoji_sticker_json, dialog_json, edited_message_json,
+    emoji_status_json, entities_value, exported_invite_json, first_new_message_json,
+    forum_topics_page_json, found_stories_json, invite_link_json, messages_envelope_parts,
+    messages_page_json, new_messages_json, pack_inline_message_id, peer_from_marked, peer_json,
+    peer_stories_json, photo_json_from_photo, raw_message_json, raw_user_json, report_result_json,
+    sent_message_json, stories_page_json, stories_views_json, story_album_json, story_albums_json,
+    story_reactions_page_json, story_views_page_json, unpack_inline_message_id, update_json,
+    updates_edited_message_json, updates_poll_json, updates_stealth_mode_json, updates_story_json,
+    user_full_info_fields, user_json, value_to_pyobject,
 };
 use crate::file_id::{
     FILE_TYPE_ANIMATION, FILE_TYPE_PHOTO, unpack_file_id_of_type, unpack_sendable_file_id,

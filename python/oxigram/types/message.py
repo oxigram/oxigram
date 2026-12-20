@@ -458,6 +458,9 @@ class Message(Update):
             community a user joined the chat from. ``None`` otherwise.
         ton_wallet_transfer (TonWalletTransfer): For a service message, the transfer
             with a TON wallet. ``None`` otherwise.
+        business_connection_id (str): The id of the business connection the message
+            arrived through, for messages of a connected business account
+            (:attr:`Client.on_business_message`). ``None`` otherwise.
         media_group_id (str): The id of the album the message is part of, the
             same on every message of the album. ``None`` outside albums.
         scheduled (bool): Whether the message is scheduled and not sent yet:
@@ -605,6 +608,7 @@ class Message(Update):
         self.community_chat_removed: CommunityChatRemoved | None = None
         self.community_chat_joined: CommunityChatJoined | None = None
         self.ton_wallet_transfer: TonWalletTransfer | None = None
+        self.business_connection_id: str | None = None
         self.media_group_id: str | None = None
         self.scheduled: bool | None = None
         self.from_scheduled: bool | None = None
@@ -704,6 +708,7 @@ class Message(Update):
         self.sender_boost_count = data.get("sender_boost_count")
         self.sender_tag = data.get("sender_tag")
         self.sender_business_bot = User._parse(client, data.get("sender_business_bot"))
+        self.business_connection_id = data.get("business_connection_id")
         self.is_from_offline = bool(data.get("is_from_offline"))
         self.paid_star_count = data.get("paid_star_count")
         self.is_paid_post = bool(data.get("is_paid_post"))

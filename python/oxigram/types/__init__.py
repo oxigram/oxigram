@@ -23,6 +23,11 @@ from .bots import (
     MenuButtonWebApp,
     SentWebAppMessage,
 )
+from .business import (
+    BusinessBotRights,
+    BusinessConnection,
+    BusinessMessagesDeleted,
+)
 from .callback import CallbackQuery
 from .chat import Chat, ChatPermissions, ChatPrivileges
 from .chat_event import ChatEvent, ChatEventFilter
@@ -276,8 +281,11 @@ __all__ = [
     "BotCommandScopeChatAdministrators",
     "BotCommandScopeChatMember",
     "BotCommandScopeDefault",
+    "BusinessBotRights",
+    "BusinessConnection",
     "BusinessIntro",
     "BusinessLocation",
+    "BusinessMessagesDeleted",
     "BusinessOpeningHours",
     "BusinessOpeningHoursInterval",
     "CallbackGame",
