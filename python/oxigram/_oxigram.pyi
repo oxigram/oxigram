@@ -668,6 +668,11 @@ class PyClient:
         The high scores around a user's in the game of a message, as a
         array of `{"user", "score", "position"}`.
         """
+    async def get_global_privacy_settings(self, /) -> Any:
+        """
+        The account's global privacy settings as schema
+        `global_privacy_settings` (`account.getGlobalPrivacySettings`).
+        """
     async def get_me(self, /) -> Any:
         """
         Schema `user` for the logged-in account.
@@ -720,6 +725,11 @@ class PyClient:
         """
         The stories a chat has up right now, as `{"max_read_id",
         "stories"}` (`stories` of schema `story`).
+        """
+    async def get_privacy(self, /, key: str) -> Any:
+        """
+        The rules of the privacy setting `key` (a `PrivacyKey` value) as a
+        list of schema `privacy_rule` (`account.getPrivacy`).
         """
     async def get_quick_replies(self, /) -> Any:
         """
@@ -1379,6 +1389,13 @@ class PyClient:
         Set a user's score in the game of a message. Returns the edited game
         message as `message`, or `None` when the message was not edited.
         """
+    async def set_global_privacy_settings(self, /, settings: "dict[str, Any]") -> Any:
+        """
+        Change some of the account's global privacy settings: the current
+        ones are read and written back with only the given fields changed
+        (`account.setGlobalPrivacySettings` replaces them whole). Returns
+        the new settings as schema `global_privacy_settings`.
+        """
     async def set_join_chat_results(self, /, query_id: SupportsIndex, result: str | None = None, web_app_url: str | None = None) -> bool:
         """
         Answer a join request query (`bots.setJoinChatResults`): `result` is
@@ -1395,6 +1412,12 @@ class PyClient:
         """
         Show the channel `chat_id` on the account's profile, or with no
         `chat_id` stop showing one (`account.updatePersonalChannel`).
+        """
+    async def set_privacy(self, /, key: str, rules: "list[dict[str, Any]]") -> Any:
+        """
+        Replace the rules of the privacy setting `key` (a `PrivacyKey`
+        value) and return the new ones as a list of schema `privacy_rule`
+        (`account.setPrivacy`).
         """
     async def set_profile_photo(self, /, photo: Any | None = None, video: Any | None = None) -> bool:
         """

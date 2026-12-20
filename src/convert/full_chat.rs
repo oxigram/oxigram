@@ -87,7 +87,9 @@ fn business_opening_hours_json(hours: &tl::enums::BusinessWorkHours) -> Value {
 
 /// The gifts a user accepts as schema `accepted_gift_types`: every kind
 /// unless the settings disallow it.
-fn accepted_gift_types_json(settings: Option<&tl::enums::DisallowedGiftsSettings>) -> Value {
+pub(super) fn accepted_gift_types_json(
+    settings: Option<&tl::enums::DisallowedGiftsSettings>,
+) -> Value {
     let disallowed = settings.map(|tl::enums::DisallowedGiftsSettings::Settings(s)| s);
     let accepts =
         |off: fn(&tl::types::DisallowedGiftsSettings) -> bool| !disallowed.is_some_and(off);

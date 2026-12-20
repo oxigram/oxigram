@@ -645,6 +645,41 @@ class ChatEventAction(AutoName):
     """
 
 
+class PrivacyKey(AutoName):
+    """A privacy setting of a user account, as :meth:`~oxigram.Client.get_privacy` and
+    :meth:`~oxigram.Client.set_privacy` take it. New in oxigram (not in Pyrogram 2.0.106)."""
+
+    STATUS_TIMESTAMP = auto()
+    """Who sees when you were last online."""
+    CHAT_INVITE = auto()
+    """Who may add you to groups and channels."""
+    PHONE_CALL = auto()
+    """Who may call you."""
+    PHONE_P2P = auto()
+    """Who may connect to you peer-to-peer in calls (others go through Telegram's servers)."""
+    FORWARDS = auto()
+    """Whose forwards of your messages link to your account."""
+    PROFILE_PHOTO = auto()
+    """Who sees your profile photos."""
+    PHONE_NUMBER = auto()
+    """Who sees your phone number."""
+    ADDED_BY_PHONE = auto()
+    """Who may find you by your phone number."""
+    VOICE_MESSAGES = auto()
+    """Who may send you voice and video notes."""
+    ABOUT = auto()
+    """Who sees your bio."""
+    BIRTHDAY = auto()
+    """Who sees your birthday."""
+    STAR_GIFTS_AUTO_SAVE = auto()
+    """Whose gifts are shown on your profile as soon as they arrive."""
+    NO_PAID_MESSAGES = auto()
+    """Who may message you for free when you charge for messages (see
+    :meth:`~oxigram.Client.set_global_privacy_settings`)."""
+    SAVED_MUSIC = auto()
+    """Who sees the music saved on your profile."""
+
+
 __all__ = [
     "AutoName",
     "ChatAction",
@@ -660,6 +695,7 @@ __all__ = [
     "NextCodeType",
     "ParseMode",
     "PollType",
+    "PrivacyKey",
     "SentCodeType",
     "StoryPrivacy",
     "UserStatus",

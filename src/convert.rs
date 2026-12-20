@@ -50,7 +50,10 @@ pub(crate) use messages::*;
 pub(crate) use queries::*;
 pub(crate) use updates::*;
 
-pub(crate) use account::{connected_bots_json, contact_birthdays_json, quick_replies_json};
+pub(crate) use account::{
+    connected_bots_json, contact_birthdays_json, global_privacy_settings_json, privacy_rules_json,
+    quick_replies_json,
+};
 pub(crate) use admin_log::chat_event_json;
 pub(crate) use boosts::{
     boosts_page_json, boosts_status_json, my_boosts_json, user_chat_boosts_json,

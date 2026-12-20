@@ -191,6 +191,7 @@ from .methods.get_folders import get_folders
 from .methods.get_forum_topics import get_forum_topics
 from .methods.get_forum_topics_by_id import get_forum_topics_by_id
 from .methods.get_game_high_scores import get_game_high_scores
+from .methods.get_global_privacy_settings import get_global_privacy_settings
 from .methods.get_inline_bot_results import get_inline_bot_results
 from .methods.get_managed_bot_access_settings import get_managed_bot_access_settings
 from .methods.get_managed_bot_token import get_managed_bot_token
@@ -207,6 +208,7 @@ from .methods.get_my_star_balance import get_my_star_balance
 from .methods.get_nearby_chats import get_nearby_chats
 from .methods.get_password_hint import get_password_hint
 from .methods.get_pinned_stories import get_pinned_stories
+from .methods.get_privacy import get_privacy
 from .methods.get_quick_replies import get_quick_replies
 from .methods.get_quick_reply_messages import get_quick_reply_messages
 from .methods.get_saved_dialogs import get_saved_dialogs
@@ -341,12 +343,14 @@ from .methods.set_chat_username import set_chat_username
 from .methods.set_custom_emoji_sticker_set_thumbnail import set_custom_emoji_sticker_set_thumbnail
 from .methods.set_emoji_status import set_emoji_status
 from .methods.set_game_score import set_game_score
+from .methods.set_global_privacy_settings import set_global_privacy_settings
 from .methods.set_managed_bot_access_settings import set_managed_bot_access_settings
 from .methods.set_my_description import set_my_description
 from .methods.set_my_name import set_my_name
 from .methods.set_my_profile_photo import set_my_profile_photo
 from .methods.set_my_short_description import set_my_short_description
 from .methods.set_personal_chat import set_personal_chat
+from .methods.set_privacy import set_privacy
 from .methods.set_profile_photo import set_profile_photo
 from .methods.set_saved_reaction_tag_title import set_saved_reaction_tag_title
 from .methods.set_send_as_chat import set_send_as_chat
@@ -809,6 +813,10 @@ class Client(ClientBase):
     get_connected_bots = get_connected_bots
     connect_bot = connect_bot
     disconnect_bot = disconnect_bot
+    get_privacy = get_privacy
+    set_privacy = set_privacy
+    get_global_privacy_settings = get_global_privacy_settings
+    set_global_privacy_settings = set_global_privacy_settings
     answer_web_app_query = answer_web_app_query
     get_managed_bot_token = get_managed_bot_token
     replace_managed_bot_token = replace_managed_bot_token
