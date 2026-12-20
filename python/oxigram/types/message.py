@@ -12,6 +12,17 @@ from ..enums import ChatType, MessageServiceType, ParseMode, PollType
 from ..errors import MessageIdsEmpty
 from ..utils import datetime_to_timestamp, get_channel_id, timestamp_to_datetime
 from .chat import Chat
+from .chat_events import (
+    ChatBackground,
+    ChatOwnerChanged,
+    ChatOwnerLeft,
+    DirectMessagePriceChanged,
+    MessageAutoDeleteTimerChanged,
+    PaidMessagePriceChanged,
+    PaidMessagesWaived,
+    ProximityAlertTriggered,
+    WriteAccessAllowed,
+)
 from .checklist import Checklist, ChecklistTasksAdded, ChecklistTasksDone
 from .contact import Contact
 from .dice import Dice
@@ -90,6 +101,15 @@ SERVICE_PARSERS: dict[str, Callable[[Client | None, dict[str, Any]], Any]] = {
     "checklist_tasks_added": ChecklistTasksAdded._from_dict,
     "poll_option_added": PollOptionAdded._from_dict,
     "poll_option_deleted": PollOptionDeleted._from_dict,
+    "chat_background_set": ChatBackground._from_dict,
+    "write_access_allowed": WriteAccessAllowed._from_dict,
+    "proximity_alert_triggered": ProximityAlertTriggered._from_dict,
+    "message_auto_delete_timer_changed": MessageAutoDeleteTimerChanged._from_dict,
+    "chat_owner_left": ChatOwnerLeft._from_dict,
+    "chat_owner_changed": ChatOwnerChanged._from_dict,
+    "paid_message_price_changed": PaidMessagePriceChanged._from_dict,
+    "direct_message_price_changed": DirectMessagePriceChanged._from_dict,
+    "paid_messages_waived": PaidMessagesWaived._from_dict,
 }
 
 
@@ -361,6 +381,24 @@ class Message(Update):
             a poll. ``None`` otherwise.
         poll_option_deleted (PollOptionDeleted): For a service message, the option
             deleted from a poll. ``None`` otherwise.
+        chat_background_set (ChatBackground): For a service message, the background set
+            in the chat. ``None`` otherwise.
+        write_access_allowed (WriteAccessAllowed): For a service message, how a user
+            allowed the bot to write to them. ``None`` otherwise.
+        proximity_alert_triggered (ProximityAlertTriggered): For a service message, the
+            users and distance of a triggered proximity alert. ``None`` otherwise.
+        message_auto_delete_timer_changed (MessageAutoDeleteTimerChanged): For a service
+            message, the chat's new auto-delete timer. ``None`` otherwise.
+        chat_owner_left (ChatOwnerLeft): For a service message, the owner leaving the
+            chat, and who takes over. ``None`` otherwise.
+        chat_owner_changed (ChatOwnerChanged): For a service message, the chat's new
+            owner. ``None`` otherwise.
+        paid_message_price_changed (PaidMessagePriceChanged): For a service message, the
+            new price of messages in the supergroup. ``None`` otherwise.
+        direct_message_price_changed (DirectMessagePriceChanged): For a service message,
+            the new price of direct messages to the channel. ``None`` otherwise.
+        paid_messages_waived (PaidMessagesWaived): For a service message, the sender
+            using a link to message without paying Telegram Stars. ``None`` otherwise.
         media_group_id (str): The id of the album the message is part of, the
             same on every message of the album. ``None`` outside albums.
         scheduled (bool): Whether the message is scheduled and not sent yet:
@@ -486,6 +524,15 @@ class Message(Update):
         self.checklist_tasks_added: ChecklistTasksAdded | None = None
         self.poll_option_added: PollOptionAdded | None = None
         self.poll_option_deleted: PollOptionDeleted | None = None
+        self.chat_background_set: ChatBackground | None = None
+        self.write_access_allowed: WriteAccessAllowed | None = None
+        self.proximity_alert_triggered: ProximityAlertTriggered | None = None
+        self.message_auto_delete_timer_changed: MessageAutoDeleteTimerChanged | None = None
+        self.chat_owner_left: ChatOwnerLeft | None = None
+        self.chat_owner_changed: ChatOwnerChanged | None = None
+        self.paid_message_price_changed: PaidMessagePriceChanged | None = None
+        self.direct_message_price_changed: DirectMessagePriceChanged | None = None
+        self.paid_messages_waived: PaidMessagesWaived | None = None
         self.media_group_id: str | None = None
         self.scheduled: bool | None = None
         self.from_scheduled: bool | None = None

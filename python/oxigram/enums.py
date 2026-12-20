@@ -202,6 +202,46 @@ class MessageServiceType(AutoName):
     """An option was deleted from a poll (``Message.poll_option_deleted``). New in oxigram:
     the ``pyrogram`` and ``hydrogram`` shims never produce it.
     """
+    CHAT_BACKGROUND_SET = auto()
+    """A background was set in the chat (``Message.chat_background_set``). New in oxigram:
+    the ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
+    WRITE_ACCESS_ALLOWED = auto()
+    """A user allowed the bot to write to them (``Message.write_access_allowed``). New in
+    oxigram: the ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
+    PROXIMITY_ALERT_TRIGGERED = auto()
+    """A user sharing their live location came within another user's proximity alert
+    distance (``Message.proximity_alert_triggered``). New in oxigram: the
+    ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
+    MESSAGE_AUTO_DELETE_TIMER_CHANGED = auto()
+    """The chat's auto-delete timer changed (``Message.message_auto_delete_timer_changed``).
+    New in oxigram: the ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
+    CHAT_OWNER_LEFT = auto()
+    """The chat's owner left it (``Message.chat_owner_left``). New in oxigram: the
+    ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
+    CHAT_OWNER_CHANGED = auto()
+    """The chat's ownership passed to another user (``Message.chat_owner_changed``). New in
+    oxigram: the ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
+    PAID_MESSAGE_PRICE_CHANGED = auto()
+    """The price of messages in the supergroup changed
+    (``Message.paid_message_price_changed``). New in oxigram: the ``pyrogram`` and
+    ``hydrogram`` shims never produce it.
+    """
+    DIRECT_MESSAGE_PRICE_CHANGED = auto()
+    """The price of direct messages to the channel changed
+    (``Message.direct_message_price_changed``). New in oxigram: the ``pyrogram`` and
+    ``hydrogram`` shims never produce it.
+    """
+    PAID_MESSAGES_WAIVED = auto()
+    """The sender used the other user's link to send messages without paying Telegram Stars
+    (``Message.paid_messages_waived``). New in oxigram: the ``pyrogram`` and
+    ``hydrogram`` shims never produce it.
+    """
 
 
 class MessageMediaType(AutoName):

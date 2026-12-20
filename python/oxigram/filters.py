@@ -535,6 +535,62 @@ poll_option_deleted = _bool_filter("poll_option_deleted")
 New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
 """
 
+chat_background_set = _bool_filter("chat_background_set")
+"""Match service messages for a background set in the chat.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+write_access_allowed = _bool_filter("write_access_allowed")
+"""Match service messages for a user allowing the bot to write to them.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+proximity_alert_triggered = _bool_filter("proximity_alert_triggered")
+"""Match service messages for a triggered proximity alert.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+message_auto_delete_timer_changed = _bool_filter("message_auto_delete_timer_changed")
+"""Match service messages for a change of the chat's auto-delete timer.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+chat_owner_left = _bool_filter("chat_owner_left")
+"""Match service messages for the chat's owner leaving it.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+chat_owner_changed = _bool_filter("chat_owner_changed")
+"""Match service messages for the chat's ownership passing to another user.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+paid_message_price_changed = _bool_filter("paid_message_price_changed")
+"""Match service messages for a change in the price of messages in a supergroup.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+direct_message_price_changed = _bool_filter("direct_message_price_changed")
+"""Match service messages for a change in the price of direct messages to a
+channel.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+paid_messages_waived = _bool_filter("paid_messages_waived")
+"""Match service messages for the sender messaging for free through the other
+user's link.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
 scheduled = _bool_filter("scheduled")
 """Match messages that were just scheduled, rather than sent
 (``Message.scheduled``).
@@ -825,6 +881,9 @@ __all__ = [
     "channel",
     "channel_chat_created",
     "chat",
+    "chat_background_set",
+    "chat_owner_changed",
+    "chat_owner_left",
     "chat_shared",
     "checklist",
     "checklist_tasks_added",
@@ -834,6 +893,7 @@ __all__ = [
     "create",
     "delete_chat_photo",
     "dice",
+    "direct_message_price_changed",
     "document",
     "forum_topic_closed",
     "forum_topic_created",
@@ -864,6 +924,7 @@ __all__ = [
     "media_group",
     "media_spoiler",
     "mentioned",
+    "message_auto_delete_timer_changed",
     "migrate_from_chat_id",
     "migrate_to_chat_id",
     "new_chat_members",
@@ -871,12 +932,15 @@ __all__ = [
     "new_chat_title",
     "outgoing",
     "paid_media",
+    "paid_message_price_changed",
+    "paid_messages_waived",
     "photo",
     "pinned_message",
     "poll",
     "poll_option_added",
     "poll_option_deleted",
     "private",
+    "proximity_alert_triggered",
     "refunded_payment",
     "regex",
     "reply",
@@ -901,4 +965,5 @@ __all__ = [
     "video_note",
     "voice",
     "web_page",
+    "write_access_allowed",
 ]
