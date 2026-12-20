@@ -284,6 +284,12 @@ from .stars import (
     TransactionPartnerTelegramApi,
     TransactionPartnerUser,
 )
+from .stickers import (
+    File,
+    InputSticker,
+    MaskPosition,
+    StickerSet,
+)
 from .story import (
     ChatStories,
     ReportOption,
@@ -410,6 +416,7 @@ __all__ = [
     "Document",
     "EmojiStatus",
     "ExternalReplyInfo",
+    "File",
     "ForceReply",
     "ForumTopic",
     "ForumTopicClosed",
@@ -466,6 +473,7 @@ __all__ = [
     "InputProfilePhoto",
     "InputProfilePhotoAnimated",
     "InputProfilePhotoStatic",
+    "InputSticker",
     "InputTextMessageContent",
     "InviteLinkImporter",
     "Invoice",
@@ -482,6 +490,7 @@ __all__ = [
     "LoginUrl",
     "ManagedBotCreated",
     "ManagedBotUpdated",
+    "MaskPosition",
     "MenuButton",
     "MenuButtonCommands",
     "MenuButtonDefault",
@@ -546,6 +555,7 @@ __all__ = [
     "StarTransactions",
     "StealthMode",
     "Sticker",
+    "StickerSet",
     "StoriesRead",
     "Story",
     "StoryAlbum",

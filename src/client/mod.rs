@@ -29,6 +29,7 @@ mod methods;
 mod payments;
 mod peers;
 mod polls;
+mod stickers;
 mod stories;
 mod updates;
 

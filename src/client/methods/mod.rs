@@ -6,6 +6,7 @@ mod accept_terms_of_service;
 mod activate_stealth_mode;
 mod add_chat_members;
 mod add_contact;
+mod add_sticker_to_set;
 mod answer_callback_query;
 mod answer_inline_query;
 mod answer_pre_checkout_query;
@@ -16,6 +17,7 @@ mod approve_suggested_post;
 mod ban_chat_member;
 mod block_user;
 mod can_send_story;
+mod change_sticker;
 mod check_chat_invite;
 mod check_password;
 mod convert_gift_to_stars;
@@ -24,6 +26,7 @@ mod create_chat_invite_link;
 mod create_forum_topic;
 mod create_group;
 mod create_invoice_link;
+mod create_new_sticker_set;
 mod create_story_album;
 mod decline_suggested_post;
 mod delete_bot_commands;
@@ -39,6 +42,8 @@ mod delete_messages;
 mod delete_participant_reaction;
 mod delete_participant_reactions;
 mod delete_profile_photos;
+mod delete_sticker_from_set;
+mod delete_sticker_set;
 mod delete_stories;
 mod delete_story_album;
 mod delete_user_history;
@@ -105,6 +110,7 @@ mod get_password_hint;
 mod get_peer_stories;
 mod get_send_as_chats;
 mod get_star_transactions;
+mod get_sticker_set;
 mod get_sticker_set_name;
 mod get_stories_by_id;
 mod get_stories_max_ids;
@@ -139,6 +145,7 @@ mod refund_star_payment;
 mod remove_business_account_profile_photo;
 mod remove_my_profile_photo;
 mod reorder_story_albums;
+mod replace_sticker_in_set;
 mod report_stories;
 mod request_web_view_button;
 mod resend_code;
@@ -196,6 +203,7 @@ mod set_chat_protected_content;
 mod set_chat_title;
 mod set_chat_username;
 mod set_chats_folder;
+mod set_custom_emoji_sticker_set_thumbnail;
 mod set_custom_verification;
 mod set_emoji_status;
 mod set_game_score;
@@ -204,6 +212,9 @@ mod set_my_profile_photo;
 mod set_profile_photo;
 mod set_send_as_chat;
 mod set_slow_mode;
+mod set_sticker_position_in_set;
+mod set_sticker_set_thumbnail;
+mod set_sticker_set_title;
 mod set_user_emoji_status;
 mod set_username;
 mod sign_in_bot;
@@ -227,6 +238,7 @@ mod unpin_chat_message;
 mod update_profile;
 mod update_story_album;
 mod upgrade_gift;
+mod upload_sticker_file;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -275,6 +287,9 @@ use crate::client::messaging::{
     resolve_mention_entities, tag_business, tl_entities, web_page_media,
 };
 use crate::client::peers::{decode_peer_lists, input_peer_json, updates_peer_lists};
+use crate::client::stickers::{
+    MaskPositionArg, StickerFormat, StickerItemArg, short_name_set, sticker_document,
+};
 use crate::client::stories::{
     AreaArg, Areas, Privacy, ReactionArg, StoryMedia, music_from_file_id, tl_reactions,
 };
@@ -288,11 +303,12 @@ use crate::convert::{
     first_new_message_json, forum_topics_page_json, found_stories_json, invite_link_json,
     messages_envelope_parts, messages_page_json, new_messages_json, owned_gifts_json,
     pack_inline_message_id, peer_from_marked, peer_json, peer_stories_json, photo_json_from_photo,
-    raw_message_json, raw_user_json, report_result_json, sent_message_json, stories_page_json,
-    stories_views_json, story_album_json, story_albums_json, story_reactions_page_json,
-    story_views_page_json, unique_star_gift_json, unpack_inline_message_id, update_json,
-    updates_edited_message_json, updates_poll_json, updates_stealth_mode_json, updates_story_json,
-    user_chat_boosts_json, user_full_info_fields, user_json, value_to_pyobject,
+    raw_message_json, raw_user_json, report_result_json, sent_message_json, sticker_file_json,
+    sticker_set_json, stories_page_json, stories_views_json, story_album_json, story_albums_json,
+    story_reactions_page_json, story_views_page_json, unique_star_gift_json,
+    unpack_inline_message_id, update_json, updates_edited_message_json, updates_poll_json,
+    updates_stealth_mode_json, updates_story_json, user_chat_boosts_json, user_full_info_fields,
+    user_json, value_to_pyobject,
 };
 use crate::file_id::{
     FILE_TYPE_ANIMATION, FILE_TYPE_PHOTO, unpack_file_id_of_type, unpack_sendable_file_id,

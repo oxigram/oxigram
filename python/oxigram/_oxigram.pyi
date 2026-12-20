@@ -56,6 +56,12 @@ class PyClient:
         Add a user to the account's contacts under a name. Returns the user
         as `user`.
         """
+    async def add_sticker_to_set(self, /, user_id: SupportsIndex, name: str, sticker: Any, item: "dict[str, Any]") -> bool:
+        """
+        Add `sticker` (a local path, bytes, a URL or a file_id, uploaded to
+        the chat with the set's owner `user_id`) with its `item` to the set
+        `name` (`stickers.addStickerToSet`).
+        """
     async def answer_callback_query(self, /, query_id: SupportsIndex, text: str | None = None, show_alert: bool = False, url: str | None = None, cache_time: SupportsIndex = 0) -> None:
         """
         Answer an inline callback button press.
@@ -107,6 +113,13 @@ class PyClient:
         How many more stories the account may post in a chat now; a chat
         it cannot post in raises the reason.
         """
+    async def change_sticker(self, /, sticker: str, emoji: str | None = None, keywords: str | None = None, mask_position: Any | None = None) -> bool:
+        """
+        Change a sticker of a set the bot made (`stickers.changeSticker`):
+        its emoji, its comma-separated search `keywords` or its
+        `mask_position`. Only what is given changes; an empty `keywords`
+        removes them.
+        """
     async def check_chat_invite(self, /, invite_hash: str) -> Any:
         """
         What an invite link's hash leads to: the chat's marked id when the
@@ -149,6 +162,14 @@ class PyClient:
         """
         Export a link to an invoice (`payments.exportInvoice`), through
         `business_connection_id` when given.
+        """
+    async def create_new_sticker_set(self, /, user_id: SupportsIndex, name: str, title: str, stickers: SupportsGetItem[int, Any], items: "list[dict[str, Any]]", sticker_type: str, needs_repainting: bool = False) -> bool:
+        """
+        Create a sticker set owned by `user_id` (`stickers.createStickerSet`)
+        from `stickers` (each a local path, bytes, a URL or a file_id) and
+        their `items` (format, emoji, mask position, keywords) in the same
+        order. `sticker_type` is `regular`, `mask` or `custom_emoji`;
+        `needs_repainting` makes custom emoji take the text's color.
         """
     async def create_story_album(self, /, chat_id: SupportsIndex, title: str, story_ids: SupportsGetItem[int, SupportsIndex]) -> Any:
         """
@@ -221,6 +242,16 @@ class PyClient:
     async def delete_profile_photos(self, /, photo_ids: SupportsGetItem[int, str]) -> bool:
         """
         Delete the account's profile photos by their photo file ids.
+        """
+    async def delete_sticker_from_set(self, /, sticker: str) -> bool:
+        """
+        Remove the sticker `sticker` (a file_id) from its set
+        (`stickers.removeStickerFromSet`).
+        """
+    async def delete_sticker_set(self, /, name: str) -> bool:
+        """
+        Delete the sticker set `name`, made by the bot
+        (`stickers.deleteStickerSet`).
         """
     async def delete_stories(self, /, chat_id: SupportsIndex, story_ids: SupportsGetItem[int, SupportsIndex], business_connection_id: str | None = None) -> list[int]:
         """
@@ -606,6 +637,11 @@ class PyClient:
         (`payments.getStarsTransactions`), as schema `star_transactions`:
         `offset` is the previous page's `next_offset` (empty for the first).
         """
+    async def get_sticker_set(self, /, name: str) -> Any:
+        """
+        The sticker set with the short `name` (`messages.getStickerSet`), as
+        schema `sticker_set`.
+        """
     async def get_sticker_set_name(self, /, set_id: SupportsIndex, access_hash: SupportsIndex) -> str:
         """
         The short name of the sticker set `(set_id, access_hash)` names.
@@ -782,6 +818,12 @@ class PyClient:
     async def reorder_story_albums(self, /, chat_id: SupportsIndex, album_ids: SupportsGetItem[int, SupportsIndex]) -> bool:
         """
         Set the order of a chat's story albums.
+        """
+    async def replace_sticker_in_set(self, /, user_id: SupportsIndex, old_sticker: str, sticker: Any, item: "dict[str, Any]") -> bool:
+        """
+        Replace the sticker `old_sticker` (a file_id) of a set owned by
+        `user_id` with `sticker` and its `item`, in the same place
+        (`stickers.replaceSticker`).
         """
     async def report_stories(self, /, chat_id: SupportsIndex, story_ids: SupportsGetItem[int, SupportsIndex], option: SupportsGetItem[int, SupportsIndex] = ..., message: str = ...) -> Any:
         """
@@ -1113,6 +1155,13 @@ class PyClient:
         """
         Move dialogs to a folder: 1 is the archive, 0 the main list.
         """
+    async def set_custom_emoji_sticker_set_thumbnail(self, /, name: str, custom_emoji_id: SupportsIndex | None = None) -> bool:
+        """
+        Make the custom emoji `custom_emoji_id` the thumbnail of the custom
+        emoji set `name` (`stickers.setStickerSetThumb` with
+        `thumb_document_id`); none drops it, and the set shows its first
+        custom emoji.
+        """
     async def set_custom_verification(self, /, chat_id: SupportsIndex, enabled: bool, custom_description: str | None = None, entities: "list[dict[str, Any]] | None" = None) -> bool:
         """
         Verify a user or chat on behalf of the bot's organization, with an
@@ -1154,6 +1203,22 @@ class PyClient:
     async def set_slow_mode(self, /, chat_id: SupportsIndex, seconds: SupportsIndex) -> None:
         """
         Set a supergroup's slow-mode delay in seconds (0 turns it off).
+        """
+    async def set_sticker_position_in_set(self, /, sticker: str, position: SupportsIndex) -> bool:
+        """
+        Move the sticker `sticker` (a file_id) to the zero-based `position`
+        of its set (`stickers.changeStickerPosition`).
+        """
+    async def set_sticker_set_thumbnail(self, /, name: str, user_id: SupportsIndex, format: str, thumbnail: Any | None = None) -> bool:
+        """
+        Set the thumbnail of the sticker set `name`, owned by `user_id`
+        (`stickers.setStickerSetThumb`): `thumbnail` (a local path, bytes, a
+        URL or a file_id) in `format`, uploaded to the owner's chat; none
+        drops it, and the set shows its first sticker.
+        """
+    async def set_sticker_set_title(self, /, name: str, title: str) -> bool:
+        """
+        Rename the sticker set `name` to `title` (`stickers.renameStickerSet`).
         """
     async def set_user_emoji_status(self, /, user_id: SupportsIndex, custom_emoji_id: SupportsIndex | None = None, until: SupportsIndex | None = None) -> bool:
         """
@@ -1274,6 +1339,12 @@ class PyClient:
         (`payments.upgradeStarGift`), else paying up to `star_count` Telegram
         Stars from the account (`inputInvoiceStarGiftUpgrade`).
         `keep_original_details` keeps the gift's text, sender and receiver.
+        """
+    async def upload_sticker_file(self, /, user_id: SupportsIndex, sticker: Any, sticker_format: str) -> Any:
+        """
+        Upload a sticker file of `sticker_format` (`static`, `animated` or
+        `video`) to the chat with `user_id`, the future set's owner, for use
+        in sticker sets (`messages.uploadMedia`); schema `file`.
         """
 
 def parse_command(text: str, prefixes: SupportsGetItem[int, str], commands: SupportsGetItem[int, str], username: str, case_sensitive: bool) -> tuple[str, list[str]] | None:

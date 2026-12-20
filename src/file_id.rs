@@ -69,6 +69,7 @@ const FILE_REFERENCE_FLAG: i32 = 1 << 25;
 const THUMBNAIL_SOURCE_THUMBNAIL: i32 = 1;
 const THUMBNAIL_SOURCE_CHAT_PHOTO_SMALL: i32 = 2;
 const THUMBNAIL_SOURCE_CHAT_PHOTO_BIG: i32 = 3;
+const THUMBNAIL_SOURCE_STICKER_SET_THUMBNAIL: i32 = 4;
 
 // The `[minor, major]` version trailer; 30 is Pyrogram 2.0.106's minor.
 const FILE_ID_MINOR: u8 = 30;
@@ -312,6 +313,32 @@ pub fn pack_chat_photo_file_id(
     b64_urlsafe_encode(&rle_encode(&buf))
 }
 
+/// A sticker set's own thumbnail `file_id`, in the layout Pyrogram's
+/// `FileId` decodes for its `STICKER_SET_THUMBNAIL` source: type
+/// THUMBNAIL, DC, the set's id and access hash (as the media id and access
+/// hash too), a zero `volume_id`, then the source with the set's id, its
+/// access hash and the thumbnail's version as `local_id`.
+pub fn pack_sticker_set_thumbnail_file_id(
+    set_id: i64,
+    access_hash: i64,
+    dc_id: i32,
+    thumb_version: i32,
+) -> String {
+    let mut buf: Vec<u8> = Vec::with_capacity(56);
+    buf.extend_from_slice(&FILE_TYPE_THUMBNAIL.to_le_bytes());
+    buf.extend_from_slice(&dc_id.to_le_bytes());
+    buf.extend_from_slice(&set_id.to_le_bytes());
+    buf.extend_from_slice(&access_hash.to_le_bytes());
+    buf.extend_from_slice(&0i64.to_le_bytes()); // volume_id
+    buf.extend_from_slice(&THUMBNAIL_SOURCE_STICKER_SET_THUMBNAIL.to_le_bytes());
+    buf.extend_from_slice(&set_id.to_le_bytes());
+    buf.extend_from_slice(&access_hash.to_le_bytes());
+    buf.extend_from_slice(&thumb_version.to_le_bytes()); // local_id
+    buf.push(FILE_ID_MINOR);
+    buf.push(FILE_ID_MAJOR);
+    b64_urlsafe_encode(&rle_encode(&buf))
+}
+
 // ---------------------------------------------------------------------------
 // file_unique_id
 
@@ -321,6 +348,17 @@ pub fn pack_document_unique_id(id: i64) -> String {
     let mut buf: Vec<u8> = Vec::with_capacity(12);
     buf.extend_from_slice(&FILE_UNIQUE_TYPE_DOCUMENT.to_le_bytes());
     buf.extend_from_slice(&id.to_le_bytes());
+    b64_urlsafe_encode(&rle_encode(&buf))
+}
+
+/// The `file_unique_id` of a sticker set's thumbnail: the document unique
+/// type over the set's id and the thumbnail's version, so a new thumbnail
+/// gets a new unique id.
+pub fn pack_sticker_set_thumbnail_unique_id(set_id: i64, thumb_version: i32) -> String {
+    let mut buf: Vec<u8> = Vec::with_capacity(16);
+    buf.extend_from_slice(&FILE_UNIQUE_TYPE_DOCUMENT.to_le_bytes());
+    buf.extend_from_slice(&set_id.to_le_bytes());
+    buf.extend_from_slice(&thumb_version.to_le_bytes());
     b64_urlsafe_encode(&rle_encode(&buf))
 }
 
@@ -485,6 +523,16 @@ fn unpack_raw_file_id(file_id: &str) -> Result<RawFileId, Value> {
 enum PhotoLocation {
     Size(String),
     ChatPhoto(ChatPhotoSource),
+    StickerSet(StickerSetThumbSource),
+}
+
+/// A sticker set's thumbnail, as a sticker-set-thumbnail file_id records
+/// it.
+#[derive(Debug, PartialEq)]
+pub struct StickerSetThumbSource {
+    pub set_id: i64,
+    pub access_hash: i64,
+    pub thumb_version: i32,
 }
 
 /// A profile photo's owner, as a chat-photo file_id records it.
@@ -532,6 +580,14 @@ fn unpack_photo_location(file_id: &str, decoded: &RawFileId) -> Result<PhotoLoca
                 chat_id: i64_at(source_at + 4)?,
                 chat_access_hash: i64_at(source_at + 12)?,
                 big: source == THUMBNAIL_SOURCE_CHAT_PHOTO_BIG,
+            }))
+        }
+        // set id, set access hash, local id (the thumbnail's version)
+        THUMBNAIL_SOURCE_STICKER_SET_THUMBNAIL => {
+            Ok(PhotoLocation::StickerSet(StickerSetThumbSource {
+                set_id: i64_at(source_at + 4)?,
+                access_hash: i64_at(source_at + 12)?,
+                thumb_version: i32_at(source_at + 20)?,
             }))
         }
         _ => Err(invalid()),
@@ -584,6 +640,7 @@ pub struct DownloadFileId {
     pub file_reference: Vec<u8>,
     pub thumb_size: String,
     pub chat_photo: Option<ChatPhotoSource>,
+    pub sticker_set: Option<StickerSetThumbSource>,
 }
 
 /// Decode any file_id into its download location, thumbnails and chat
@@ -591,13 +648,14 @@ pub struct DownloadFileId {
 pub fn unpack_download_file_id(file_id: &str) -> Result<DownloadFileId, Value> {
     let decoded = unpack_raw_file_id(file_id)?;
 
-    let (thumb_size, chat_photo) = if is_photo_file_type(decoded.file_type) {
+    let (thumb_size, chat_photo, sticker_set) = if is_photo_file_type(decoded.file_type) {
         match unpack_photo_location(file_id, &decoded)? {
-            PhotoLocation::Size(size) => (size, None),
-            PhotoLocation::ChatPhoto(source) => (String::new(), Some(source)),
+            PhotoLocation::Size(size) => (size, None, None),
+            PhotoLocation::ChatPhoto(source) => (String::new(), Some(source), None),
+            PhotoLocation::StickerSet(source) => (String::new(), None, Some(source)),
         }
     } else {
-        (String::new(), None)
+        (String::new(), None, None)
     };
 
     Ok(DownloadFileId {
@@ -607,6 +665,7 @@ pub fn unpack_download_file_id(file_id: &str) -> Result<DownloadFileId, Value> {
         file_reference: decoded.file_reference,
         thumb_size,
         chat_photo,
+        sticker_set,
     })
 }
 

@@ -49,6 +49,7 @@ from .methods.activate_stealth_mode import activate_stealth_mode
 from .methods.add_chat_members import add_chat_members
 from .methods.add_checklist_tasks import add_checklist_tasks
 from .methods.add_contact import add_contact
+from .methods.add_sticker_to_set import add_sticker_to_set
 from .methods.answer_callback_query import answer_callback_query
 from .methods.answer_chat_join_request_query import answer_chat_join_request_query
 from .methods.answer_inline_query import answer_inline_query
@@ -77,6 +78,7 @@ from .methods.create_chat_subscription_invite_link import create_chat_subscripti
 from .methods.create_forum_topic import create_forum_topic
 from .methods.create_group import create_group
 from .methods.create_invoice_link import create_invoice_link
+from .methods.create_new_sticker_set import create_new_sticker_set
 from .methods.create_story_album import create_story_album
 from .methods.create_supergroup import create_supergroup
 from .methods.decline_all_chat_join_requests import decline_all_chat_join_requests
@@ -95,6 +97,8 @@ from .methods.delete_forum_topic import delete_forum_topic
 from .methods.delete_message_reaction import delete_message_reaction
 from .methods.delete_messages import delete_messages
 from .methods.delete_profile_photos import delete_profile_photos
+from .methods.delete_sticker_from_set import delete_sticker_from_set
+from .methods.delete_sticker_set import delete_sticker_set
 from .methods.delete_stories import delete_stories
 from .methods.delete_story import delete_story
 from .methods.delete_story_album import delete_story_album
@@ -183,6 +187,7 @@ from .methods.get_password_hint import get_password_hint
 from .methods.get_pinned_stories import get_pinned_stories
 from .methods.get_send_as_chats import get_send_as_chats
 from .methods.get_star_transactions import get_star_transactions
+from .methods.get_sticker_set import get_sticker_set
 from .methods.get_stories import get_stories
 from .methods.get_stories_archive import get_stories_archive
 from .methods.get_stories_max_ids import get_stories_max_ids
@@ -228,6 +233,7 @@ from .methods.remove_user_verification import remove_user_verification
 from .methods.reopen_forum_topic import reopen_forum_topic
 from .methods.reorder_story_albums import reorder_story_albums
 from .methods.replace_managed_bot_token import replace_managed_bot_token
+from .methods.replace_sticker_in_set import replace_sticker_in_set
 from .methods.report_stories import report_stories
 from .methods.repost_story import repost_story
 from .methods.request_callback_answer import request_callback_answer
@@ -291,6 +297,7 @@ from .methods.set_chat_photo import set_chat_photo
 from .methods.set_chat_protected_content import set_chat_protected_content
 from .methods.set_chat_title import set_chat_title
 from .methods.set_chat_username import set_chat_username
+from .methods.set_custom_emoji_sticker_set_thumbnail import set_custom_emoji_sticker_set_thumbnail
 from .methods.set_emoji_status import set_emoji_status
 from .methods.set_game_score import set_game_score
 from .methods.set_managed_bot_access_settings import set_managed_bot_access_settings
@@ -301,6 +308,12 @@ from .methods.set_my_short_description import set_my_short_description
 from .methods.set_profile_photo import set_profile_photo
 from .methods.set_send_as_chat import set_send_as_chat
 from .methods.set_slow_mode import set_slow_mode
+from .methods.set_sticker_emoji_list import set_sticker_emoji_list
+from .methods.set_sticker_keywords import set_sticker_keywords
+from .methods.set_sticker_mask_position import set_sticker_mask_position
+from .methods.set_sticker_position_in_set import set_sticker_position_in_set
+from .methods.set_sticker_set_thumbnail import set_sticker_set_thumbnail
+from .methods.set_sticker_set_title import set_sticker_set_title
 from .methods.set_user_emoji_status import set_user_emoji_status
 from .methods.set_username import set_username
 from .methods.show_all_stories import show_all_stories
@@ -326,6 +339,7 @@ from .methods.unpin_chat_message import unpin_chat_message
 from .methods.unpin_stories import unpin_stories
 from .methods.update_profile import update_profile
 from .methods.upgrade_gift import upgrade_gift
+from .methods.upload_sticker_file import upload_sticker_file
 from .methods.verify_chat import verify_chat
 from .methods.verify_user import verify_user
 from .methods.vote_poll import vote_poll
@@ -730,6 +744,20 @@ class Client(ClientBase):
     remove_user_verification = remove_user_verification
     remove_chat_verification = remove_chat_verification
     set_user_emoji_status = set_user_emoji_status
+    get_sticker_set = get_sticker_set
+    upload_sticker_file = upload_sticker_file
+    create_new_sticker_set = create_new_sticker_set
+    add_sticker_to_set = add_sticker_to_set
+    set_sticker_position_in_set = set_sticker_position_in_set
+    delete_sticker_from_set = delete_sticker_from_set
+    replace_sticker_in_set = replace_sticker_in_set
+    set_sticker_emoji_list = set_sticker_emoji_list
+    set_sticker_keywords = set_sticker_keywords
+    set_sticker_mask_position = set_sticker_mask_position
+    set_sticker_set_title = set_sticker_set_title
+    set_sticker_set_thumbnail = set_sticker_set_thumbnail
+    set_custom_emoji_sticker_set_thumbnail = set_custom_emoji_sticker_set_thumbnail
+    delete_sticker_set = delete_sticker_set
     set_game_score = set_game_score
     get_game_high_scores = get_game_high_scores
     get_inline_bot_results = get_inline_bot_results

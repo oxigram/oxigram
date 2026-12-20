@@ -18,7 +18,15 @@ impl Downloadable for FileIdDownloadable {
 /// Build the download location a file_id points at.
 pub(crate) fn download_location(file_id: &str) -> Result<FileIdDownloadable, Value> {
     let decoded = unpack_download_file_id(file_id)?;
-    let location = if let Some(source) = &decoded.chat_photo {
+    let location = if let Some(set) = &decoded.sticker_set {
+        tl::enums::InputFileLocation::InputStickerSetThumb(tl::types::InputStickerSetThumb {
+            stickerset: tl::enums::InputStickerSet::Id(tl::types::InputStickerSetId {
+                id: set.set_id,
+                access_hash: set.access_hash,
+            }),
+            thumb_version: set.thumb_version,
+        })
+    } else if let Some(source) = &decoded.chat_photo {
         tl::enums::InputFileLocation::InputPeerPhotoFileLocation(
             tl::types::InputPeerPhotoFileLocation {
                 big: source.big,
@@ -107,5 +115,24 @@ mod tests {
         };
         assert!(location.big);
         assert_eq!(location.photo_id, 5);
+    }
+
+    #[test]
+    fn sticker_set_thumbnails_download_from_the_set() {
+        let packed = crate::file_id::pack_sticker_set_thumbnail_file_id(7, 8, 2, 3);
+        let location = download_location(&packed).expect("a location");
+        let Some(tl::enums::InputFileLocation::InputStickerSetThumb(location)) =
+            location.to_raw_input_location()
+        else {
+            panic!("a sticker set thumbnail location");
+        };
+        assert_eq!(location.thumb_version, 3);
+        assert!(matches!(
+            location.stickerset,
+            tl::enums::InputStickerSet::Id(tl::types::InputStickerSetId {
+                id: 7,
+                access_hash: 8
+            })
+        ));
     }
 }
