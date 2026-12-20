@@ -95,6 +95,12 @@ class PyClient:
         Add tasks (the Bot API's `InputChecklistTask` fields, their entities
         already parsed) to a checklist (`messages.appendTodoList`).
         """
+    async def apply_boost(self, /, chat_id: SupportsIndex, slots: SupportsGetItem[int, SupportsIndex] | None = None) -> Any:
+        """
+        Boost a chat from the account's boost `slots` (every free slot when
+        none, `premium.applyBoost`); the account's boost slots afterwards,
+        as a list of schema `my_boost`.
+        """
     async def approve_suggested_post(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, send_date: SupportsIndex | None = None) -> None:
         """
         Approve a suggested post in a channel's direct messages chat, to be
@@ -423,6 +429,17 @@ class PyClient:
         Every emoji reaction Telegram offers, as a list of
         `{"emoji", "title", "is_premium", "is_active"}`.
         """
+    async def get_boosts(self, /, chat_id: SupportsIndex, offset: str, limit: SupportsIndex, gifts: bool = False) -> Any:
+        """
+        A page of up to `limit` of a chat's boosts from `offset` (empty for
+        the first page), only the ones from gift codes with `gifts`, as
+        schema `boosts_page` (`premium.getBoostsList`).
+        """
+    async def get_boosts_status(self, /, chat_id: SupportsIndex) -> Any:
+        """
+        A chat's boost level and progress, as schema `chat_boost_status`
+        (`premium.getBoostsStatus`).
+        """
     async def get_bot_access_settings(self, /, user_id: SupportsIndex) -> Any:
         """
         Who may use a bot the account manages (`bots.getAccessSettings`), as
@@ -600,6 +617,11 @@ class PyClient:
         Fetch messages as a list of `message`: those in `message_ids`,
         or else the messages that `reply_to_message_ids` reply to.
         """
+    async def get_my_boosts(self, /) -> Any:
+        """
+        The account's boost slots, as a list of schema `my_boost`
+        (`premium.getMyBoosts`).
+        """
     async def get_my_star_balance(self, /, business_connection_id: str | None = None) -> Any:
         """
         The account's balance in Telegram Stars (`payments.getStarsStatus`),
@@ -632,6 +654,12 @@ class PyClient:
         """
         The identities the account can send as in a chat, as a list of
         `chat` objects.
+        """
+    async def get_similar_channels(self, /, chat_id: SupportsIndex | None = None) -> Any:
+        """
+        Channels like `chat_id`, or like the channels the account joined
+        when none (`channels.getChannelRecommendations`), as a list of
+        schema chats.
         """
     async def get_star_transactions(self, /, offset: str, limit: SupportsIndex) -> Any:
         """

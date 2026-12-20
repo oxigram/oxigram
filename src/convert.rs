@@ -47,7 +47,9 @@ pub(crate) use queries::*;
 pub(crate) use updates::*;
 
 pub(crate) use admin_log::chat_event_json;
-pub(crate) use boosts::user_chat_boosts_json;
+pub(crate) use boosts::{
+    boosts_page_json, boosts_status_json, my_boosts_json, user_chat_boosts_json,
+};
 pub(crate) use business::business_connection_from_updates;
 pub(crate) use forum::forum_topics_page_json;
 pub(crate) use full_chat::{

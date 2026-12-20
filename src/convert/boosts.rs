@@ -1,5 +1,7 @@
 //! Chat boosts (past Pyrogram 2.0.106): boosts added to or removed from a
-//! chat a bot administers, and the boosts one user gave a chat.
+//! chat a bot administers, the boosts one user gave a chat, and, for user
+//! accounts, a chat's boost status and boosts and the account's own boost
+//! slots.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -97,6 +99,101 @@ pub(crate) fn user_chat_boosts_json(list: &tl::enums::premium::BoostsList) -> Va
     }))
 }
 
+/// A page of a chat's boosts as schema `boosts_page`: the boosts, how
+/// many there are in all, and the offset of the next page (`null` at the
+/// end).
+pub(crate) fn boosts_page_json(list: &tl::enums::premium::BoostsList) -> Value {
+    let tl::enums::premium::BoostsList::List(list) = list;
+    versioned(json!({
+        "count": list.count,
+        "boosts": list
+            .boosts
+            .iter()
+            .map(|boost| boost_json(boost, &list.users))
+            .collect::<Vec<_>>(),
+        "next_offset": list.next_offset.as_deref().filter(|offset| !offset.is_empty()),
+    }))
+}
+
+/// A giveaway paid for in advance, as schema `prepaid_giveaway`: Telegram
+/// Premium months or Telegram Stars for `quantity` winners.
+fn prepaid_giveaway_json(giveaway: &tl::enums::PrepaidGiveaway) -> Value {
+    match giveaway {
+        tl::enums::PrepaidGiveaway::Giveaway(g) => versioned(json!({
+            "id": g.id.to_string(),
+            "winner_count": g.quantity,
+            "month_count": g.months,
+            "date": g.date,
+        })),
+        tl::enums::PrepaidGiveaway::PrepaidStarsGiveaway(g) => versioned(json!({
+            "id": g.id.to_string(),
+            "winner_count": g.quantity,
+            "star_count": g.stars,
+            "boost_count": g.boosts,
+            "date": g.date,
+        })),
+    }
+}
+
+/// A chat's boost status as schema `chat_boost_status`
+/// (`premium.boostsStatus`).
+pub(crate) fn boosts_status_json(status: &tl::enums::premium::BoostsStatus) -> Value {
+    let tl::enums::premium::BoostsStatus::Status(s) = status;
+    let (premium_member_count, premium_member_percentage) = match &s.premium_audience {
+        Some(tl::enums::StatsPercentValue::Value(audience)) => {
+            let percentage = if audience.total > 0.0 {
+                audience.part / audience.total * 100.0
+            } else {
+                0.0
+            };
+            (json!(audience.part as i64), json!(percentage))
+        }
+        None => (Value::Null, Value::Null),
+    };
+    versioned(json!({
+        "level": s.level,
+        "boost_count": s.boosts,
+        "gift_code_boost_count": s.gift_boosts.unwrap_or(0),
+        "current_level_boost_count": s.current_level_boosts,
+        "next_level_boost_count": s.next_level_boosts,
+        "premium_member_count": premium_member_count,
+        "premium_member_percentage": premium_member_percentage,
+        "boost_url": s.boost_url,
+        "is_boosted": s.my_boost,
+        "applied_slot_ids": s.my_boost_slots.clone().unwrap_or_default(),
+        "prepaid_giveaways": s
+            .prepaid_giveaways
+            .iter()
+            .flatten()
+            .map(prepaid_giveaway_json)
+            .collect::<Vec<_>>(),
+    }))
+}
+
+/// The account's boost slots as a list of schema `my_boost`: each slot's
+/// boosted chat (`null` for a free slot), when it was applied and expires,
+/// and until when it can't be moved.
+pub(crate) fn my_boosts_json(boosts: &tl::enums::premium::MyBoosts) -> Value {
+    let tl::enums::premium::MyBoosts::Boosts(boosts) = boosts;
+    let slots: Vec<Value> = boosts
+        .my_boosts
+        .iter()
+        .map(|tl::enums::MyBoost::Boost(b)| {
+            versioned(json!({
+                "slot": b.slot,
+                "chat": b
+                    .peer
+                    .as_ref()
+                    .map(|peer| raw_peer_chat_json(peer, &boosts.users, &boosts.chats)),
+                "date": b.date,
+                "expiration_date": b.expires,
+                "cooldown_until_date": b.cooldown_until_date,
+            }))
+        })
+        .collect();
+    Value::from(slots)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -189,5 +286,103 @@ mod tests {
         });
         let value = user_chat_boosts_json(&list);
         assert_eq!(value["boosts"][0]["boost_id"], "b1");
+    }
+
+    #[test]
+    fn boost_pages_carry_their_offset() {
+        let page = |next_offset: Option<&str>| {
+            boosts_page_json(&tl::enums::premium::BoostsList::List(
+                tl::types::premium::BoostsList {
+                    count: 7,
+                    boosts: vec![tl::enums::Boost::Boost(boost())],
+                    next_offset: next_offset.map(str::to_string),
+                    users: vec![],
+                },
+            ))
+        };
+        let value = page(Some("abc"));
+        assert_eq!(
+            (value["count"].clone(), value["next_offset"].clone()),
+            (json!(7), json!("abc"))
+        );
+        assert_eq!(value["boosts"][0]["source"]["source"], "premium");
+        assert!(page(Some("")).get("next_offset").unwrap().is_null());
+        assert!(page(None)["next_offset"].is_null());
+    }
+
+    #[test]
+    fn boost_statuses() {
+        let status = tl::enums::premium::BoostsStatus::Status(tl::types::premium::BoostsStatus {
+            my_boost: true,
+            level: 2,
+            current_level_boosts: 10,
+            boosts: 14,
+            gift_boosts: Some(4),
+            next_level_boosts: Some(20),
+            premium_audience: Some(tl::enums::StatsPercentValue::Value(
+                tl::types::StatsPercentValue {
+                    part: 25.0,
+                    total: 200.0,
+                },
+            )),
+            boost_url: "https://t.me/boost/chan".into(),
+            prepaid_giveaways: Some(vec![
+                tl::enums::PrepaidGiveaway::Giveaway(tl::types::PrepaidGiveaway {
+                    id: 9,
+                    months: 3,
+                    quantity: 10,
+                    date: 100,
+                }),
+                tl::enums::PrepaidGiveaway::PrepaidStarsGiveaway(tl::types::PrepaidStarsGiveaway {
+                    id: 10,
+                    stars: 5000,
+                    quantity: 5,
+                    boosts: 50,
+                    date: 200,
+                }),
+            ]),
+            my_boost_slots: Some(vec![1]),
+        });
+        let value = boosts_status_json(&status);
+        assert_eq!(value["level"], 2);
+        assert_eq!(value["boost_count"], 14);
+        assert_eq!(value["gift_code_boost_count"], 4);
+        assert_eq!(value["premium_member_count"], 25);
+        assert_eq!(value["premium_member_percentage"], 12.5);
+        assert_eq!(value["is_boosted"], true);
+        assert_eq!(value["applied_slot_ids"], json!([1]));
+        assert_eq!(value["prepaid_giveaways"][0]["month_count"], 3);
+        assert_eq!(value["prepaid_giveaways"][1]["star_count"], 5000);
+        assert_eq!(value["prepaid_giveaways"][1]["id"], "10");
+    }
+
+    #[test]
+    fn my_boosts_name_their_chats() {
+        let boosts = tl::enums::premium::MyBoosts::Boosts(tl::types::premium::MyBoosts {
+            my_boosts: vec![
+                tl::enums::MyBoost::Boost(tl::types::MyBoost {
+                    slot: 1,
+                    peer: Some(tl::enums::Peer::Channel(tl::types::PeerChannel {
+                        channel_id: 5,
+                    })),
+                    date: 10,
+                    expires: 20,
+                    cooldown_until_date: Some(15),
+                }),
+                tl::enums::MyBoost::Boost(tl::types::MyBoost {
+                    slot: 2,
+                    peer: None,
+                    date: 0,
+                    expires: 0,
+                    cooldown_until_date: None,
+                }),
+            ],
+            chats: vec![],
+            users: vec![],
+        });
+        let value = my_boosts_json(&boosts);
+        assert_eq!(value[0]["chat"]["id"], -1000000000005i64);
+        assert_eq!(value[0]["cooldown_until_date"], 15);
+        assert!(value[1]["chat"].is_null());
     }
 }

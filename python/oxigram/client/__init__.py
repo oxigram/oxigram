@@ -56,6 +56,7 @@ from .methods.answer_inline_query import answer_inline_query
 from .methods.answer_pre_checkout_query import answer_pre_checkout_query
 from .methods.answer_shipping_query import answer_shipping_query
 from .methods.answer_web_app_query import answer_web_app_query
+from .methods.apply_boost import apply_boost
 from .methods.approve_all_chat_join_requests import approve_all_chat_join_requests
 from .methods.approve_chat_join_request import approve_chat_join_request
 from .methods.approve_suggested_post import approve_suggested_post
@@ -132,6 +133,8 @@ from .methods.get_album_stories import get_album_stories
 from .methods.get_all_stories import get_all_stories
 from .methods.get_available_gifts import get_available_gifts
 from .methods.get_available_reactions import get_available_reactions
+from .methods.get_boosts import get_boosts
+from .methods.get_boosts_status import get_boosts_status
 from .methods.get_bot_commands import get_bot_commands
 from .methods.get_bot_default_privileges import get_bot_default_privileges
 from .methods.get_business_account_gifts import get_business_account_gifts
@@ -178,6 +181,7 @@ from .methods.get_managed_bot_token import get_managed_bot_token
 from .methods.get_me import get_me
 from .methods.get_media_group import get_media_group
 from .methods.get_messages import get_messages
+from .methods.get_my_boosts import get_my_boosts
 from .methods.get_my_description import get_my_description
 from .methods.get_my_name import get_my_name
 from .methods.get_my_short_description import get_my_short_description
@@ -186,6 +190,7 @@ from .methods.get_nearby_chats import get_nearby_chats
 from .methods.get_password_hint import get_password_hint
 from .methods.get_pinned_stories import get_pinned_stories
 from .methods.get_send_as_chats import get_send_as_chats
+from .methods.get_similar_channels import get_similar_channels
 from .methods.get_star_transactions import get_star_transactions
 from .methods.get_sticker_set import get_sticker_set
 from .methods.get_stories import get_stories
@@ -711,6 +716,11 @@ class Client(ClientBase):
     post_story = post_story
     delete_story = delete_story
     get_user_chat_boosts = get_user_chat_boosts
+    get_boosts_status = get_boosts_status
+    get_boosts = get_boosts
+    get_my_boosts = get_my_boosts
+    apply_boost = apply_boost
+    get_similar_channels = get_similar_channels
     answer_web_app_query = answer_web_app_query
     get_managed_bot_token = get_managed_bot_token
     replace_managed_bot_token = replace_managed_bot_token

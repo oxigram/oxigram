@@ -13,6 +13,7 @@ mod answer_pre_checkout_query;
 mod answer_shipping_query;
 mod answer_web_app_query;
 mod append_todo_list;
+mod apply_boost;
 mod approve_suggested_post;
 mod ban_chat_member;
 mod block_user;
@@ -70,6 +71,8 @@ mod get_album_stories_page;
 mod get_all_stories_page;
 mod get_available_gifts;
 mod get_available_reactions;
+mod get_boosts;
+mod get_boosts_status;
 mod get_bot_access_settings;
 mod get_bot_commands;
 mod get_bot_default_privileges;
@@ -103,12 +106,14 @@ mod get_forum_topics_by_id;
 mod get_game_high_scores;
 mod get_me;
 mod get_messages;
+mod get_my_boosts;
 mod get_my_star_balance;
 mod get_nearby_chats;
 mod get_owned_gifts;
 mod get_password_hint;
 mod get_peer_stories;
 mod get_send_as_chats;
+mod get_similar_channels;
 mod get_star_transactions;
 mod get_sticker_set;
 mod get_sticker_set_name;
@@ -296,16 +301,16 @@ use crate::client::stories::{
 use crate::client::updates::{StreamGuard, peer_map_lists};
 use crate::convert::{
     MEDIA_KIND_WEB_PAGE, admin_rights_json, admin_with_invites_json, all_stories_json,
-    available_gifts_json, business_connection_from_updates, channel_full_info_fields,
-    channel_member_json, chat_event_json, chat_full_info_fields, chat_joiner_json,
-    chat_member_json, chat_reactions_json, custom_emoji_sticker_json, dialog_json,
-    edited_message_json, emoji_status_json, entities_value, exported_invite_json,
+    available_gifts_json, boosts_page_json, boosts_status_json, business_connection_from_updates,
+    channel_full_info_fields, channel_member_json, chat_event_json, chat_full_info_fields,
+    chat_joiner_json, chat_member_json, chat_reactions_json, custom_emoji_sticker_json,
+    dialog_json, edited_message_json, emoji_status_json, entities_value, exported_invite_json,
     first_new_message_json, forum_topics_page_json, found_stories_json, invite_link_json,
-    messages_envelope_parts, messages_page_json, new_messages_json, owned_gifts_json,
-    pack_inline_message_id, peer_from_marked, peer_json, peer_stories_json, photo_json_from_photo,
-    raw_message_json, raw_user_json, report_result_json, sent_message_json, sticker_file_json,
-    sticker_set_json, stories_page_json, stories_views_json, story_album_json, story_albums_json,
-    story_reactions_page_json, story_views_page_json, unique_star_gift_json,
+    messages_envelope_parts, messages_page_json, my_boosts_json, new_messages_json,
+    owned_gifts_json, pack_inline_message_id, peer_from_marked, peer_json, peer_stories_json,
+    photo_json_from_photo, raw_message_json, raw_user_json, report_result_json, sent_message_json,
+    sticker_file_json, sticker_set_json, stories_page_json, stories_views_json, story_album_json,
+    story_albums_json, story_reactions_page_json, story_views_page_json, unique_star_gift_json,
     unpack_inline_message_id, update_json, updates_edited_message_json, updates_poll_json,
     updates_stealth_mode_json, updates_story_json, user_chat_boosts_json, user_full_info_fields,
     user_json, value_to_pyobject,
