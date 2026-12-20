@@ -311,6 +311,7 @@ from .methods.send_game import send_game
 from .methods.send_gift import send_gift
 from .methods.send_inline_bot_result import send_inline_bot_result
 from .methods.send_invoice import send_invoice
+from .methods.send_live_photo import send_live_photo
 from .methods.send_location import send_location
 from .methods.send_media_group import send_media_group
 from .methods.send_message import send_message
@@ -579,6 +580,7 @@ class Client(ClientBase):
     send_message = send_message
     send_message_draft = send_message_draft
     send_photo = send_photo
+    send_live_photo = send_live_photo
     send_document = send_document
     send_video = send_video
     send_audio = send_audio

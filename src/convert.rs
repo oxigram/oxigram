@@ -83,6 +83,7 @@ pub(crate) use gifts::{
     available_gifts_json, owned_gifts_json, resale_gifts_json, unique_star_gift_json,
 };
 pub(crate) use giveaways::giveaway_info_json;
+pub(crate) use media_extras::MEDIA_KIND_LIVE_PHOTO;
 pub(crate) use payments::{MEDIA_KIND_INVOICE, MEDIA_KIND_PAID_MEDIA};
 pub(crate) use stars::{star_amount_json, star_subscriptions_json, star_transactions_json};
 pub(crate) use stickers::{sticker_file_json, sticker_set_json};

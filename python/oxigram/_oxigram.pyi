@@ -374,7 +374,7 @@ class PyClient:
         change those, when given. `business_connection_id` edits a business
         account's message. Returns the edited message.
         """
-    async def edit_message_media(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, media: Any, media_meta: "dict[str, Any]", thumb: Any | None = None, caption: str | None = None, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None, business_connection_id: str | None = None, cover: Any | None = None) -> Any:
+    async def edit_message_media(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, media: Any, media_meta: "dict[str, Any]", thumb: Any | None = None, caption: str | None = None, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None, business_connection_id: str | None = None, cover: Any | None = None, live_video: Any | None = None) -> Any:
         """
         Replace a message's media; returns the edited message.
 
@@ -385,7 +385,8 @@ class PyClient:
         of `None` keeps the original caption; `""` clears it.
         `business_connection_id` edits a business account's message. A
         video's `cover` (a photo, in any of the media input forms) and its
-        `start_timestamp` (in `media_meta`) go on the new video.
+        `start_timestamp` (in `media_meta`) go on the new video, and a live
+        photo's video (`live_video`, `kind` `live_photo`) on the new photo.
         """
     async def edit_message_reply_markup(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, reply_markup: "dict[str, Any] | None" = None, business_connection_id: str | None = None) -> Any:
         """
@@ -1175,6 +1176,14 @@ class PyClient:
         Send an invoice (`inputMediaInvoice`): `invoice` carries the Bot
         API's `sendInvoice` fields. Returns the sent message.
         """
+    async def send_live_photo(self, /, chat_id: SupportsIndex, photo: Any, video: Any, photo_file_name: str | None = None, video_file_name: str | None = None, caption: str = "", has_spoiler: bool = False, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None, progress: Any | None = None) -> Any:
+        """
+        Send a live photo: the still `photo` with its short `video`, each a
+        local path, raw bytes or a `file_id` (a photo's, a video's), never a
+        URL. The video is uploaded first (`messages.uploadMedia`, `progress`
+        following it) and rides on the photo media (`live_photo`). Returns
+        the sent message.
+        """
     async def send_location(self, /, chat_id: SupportsIndex, latitude: SupportsFloat | SupportsIndex, longitude: SupportsFloat | SupportsIndex, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, horizontal_accuracy: SupportsFloat | SupportsIndex | None = None, live_period: SupportsIndex | None = None, heading: SupportsIndex | None = None, proximity_alert_radius: SupportsIndex | None = None) -> Any:
         """
         Send a point on the map, `horizontal_accuracy` meters around it.
@@ -1182,15 +1191,16 @@ class PyClient:
         `edit_message_live_location`; `heading` and `proximity_alert_radius`
         apply to live ones only. Returns the sent message.
         """
-    async def send_media_group(self, /, chat_id: SupportsIndex, items: SupportsGetItem[int, tuple[Any, Any | None, Any]], send_options: "dict[str, Any] | None" = None, covers: SupportsGetItem[int, Any | None] | None = None) -> Any:
+    async def send_media_group(self, /, chat_id: SupportsIndex, items: SupportsGetItem[int, tuple[Any, Any | None, Any]], send_options: "dict[str, Any] | None" = None, covers: SupportsGetItem[int, Any | None] | None = None, live_videos: SupportsGetItem[int, Any | None] | None = None) -> Any:
         """
         Send an album. `items` holds one `(media, thumb, meta)` tuple
         per member; `meta` is the `InputMedia*` descriptor (`kind` of
         photo/video/audio/document, `has_spoiler`, dimensions/duration,
         `supports_streaming`, performer/title, `file_name`, `caption`,
         `entities`, `start_timestamp`); `covers`, when given, holds each
-        member's video cover (or `None`), in order. Returns the sent messages
-        as a list, in order.
+        member's video cover (or `None`), in order, and `live_videos` each
+        live photo member's video (`kind` `live_photo`, its still photo the
+        member's media). Returns the sent messages as a list, in order.
         """
     async def send_message(self, /, chat_id: SupportsIndex, text: str, send_options: "dict[str, Any] | None" = None, link_preview: bool = True, reply_markup: "dict[str, Any] | None" = None, entities: "list[dict[str, Any]] | None" = None, web_page: "dict[str, Any] | None" = None) -> Any:
         """
@@ -1206,12 +1216,12 @@ class PyClient:
         to stop the drafts, `keep_on_stop` keeps the draft when it is
         pressed. Returns `True` on success.
         """
-    async def send_paid_media(self, /, chat_id: SupportsIndex, star_count: SupportsIndex, items: SupportsGetItem[int, tuple[Any, Any | None, Any]], caption: str, entities: "list[dict[str, Any]] | None" = None, payload: str | None = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, covers: SupportsGetItem[int, Any | None] | None = None) -> Any:
+    async def send_paid_media(self, /, chat_id: SupportsIndex, star_count: SupportsIndex, items: SupportsGetItem[int, tuple[Any, Any | None, Any]], caption: str, entities: "list[dict[str, Any]] | None" = None, payload: str | None = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, covers: SupportsGetItem[int, Any | None] | None = None, live_videos: SupportsGetItem[int, Any | None] | None = None) -> Any:
         """
         Send photos and videos that users pay `star_count` Telegram Stars to
         see (`inputMediaPaidMedia`). `items` holds one `(media, thumb, meta)`
         tuple per photo or video, as `send_media_group` takes them, with the
-        video covers in `covers`; `caption` and `entities` caption the whole
+        video covers in `covers` and the live photos' videos in `live_videos`; `caption` and `entities` caption the whole
         message, and `payload` comes back with each purchase. Returns the sent
         message.
         """

@@ -8,21 +8,24 @@ impl PyClient {
     /// photo/video/audio/document, `has_spoiler`, dimensions/duration,
     /// `supports_streaming`, performer/title, `file_name`, `caption`,
     /// `entities`, `start_timestamp`); `covers`, when given, holds each
-    /// member's video cover (or `None`), in order. Returns the sent messages
-    /// as a list, in order.
-    #[pyo3(signature = (chat_id, items, send_options: "dict[str, Any] | None" = None, covers = None))]
+    /// member's video cover (or `None`), in order, and `live_videos` each
+    /// live photo member's video (`kind` `live_photo`, its still photo the
+    /// member's media). Returns the sent messages as a list, in order.
+    #[pyo3(signature = (chat_id, items, send_options: "dict[str, Any] | None" = None, covers = None, live_videos = None))]
     async fn send_media_group(
         &self,
         chat_id: i64,
         items: Vec<AlbumItem>,
         send_options: Option<Arg<SendOptionsArg>>,
         covers: Option<Vec<Option<Py<PyAny>>>>,
+        live_videos: Option<Vec<Option<Py<PyAny>>>>,
     ) -> PyResult<Schema> {
         let options = SendOptions::new(send_options)?;
         // Animations cannot be album members.
-        let group_items = GroupItem::parse_all(items, covers, "send_media_group", |kind| {
-            !matches!(kind, MediaKind::Animation)
-        })?;
+        let group_items =
+            GroupItem::parse_all(items, covers, live_videos, "send_media_group", |kind| {
+                !matches!(kind, MediaKind::Animation)
+            })?;
 
         self.run(move |ctx| async move {
             let peer: tl::enums::InputPeer = ctx.peer_ref(chat_id).await?.into();

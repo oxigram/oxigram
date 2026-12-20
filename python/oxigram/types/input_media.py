@@ -130,6 +130,76 @@ class InputMediaPhoto(InputMedia):
         }
 
 
+class InputMediaLivePhoto(InputMedia):
+    """A live photo to send in an album or to put in an edited message: a
+    still photo with a short video that plays when it's held.
+
+    Neither file can be a URL. New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        media (str | BinaryIO): The live photo's video, up to 10 seconds and
+            10 MB: a local file path (a ``str`` naming a file that exists, or a
+            :class:`~pathlib.Path`), the ``file_id`` of a video already on
+            Telegram (such as a :attr:`~oxigram.types.LivePhoto.file_id`), or
+            raw bytes or a binary file object.
+        photo (str | BinaryIO): The still photo: a local file path, the
+            ``file_id`` of a photo already on Telegram, or raw bytes or a binary
+            file object (its ``.name``, if any, names the upload).
+        caption (str): The caption to send with it. When editing a message,
+            ``""`` (the default) clears the caption and ``None`` keeps the one
+            the message has; in an album, ``None`` sends no caption.
+        parse_mode (ParseMode): How to parse ``caption``;
+            :attr:`~oxigram.enums.ParseMode.DEFAULT` (Markdown and HTML)
+            unless :meth:`Client.set_parse_mode` changed it.
+        caption_entities (list[MessageEntity]): Formatting entities to send
+            with ``caption``, instead of parsing it. ``caption`` is then sent
+            verbatim.
+        has_spoiler (bool): Cover the live photo with a spoiler animation
+            until it's tapped.
+        show_caption_above_media (bool): Show the caption above the media
+            instead of below it. In an album, one item asking for it puts every
+            caption above.
+
+    Example:
+        ```python
+        from oxigram.types import InputMediaLivePhoto, InputMediaPhoto
+
+        await app.send_media_group(
+            chat_id,
+            [
+                InputMediaLivePhoto("clip.mp4", "still.jpg", caption="Fireworks"),
+                InputMediaPhoto("photo.jpg"),
+            ],
+        )
+        ```
+    """
+
+    _kind: ClassVar[str] = "live_photo"
+
+    def __init__(
+        self,
+        media: str | BinaryIO | Any,
+        photo: str | BinaryIO | Any,
+        caption: str | None = "",
+        parse_mode: ParseMode | None = None,
+        caption_entities: list[MessageEntity] | None = None,
+        has_spoiler: bool | None = None,
+        *,
+        show_caption_above_media: bool | None = None,
+    ) -> None:
+        super().__init__(media, caption, parse_mode, caption_entities)
+        self.photo = photo
+        self.has_spoiler = has_spoiler
+        self.show_caption_above_media = show_caption_above_media
+
+    def _to_native_meta(self) -> dict[str, Any]:
+        return {
+            "kind": self._kind,
+            "has_spoiler": bool(self.has_spoiler),
+            "show_caption_above_media": bool(self.show_caption_above_media),
+        }
+
+
 class InputMediaVideo(InputMedia):
     """A video to send in an album or to put in an edited message.
 
@@ -413,6 +483,28 @@ class InputPaidMediaPhoto(InputPaidMedia):
     """
 
     _kind: ClassVar[str] = "photo"
+
+
+class InputPaidMediaLivePhoto(InputPaidMedia):
+    """A live photo to send as paid media: a still photo with a short video.
+
+    Neither file can be a URL. New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        media (str | BinaryIO): The live photo's video: a local file path (a
+            ``str`` naming a file that exists, or a :class:`~pathlib.Path`),
+            the ``file_id`` of a video already on Telegram, or raw bytes or a
+            binary file object.
+        photo (str | BinaryIO): The still photo: a local file path, the
+            ``file_id`` of a photo already on Telegram, or raw bytes or a binary
+            file object.
+    """
+
+    _kind: ClassVar[str] = "live_photo"
+
+    def __init__(self, media: str | BinaryIO | Any, photo: str | BinaryIO | Any) -> None:
+        super().__init__(media)
+        self.photo = photo
 
 
 class InputPaidMediaVideo(InputPaidMedia):

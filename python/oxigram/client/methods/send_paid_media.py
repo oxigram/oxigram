@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from ...types import InputPaidMediaPhoto, InputPaidMediaVideo, Message
+from ...types import InputPaidMediaLivePhoto, InputPaidMediaPhoto, InputPaidMediaVideo, Message
 from ...types.reply_keyboard import ReplyMarkup
 from ._inputs import _normalize_media_input, _normalize_thumb
 
@@ -19,7 +19,7 @@ async def send_paid_media(
     self: Client,
     chat_id: int | str,
     star_count: int,
-    media: list[InputPaidMediaPhoto | InputPaidMediaVideo],
+    media: list[InputPaidMediaPhoto | InputPaidMediaLivePhoto | InputPaidMediaVideo],
     caption: str = "",
     parse_mode: ParseMode | None = None,
     caption_entities: list[MessageEntity] | None = None,
@@ -55,7 +55,8 @@ async def send_paid_media(
         star_count: The Telegram Stars a user pays to see the media, 1 to
             25000.
         media: The photos and videos, up to 10:
-            :class:`~oxigram.types.InputPaidMediaPhoto` and
+            :class:`~oxigram.types.InputPaidMediaPhoto`,
+            :class:`~oxigram.types.InputPaidMediaLivePhoto` and
             :class:`~oxigram.types.InputPaidMediaVideo` objects.
         caption: A caption for the media, up to 1024 characters after parsing.
         parse_mode: How to parse ``caption``; :attr:`~oxigram.enums.ParseMode.DEFAULT`
@@ -105,7 +106,8 @@ async def send_paid_media(
 
     Raises:
         ValueError: When an item isn't an
-            :class:`~oxigram.types.InputPaidMediaPhoto` or
+            :class:`~oxigram.types.InputPaidMediaPhoto`,
+            :class:`~oxigram.types.InputPaidMediaLivePhoto` or
             :class:`~oxigram.types.InputPaidMediaVideo`, when an item's
             ``media`` is a string that is neither an existing file, an HTTP(S)
             URL nor a valid ``file_id`` of its kind, or when both
@@ -127,10 +129,20 @@ async def send_paid_media(
     """
     items: list[tuple[Any, Any | None, dict[str, Any]]] = []
     covers: list[Any] = []
+    live_videos: list[Any] = []
     for item in media:
-        if not isinstance(item, (InputPaidMediaPhoto, InputPaidMediaVideo)):
+        if not isinstance(
+            item, (InputPaidMediaPhoto, InputPaidMediaLivePhoto, InputPaidMediaVideo)
+        ):
             raise ValueError(f"{type(item).__name__} is not a supported type for send_paid_media")
-        value, file_name = _normalize_media_input(item.media, None, item._kind)
+        if isinstance(item, InputPaidMediaLivePhoto):
+            # the still photo is the item's media; its video rides beside it
+            live_video, _ = _normalize_media_input(item.media, None, "live photo")
+            value, file_name = _normalize_media_input(item.photo, None, "photo")
+        else:
+            live_video = None
+            value, file_name = _normalize_media_input(item.media, None, item._kind)
+        live_videos.append(live_video)
         video = item if isinstance(item, InputPaidMediaVideo) else None
         thumb = _normalize_thumb(video.thumbnail if video is not None else None)
         items.append((value, thumb, {**item._to_native_meta(), "file_name": file_name}))
@@ -163,4 +175,5 @@ async def send_paid_media(
         await self._reply_markup(reply_markup),
         # only sent when a video has a cover
         covers if any(cover is not None for cover in covers) else None,
+        live_videos if any(video is not None for video in live_videos) else None,
     )

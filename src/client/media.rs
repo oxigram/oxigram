@@ -109,7 +109,8 @@ impl MediaKind {
     /// `send_media_group`, stories).
     pub(crate) fn from_input_media(meta: &InputMediaArg) -> Option<Self> {
         Some(match meta.kind.as_str() {
-            "photo" => Self::Photo,
+            // the still photo; its video rides beside it (`live_video`)
+            "photo" | "live_photo" => Self::Photo,
             "video" => Self::Video {
                 // InputMediaVideo defaults it to True.
                 supports_streaming: meta.supports_streaming.unwrap_or(true),
@@ -747,6 +748,68 @@ pub(crate) fn set_video_start(
     *video_timestamp = timestamp;
 }
 
+/// A live photo's still and video as the Python layer passes them; a
+/// live photo can't be sent by URL, so neither may be one.
+pub(crate) fn classify_live_photo(
+    photo: &Py<PyAny>,
+    video: &Py<PyAny>,
+) -> PyResult<(MediaInput, MediaInput)> {
+    let photo = MediaInput::classify(photo, "photo")?;
+    let video = MediaInput::classify(video, "live photo video")?;
+    if matches!(photo, MediaInput::Url(_)) || matches!(video, MediaInput::Url(_)) {
+        return Err(config_err("live photos can't be sent by URL"));
+    }
+    Ok((photo, video))
+}
+
+/// The video of a live photo as the `InputDocument` the photo media
+/// carries: a video file_id as is, an upload through `messages.uploadMedia`
+/// (named and followed as `fields` say).
+pub(crate) async fn live_photo_video(
+    ctx: &Ctx,
+    peer: &tl::enums::InputPeer,
+    video: MediaInput,
+    fields: MediaFields,
+    business: Option<&str>,
+) -> CoreResult<tl::enums::InputDocument> {
+    let kind = MediaKind::Video {
+        supports_streaming: false,
+    };
+    let media = match video {
+        MediaInput::FileId(file_id) => file_id_media(&file_id, kind, false, None)?,
+        MediaInput::Url(_) => {
+            return Err(err_payload("config", "live photos can't be sent by URL"));
+        }
+        MediaInput::Local(payload) => {
+            let upload = uploaded_media(&ctx.client, kind, payload, None, fields).await?;
+            reupload_reference(&ctx.client, peer, upload, false, business).await?
+        }
+    };
+    match media {
+        tl::enums::InputMedia::Document(document) => Ok(document.id),
+        _ => Err(err_payload(
+            "media_invalid",
+            "the live photo's video is not a video",
+        )),
+    }
+}
+
+/// Make photo media a live photo playing `video` (other media are left
+/// as they are).
+pub(crate) fn set_live_photo(media: &mut tl::enums::InputMedia, video: tl::enums::InputDocument) {
+    match media {
+        tl::enums::InputMedia::UploadedPhoto(photo) => {
+            photo.live_photo = true;
+            photo.video = Some(video);
+        }
+        tl::enums::InputMedia::Photo(photo) => {
+            photo.live_photo = true;
+            photo.video = Some(video);
+        }
+        _ => {}
+    }
+}
+
 /// One album member as the Python layer passes it: the media, its thumb,
 /// and its `InputMedia*` descriptor.
 pub(crate) type AlbumItem = (Py<PyAny>, Option<Py<PyAny>>, Arg<InputMediaArg>);
@@ -760,22 +823,35 @@ pub(crate) struct GroupItem {
     pub fields: MediaFields,
     pub caption: String,
     pub entities: Vec<tl::enums::MessageEntity>,
+    /// A live photo's video (`InputMediaLivePhoto`).
+    pub live_video: Option<MediaInput>,
 }
 
 impl GroupItem {
     /// Parse the members of an album (or of paid media) out of their
     /// `(media, thumb, meta)` tuples; `covers`, when given, holds each
-    /// member's video cover (or `None`), in order. A member of a kind
-    /// `allowed` refuses is an error naming `method`.
+    /// member's video cover (or `None`), in order, and `live_videos` each
+    /// live photo member's video. A member of a kind `allowed` refuses is
+    /// an error naming `method`.
     pub(crate) fn parse_all(
         items: Vec<AlbumItem>,
         covers: Option<Vec<Option<Py<PyAny>>>>,
+        live_videos: Option<Vec<Option<Py<PyAny>>>>,
         method: &str,
         allowed: impl Fn(MediaKind) -> bool,
     ) -> PyResult<Vec<Self>> {
         let mut covers = covers.unwrap_or_default().into_iter();
+        let mut live_videos = live_videos.unwrap_or_default().into_iter();
         let mut members = Vec::with_capacity(items.len());
         for (media, thumb, Arg(meta)) in items {
+            let live_video = live_videos.next().flatten();
+            let (input, live_video) = if meta.kind == "live_photo" {
+                let video = live_video.ok_or_else(|| config_err("a live photo needs its video"))?;
+                let (photo, video) = classify_live_photo(&media, &video)?;
+                (Some(photo), Some(video))
+            } else {
+                (None, None)
+            };
             let video_start = VideoStart {
                 cover: MediaInput::classify_opt(covers.next().flatten(), "cover")?,
                 timestamp: meta.start_timestamp,
@@ -788,14 +864,19 @@ impl GroupItem {
                         meta.kind
                     ))
                 })?;
+            let input = match input {
+                Some(input) => input,
+                None => MediaInput::classify(&media, kind.kind_string())?,
+            };
             members.push(Self {
-                input: MediaInput::classify(&media, kind.kind_string())?,
+                input,
                 video_start,
                 thumb: MediaInput::classify_opt(thumb, "thumb")?,
                 kind,
                 fields: MediaFields::from_descriptor(&meta, kind),
                 caption: meta.caption.unwrap_or_default(),
                 entities: tl_entities(meta.entities.map(Arg))?,
+                live_video,
             });
         }
         Ok(members)
@@ -819,6 +900,7 @@ pub(crate) async fn group_item_media(
         thumb,
         kind,
         fields,
+        live_video,
         ..
     } = item;
     let client = &ctx.client;
@@ -837,6 +919,10 @@ pub(crate) async fn group_item_media(
     video_start
         .apply(ctx, chat_id, &mut media, business)
         .await?;
+    if let Some(video) = live_video {
+        let video = live_photo_video(ctx, peer, video, MediaFields::default(), business).await?;
+        set_live_photo(&mut media, video);
+    }
     Ok(media)
 }
 
@@ -1163,5 +1249,75 @@ mod tests {
             }
         ));
         assert!(MediaFields::from_descriptor(&meta, kind).spoiler);
+    }
+
+    #[test]
+    fn live_photos_carry_their_video_on_the_photo() {
+        let video = || {
+            tl::enums::InputDocument::Document(tl::types::InputDocument {
+                id: 7,
+                access_hash: 8,
+                file_reference: Vec::new(),
+            })
+        };
+        let mut photo = input_photo_media(5, 6, Vec::new(), true, None);
+        set_live_photo(&mut photo, video());
+        let tl::enums::InputMedia::Photo(photo) = photo else {
+            panic!("not a photo");
+        };
+        assert!(photo.live_photo && photo.spoiler && photo.video.is_some());
+
+        let mut document = input_document_media(5, 6, Vec::new(), false, None);
+        set_live_photo(&mut document, video());
+        assert!(matches!(document, tl::enums::InputMedia::Document(_)));
+
+        let meta =
+            serde_json::from_value::<InputMediaArg>(serde_json::json!({"kind": "live_photo"}))
+                .unwrap();
+        assert!(matches!(
+            MediaKind::from_input_media(&meta),
+            Some(MediaKind::Photo)
+        ));
+    }
+
+    #[test]
+    fn live_photos_refuse_urls_and_need_their_video() {
+        Python::initialize();
+        let (url, file_id, meta) = Python::attach(|py| {
+            let text = |value: &str| pyo3::types::PyString::new(py, value).into_any().unbind();
+            let meta = pyo3::types::PyDict::new(py);
+            meta.set_item("kind", "live_photo").unwrap();
+            (
+                text("https://example.com/p.jpg"),
+                text("not-a-path-but-a-file-id"),
+                meta.into_any().unbind(),
+            )
+        });
+        let refused = classify_live_photo(&url, &file_id).err().unwrap();
+        assert!(refused.to_string().contains("URL"));
+        assert!(classify_live_photo(&file_id, &file_id).is_ok());
+
+        let item = || -> AlbumItem {
+            Python::attach(|py| {
+                (
+                    file_id.clone_ref(py),
+                    None,
+                    meta.bind(py).extract().unwrap(),
+                )
+            })
+        };
+        let missing = GroupItem::parse_all(vec![item()], None, None, "send_media_group", |_| true);
+        assert!(
+            missing
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("needs its video")
+        );
+        let video = Python::attach(|py| Some(vec![Some(file_id.clone_ref(py))]));
+        let members =
+            GroupItem::parse_all(vec![item()], None, video, "send_media_group", |_| true).unwrap();
+        assert!(matches!(members[0].kind, MediaKind::Photo));
+        assert!(matches!(members[0].live_video, Some(MediaInput::FileId(_))));
     }
 }

@@ -7,7 +7,7 @@ impl PyClient {
     /// Send photos and videos that users pay `star_count` Telegram Stars to
     /// see (`inputMediaPaidMedia`). `items` holds one `(media, thumb, meta)`
     /// tuple per photo or video, as `send_media_group` takes them, with the
-    /// video covers in `covers`; `caption` and `entities` caption the whole
+    /// video covers in `covers` and the live photos' videos in `live_videos`; `caption` and `entities` caption the whole
     /// message, and `payload` comes back with each purchase. Returns the sent
     /// message.
     #[pyo3(signature = (
@@ -20,6 +20,7 @@ impl PyClient {
         send_options: "dict[str, Any] | None" = None,
         reply_markup: "dict[str, Any] | None" = None,
         covers = None,
+        live_videos = None,
     ))]
     #[allow(clippy::too_many_arguments)]
     async fn send_paid_media(
@@ -33,11 +34,13 @@ impl PyClient {
         send_options: Option<Arg<SendOptionsArg>>,
         reply_markup: Option<Arg<ReplyMarkupArg>>,
         covers: Option<Vec<Option<Py<PyAny>>>>,
+        live_videos: Option<Vec<Option<Py<PyAny>>>>,
     ) -> PyResult<Schema> {
         let options = SendOptions::new(send_options)?;
-        let members = GroupItem::parse_all(items, covers, "send_paid_media", |kind| {
-            matches!(kind, MediaKind::Photo | MediaKind::Video { .. })
-        })?;
+        let members =
+            GroupItem::parse_all(items, covers, live_videos, "send_paid_media", |kind| {
+                matches!(kind, MediaKind::Photo | MediaKind::Video { .. })
+            })?;
         let entities = tl_entities(entities)?;
         let reply_markup = tl_reply_markup(reply_markup)?;
 

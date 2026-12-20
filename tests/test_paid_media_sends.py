@@ -74,6 +74,7 @@ def test_send_paid_media_marshals_every_item():
         "send_options": {"invert_media": True},
         "reply_markup": None,
         "covers": [None, "cover.jpg"],
+        "live_videos": None,
     }
 
 

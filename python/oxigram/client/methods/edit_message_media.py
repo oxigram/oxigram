@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ...types import InputMedia, Message
+from ...types import InputMedia, InputMediaLivePhoto, Message
 from ...types.reply_keyboard import ReplyMarkup
 from ._inputs import _normalize_media_input, _normalize_thumb
 
@@ -33,7 +33,8 @@ async def edit_message_media(
         media: The new media, as an :class:`~oxigram.types.InputMediaAnimation`,
             :class:`~oxigram.types.InputMediaAudio`,
             :class:`~oxigram.types.InputMediaDocument`,
-            :class:`~oxigram.types.InputMediaPhoto` or
+            :class:`~oxigram.types.InputMediaPhoto`,
+            :class:`~oxigram.types.InputMediaLivePhoto` (past Pyrogram 2.0.106) or
             :class:`~oxigram.types.InputMediaVideo`. Its ``media`` takes what the
             send methods take: a local file path, an HTTP(S) URL for Telegram to
             download, the ``file_id`` of a file already on Telegram, or raw bytes
@@ -64,7 +65,13 @@ async def edit_message_media(
         ```
     """
     meta = media._to_native_meta()
-    value, name = _normalize_media_input(media.media, file_name, "media")
+    live_video = None
+    if isinstance(media, InputMediaLivePhoto):
+        # the still photo is the new media; its video rides beside it
+        live_video, _ = _normalize_media_input(media.media, None, "live photo")
+        value, name = _normalize_media_input(media.photo, file_name, "photo")
+    else:
+        value, name = _normalize_media_input(media.media, file_name, "media")
     if name is not None:
         meta["file_name"] = name
 
@@ -90,4 +97,5 @@ async def edit_message_media(
         await self._reply_markup(reply_markup),
         business_connection_id,
         _normalize_thumb(getattr(media, "cover", None)),
+        live_video,
     )

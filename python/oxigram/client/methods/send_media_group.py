@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from .. import Client
 
 # An animation is not a valid album member.
-_GROUP_KINDS = ("photo", "video", "audio", "document")
+_GROUP_KINDS = ("photo", "live_photo", "video", "audio", "document")
 
 
 async def send_media_group(
@@ -46,6 +46,7 @@ async def send_media_group(
         chat_id: The chat to send to: a numeric chat id, a username (with or
             without ``@``), or ``"me"`` / ``"self"`` for your own Saved Messages.
         media: The album's items, in order: :class:`~oxigram.types.InputMediaPhoto`,
+            :class:`~oxigram.types.InputMediaLivePhoto` (past Pyrogram 2.0.106),
             :class:`~oxigram.types.InputMediaVideo`,
             :class:`~oxigram.types.InputMediaAudio` and
             :class:`~oxigram.types.InputMediaDocument` objects. If any of them
@@ -106,13 +107,21 @@ async def send_media_group(
     """
     items: list[tuple[Any, Any | None, dict[str, Any]]] = []
     covers: list[Any] = []
+    live_videos: list[Any] = []
     for descriptor in media:
         kind = getattr(descriptor, "_kind", "")
         if kind not in _GROUP_KINDS:
             raise ValueError(
                 f"{type(descriptor).__name__} is not a supported type for send_media_group"
             )
-        value, file_name = _normalize_media_input(descriptor.media, None, kind)
+        live_video = None
+        if kind == "live_photo":
+            # the still photo is the item's media; its video rides beside it
+            live_video, _ = _normalize_media_input(descriptor.media, None, "live photo")
+            value, file_name = _normalize_media_input(descriptor.photo, None, "photo")
+        else:
+            value, file_name = _normalize_media_input(descriptor.media, None, kind)
+        live_videos.append(live_video)
         thumb = _normalize_thumb(getattr(descriptor, "thumb", None))
         caption, parsed_entities = await self._parse_text_entities(
             descriptor.caption or "", descriptor.parse_mode, descriptor.caption_entities
@@ -148,5 +157,6 @@ async def send_media_group(
         ),
         # past Pyrogram 2.0.106: only sent when a video has a cover
         covers if any(cover is not None for cover in covers) else None,
+        live_videos if any(video is not None for video in live_videos) else None,
     )
     return [await Message._parse(self, message) for message in payload]

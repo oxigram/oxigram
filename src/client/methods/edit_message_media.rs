@@ -11,8 +11,9 @@ impl PyClient {
     /// of `None` keeps the original caption; `""` clears it.
     /// `business_connection_id` edits a business account's message. A
     /// video's `cover` (a photo, in any of the media input forms) and its
-    /// `start_timestamp` (in `media_meta`) go on the new video.
-    #[pyo3(signature = (chat_id, message_id, media, media_meta: "dict[str, Any]", thumb = None, caption = None, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None, business_connection_id = None, cover = None))]
+    /// `start_timestamp` (in `media_meta`) go on the new video, and a live
+    /// photo's video (`live_video`, `kind` `live_photo`) on the new photo.
+    #[pyo3(signature = (chat_id, message_id, media, media_meta: "dict[str, Any]", thumb = None, caption = None, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None, business_connection_id = None, cover = None, live_video = None))]
     #[allow(clippy::too_many_arguments)]
     async fn edit_message_media(
         &self,
@@ -26,6 +27,7 @@ impl PyClient {
         reply_markup: Option<Arg<ReplyMarkupArg>>,
         business_connection_id: Option<String>,
         cover: Option<Py<PyAny>>,
+        live_video: Option<Py<PyAny>>,
     ) -> PyResult<Schema> {
         let Arg(meta) = media_meta;
         let kind = MediaKind::from_input_media(&meta)
@@ -36,7 +38,13 @@ impl PyClient {
             cover: MediaInput::classify_opt(cover, "cover")?,
             timestamp: meta.start_timestamp,
         };
-        let input = MediaInput::classify(&media, kind.kind_string())?;
+        let (input, live_video) = if meta.kind == "live_photo" {
+            let video = live_video.ok_or_else(|| config_err("a live photo needs its video"))?;
+            let (photo, video) = classify_live_photo(&media, &video)?;
+            (photo, Some(video))
+        } else {
+            (MediaInput::classify(&media, kind.kind_string())?, None)
+        };
         let thumb = MediaInput::classify_opt(thumb, "thumb")?;
         let entities = tl_entities(entities)?;
         let reply_markup = tl_reply_markup(reply_markup)?;
@@ -58,6 +66,11 @@ impl PyClient {
             video_start
                 .apply(&ctx, chat_id, &mut media, business)
                 .await?;
+            if let Some(video) = live_video {
+                let video =
+                    live_photo_video(&ctx, &peer, video, MediaFields::default(), business).await?;
+                set_live_photo(&mut media, video);
+            }
 
             let (message, entities) = match caption {
                 Some(caption) => (
