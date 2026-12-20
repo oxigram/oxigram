@@ -2,7 +2,7 @@
 
 # oxigram
 
-**A Pyrogram-compatible Telegram client with a native Rust core, powered by
+**A Pyrogram-compatible Telegram client library with a native Rust core, powered by
 [grammers](https://codeberg.org/Lonami/grammers)**
 
 ```python

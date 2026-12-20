@@ -7,7 +7,7 @@ build-backend = "maturin"
 name = "oxigram"
 # the version lives in Cargo.toml only; maturin copies it into the wheel
 dynamic = ["version"]
-description = "A Pyrogram-compatible Telegram client with a native Rust core, powered by grammers"
+description = "A Pyrogram-compatible Telegram client library with a native Rust core, powered by grammers"
 readme = "README.md"
 license = "MIT OR Apache-2.0"
 license-files = ["LICENSE-APACHE", "LICENSE-MIT", "NOTICE.md"]

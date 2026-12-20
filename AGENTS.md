@@ -2,7 +2,7 @@
 
 ## What this is
 
-Pyrogram drop-in Telegram client: a native Rust core (`src/`, PyO3 + grammers, built as `oxigram._oxigram`), a pure-Python compat layer (`python/oxigram/`), and import shims (`python/pyrogram/`, `python/hydrogram/`) that re-export it so existing Pyrogram/Hydrogram bots run unchanged. `README.md` documents the feature surface and known divergences from Pyrogram.
+Pyrogram drop-in Telegram client library: a native Rust core (`src/`, PyO3 + grammers, built as `oxigram._oxigram`), a pure-Python compat layer (`python/oxigram/`), and import shims (`python/pyrogram/`, `python/hydrogram/`) that re-export it so existing Pyrogram/Hydrogram bots run unchanged. `README.md` documents the feature surface and known divergences from Pyrogram.
 
 ## Setup gotchas
 
