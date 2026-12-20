@@ -157,6 +157,25 @@ jobs:
           name: wheels-sdist
           path: dist
 
+  # The API surface as JSON, for the API reference on oxigram.dev. Read
+  # statically: nothing is built or imported.
+  api-dump:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+      - name: Extract the API with griffe
+        run: >-
+          uvx --from 'griffe>=2.4,<3' griffe dump -f -d google
+          -s python -e scripts/griffe_client_methods.py
+          oxigram -o api/oxigram-api.json
+      # not named wheels-*, so it stays out of the PyPI upload
+      - uses: actions/upload-artifact@v6
+        with:
+          name: api-dump
+          path: api
+
   pypi:
     if: github.ref_type == 'tag'
     needs: [verify, changelog, linux, macos, windows, sdist]
@@ -178,7 +197,7 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@release/v1
 
   github-release:
-    needs: [verify, changelog, pypi]
+    needs: [verify, changelog, pypi, api-dump]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -190,6 +209,10 @@ jobs:
           pattern: wheels-*
           path: dist
           merge-multiple: true
+      - uses: actions/download-artifact@v7
+        with:
+          name: api-dump
+          path: api
       # GitHub stores attestations for public repositories only (on the free
       # plans); the PyPI upload carries its own either way.
       - if: ${{ !github.event.repository.private }}
@@ -201,4 +224,24 @@ jobs:
           name: ${{ github.ref_name }}
           body: ${{ needs.changelog.outputs.notes }}
           prerelease: ${{ needs.verify.outputs.prerelease == 'true' }}
-          files: dist/*
+          files: |
+            dist/*
+            api/oxigram-api.json
+
+  # Redeploys oxigram.dev, whose API reference is built from the release's
+  # oxigram-api.json. Pre-releases keep the docs on the last final release.
+  website:
+    if: needs.verify.outputs.prerelease != 'true'
+    needs: [verify, github-release]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start the website's deploy workflow
+        env:
+          GH_TOKEN: ${{ secrets.WEBSITE_DEPLOY_TOKEN }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::warning::WEBSITE_DEPLOY_TOKEN is not set; deploy oxigram.dev by hand"
+            exit 0
+          fi
+          gh workflow run deploy.yml --repo oxigram/website --ref master \
+            -f release="${{ github.ref_name }}"
