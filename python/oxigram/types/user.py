@@ -92,6 +92,16 @@ class User(FromDict):
         supports_join_request_queries (bool): For a bot, whether it processes
             join request queries and can be assigned to do so. ``None`` for
             users. New in oxigram, past Pyrogram 2.0.106.
+        inline_query_placeholder (str): For a bot in inline mode, the
+            placeholder shown in the input field after its username; ``None``
+            when it uses the default one, and for users. New in oxigram, past
+            Pyrogram 2.0.106.
+        needs_inline_query_location (bool): For a bot, whether it asks for the
+            user's location with every inline query. ``None`` for users. New
+            in oxigram, past Pyrogram 2.0.106.
+        has_topic_sidebar (bool): For a bot, whether the topics of private
+            chats with it are shown in a sidebar. ``None`` for users. New in
+            oxigram, past Pyrogram 2.0.106.
         active_usernames (list[str]): Every active username of the user. New in
             oxigram, past Pyrogram 2.0.106.
         accent_color_id (int): The accent color of the user's name and of the
@@ -148,6 +158,9 @@ class User(FromDict):
         can_manage_bots: bool | None = None,
         supports_guest_queries: bool | None = None,
         supports_join_request_queries: bool | None = None,
+        inline_query_placeholder: str | None = None,
+        needs_inline_query_location: bool | None = None,
+        has_topic_sidebar: bool | None = None,
         active_usernames: list[str] | None = None,
         accent_color_id: int | None = None,
         background_custom_emoji_id: str | None = None,
@@ -206,6 +219,9 @@ class User(FromDict):
         self.can_manage_bots = can_manage_bots
         self.supports_guest_queries = supports_guest_queries
         self.supports_join_request_queries = supports_join_request_queries
+        self.inline_query_placeholder = inline_query_placeholder
+        self.needs_inline_query_location = needs_inline_query_location
+        self.has_topic_sidebar = has_topic_sidebar
         self.active_usernames = active_usernames
         self.accent_color_id = accent_color_id
         self.background_custom_emoji_id = background_custom_emoji_id

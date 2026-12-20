@@ -2370,6 +2370,7 @@ fn raw_users_carry_bot_capabilities_and_colors() {
     assert!(value["can_join_groups"].is_null());
     assert!(value["supports_inline_queries"].is_null());
     assert!(value["added_to_attachment_menu"].is_null());
+    assert!(value["has_topic_sidebar"].is_null());
     assert_eq!(value["active_usernames"], json!(["alice"]));
     assert_eq!(value["accent_color_id"], 0);
 
@@ -2394,8 +2395,23 @@ fn raw_users_carry_bot_capabilities_and_colors() {
     assert_eq!(value["supports_join_request_queries"], true);
     assert_eq!(value["has_main_web_app"], false);
     assert_eq!(value["can_manage_bots"], false);
+    // the default placeholder is no placeholder
+    assert!(value["inline_query_placeholder"].is_null());
+    assert_eq!(value["needs_inline_query_location"], false);
+    assert_eq!(value["has_topic_sidebar"], false);
     assert_eq!(value["accent_color_id"], 6);
     assert_eq!(value["background_custom_emoji_id"], "5");
+
+    let tl::enums::User::User(u) = &mut bot else {
+        unreachable!()
+    };
+    u.bot_inline_placeholder = Some("Search…".into());
+    u.bot_inline_geo = true;
+    u.bot_forum_sidebar = true;
+    let value = raw_user_json(&bot);
+    assert_eq!(value["inline_query_placeholder"], "Search…");
+    assert_eq!(value["needs_inline_query_location"], true);
+    assert_eq!(value["has_topic_sidebar"], true);
 }
 
 /// Members carry their tag, and subscribers when their subscription ends

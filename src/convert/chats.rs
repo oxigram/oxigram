@@ -91,6 +91,13 @@ pub(crate) fn raw_user_json(user: &tl::enums::User) -> Value {
                     ("can_manage_bots", bot(u.bot_can_manage_bots)),
                     ("supports_guest_queries", bot(u.bot_guestchat)),
                     ("supports_join_request_queries", bot(u.bot_guard)),
+                    // empty when inline mode uses the default placeholder
+                    (
+                        "inline_query_placeholder",
+                        json!(u.bot_inline_placeholder.as_ref().filter(|p| !p.is_empty())),
+                    ),
+                    ("needs_inline_query_location", bot(u.bot_inline_geo)),
+                    ("has_topic_sidebar", bot(u.bot_forum_sidebar)),
                     (
                         "active_usernames",
                         active_usernames_json(u.username.as_ref(), u.usernames.as_ref()),

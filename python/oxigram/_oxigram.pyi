@@ -1375,6 +1375,12 @@ class PyClient:
         when empty), through `bots.setBotInfo`. Only the fields given change;
         an empty string removes the dedicated value for the language.
         """
+    async def set_bot_settings(self, /, settings: "dict[str, Any]") -> bool:
+        """
+        Change the bot's own settings (`bots.setBotSettings`): the keys of
+        `settings` are the Bot API's `setMySettings` parameters, and the
+        ones left out stay as they are. Nothing is sent when none is given.
+        """
     async def set_business_account_bio(self, /, business_connection_id: str, bio: str) -> bool:
         """
         Change a business account's bio (`account.updateProfile` through the

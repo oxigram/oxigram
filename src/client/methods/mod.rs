@@ -239,6 +239,7 @@ mod set_birthdate;
 mod set_bot_commands;
 mod set_bot_default_privileges;
 mod set_bot_info;
+mod set_bot_settings;
 mod set_business_account_bio;
 mod set_business_account_gift_settings;
 mod set_business_account_name;

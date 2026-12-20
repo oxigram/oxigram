@@ -367,6 +367,7 @@ from .methods.set_managed_bot_access_settings import set_managed_bot_access_sett
 from .methods.set_my_description import set_my_description
 from .methods.set_my_name import set_my_name
 from .methods.set_my_profile_photo import set_my_profile_photo
+from .methods.set_my_settings import set_my_settings
 from .methods.set_my_short_description import set_my_short_description
 from .methods.set_personal_chat import set_personal_chat
 from .methods.set_privacy import set_privacy
@@ -886,6 +887,7 @@ class Client(ClientBase):
     get_my_short_description = get_my_short_description
     set_my_profile_photo = set_my_profile_photo
     remove_my_profile_photo = remove_my_profile_photo
+    set_my_settings = set_my_settings
     remove_user_verification = remove_user_verification
     remove_chat_verification = remove_chat_verification
     set_user_emoji_status = set_user_emoji_status
