@@ -429,6 +429,37 @@ keyboard button.
 
 New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
 """
+giveaway = _bool_filter("giveaway")
+"""Match messages announcing a giveaway (``Message.giveaway``).
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+giveaway_winners = _bool_filter("giveaway_winners")
+"""Match messages with the results of a giveaway with public winners
+(``Message.giveaway_winners``).
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+giveaway_created = _bool_filter("giveaway_created")
+"""Match service messages for a scheduled giveaway.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+giveaway_completed = _bool_filter("giveaway_completed")
+"""Match service messages for a giveaway without public winners that ended.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+boost_added = _bool_filter("boost_added")
+"""Match service messages for a user boosting the chat.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
 scheduled = _bool_filter("scheduled")
 """Match messages that were just scheduled, rather than sent
 (``Message.scheduled``).
@@ -713,6 +744,7 @@ __all__ = [
     "all",
     "animation",
     "audio",
+    "boost_added",
     "bot",
     "caption",
     "channel",
@@ -735,6 +767,10 @@ __all__ = [
     "game_high_score",
     "general_forum_topic_hidden",
     "general_forum_topic_unhidden",
+    "giveaway",
+    "giveaway_completed",
+    "giveaway_created",
+    "giveaway_winners",
     "group",
     "group_chat_created",
     "incoming",

@@ -34,6 +34,13 @@ from .forum_topic import (
     GeneralForumTopicUnhidden,
 )
 from .game import Game
+from .giveaway import (
+    ChatBoostAdded,
+    Giveaway,
+    GiveawayCompleted,
+    GiveawayCreated,
+    GiveawayWinners,
+)
 from .inline import ChosenInlineResult, InlineQuery
 from .inline_keyboard import (
     CallbackGame,
@@ -177,6 +184,7 @@ __all__ = [
     "CallbackQuery",
     "Chat",
     "ChatAdminWithInviteLinks",
+    "ChatBoostAdded",
     "ChatEvent",
     "ChatEventFilter",
     "ChatInviteLink",
@@ -209,6 +217,10 @@ __all__ = [
     "GameHighScore",
     "GeneralForumTopicHidden",
     "GeneralForumTopicUnhidden",
+    "Giveaway",
+    "GiveawayCompleted",
+    "GiveawayCreated",
+    "GiveawayWinners",
     "InlineKeyboardButton",
     "InlineKeyboardMarkup",
     "InlineQuery",

@@ -374,6 +374,8 @@ pub(crate) fn media_object_fields(
         MEDIA_KIND_GAME,
         MEDIA_KIND_WEB_PAGE,
         MEDIA_KIND_STORY,
+        giveaways::MEDIA_KIND_GIVEAWAY,
+        giveaways::MEDIA_KIND_GIVEAWAY_WINNERS,
     ] {
         fields.insert(kind.into(), Value::Null);
     }
@@ -419,6 +421,16 @@ pub(crate) fn media_object_fields(
         Some(tl::enums::MessageMedia::Story(story)) => (
             json!(MEDIA_KIND_STORY),
             stories::story_media_json(story, users, chats),
+            false,
+        ),
+        Some(tl::enums::MessageMedia::Giveaway(g)) => (
+            json!(giveaways::MEDIA_KIND_GIVEAWAY),
+            giveaways::giveaway_json(g, users, chats),
+            false,
+        ),
+        Some(tl::enums::MessageMedia::GiveawayResults(g)) => (
+            json!(giveaways::MEDIA_KIND_GIVEAWAY_WINNERS),
+            giveaways::giveaway_winners_json(g, users, chats),
             false,
         ),
         // Media oxigram has no type for.

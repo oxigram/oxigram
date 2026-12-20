@@ -128,6 +128,11 @@ NEW_IN_OXIGRAM = {
         "topic_message",
         "users_shared",
         "chat_shared",
+        "giveaway",
+        "giveaway_winners",
+        "giveaway_created",
+        "giveaway_completed",
+        "boost_added",
     },
     "handlers": {
         "MessageReactionCountUpdatedHandler",

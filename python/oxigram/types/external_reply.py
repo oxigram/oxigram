@@ -12,6 +12,7 @@ from .chat import Chat
 from .contact import Contact
 from .dice import Dice
 from .game import Game
+from .giveaway import Giveaway, GiveawayWinners
 from .location import Location
 from .media import MEDIA_KIND_TYPES
 from .message_origin import MessageOrigin
@@ -57,6 +58,8 @@ def media_fields(client: Client | None, data: dict[str, Any]) -> dict[str, Any]:
         dice=Dice._from_dict(data.get("dice")),
         game=Game._from_dict(data.get("game")),
         web_page=WebPage._from_dict(data.get("web_page")),
+        giveaway=Giveaway._from_dict(client, data.get("giveaway")),
+        giveaway_winners=GiveawayWinners._from_dict(client, data.get("giveaway_winners")),
         has_media_spoiler=bool(data.get("has_media_spoiler")),
     )
     return fields
@@ -104,6 +107,10 @@ class ExternalReplyInfo(Object):
             one. ``None`` otherwise.
         story (Story): The story, for a message that shares one. ``None``
             otherwise.
+        giveaway (Giveaway): The giveaway, for a message announcing one.
+            ``None`` otherwise.
+        giveaway_winners (GiveawayWinners): The results of a giveaway with
+            public winners. ``None`` otherwise.
         has_media_spoiler (bool): Whether the media is covered by a spoiler
             animation until tapped.
 
@@ -140,6 +147,8 @@ class ExternalReplyInfo(Object):
         game: Game | None = None,
         web_page: WebPage | None = None,
         story: Story | None = None,
+        giveaway: Giveaway | None = None,
+        giveaway_winners: GiveawayWinners | None = None,
         has_media_spoiler: bool | None = None,
     ) -> None:
         self.origin = origin
@@ -162,6 +171,8 @@ class ExternalReplyInfo(Object):
         self.game = game
         self.web_page = web_page
         self.story = story
+        self.giveaway = giveaway
+        self.giveaway_winners = giveaway_winners
         self.has_media_spoiler = has_media_spoiler
 
     @classmethod

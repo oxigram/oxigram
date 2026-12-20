@@ -8,6 +8,7 @@ mod admin_log;
 mod chats;
 mod entities;
 mod forum;
+mod giveaways;
 mod invites;
 mod markup;
 mod media;

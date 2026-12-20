@@ -26,6 +26,13 @@ from .forum_topic import (
     GeneralForumTopicUnhidden,
 )
 from .game import Game
+from .giveaway import (
+    ChatBoostAdded,
+    Giveaway,
+    GiveawayCompleted,
+    GiveawayCreated,
+    GiveawayWinners,
+)
 from .inline_keyboard import InlineKeyboardMarkup
 from .link_preview import LinkPreviewOptions
 from .location import Location
@@ -59,6 +66,14 @@ if TYPE_CHECKING:
     from ..client import Client
 
 log = logging.getLogger(__name__)
+
+# Service kinds past Pyrogram 2.0.106: the schema key (also the attribute)
+# and what builds its value.
+SERVICE_PARSERS: dict[str, Callable[[Client | None, dict[str, Any]], Any]] = {
+    "giveaway_created": GiveawayCreated._from_dict,
+    "giveaway_completed": GiveawayCompleted._from_dict,
+    "boost_added": ChatBoostAdded._from_dict,
+}
 
 
 def _obj_json(obj: Any) -> Any:
@@ -290,6 +305,16 @@ class Message(Update):
             a ``request_users`` button. ``None`` otherwise.
         chat_shared (ChatShared): For a service message, the chat picked with a
             ``request_chat`` button. ``None`` otherwise.
+        giveaway (Giveaway): The giveaway, for a message announcing one. ``None``
+            otherwise.
+        giveaway_winners (GiveawayWinners): The results of a giveaway with public
+            winners. ``None`` otherwise.
+        giveaway_created (GiveawayCreated): For a service message, the giveaway that was
+            scheduled. ``None`` otherwise.
+        giveaway_completed (GiveawayCompleted): For a service message, the giveaway
+            without public winners that ended. ``None`` otherwise.
+        boost_added (ChatBoostAdded): For a service message, the boosts a user added to
+            the chat. ``None`` otherwise.
         media_group_id (str): The id of the album the message is part of, the
             same on every message of the album. ``None`` outside albums.
         scheduled (bool): Whether the message is scheduled and not sent yet:
@@ -396,6 +421,11 @@ class Message(Update):
         self.general_forum_topic_unhidden: GeneralForumTopicUnhidden | None = None
         self.users_shared: UsersShared | None = None
         self.chat_shared: ChatShared | None = None
+        self.giveaway: Giveaway | None = None
+        self.giveaway_winners: GiveawayWinners | None = None
+        self.giveaway_created: GiveawayCreated | None = None
+        self.giveaway_completed: GiveawayCompleted | None = None
+        self.boost_added: ChatBoostAdded | None = None
         self.media_group_id: str | None = None
         self.scheduled: bool | None = None
         self.from_scheduled: bool | None = None
@@ -503,6 +533,9 @@ class Message(Update):
         self._pinned_message_id = data.get("pinned_message_id")
         self.users_shared = UsersShared._from_dict(data.get("users_shared"))
         self.chat_shared = ChatShared._from_dict(data.get("chat_shared"))
+        for key, parse in SERVICE_PARSERS.items():
+            value = data.get(key)
+            setattr(self, key, parse(client, value) if value is not None else None)
         for key, value in media_fields(client, data).items():
             setattr(self, key, value)
         # Entities follow the body: caption entities when the core routed
@@ -554,6 +587,13 @@ class Message(Update):
         if self.service is MessageServiceType.PINNED_MESSAGE and replies > 0:
             # the pinned message is the one this service message replies to
             self.pinned_message = await self._fetch_replied(client)
+        if (
+            self.giveaway_completed is not None
+            and self.reply_to_message_id is not None
+            and replies > 0
+        ):
+            # the giveaway is the message this service message replies to
+            self.giveaway_completed.giveaway_message = await self._fetch_replied(client)
         if self.empty or self.service:
             return self
         if (

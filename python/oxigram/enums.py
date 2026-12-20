@@ -153,6 +153,18 @@ class MessageServiceType(AutoName):
     (``Message.chat_shared``). New in oxigram: the ``pyrogram`` and ``hydrogram`` shims
     never produce it.
     """
+    GIVEAWAY_CREATED = auto()
+    """A giveaway was scheduled (``Message.giveaway_created``). New in oxigram: the
+    ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
+    GIVEAWAY_COMPLETED = auto()
+    """A giveaway without public winners ended (``Message.giveaway_completed``). New in
+    oxigram: the ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
+    BOOST_ADDED = auto()
+    """A user boosted the chat (``Message.boost_added``). New in oxigram: the ``pyrogram``
+    and ``hydrogram`` shims never produce it.
+    """
 
 
 class MessageMediaType(AutoName):
@@ -192,6 +204,14 @@ class MessageMediaType(AutoName):
     STORY = auto()
     """A story shared in the chat (``Message.story``). New in oxigram: the ``pyrogram`` and
     ``hydrogram`` shims never produce it.
+    """
+    GIVEAWAY = auto()
+    """A scheduled giveaway (``Message.giveaway``). New in oxigram: the ``pyrogram`` and
+    ``hydrogram`` shims never produce it.
+    """
+    GIVEAWAY_WINNERS = auto()
+    """The results of a giveaway with public winners (``Message.giveaway_winners``). New in
+    oxigram: the ``pyrogram`` and ``hydrogram`` shims never produce it.
     """
 
 
