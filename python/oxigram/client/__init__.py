@@ -252,7 +252,125 @@ __all__ = ["WORKERS", "Client", "ainput", "compose", "idle", "random_id"]
 
 
 class Client(ClientBase):
-    """A Telegram MTProto client, drop-in compatible with a Pyrogram bot."""
+    """A Telegram MTProto client, drop-in compatible with a Pyrogram bot.
+
+    A client signs in as a bot (with a ``bot_token``) or as a user account (a
+    phone number, asked for on the console the first time), and keeps the
+    session in Pyrogram's ``{name}.session`` file, so later runs skip the
+    login. Register handlers with the ``on_*`` decorators or
+    :meth:`add_handler`, then either call :meth:`run` to start the client and
+    handle updates until the process gets a stop signal, or use
+    ``async with app:`` (or :meth:`start` and :meth:`stop`) to make API calls
+    from your own code.
+
+    Constructing a client doesn't connect to Telegram: :meth:`start` does.
+
+    Args:
+        name: The session's name: the session file is ``{name}.session`` in
+            ``workdir``. ``"oxigram"`` when left out.
+        api_id: Your application's API id, from https://my.telegram.org.
+            Required to connect.
+        api_hash: Your application's API hash, from https://my.telegram.org.
+            Required to connect.
+
+    Keyword Args:
+        app_version (str): The application version reported to Telegram, which
+            lists it among the account's active sessions. ``"oxigram"`` and
+            the library version by default.
+        device_model (str): The device model reported to Telegram. The Python
+            implementation and version by default.
+        system_version (str): The operating system reported to Telegram. The OS
+            name and release by default.
+        lang_code (str): The language code reported to Telegram (lowercased),
+            ``"en"`` by default.
+        ipv6 (bool): Connect to Telegram over IPv6.
+        proxy (dict): A proxy to connect through, as a dict with ``scheme``,
+            ``hostname``, ``port`` and optionally ``username`` and
+            ``password``. Only the ``"socks5"`` scheme is supported: another
+            one logs a warning and the client connects directly.
+        test_mode (bool): Connect to Telegram's test servers instead of the
+            production ones.
+        bot_token (str): The token of a bot, from @BotFather. When the session is
+            not signed in yet, :meth:`start` signs in as this bot instead of
+            asking for a phone number.
+        session_string (str): A session exported with
+            :meth:`export_session_string` (or by Pyrogram) to sign in with.
+            The session is then kept in memory, and no session file is
+            written.
+        in_memory (bool): Keep the session in memory instead of writing a session
+            file; it is lost when the process exits unless you export it
+            with :meth:`export_session_string`.
+        phone_number (str): Accepted for Pyrogram compatibility and stored on the
+            client, but sign-in doesn't use it: without a ``bot_token``,
+            :meth:`start` asks for the phone number on the console.
+        phone_code (str): Accepted for Pyrogram compatibility and stored on the
+            client, but sign-in doesn't use it: the console login asks for
+            the code.
+        password (str): Accepted for Pyrogram compatibility and stored on the
+            client, but sign-in doesn't use it: the console login asks for
+            the two-step verification password.
+        workers (int): How many updates are handled at once, and the size of the
+            thread pool that runs plain (non-``async``) handlers and filters.
+            The number of CPUs plus 4, at most 32, by default.
+        workdir (str | Path): The directory the session file goes in, created if missing.
+            The current directory by default.
+        plugins (dict): Load handlers from a package on start, as a dict:
+            ``{"root": "plugins"}`` imports every module of the ``plugins``
+            package and registers the functions decorated with
+            ``@Client.on_*`` in them. An optional ``"exclude"`` list names
+            modules to skip. See :meth:`load_plugins`.
+        parse_mode (ParseMode): How text and captions are parsed when a method isn't
+            given a ``parse_mode``: :attr:`~oxigram.enums.ParseMode.DEFAULT`
+            (Markdown and HTML) unless set. :meth:`set_parse_mode` changes
+            it later.
+        no_updates (bool): Receive no updates: the client only makes API calls, and
+            handlers never run.
+        takeout (bool): Accepted for Pyrogram compatibility but has no effect in
+            oxigram; passing it logs a warning.
+        sleep_threshold (int): Flood waits up to this many seconds are slept
+            through and the request sent again; longer ones raise
+            :class:`~oxigram.errors.FloodWait`. ``10`` by default.
+        hide_password (bool): Accepted for Pyrogram compatibility; the console
+            login always hides the password as you type it, whatever this
+            is set to.
+        max_concurrent_transmissions (int): Accepted for Pyrogram compatibility
+            but has no effect: the native core paces uploads and downloads
+            itself.
+
+    Raises:
+        TypeError: When given a keyword argument not listed here.
+
+    Example:
+        ```python
+        from oxigram import Client, filters
+
+        # A bot: signs in with its token on the first run
+        app = Client("my_bot", api_id=12345, api_hash="0123456789abcdef", bot_token="123:ABC")
+
+
+        @app.on_message(filters.command("start"))
+        async def start(client, message):
+            await message.reply_text("Hi!")
+
+
+        app.run()  # handle updates until Ctrl+C
+        ```
+
+        ```python
+        import asyncio
+
+        from oxigram import Client
+
+
+        async def main():
+            # A user account: asks for the phone number and code on the first run
+            async with Client("my_account", api_id=12345, api_hash="0123456789abcdef") as app:
+                await app.send_message("me", "Hello from oxigram!")
+
+
+        asyncio.run(main())
+        ```
+    """
 
     # -- lifecycle --------------------------------------------------------
 
@@ -529,21 +647,537 @@ class Client(ClientBase):
     # Usable on an instance and on the class (plugins); see `decorators`.
 
     on_message = _HybridDecorator(MessageHandler)
+    """Register a handler for new messages.
+
+    The handler is called as ``async def handler(client, message)`` with
+    each new :class:`~oxigram.types.Message`. A message just scheduled for
+    later arrives here too, with ``scheduled`` set (``filters.scheduled``
+    matches it).
+
+    Use it on a client (``@app.on_message(...)``) to register the handler at
+    once, or on the class (``@Client.on_message(...)``) in a plugin module,
+    where :meth:`Client.load_plugins` finds it. The handler may also be a plain
+    function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_message(filters.private & filters.text)
+        async def echo(client, message):
+            await message.reply_text(message.text)
+        ```
+    """
+
     on_edited_message = _HybridDecorator(EditedMessageHandler)
+    """Register a handler for edited messages.
+
+    The handler is called as ``async def handler(client, message)`` with the
+    :class:`~oxigram.types.Message` as it is after the edit.
+
+    Use it on a client (``@app.on_edited_message(...)``) to register the handler
+    at once, or on the class (``@Client.on_edited_message(...)``) in a plugin
+    module, where :meth:`Client.load_plugins` finds it. The handler may also be
+    a plain function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_edited_message(filters.group)
+        async def edited(client, message):
+            print(f"{message.id} now reads: {message.text}")
+        ```
+    """
+
     on_callback_query = _HybridDecorator(CallbackQueryHandler)
+    """Register a handler for presses of inline keyboard buttons.
+
+    The handler is called as ``async def handler(client, callback_query)``
+    with a :class:`~oxigram.types.CallbackQuery` each time a user presses a
+    callback button of one of the bot's inline keyboards. Answer it with
+    :meth:`~oxigram.types.CallbackQuery.answer`, or the user's client keeps
+    showing a loading indicator for a while.
+
+    Use it on a client (``@app.on_callback_query(...)``) to register the handler
+    at once, or on the class (``@Client.on_callback_query(...)``) in a plugin
+    module, where :meth:`Client.load_plugins` finds it. The handler may also be
+    a plain function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_callback_query(filters.regex("^like$"))
+        async def like(client, callback_query):
+            await callback_query.answer("Thanks!")
+        ```
+    """
+
     on_inline_query = _HybridDecorator(InlineQueryHandler)
+    """Register a handler for inline queries.
+
+    The handler is called as ``async def handler(client, inline_query)`` with
+    an :class:`~oxigram.types.InlineQuery` each time a user types
+    ``@your_bot query`` in a chat. Bots only, with inline mode turned on in
+    @BotFather.
+
+    Use it on a client (``@app.on_inline_query(...)``) to register the handler
+    at once, or on the class (``@Client.on_inline_query(...)``) in a plugin
+    module, where :meth:`Client.load_plugins` finds it. The handler may also be
+    a plain function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_inline_query()
+        async def search(client, inline_query):
+            await inline_query.answer([...])
+        ```
+    """
+
     on_raw_update = _RawHybridDecorator()
+    """Register a handler for every update, as raw Telegram objects.
+
+    The handler is called as ``async def handler(client, update, users,
+    chats)`` with each update the client receives: ``update`` is the raw
+    ``Update*`` object from :mod:`oxigram.raw`, and ``users`` and ``chats``
+    are dicts of the raw users and chats that came with it, keyed by their
+    bare ids. Raw handlers take no filters.
+
+    Use it on a client (``@app.on_raw_update(...)``) to register the handler at
+    once, or on the class (``@Client.on_raw_update(...)``) in a plugin module,
+    where :meth:`Client.load_plugins` finds it. The handler may also be a plain
+    function, which runs in the client's thread pool.
+
+    Args:
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler that takes the
+            update gets it; ``0`` by default.
+
+    Example:
+        ```python
+        @app.on_raw_update()
+        async def raw(client, update, users, chats):
+            print(type(update).__name__)
+        ```
+    """
+
     on_deleted_messages = _HybridDecorator(DeletedMessagesHandler)
+    """Register a handler for deleted messages.
+
+    The handler is called as ``async def handler(client, messages)`` with a
+    list of :class:`~oxigram.types.Message` objects that carry only their
+    ``id``. In channels and supergroups their ``chat`` is set; elsewhere
+    Telegram doesn't say which chat the messages were in, and ``chat`` is
+    ``None``. The filters pass when any one of the messages passes them.
+
+    Use it on a client (``@app.on_deleted_messages(...)``) to register the
+    handler at once, or on the class (``@Client.on_deleted_messages(...)``) in a
+    plugin module, where :meth:`Client.load_plugins` finds it. The handler may
+    also be a plain function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_deleted_messages()
+        async def deleted(client, messages):
+            print("Deleted:", [m.id for m in messages])
+        ```
+    """
+
     on_user_status = _HybridDecorator(UserStatusHandler)
+    """Register a handler for users going online or offline.
+
+    The handler is called as ``async def handler(client, user)`` with a
+    :class:`~oxigram.types.User` whose ``status`` is the new one.
+
+    Use it on a client (``@app.on_user_status(...)``) to register the handler at
+    once, or on the class (``@Client.on_user_status(...)``) in a plugin module,
+    where :meth:`Client.load_plugins` finds it. The handler may also be a plain
+    function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_user_status()
+        async def status(client, user):
+            print(user.id, user.status)
+        ```
+    """
+
     on_poll = _HybridDecorator(PollHandler)
+    """Register a handler for changes to polls.
+
+    The handler is called as ``async def handler(client, poll)`` with the
+    :class:`~oxigram.types.Poll` after a change, such as new votes or the
+    poll being closed.
+
+    Use it on a client (``@app.on_poll(...)``) to register the handler at once,
+    or on the class (``@Client.on_poll(...)``) in a plugin module, where
+    :meth:`Client.load_plugins` finds it. The handler may also be a plain
+    function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_poll()
+        async def poll_changed(client, poll):
+            print(poll.id, poll.total_voter_count)
+        ```
+    """
+
     on_chat_member_updated = _HybridDecorator(ChatMemberUpdatedHandler)
+    """Register a handler for changes to chat members.
+
+    The handler is called as ``async def handler(client, update)`` with a
+    :class:`~oxigram.types.ChatMemberUpdated` when a member joins or leaves a
+    chat, or is promoted, restricted or banned, with the member's old and
+    new state.
+
+    Use it on a client (``@app.on_chat_member_updated(...)``) to register the
+    handler at once, or on the class (``@Client.on_chat_member_updated(...)``)
+    in a plugin module, where :meth:`Client.load_plugins` finds it. The handler
+    may also be a plain function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_chat_member_updated()
+        async def member_changed(client, update):
+            print(update.chat.id, update.new_chat_member)
+        ```
+    """
+
     on_chat_join_request = _HybridDecorator(ChatJoinRequestHandler)
+    """Register a handler for requests to join a chat.
+
+    The handler is called as ``async def handler(client, request)`` with a
+    :class:`~oxigram.types.ChatJoinRequest` when a user asks to join a chat
+    the bot administers through an invite link that needs approval.
+
+    Use it on a client (``@app.on_chat_join_request(...)``) to register the
+    handler at once, or on the class (``@Client.on_chat_join_request(...)``) in
+    a plugin module, where :meth:`Client.load_plugins` finds it. The handler may
+    also be a plain function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_chat_join_request()
+        async def join_request(client, request):
+            await request.approve()
+        ```
+    """
+
     on_chosen_inline_result = _HybridDecorator(ChosenInlineResultHandler)
+    """Register a handler for inline results users pick.
+
+    The handler is called as ``async def handler(client, result)`` with a
+    :class:`~oxigram.types.ChosenInlineResult` when a user sends one of the
+    bot's inline results. Telegram only sends these to bots that turned on
+    inline feedback in @BotFather.
+
+    Use it on a client (``@app.on_chosen_inline_result(...)``) to register the
+    handler at once, or on the class (``@Client.on_chosen_inline_result(...)``)
+    in a plugin module, where :meth:`Client.load_plugins` finds it. The handler
+    may also be a plain function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_chosen_inline_result()
+        async def chosen(client, result):
+            print(result.from_user.id, "picked", result.result_id)
+        ```
+    """
     # past Pyrogram 2.0.106
     on_message_reaction = _HybridDecorator(MessageReactionUpdatedHandler)
+    """Register a handler for users changing their reactions to messages.
+
+    The handler is called as ``async def handler(client, update)`` with a
+    :class:`~oxigram.types.MessageReactionUpdated` holding the reactions
+    before and after the change. Bots get these in chats they administer.
+
+    New in oxigram (not in Pyrogram 2.0.106).
+
+    Use it on a client (``@app.on_message_reaction(...)``) to register the
+    handler at once, or on the class (``@Client.on_message_reaction(...)``) in a
+    plugin module, where :meth:`Client.load_plugins` finds it. The handler may
+    also be a plain function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_message_reaction()
+        async def reacted(client, update):
+            print(update.message_id, update.new_reaction)
+        ```
+    """
+
     on_message_reaction_count = _HybridDecorator(MessageReactionCountUpdatedHandler)
+    """Register a handler for changes to the anonymous reaction counts of a message.
+
+    The handler is called as ``async def handler(client, update)`` with a
+    :class:`~oxigram.types.MessageReactionCountUpdated` holding each
+    reaction with its new count, for channel posts, whose reactions are
+    anonymous.
+
+    New in oxigram (not in Pyrogram 2.0.106).
+
+    Use it on a client (``@app.on_message_reaction_count(...)``) to register the
+    handler at once, or on the class
+    (``@Client.on_message_reaction_count(...)``) in a plugin module, where
+    :meth:`Client.load_plugins` finds it. The handler may also be a plain
+    function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_message_reaction_count()
+        async def counts(client, update):
+            print(update.message_id, update.reactions)
+        ```
+    """
+
     on_story = _HybridDecorator(StoryHandler)
+    """Register a handler for stories being posted, edited or deleted.
+
+    The handler is called as ``async def handler(client, story)`` with a
+    :class:`~oxigram.types.Story` from a chat the account follows; a deleted
+    story has ``is_deleted`` set and carries little more than its ``id``
+    and ``chat``. User accounts only.
+
+    New in oxigram (not in Pyrogram 2.0.106).
+
+    Use it on a client (``@app.on_story(...)``) to register the handler at once,
+    or on the class (``@Client.on_story(...)``) in a plugin module, where
+    :meth:`Client.load_plugins` finds it. The handler may also be a plain
+    function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_story()
+        async def story(client, story):
+            print(story.chat.id, story.id)
+        ```
+    """
+
     on_stories_read = _HybridDecorator(StoriesReadHandler)
+    """Register a handler for the account seeing a chat's stories.
+
+    The handler is called as ``async def handler(client, update)`` with a
+    :class:`~oxigram.types.StoriesRead` when the account sees a chat's
+    stories, up to ``max_id``, on any of its devices.
+
+    New in oxigram (not in Pyrogram 2.0.106).
+
+    Use it on a client (``@app.on_stories_read(...)``) to register the handler
+    at once, or on the class (``@Client.on_stories_read(...)``) in a plugin
+    module, where :meth:`Client.load_plugins` finds it. The handler may also be
+    a plain function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_stories_read()
+        async def stories_read(client, update):
+            print(update.chat.id, update.max_id)
+        ```
+    """
+
     on_story_reaction = _HybridDecorator(StoryReactionHandler)
+    """Register a handler for reactions to stories.
+
+    The handler is called as ``async def handler(client, update)`` with a
+    :class:`~oxigram.types.StoryReactionUpdated`: either the account reacted
+    to a story (on another device), or someone reacted to one of the
+    account's own stories.
+
+    New in oxigram (not in Pyrogram 2.0.106).
+
+    Use it on a client (``@app.on_story_reaction(...)``) to register the handler
+    at once, or on the class (``@Client.on_story_reaction(...)``) in a plugin
+    module, where :meth:`Client.load_plugins` finds it. The handler may also be
+    a plain function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_story_reaction()
+        async def story_reaction(client, update):
+            print(update.story_id, update.reaction)
+        ```
+    """
+
     on_stealth_mode = _HybridDecorator(StealthModeHandler)
+    """Register a handler for changes to the account's story stealth mode.
+
+    The handler is called as ``async def handler(client, stealth_mode)`` with
+    a :class:`~oxigram.types.StealthMode` saying until when stealth mode is
+    on and when it can be turned on again.
+
+    New in oxigram (not in Pyrogram 2.0.106).
+
+    Use it on a client (``@app.on_stealth_mode(...)``) to register the handler
+    at once, or on the class (``@Client.on_stealth_mode(...)``) in a plugin
+    module, where :meth:`Client.load_plugins` finds it. The handler may also be
+    a plain function, which runs in the client's thread pool.
+
+    Args:
+        filters (Filter): Only updates these filters pass reach the handler; every
+            update when left out.
+        group (int): The handler group to register in. Groups run in ascending
+            order, and in each group only the first handler whose filters
+            pass gets the update (see :class:`~oxigram.errors.StopPropagation`
+            and :class:`~oxigram.errors.ContinuePropagation`); ``0`` by
+            default.
+
+    Example:
+        ```python
+        @app.on_stealth_mode()
+        async def stealth(client, stealth_mode):
+            print(stealth_mode.active_until_date)
+        ```
+    """
+
     on_disconnect = _DisconnectHybridDecorator()
+    """Register a handler called when the client disconnects.
+
+    The handler is called as ``async def handler(client)`` once the client
+    disconnects, when it stops; dropped connections are reconnected on their
+    own and don't call it. A client has one disconnect handler: registering
+    another replaces it.
+
+    Use it on a client (``@app.on_disconnect()``), or on the class
+    (``@Client.on_disconnect()``) in a plugin module, where
+    :meth:`Client.load_plugins` finds it. The handler may also be a plain
+    function.
+
+    The decorator takes no arguments.
+
+    Example:
+        ```python
+        @app.on_disconnect()
+        async def disconnected(client):
+            print("Disconnected")
+        ```
+    """
