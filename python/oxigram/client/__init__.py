@@ -138,6 +138,8 @@ from .methods.edit_message_live_location import edit_message_live_location
 from .methods.edit_message_media import edit_message_media
 from .methods.edit_message_reply_markup import edit_message_reply_markup
 from .methods.edit_message_text import edit_message_text
+from .methods.edit_message_widget_data import edit_message_widget_data
+from .methods.edit_shared_widget_data import edit_shared_widget_data
 from .methods.edit_star_subscription import edit_star_subscription
 from .methods.edit_story import edit_story
 from .methods.edit_story_album import edit_story_album
@@ -332,6 +334,7 @@ from .methods.send_recovery_code import send_recovery_code
 from .methods.send_resold_gift import send_resold_gift
 from .methods.send_rich_message import send_rich_message
 from .methods.send_rich_message_draft import send_rich_message_draft
+from .methods.send_shared_widget import send_shared_widget
 from .methods.send_sticker import send_sticker
 from .methods.send_story import send_story
 from .methods.send_story_reaction import send_story_reaction
@@ -339,6 +342,7 @@ from .methods.send_venue import send_venue
 from .methods.send_video import send_video
 from .methods.send_video_note import send_video_note
 from .methods.send_voice import send_voice
+from .methods.send_widget import send_widget
 from .methods.set_administrator_title import set_administrator_title
 from .methods.set_birthdate import set_birthdate
 from .methods.set_bot_commands import set_bot_commands
@@ -612,6 +616,10 @@ class Client(ClientBase):
     send_game = send_game
     send_invoice = send_invoice
     send_checklist = send_checklist
+    send_widget = send_widget
+    send_shared_widget = send_shared_widget
+    edit_message_widget_data = edit_message_widget_data
+    edit_shared_widget_data = edit_shared_widget_data
     send_paid_media = send_paid_media
     send_reaction = send_reaction
     delete_message_reaction = delete_message_reaction

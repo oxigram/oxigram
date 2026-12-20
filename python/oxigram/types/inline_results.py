@@ -47,8 +47,10 @@ class InputMessageContent(Object):
     """The content of the message an inline result sends, in place of its own.
 
     The base of :class:`InputTextMessageContent`,
-    :class:`InputInvoiceMessageContent` and :class:`InputRichMessageContent`;
-    pass one as an inline result's ``input_message_content``.
+    :class:`InputInvoiceMessageContent`, :class:`InputRichMessageContent`,
+    :class:`InputWidgetMessageContent` and
+    :class:`InputSharedWidgetMessageContent`; pass one as an inline result's
+    ``input_message_content``.
     """
 
     async def _write(
@@ -128,6 +130,143 @@ class InputRichMessageContent(InputMessageContent):
         return {
             "kind": "rich",
             "rich_message": native,
+            "reply_markup": await _markup(client, reply_markup),
+        }
+
+
+class InputWidgetMessageContent(InputMessageContent):
+    """A message with an HTML widget for an inline result to send (see
+    :meth:`Client.send_widget`).
+
+    Pass it as an inline result's ``input_message_content``. For now,
+    widgets can't be sent from inline results in the production
+    environment. New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        html (str): The widget's HTML code, 1-32768 bytes, which must not
+            exceed 4096 bytes when compressed by zlib at its highest level.
+        width (int): The widget's width, in logical pixels; the bubble's
+            whole width when ``None``.
+        height (int): The widget's height, in logical pixels; not fixed when
+            ``None``.
+        public_data (str): The data the widget shows wherever it is shown,
+            0-1024 bytes.
+        chat_data (str): The data of the widget in the sent message, 0-1024
+            bytes.
+        caption (str): The widget's caption, 0-1024 characters after entities
+            parsing.
+        parse_mode (ParseMode): How to parse ``caption``; the client's default
+            parse mode unless :meth:`Client.set_parse_mode` changed it.
+        caption_entities (list[MessageEntity]): Formatting entities to send
+            with ``caption``, instead of parsing it.
+        show_caption_above_media (bool): Show the caption above the widget.
+        allow_queries (bool): Let the widget send queries to the bot.
+        is_shared (bool): Make the widget a shared one. Each message sent from
+            the result creates its own shared widget, whose id the bot learns
+            only from the ``widget_id`` of the queries it sends.
+    """
+
+    def __init__(
+        self,
+        html: str,
+        *,
+        width: int | None = None,
+        height: int | None = None,
+        public_data: str | None = None,
+        chat_data: str | None = None,
+        caption: str = "",
+        parse_mode: ParseMode | None = None,
+        caption_entities: list[MessageEntity] | None = None,
+        show_caption_above_media: bool | None = None,
+        allow_queries: bool | None = None,
+        is_shared: bool | None = None,
+    ) -> None:
+        self.html = html
+        self.width = width
+        self.height = height
+        self.public_data = public_data
+        self.chat_data = chat_data
+        self.caption = caption
+        self.parse_mode = parse_mode
+        self.caption_entities = caption_entities
+        self.show_caption_above_media = show_caption_above_media
+        self.allow_queries = allow_queries
+        self.is_shared = is_shared
+
+    async def _write(
+        self, client: Client, reply_markup: InlineKeyboardMarkup | None
+    ) -> dict[str, Any]:
+        text, entities = await client._parse_text_entities(
+            self.caption or "", self.parse_mode, self.caption_entities
+        )
+        return {
+            "kind": "widget",
+            "html": self.html,
+            "width": self.width,
+            "height": self.height,
+            "public_data": self.public_data,
+            "chat_data": self.chat_data,
+            "allow_queries": bool(self.allow_queries),
+            "is_shared": bool(self.is_shared),
+            "message": text,
+            "entities": entities,
+            "invert_media": bool(self.show_caption_above_media),
+            "reply_markup": await _markup(client, reply_markup),
+        }
+
+
+class InputSharedWidgetMessageContent(InputMessageContent):
+    """A message with a shared HTML widget the bot created, for an inline
+    result to send (see :meth:`Client.send_shared_widget`).
+
+    Pass it as an inline result's ``input_message_content``. For now,
+    widgets can't be sent from inline results in the production
+    environment. New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        widget_id (str): The id of the shared widget
+            (:attr:`~oxigram.types.Widget.id`).
+        chat_data (str): The data of the widget in the sent message, 0-1024
+            bytes.
+        caption (str): The widget's caption, 0-1024 characters after entities
+            parsing.
+        parse_mode (ParseMode): How to parse ``caption``; the client's default
+            parse mode unless :meth:`Client.set_parse_mode` changed it.
+        caption_entities (list[MessageEntity]): Formatting entities to send
+            with ``caption``, instead of parsing it.
+        show_caption_above_media (bool): Show the caption above the widget.
+    """
+
+    def __init__(
+        self,
+        widget_id: str,
+        *,
+        chat_data: str | None = None,
+        caption: str = "",
+        parse_mode: ParseMode | None = None,
+        caption_entities: list[MessageEntity] | None = None,
+        show_caption_above_media: bool | None = None,
+    ) -> None:
+        self.widget_id = widget_id
+        self.chat_data = chat_data
+        self.caption = caption
+        self.parse_mode = parse_mode
+        self.caption_entities = caption_entities
+        self.show_caption_above_media = show_caption_above_media
+
+    async def _write(
+        self, client: Client, reply_markup: InlineKeyboardMarkup | None
+    ) -> dict[str, Any]:
+        text, entities = await client._parse_text_entities(
+            self.caption or "", self.parse_mode, self.caption_entities
+        )
+        return {
+            "kind": "widget",
+            "widget_id": int(self.widget_id),
+            "chat_data": self.chat_data,
+            "message": text,
+            "entities": entities,
+            "invert_media": bool(self.show_caption_above_media),
             "reply_markup": await _markup(client, reply_markup),
         }
 

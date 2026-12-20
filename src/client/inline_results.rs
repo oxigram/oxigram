@@ -12,6 +12,7 @@ use crate::client::markup::{ReplyMarkupArg, tl_reply_markup};
 use crate::client::messaging::{Entity, resolve_mention_entities, tl_entities};
 use crate::client::payments::InvoiceArg;
 use crate::client::rich_messages::{InputRichMessageArg, RichSend};
+use crate::client::widgets::WidgetArg;
 use crate::file_id::unpack_sendable_file_id;
 
 /// A result descriptor: `{"kind", "id", "type", …, "send_message"}`.
@@ -152,6 +153,17 @@ enum InlineMessageKind {
     /// Past Pyrogram 2.0.106: a rich message (`InputRichMessageContent`),
     /// without files to upload.
     Rich { rich_message: InputRichMessageArg },
+    /// Past Pyrogram 2.0.106: an HTML widget, new or shared
+    /// (`InputWidgetMessageContent`, `InputSharedWidgetMessageContent`),
+    /// with its caption in `message`.
+    Widget {
+        #[serde(flatten)]
+        widget: WidgetArg,
+        #[serde(default)]
+        message: String,
+        #[serde(default, deserialize_with = "flag")]
+        invert_media: bool,
+    },
     Contact {
         #[serde(default)]
         phone_number: String,
@@ -347,6 +359,11 @@ impl InlineMessageKind {
                 reply_markup,
             }),
             Self::Invoice { invoice } => invoice.into_inline_message(reply_markup),
+            Self::Widget {
+                widget,
+                message,
+                invert_media,
+            } => widget.into_inline_message(invert_media, message, entities, reply_markup),
             // replaced by the resolved rich message before this point
             Self::Rich { .. } => M::MediaAuto(tl::types::InputBotInlineMessageMediaAuto {
                 invert_media: false,
@@ -538,6 +555,26 @@ mod tests {
             "send_message": {"kind": "rich", "rich_message": {"markdown": "a", "html": "b"}},
         });
         assert!(ResultSpec::new(serde_json::from_value(bad).unwrap()).is_err());
+    }
+
+    #[test]
+    fn widget_messages() {
+        let new = json!({"kind": "widget", "html": "<b>w</b>", "width": 250,
+                         "allow_queries": true, "message": "cap", "invert_media": true});
+        let tl::enums::InputBotInlineMessage::Widget(widget) = message(new) else {
+            panic!("a widget");
+        };
+        assert_eq!((widget.html.as_str(), widget.width), ("<b>w</b>", 250));
+        assert!(widget.allow_queries && widget.invert_media);
+        assert_eq!(widget.message, "cap");
+        let shared = json!({"kind": "widget", "widget_id": 9, "chat_data": "c"});
+        let tl::enums::InputBotInlineMessage::WidgetId(widget) = message(shared) else {
+            panic!("a shared widget");
+        };
+        assert_eq!(
+            (widget.widget_id, widget.chat_data.as_deref()),
+            (9, Some("c"))
+        );
     }
 
     #[test]

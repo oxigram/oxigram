@@ -36,6 +36,7 @@ mod rich_messages;
 mod stickers;
 mod stories;
 mod updates;
+mod widgets;
 
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};

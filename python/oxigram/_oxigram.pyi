@@ -395,6 +395,13 @@ class PyClient:
         `send_rich_message`) replaces the text with a rich message.
         Returns whether Telegram applied the edit.
         """
+    async def edit_inline_widget_data(self, /, inline_message_id: str, public_data: str | None = None, chat_data: str | None = None) -> bool:
+        """
+        Replace the public data and/or the per-message data of the widget in
+        a message sent through inline mode, on the DC its id names
+        (`messages.editInlineBotMessageWidgetData`); `None` keeps one, an
+        empty string removes it.
+        """
     async def edit_message_checklist(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, checklist: "dict[str, Any]", reply_markup: "dict[str, Any] | None" = None, business_connection_id: str | None = None) -> Any:
         """
         Replace the checklist of a checklist message (`messages.editMessage`
@@ -437,6 +444,12 @@ class PyClient:
         its bot's connection. `rich_message` (with the `media` it names, as
         in `send_rich_message`) replaces the text with a rich message.
         """
+    async def edit_message_widget_data(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, public_data: str | None = None, chat_data: str | None = None) -> bool:
+        """
+        Replace the public data and/or the per-message data of the widget in
+        a message (`messages.editMessageWidgetData`); `None` keeps one, an
+        empty string removes it.
+        """
     async def edit_profile_widget_chat_data(self, /, user_id: SupportsIndex, chat_data: str) -> bool:
         """
         Replace the data the bot's own profile widget shows one user
@@ -466,6 +479,11 @@ class PyClient:
         Cancel a user's subscription paid in Telegram Stars, or with
         `is_canceled` false take the cancellation back
         (`payments.botCancelStarsSubscription`).
+        """
+    async def edit_widget_data(self, /, widget_id: SupportsIndex, public_data: str, cache_time: SupportsIndex | None = None) -> bool:
+        """
+        Replace the public data of a shared widget the bot created, cached
+        by clients for `cache_time` seconds (`messages.editWidgetData`).
         """
     async def export_bot_token(self, /, user_id: SupportsIndex, revoke: bool) -> str:
         """
@@ -1392,6 +1410,13 @@ class PyClient:
         Vote in a poll with the given options' data (none retracts the
         vote). Returns the updated poll as `poll`, or `None` when the
         reply carries no poll.
+        """
+    async def send_widget(self, /, chat_id: SupportsIndex, widget: "dict[str, Any]", caption: str = "", entities: "list[dict[str, Any]] | None" = None, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> Any:
+        """
+        Send an HTML widget: `widget` carries the Bot API's `sendWidget`
+        fields (`inputMediaWidget`), or a shared widget's `widget_id` and
+        `chat_data` to send it again (`inputMediaWidgetId`); `caption` and
+        `entities` are its caption. Returns the sent message.
         """
     async def set_administrator_title(self, /, chat_id: SupportsIndex, user_id: SupportsIndex, title: str) -> None:
         """

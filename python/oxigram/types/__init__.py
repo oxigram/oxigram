@@ -194,7 +194,9 @@ from .inline_results import (
     InputInvoiceMessageContent,
     InputMessageContent,
     InputRichMessageContent,
+    InputSharedWidgetMessageContent,
     InputTextMessageContent,
+    InputWidgetMessageContent,
 )
 from .input_media import (
     InputMedia,
@@ -706,8 +708,10 @@ __all__ = [
     "InputRichMessage",
     "InputRichMessageContent",
     "InputRichMessageMedia",
+    "InputSharedWidgetMessageContent",
     "InputSticker",
     "InputTextMessageContent",
+    "InputWidgetMessageContent",
     "InviteLinkImporter",
     "Invoice",
     "KeyboardButton",

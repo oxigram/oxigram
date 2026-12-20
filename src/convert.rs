@@ -94,6 +94,7 @@ pub(crate) use media_extras::MEDIA_KIND_LIVE_PHOTO;
 pub(crate) use payments::{MEDIA_KIND_INVOICE, MEDIA_KIND_PAID_MEDIA};
 pub(crate) use stars::{star_amount_json, star_subscriptions_json, star_transactions_json};
 pub(crate) use stickers::{sticker_file_json, sticker_set_json};
+pub(crate) use widgets::MEDIA_KIND_WIDGET;
 
 pub(crate) use invites::{
     admin_with_invites_json, chat_joiner_json, exported_invite_json, invite_link_json,
