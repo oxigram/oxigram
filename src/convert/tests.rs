@@ -1254,7 +1254,7 @@ fn updates_poll_json_reads_vote_results_and_edited_polls() {
 
 #[test]
 fn poll_media_json_builds_the_pyrogram_poll() {
-    let value = poll_media_json(&tl_poll_media(false));
+    let value = poll_media_json(&tl_poll_media(false), &[], &[]);
     assert_eq!(value.pointer("/id"), Some(&json!("123456789")));
     assert_eq!(
         value.pointer("/question"),
@@ -1314,7 +1314,7 @@ fn poll_media_json_reports_votes_and_the_quiz_fields() {
     ]);
     results.total_voters = Some(5);
 
-    let value = poll_media_json(&media);
+    let value = poll_media_json(&media, &[], &[]);
     assert_eq!(value.pointer("/type"), Some(&json!("quiz")));
     assert_eq!(value.pointer("/total_voter_count"), Some(&json!(5)));
     assert_eq!(value.pointer("/chosen_option_id"), Some(&json!(1)));
@@ -1333,6 +1333,42 @@ fn poll_media_json_reports_votes_and_the_quiz_fields() {
         value.pointer("/explanation_entities/0/type"),
         Some(&json!("bold"))
     );
+}
+
+/// Past Pyrogram 2.0.106: several correct options (Pyrogram's field keeps
+/// the first), the newer settings, and each option's persistent id.
+#[test]
+fn poll_media_json_reports_the_fields_past_pyrogram() {
+    let mut media = tl_poll_media(true);
+    let tl::enums::Poll::Poll(poll) = &mut media.poll;
+    poll.revoting_disabled = true;
+    poll.subscribers_only = true;
+    poll.countries_iso2 = Some(vec!["BR".into()]);
+    let tl::enums::PollResults::Results(results) = &mut media.results;
+    results.results = Some(
+        [true, false, true]
+            .iter()
+            .enumerate()
+            .map(|(i, &correct)| {
+                tl::enums::PollAnswerVoters::Voters(tl::types::PollAnswerVoters {
+                    chosen: false,
+                    correct,
+                    option: vec![i as u8],
+                    voters: Some(1),
+                    recent_voters: None,
+                })
+            })
+            .collect(),
+    );
+    let value = poll_media_json(&media, &[], &[]);
+    assert_eq!(value["correct_option_id"], 0);
+    assert_eq!(value["correct_option_ids"], json!([0, 2]));
+    assert_eq!(value["allows_revoting"], false);
+    assert_eq!(value["members_only"], true);
+    assert_eq!(value["country_codes"], json!(["BR"]));
+    assert_eq!(value["question_entities"], Value::Null);
+    assert_eq!(value["options"][1]["persistent_id"], "AQ");
+    assert_eq!(value["options"][1]["added_by_user"], Value::Null);
 }
 
 /// A poll message: kind `poll`, object in `poll`, no caption.

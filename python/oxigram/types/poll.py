@@ -1,19 +1,36 @@
 """Poll message media."""
 
 # The question and answer texts are ``TextWithEntities`` on the wire; the
-# core flattens them to plain strings, as Pyrogram's type has them.
+# core flattens them to plain strings, as Pyrogram's type has them, and
+# hands their entities apart (``question_entities``, ``text_entities``).
 
 from __future__ import annotations
 
 import base64
 import contextlib
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from .._compat import legacy_entities
 from ..enums import PollType
-from ..utils import datetime_to_timestamp
+from ..utils import datetime_to_timestamp, timestamp_to_datetime
 from ._from_dict import FromDict
+from .chat import Chat
 from .message_entity import MessageEntity
+from .object import Object
+from .user import User
+
+if TYPE_CHECKING:
+    from ..client import Client
+    from .message import Message
+
+
+def _entities(data: list[dict[str, Any]] | None) -> list[MessageEntity] | None:
+    return [MessageEntity(**entity) for entity in data] if data else None
+
+
+def _entities_json(entities: list[MessageEntity] | None) -> list[dict[str, Any]] | None:
+    return [entity.json() for entity in entities] if entities else None
 
 
 class PollOption(FromDict):
@@ -26,6 +43,21 @@ class PollOption(FromDict):
         data (bytes): The option's raw identifier bytes; for polls sent with
             :meth:`Client.send_poll`, the option's 0-based index. A string
             passed in is decoded from URL-safe base64.
+        text_entities (list[MessageEntity]): The formatting of ``text``.
+            ``None`` without any. New in oxigram, past Pyrogram 2.0.106.
+        persistent_id (str): The option's identifier, which stays the same as
+            options are added or deleted: ``data`` as URL-safe base64 without
+            padding. Also what ``Message.reply_to_poll_option_id`` holds. New
+            in oxigram, past Pyrogram 2.0.106.
+        added_by_user (User): The user who added the option to the poll after
+            it was sent. ``None`` otherwise. New in oxigram, past Pyrogram
+            2.0.106.
+        added_by_chat (Chat): The chat that added the option to the poll after
+            it was sent. ``None`` otherwise. New in oxigram, past Pyrogram
+            2.0.106.
+        addition_date (datetime): When the option was added, in local time.
+            ``None`` for the poll's original options. New in oxigram, past
+            Pyrogram 2.0.106.
     """
 
     def __init__(
@@ -34,6 +66,11 @@ class PollOption(FromDict):
         text: str | None = None,
         voter_count: int = 0,
         data: bytes | str | None = None,
+        text_entities: list[dict[str, Any]] | None = None,
+        persistent_id: str | None = None,
+        added_by_user: dict[str, Any] | None = None,
+        added_by_chat: dict[str, Any] | None = None,
+        addition_date: int | None = None,
         **_extra: Any,
     ) -> None:
         self.text = text
@@ -41,19 +78,35 @@ class PollOption(FromDict):
         if isinstance(data, str):
             data = base64.urlsafe_b64decode(data + "=" * (-len(data) % 4))
         self.data: bytes | None = data
+        self.text_entities = _entities(text_entities)
+        self.persistent_id = persistent_id
+        self.added_by_user = User._from_dict(added_by_user)
+        self.added_by_chat = Chat._from_dict(added_by_chat)
+        self.addition_date = timestamp_to_datetime(addition_date)
 
     def json(self) -> dict[str, Any]:
         """This option as a plain dict.
 
         Returns:
             A dict with ``text``, ``voter_count`` and ``data`` (URL-safe
-            base64 without padding, or ``None``).
+            base64 without padding, or ``None``), then the attributes past
+            Pyrogram 2.0.106 that are set: entities and the adder as dicts,
+            and ``addition_date`` as a unix time.
         """
-        return {
+        out: dict[str, Any] = {
             "text": self.text,
             "voter_count": self.voter_count,
             "data": base64.urlsafe_b64encode(self.data).decode().rstrip("=") if self.data else None,
         }
+        extra = {
+            "text_entities": _entities_json(self.text_entities),
+            "persistent_id": self.persistent_id,
+            "added_by_user": self.added_by_user.json() if self.added_by_user else None,
+            "added_by_chat": self.added_by_chat.json() if self.added_by_chat else None,
+            "addition_date": datetime_to_timestamp(self.addition_date),
+        }
+        out.update((key, value) for key, value in extra.items() if value is not None)
+        return out
 
     def __repr__(self) -> str:
         return f"PollOption(text={self.text!r}, voter_count={self.voter_count!r})"
@@ -78,14 +131,38 @@ class Poll(FromDict):
             options.
         chosen_option_id (int): The 0-based index of the option the account
             chose. ``None`` until it votes.
-        correct_option_id (int): The 0-based index of a quiz's correct option.
-            ``None`` until the quiz is answered.
+        correct_option_id (int): The 0-based index of a quiz's correct option
+            (the first, for a quiz with several). ``None`` until the quiz is
+            answered.
         explanation (str): The explanation a quiz shows with its answer.
         explanation_entities (list[MessageEntity]): The formatting of
             ``explanation``.
         open_period (int): How many seconds the poll stays open after it is
             created.
         close_date (datetime): When the poll closes on its own.
+        question_entities (list[MessageEntity]): The formatting of
+            ``question``. ``None`` without any. New in oxigram, past Pyrogram
+            2.0.106.
+        description (str): The text sent with the poll (the poll message's
+            ``caption``). ``None`` without one, and outside messages. New in
+            oxigram, past Pyrogram 2.0.106.
+        description_entities (list[MessageEntity]): The formatting of
+            ``description``. ``None`` without any. New in oxigram, past
+            Pyrogram 2.0.106.
+        correct_option_ids (list[int]): The 0-based indexes of a quiz's
+            correct options. ``None`` until the quiz is answered. New in
+            oxigram, past Pyrogram 2.0.106.
+        allows_revoting (bool): Whether voters may change their vote. New in
+            oxigram, past Pyrogram 2.0.106.
+        members_only (bool): Whether only members of the chat the poll is in
+            may vote. New in oxigram, past Pyrogram 2.0.106.
+        country_codes (list[str]): The countries (ISO 3166-1 alpha-2 codes)
+            whose users may vote. ``None`` for every country. New in oxigram,
+            past Pyrogram 2.0.106.
+        hide_results_until_closes (bool): Whether the results stay hidden
+            until the poll closes. New in oxigram, past Pyrogram 2.0.106.
+        shuffle_options (bool): Whether each voter sees the options in a
+            random order. New in oxigram, past Pyrogram 2.0.106.
     """
 
     def __init__(
@@ -105,6 +182,15 @@ class Poll(FromDict):
         explanation_entities: list[dict[str, Any]] | None = None,
         open_period: int | None = None,
         close_date: int | None = None,
+        question_entities: list[dict[str, Any]] | None = None,
+        description: str | None = None,
+        description_entities: list[dict[str, Any]] | None = None,
+        correct_option_ids: list[int] | None = None,
+        allows_revoting: bool | None = None,
+        members_only: bool | None = None,
+        country_codes: list[str] | None = None,
+        hide_results_until_closes: bool | None = None,
+        shuffle_options: bool | None = None,
         **_extra: Any,
     ) -> None:
         self.id = id
@@ -131,15 +217,25 @@ class Poll(FromDict):
         )
         self.open_period = open_period
         self.close_date = datetime.fromtimestamp(close_date) if close_date else None
+        self.question_entities = _entities(question_entities)
+        self.description = description
+        self.description_entities = _entities(description_entities)
+        self.correct_option_ids = correct_option_ids
+        self.allows_revoting = allows_revoting
+        self.members_only = members_only
+        self.country_codes = country_codes
+        self.hide_results_until_closes = hide_results_until_closes
+        self.shuffle_options = shuffle_options
 
     def json(self) -> dict[str, Any]:
         """This poll as a plain dict.
 
         Returns:
-            A dict with every attribute: options and entities as dicts,
-            ``type`` as its string value and ``close_date`` as a unix time.
+            A dict with every attribute Pyrogram 2.0.106's poll has: options
+            and entities as dicts, ``type`` as its string value and
+            ``close_date`` as a unix time; then the later ones that are set.
         """
-        return {
+        out: dict[str, Any] = {
             "id": self.id,
             "question": self.question,
             "options": [option.json() for option in self.options] if self.options else None,
@@ -157,9 +253,79 @@ class Poll(FromDict):
             "open_period": self.open_period,
             "close_date": datetime_to_timestamp(self.close_date),
         }
+        extra = {
+            "question_entities": _entities_json(self.question_entities),
+            "description": self.description,
+            "description_entities": _entities_json(self.description_entities),
+            "correct_option_ids": self.correct_option_ids,
+            "allows_revoting": self.allows_revoting,
+            "members_only": self.members_only,
+            "country_codes": self.country_codes,
+            "hide_results_until_closes": self.hide_results_until_closes,
+            "shuffle_options": self.shuffle_options,
+        }
+        out.update((key, value) for key, value in extra.items() if value is not None)
+        return out
 
     def __repr__(self) -> str:
         return f"Poll(id={self.id!r}, question={self.question!r})"
 
 
-__all__ = ["Poll", "PollOption"]
+class PollOptionAdded(Object):
+    """The service message of an option added to a poll
+    (``Message.poll_option_added``).
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        poll_message (Message): The poll's message, when the service message
+            is received and it still exists. ``None`` otherwise.
+        option_persistent_id (str): The added option's
+            :attr:`~oxigram.types.PollOption.persistent_id`.
+        option_text (str): The added option's text.
+        option_text_entities (list[MessageEntity]): The formatting of
+            ``option_text``. ``None`` without any.
+    """
+
+    def __init__(
+        self,
+        *,
+        poll_message: Message | None = None,
+        option_persistent_id: str | None = None,
+        option_text: str,
+        option_text_entities: list[MessageEntity] | None = None,
+    ) -> None:
+        self.poll_message = poll_message
+        self.option_persistent_id = option_persistent_id
+        self.option_text = option_text
+        self.option_text_entities = option_text_entities
+
+    @classmethod
+    def _from_dict(cls, client: Client | None, data: dict[str, Any]) -> PollOptionAdded:
+        return cls(
+            option_persistent_id=data.get("option_persistent_id"),
+            option_text=data.get("option_text") or "",
+            option_text_entities=legacy_entities(
+                client, _entities(data.get("option_text_entities"))
+            ),
+        )
+
+
+class PollOptionDeleted(PollOptionAdded):
+    """The service message of an option deleted from a poll
+    (``Message.poll_option_deleted``).
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        poll_message (Message): The poll's message, when the service message
+            is received and it still exists. ``None`` otherwise.
+        option_persistent_id (str): The deleted option's
+            :attr:`~oxigram.types.PollOption.persistent_id`.
+        option_text (str): The deleted option's text.
+        option_text_entities (list[MessageEntity]): The formatting of
+            ``option_text``. ``None`` without any.
+    """
+
+
+__all__ = ["Poll", "PollOption", "PollOptionAdded", "PollOptionDeleted"]

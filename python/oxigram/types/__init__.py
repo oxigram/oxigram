@@ -141,7 +141,7 @@ from .payments import (
     SuccessfulPayment,
 )
 from .photo import Photo, Thumbnail
-from .poll import Poll, PollOption
+from .poll import Poll, PollOption, PollOptionAdded, PollOptionDeleted
 from .profile import ChatPhoto, EmojiStatus, Restriction
 from .reply import ReplyParameters, TextQuote
 from .reply_keyboard import (
@@ -322,6 +322,8 @@ __all__ = [
     "Photo",
     "Poll",
     "PollOption",
+    "PollOptionAdded",
+    "PollOptionDeleted",
     "Reaction",
     "RefundedPayment",
     "ReplyKeyboardMarkup",

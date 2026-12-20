@@ -523,6 +523,18 @@ checklist_tasks_added = _bool_filter("checklist_tasks_added")
 New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
 """
 
+poll_option_added = _bool_filter("poll_option_added")
+"""Match service messages for an option added to a poll.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
+poll_option_deleted = _bool_filter("poll_option_deleted")
+"""Match service messages for an option deleted from a poll.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
 scheduled = _bool_filter("scheduled")
 """Match messages that were just scheduled, rather than sent
 (``Message.scheduled``).
@@ -862,6 +874,8 @@ __all__ = [
     "photo",
     "pinned_message",
     "poll",
+    "poll_option_added",
+    "poll_option_deleted",
     "private",
     "refunded_payment",
     "regex",

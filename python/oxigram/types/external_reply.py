@@ -52,6 +52,13 @@ def media_fields(client: Client | None, data: dict[str, Any]) -> dict[str, Any]:
     poll = Poll._from_dict(data.get("poll"))
     if poll is not None:
         poll.explanation_entities = legacy_entities(client, poll.explanation_entities)
+        poll.question_entities = legacy_entities(client, poll.question_entities)
+        for option in poll.options or []:
+            option.text_entities = legacy_entities(client, option.text_entities)
+            if option.added_by_user is not None:
+                option.added_by_user._client = client
+            if option.added_by_chat is not None and client is not None:
+                option.added_by_chat._bind(client)
     fields.update(
         poll=poll,
         location=Location._from_dict(data.get("location")),

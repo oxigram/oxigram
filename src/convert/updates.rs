@@ -100,7 +100,7 @@ pub(crate) fn raw_update_json(
             versioned(json!({"type": "new_message", "message": message}))
         }
         tl::enums::Update::UserStatus(status) => updates::user_status_json(status, users),
-        tl::enums::Update::MessagePoll(poll) => updates::poll_update_json(poll),
+        tl::enums::Update::MessagePoll(poll) => updates::poll_update_json(poll, users, chats),
         tl::enums::Update::BotChatInviteRequester(request) => {
             updates::chat_join_request_json(request, users, chats)
         }
@@ -176,17 +176,25 @@ pub(crate) fn user_status_json(
 /// A poll's new state as envelope `poll`. Without the poll itself (sent
 /// only when it changed) the options carry their votes and data but no
 /// text, as in Pyrogram.
-pub(crate) fn poll_update_json(update: &tl::types::UpdateMessagePoll) -> Value {
+pub(crate) fn poll_update_json(
+    update: &tl::types::UpdateMessagePoll,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
     let poll = match &update.poll {
-        Some(poll) => poll_media_json(&tl::types::MessageMediaPoll {
-            poll: poll.clone(),
-            results: update.results.clone(),
-            attached_media: None,
-        }),
+        Some(poll) => poll_media_json(
+            &tl::types::MessageMediaPoll {
+                poll: poll.clone(),
+                results: update.results.clone(),
+                attached_media: None,
+            },
+            users,
+            chats,
+        ),
         None => {
             let tl::enums::PollResults::Results(results) = &update.results;
             let mut chosen = Value::Null;
-            let mut correct = Value::Null;
+            let mut correct = Vec::new();
             let mut options = Vec::new();
             for (i, result) in results.results.iter().flatten().enumerate() {
                 let tl::enums::PollAnswerVoters::Voters(result) = result;
@@ -194,12 +202,13 @@ pub(crate) fn poll_update_json(update: &tl::types::UpdateMessagePoll) -> Value {
                     chosen = json!(i);
                 }
                 if result.correct {
-                    correct = json!(i);
+                    correct.push(i);
                 }
                 options.push(json!({
                     "text": "",
                     "voter_count": result.voters.unwrap_or(0),
                     "data": b64_urlsafe_encode(&result.option),
+                    "persistent_id": super::polls::option_persistent_id(&result.option),
                 }));
             }
             versioned(json!({
@@ -209,7 +218,8 @@ pub(crate) fn poll_update_json(update: &tl::types::UpdateMessagePoll) -> Value {
                 "total_voter_count": results.total_voters.unwrap_or(0),
                 "is_closed": false,
                 "chosen_option_id": chosen,
-                "correct_option_id": correct,
+                "correct_option_id": correct.first(),
+                "correct_option_ids": (!correct.is_empty()).then_some(&correct),
             }))
         }
     };
@@ -437,7 +447,7 @@ mod tests {
                 solution_media: None,
             })),
         };
-        let poll = &poll_update_json(&update)["poll"];
+        let poll = &poll_update_json(&update, &[], &[])["poll"];
         assert_eq!(poll["id"], "77");
         assert_eq!(poll["chosen_option_id"], 0);
         assert_eq!(poll["options"][0]["voter_count"], 3);

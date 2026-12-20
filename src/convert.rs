@@ -18,6 +18,7 @@ mod members;
 mod messages;
 mod origin;
 mod payments;
+mod polls;
 mod profile;
 mod queries;
 mod reactions;

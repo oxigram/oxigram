@@ -325,7 +325,8 @@ pub(crate) fn service_action_fields(
                 .or_else(|| giveaways::action_fields(action))
                 .or_else(|| payments::action_fields(action))
                 .or_else(|| gifts::action_fields(m, users, chats))
-                .or_else(|| checklists::action_fields(action, users, chats));
+                .or_else(|| checklists::action_fields(action, users, chats))
+                .or_else(|| polls::action_fields(action));
             if let Some((kind, value)) = found {
                 map.insert("service".into(), json!(kind));
                 map.insert(kind.into(), value);
@@ -372,9 +373,12 @@ pub(crate) fn common_message_fields(
         ),
         _ => (None, None, None),
     };
-    let reply_to_checklist_task_id = match reply_to {
-        Some(tl::enums::MessageReplyHeader::Header(h)) => h.todo_item_id,
-        _ => None,
+    let (reply_to_checklist_task_id, reply_to_poll_option_id) = match reply_to {
+        Some(tl::enums::MessageReplyHeader::Header(h)) => (
+            h.todo_item_id,
+            h.poll_option.as_deref().map(polls::option_persistent_id),
+        ),
+        _ => (None, None),
     };
     // the part of the replied-to message a reply quotes
     let quote = match reply_to {
@@ -416,6 +420,7 @@ pub(crate) fn common_message_fields(
         "external_reply": external_reply,
         "reply_to_story": reply_to_story,
         "reply_to_checklist_task_id": reply_to_checklist_task_id,
+        "reply_to_poll_option_id": reply_to_poll_option_id,
     });
     let Value::Object(map) = value else {
         unreachable!("built as an object")
@@ -610,14 +615,18 @@ pub(crate) fn first_new_message_json(updates: &tl::enums::Updates) -> Option<Val
 /// update (votes), or an edited message's poll (a stopped poll). `None` when
 /// neither is there.
 pub(crate) fn updates_poll_json(updates: &tl::enums::Updates) -> Option<Value> {
-    let (list, _, _) = updates_parts(updates);
+    let (list, users, chats) = updates_parts(updates);
     list?.iter().find_map(|update| match update {
         tl::enums::Update::MessagePoll(update) => update.poll.as_ref().map(|poll| {
-            poll_media_json(&tl::types::MessageMediaPoll {
-                poll: poll.clone(),
-                results: update.results.clone(),
-                attached_media: None,
-            })
+            poll_media_json(
+                &tl::types::MessageMediaPoll {
+                    poll: poll.clone(),
+                    results: update.results.clone(),
+                    attached_media: None,
+                },
+                users,
+                chats,
+            )
         }),
         tl::enums::Update::EditMessage(tl::types::UpdateEditMessage { message, .. })
         | tl::enums::Update::EditChannelMessage(tl::types::UpdateEditChannelMessage {
@@ -627,7 +636,7 @@ pub(crate) fn updates_poll_json(updates: &tl::enums::Updates) -> Option<Value> {
             tl::enums::Message::Message(tl::types::Message {
                 media: Some(tl::enums::MessageMedia::Poll(poll)),
                 ..
-            }) => Some(poll_media_json(poll)),
+            }) => Some(poll_media_json(poll, users, chats)),
             _ => None,
         },
         _ => None,

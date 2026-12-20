@@ -143,6 +143,8 @@ NEW_IN_OXIGRAM = {
         "checklist",
         "checklist_tasks_done",
         "checklist_tasks_added",
+        "poll_option_added",
+        "poll_option_deleted",
     },
     "handlers": {
         "MessageReactionCountUpdatedHandler",

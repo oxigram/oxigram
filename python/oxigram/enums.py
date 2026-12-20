@@ -194,6 +194,14 @@ class MessageServiceType(AutoName):
     """Tasks were added to a checklist (``Message.checklist_tasks_added``). New in oxigram:
     the ``pyrogram`` and ``hydrogram`` shims never produce it.
     """
+    POLL_OPTION_ADDED = auto()
+    """An option was added to a poll (``Message.poll_option_added``). New in oxigram: the
+    ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
+    POLL_OPTION_DELETED = auto()
+    """An option was deleted from a poll (``Message.poll_option_deleted``). New in oxigram:
+    the ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
 
 
 class MessageMediaType(AutoName):

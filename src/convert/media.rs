@@ -390,9 +390,11 @@ pub(crate) fn media_object_fields(
             photo_media_json(p).unwrap_or(Value::Null),
             p.spoiler,
         ),
-        Some(tl::enums::MessageMedia::Poll(p)) => {
-            (json!(MEDIA_KIND_POLL), poll_media_json(p), false)
-        }
+        Some(tl::enums::MessageMedia::Poll(p)) => (
+            json!(MEDIA_KIND_POLL),
+            poll_media_json(p, users, chats),
+            false,
+        ),
         Some(tl::enums::MessageMedia::Geo(g)) => (
             json!(MEDIA_KIND_LOCATION),
             location_media_json(&g.geo),
@@ -611,12 +613,16 @@ pub(crate) fn game_media_json(media: &tl::types::MessageMediaGame) -> Value {
 }
 
 /// A `messageMediaPoll` as schema `poll`. Question and answer texts are
-/// flattened to plain strings (Pyrogram's `Poll` has no entities for them).
-pub(crate) fn poll_media_json(media: &tl::types::MessageMediaPoll) -> Value {
+/// plain strings, as in Pyrogram's `Poll`; their entities (past Pyrogram
+/// 2.0.106) come apart, in `question_entities` and `text_entities`. The
+/// attached media is left out.
+pub(crate) fn poll_media_json(
+    media: &tl::types::MessageMediaPoll,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> Value {
     let tl::enums::Poll::Poll(poll) = &media.poll;
-    let question = match &poll.question {
-        tl::enums::TextWithEntities::Entities(text) => text.text.clone(),
-    };
+    let (question, question_entities) = checklists::text_with_entities(&poll.question);
     let tl::enums::PollResults::Results(results) = &media.results;
 
     // Results align with answers by index; a missing one means zero votes.
@@ -625,7 +631,7 @@ pub(crate) fn poll_media_json(media: &tl::types::MessageMediaPoll) -> Value {
 
     let mut options = Vec::with_capacity(poll.answers.len());
     let mut chosen_option_id = Value::Null;
-    let mut correct_option_id = Value::Null;
+    let mut correct_option_ids = Vec::new();
     for (i, raw_answer) in poll.answers.iter().enumerate() {
         // `InputPollAnswer` is send-only and never received.
         let tl::enums::PollAnswer::Answer(answer) = raw_answer else {
@@ -642,14 +648,18 @@ pub(crate) fn poll_media_json(media: &tl::types::MessageMediaPoll) -> Value {
                 chosen_option_id = json!(i);
             }
             if result.correct {
-                correct_option_id = json!(i);
+                correct_option_ids.push(i);
             }
         }
-        options.push(json!({
+        let mut option = json!({
             "text": text,
             "voter_count": voter_count,
             "data": b64_urlsafe_encode(&answer.option),
-        }));
+        });
+        if let Value::Object(map) = &mut option {
+            map.extend(polls::answer_extra_fields(answer, users, chats));
+        }
+        options.push(option);
     }
 
     versioned(json!({
@@ -662,10 +672,18 @@ pub(crate) fn poll_media_json(media: &tl::types::MessageMediaPoll) -> Value {
         "type": if poll.quiz { POLL_TYPE_QUIZ } else { POLL_TYPE_REGULAR },
         "allows_multiple_answers": poll.multiple_choice,
         "chosen_option_id": chosen_option_id,
-        "correct_option_id": correct_option_id,
+        // a quiz may have several correct options; Pyrogram's field is the first
+        "correct_option_id": correct_option_ids.first(),
+        "correct_option_ids": (!correct_option_ids.is_empty()).then_some(&correct_option_ids),
         "explanation": results.solution,
         "explanation_entities": entities_value(results.solution_entities.as_deref()),
         "open_period": poll.close_period,
         "close_date": poll.close_date,
+        "question_entities": question_entities,
+        "allows_revoting": !poll.revoting_disabled,
+        "members_only": poll.subscribers_only,
+        "country_codes": poll.countries_iso2,
+        "hide_results_until_closes": poll.hide_results_until_close,
+        "shuffle_options": poll.shuffle_answers,
     }))
 }

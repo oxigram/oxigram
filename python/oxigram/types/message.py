@@ -48,7 +48,7 @@ from .payments import (
     SuccessfulPayment,
 )
 from .photo import Photo
-from .poll import Poll
+from .poll import Poll, PollOptionAdded, PollOptionDeleted
 from .reply import ReplyParameters, TextQuote
 from .reply_keyboard import ReplyKeyboardMarkup, ReplyMarkup, reply_markup_from_dict
 from .service import (
@@ -88,6 +88,8 @@ SERVICE_PARSERS: dict[str, Callable[[Client | None, dict[str, Any]], Any]] = {
     "gift_upgrade_sent": GiftInfo._from_dict,
     "checklist_tasks_done": ChecklistTasksDone._from_dict,
     "checklist_tasks_added": ChecklistTasksAdded._from_dict,
+    "poll_option_added": PollOptionAdded._from_dict,
+    "poll_option_deleted": PollOptionDeleted._from_dict,
 }
 
 
@@ -283,6 +285,9 @@ class Message(Update):
             and ``chat``, the rest unset. ``None`` otherwise.
         reply_to_checklist_task_id (int): For a reply to a checklist, the id of the task
             it replies to. ``None`` otherwise.
+        reply_to_poll_option_id (str): For a reply to a poll, the
+            :attr:`~oxigram.types.PollOption.persistent_id` of the option it replies to.
+            ``None`` otherwise.
         story (Story): The story, for a message that shares one. ``None``
             otherwise.
         effect_id (int): The id of the message effect (an animation played when
@@ -352,6 +357,10 @@ class Message(Update):
             checklist marked as done or not done. ``None`` otherwise.
         checklist_tasks_added (ChecklistTasksAdded): For a service message, the tasks
             added to a checklist. ``None`` otherwise.
+        poll_option_added (PollOptionAdded): For a service message, the option added to
+            a poll. ``None`` otherwise.
+        poll_option_deleted (PollOptionDeleted): For a service message, the option
+            deleted from a poll. ``None`` otherwise.
         media_group_id (str): The id of the album the message is part of, the
             same on every message of the album. ``None`` outside albums.
         scheduled (bool): Whether the message is scheduled and not sent yet:
@@ -441,6 +450,7 @@ class Message(Update):
         self.external_reply: ExternalReplyInfo | None = None
         self.reply_to_story: Story | None = None
         self.reply_to_checklist_task_id: int | None = None
+        self.reply_to_poll_option_id: str | None = None
         self.story: Story | None = None
         self.effect_id: int | None = None
         self.sender_boost_count: int | None = None
@@ -474,6 +484,8 @@ class Message(Update):
         self.checklist: Checklist | None = None
         self.checklist_tasks_done: ChecklistTasksDone | None = None
         self.checklist_tasks_added: ChecklistTasksAdded | None = None
+        self.poll_option_added: PollOptionAdded | None = None
+        self.poll_option_deleted: PollOptionDeleted | None = None
         self.media_group_id: str | None = None
         self.scheduled: bool | None = None
         self.from_scheduled: bool | None = None
@@ -565,6 +577,7 @@ class Message(Update):
         reply_to_story = data.get("reply_to_story")
         self.reply_to_story = Story._parse(client, reply_to_story) if reply_to_story else None
         self.reply_to_checklist_task_id = data.get("reply_to_checklist_task_id")
+        self.reply_to_poll_option_id = data.get("reply_to_poll_option_id")
         if self.quote is not None:
             self.quote.entities = legacy_entities(client, self.quote.entities)
         self.effect_id = data.get("effect_id")
@@ -596,6 +609,10 @@ class Message(Update):
             self.caption_entities = entities
         else:
             self.entities = entities
+        if self.poll is not None and self.caption is not None:
+            # a poll's caption is its description
+            self.poll.description = self.caption
+            self.poll.description_entities = list(entities) if entities else None
         if (
             is_legacy(client)
             and self.media not in (None, True)
@@ -647,6 +664,10 @@ class Message(Update):
         if checklist_service is not None and self.reply_to_message_id is not None and replies > 0:
             # the checklist is the message this service message replies to
             checklist_service.checklist_message = await self._fetch_replied(client)
+        poll_service = self.poll_option_added or self.poll_option_deleted
+        if poll_service is not None and self.reply_to_message_id is not None and replies > 0:
+            # the poll is the message this service message replies to
+            poll_service.poll_message = await self._fetch_replied(client)
         if self.empty or self.service:
             return self
         if (
