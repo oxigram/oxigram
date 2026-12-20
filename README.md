@@ -2,8 +2,8 @@
 
 # oxigram
 
-**A Telegram client library with Pyrogram's API, powered by
-[grammers](https://codeberg.org/Lonami/grammers) (native Rust MTProto).**
+**A Pyrogram-compatible Telegram client with a native Rust core, powered by
+[grammers](https://codeberg.org/Lonami/grammers)**
 
 ```python
 from oxigram import Client, filters
