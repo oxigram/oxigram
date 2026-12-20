@@ -232,6 +232,13 @@ class PyClient:
         `web_page` picks a text's link preview (see [`web_page_media`]).
         Returns whether Telegram applied the edit.
         """
+    async def edit_message_live_location(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, latitude: SupportsFloat | SupportsIndex, longitude: SupportsFloat | SupportsIndex, horizontal_accuracy: SupportsFloat | SupportsIndex | None = None, live_period: SupportsIndex | None = None, heading: SupportsIndex | None = None, proximity_alert_radius: SupportsIndex | None = None, reply_markup: "dict[str, Any] | None" = None, business_connection_id: str | None = None) -> Any:
+        """
+        Move a live location to a new point, `horizontal_accuracy` meters
+        around it; `live_period`, `heading` and `proximity_alert_radius`
+        change those, when given. `business_connection_id` edits a business
+        account's message. Returns the edited message.
+        """
     async def edit_message_media(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, media: Any, media_meta: "dict[str, Any]", thumb: Any | None = None, caption: str | None = None, entities: "list[dict[str, Any]] | None" = None, reply_markup: "dict[str, Any] | None" = None, business_connection_id: str | None = None, cover: Any | None = None) -> Any:
         """
         Replace a message's media; returns the edited message.
@@ -735,9 +742,12 @@ class PyClient:
         Send one of this bot's games by short name (bots only). Returns the
         sent message.
         """
-    async def send_location(self, /, chat_id: SupportsIndex, latitude: SupportsFloat | SupportsIndex, longitude: SupportsFloat | SupportsIndex, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None) -> Any:
+    async def send_location(self, /, chat_id: SupportsIndex, latitude: SupportsFloat | SupportsIndex, longitude: SupportsFloat | SupportsIndex, send_options: "dict[str, Any] | None" = None, reply_markup: "dict[str, Any] | None" = None, horizontal_accuracy: SupportsFloat | SupportsIndex | None = None, live_period: SupportsIndex | None = None, heading: SupportsIndex | None = None, proximity_alert_radius: SupportsIndex | None = None) -> Any:
         """
-        Send a point on the map. Returns the sent message.
+        Send a point on the map, `horizontal_accuracy` meters around it.
+        With a `live_period` (seconds) it is a live location, updated with
+        `edit_message_live_location`; `heading` and `proximity_alert_radius`
+        apply to live ones only. Returns the sent message.
         """
     async def send_media_group(self, /, chat_id: SupportsIndex, items: SupportsGetItem[int, tuple[Any, Any | None, Any]], send_options: "dict[str, Any] | None" = None, covers: SupportsGetItem[int, Any | None] | None = None) -> Any:
         """
@@ -943,6 +953,12 @@ class PyClient:
         Cancel any in-flight `next_update`, sync update state, close connections.
         `updates_only` leaves the sender pool alive so in-flight handler calls
         (e.g. replies) can still complete while the dispatcher drains.
+        """
+    async def stop_message_live_location(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, reply_markup: "dict[str, Any] | None" = None, business_connection_id: str | None = None) -> Any:
+        """
+        Stop updating a live location, leaving it where it last was.
+        `business_connection_id` stops a business account's. Returns the
+        edited message.
         """
     async def stop_poll(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, poll_id: SupportsIndex, reply_markup: "dict[str, Any] | None" = None) -> Any | None:
         """

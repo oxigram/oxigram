@@ -32,6 +32,10 @@ async def send_location(
     paid_message_star_count: int | None = None,
     direct_messages_topic_id: int | None = None,
     suggested_post_parameters: SuggestedPostParameters | None = None,
+    horizontal_accuracy: float | None = None,
+    live_period: int | None = None,
+    heading: int | None = None,
+    proximity_alert_radius: int | None = None,
 ) -> Message:
     """Send a point on the map.
 
@@ -71,6 +75,14 @@ async def send_location(
             must name one there.
         suggested_post_parameters: Send the message as a post suggested to the channel,
             on these terms; in a channel's direct messages chat only.
+        horizontal_accuracy: How far the point may be from the true position, in meters
+            (0-1500).
+        live_period: Send a live location, which can be moved with
+            :meth:`Client.edit_message_live_location` for this many seconds (60-86400,
+            or ``0x7FFFFFFF`` for as long as it isn't stopped).
+        heading: For a live location, the direction it is heading, in degrees (1-360).
+        proximity_alert_radius: For a live location, alert when another chat member gets
+            this close, in meters (1-100000).
 
     Returns:
         The sent message.
@@ -82,6 +94,9 @@ async def send_location(
     Example:
         ```python
         await app.send_location("me", 51.500729, -0.124625)
+
+        # A live location, for 15 minutes
+        await app.send_location(chat_id, 51.500729, -0.124625, live_period=900)
         ```
     """
     return await self._send(
@@ -104,4 +119,8 @@ async def send_location(
             protect_content=protect_content,
         ),
         await self._reply_markup(reply_markup),
+        horizontal_accuracy,
+        live_period,
+        heading,
+        proximity_alert_radius,
     )

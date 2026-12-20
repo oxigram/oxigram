@@ -14,7 +14,7 @@ use serde_json::Value;
 
 use crate::client::bridge::{Arg, CoreResult, config_err, err_payload, flag};
 use crate::client::context::Ctx;
-use crate::convert::{chat_json_stub, peer_json};
+use crate::convert::{chat_json_stub, edited_message_json, peer_json};
 
 /// The delivery flags every `messages.send*` takes.
 pub(crate) struct SendOptions {
@@ -167,6 +167,74 @@ pub(crate) fn tag_business(message: &mut Value, business: Option<&str>) {
     if let (Some(connection_id), Some(fields)) = (business, message.as_object_mut()) {
         fields.insert("business_connection_id".into(), connection_id.into());
     }
+}
+
+/// A point on the map, `accuracy` its radius of uncertainty in meters.
+pub(crate) fn input_geo_point(
+    latitude: f64,
+    longitude: f64,
+    accuracy: Option<f64>,
+) -> tl::enums::InputGeoPoint {
+    tl::enums::InputGeoPoint::Point(tl::types::InputGeoPoint {
+        lat: latitude,
+        long: longitude,
+        accuracy_radius: accuracy.map(|meters| meters.round() as i32),
+    })
+}
+
+/// How a live location moves (past Pyrogram 2.0.106): for how long it can
+/// be updated, which way it heads, and how close another user gets before
+/// an alert.
+#[derive(Default)]
+pub(crate) struct LiveLocation {
+    pub period: Option<i32>,
+    pub heading: Option<i32>,
+    pub proximity_alert_radius: Option<i32>,
+}
+
+impl LiveLocation {
+    /// The live location media at `geo_point`.
+    pub(crate) fn media(self, geo_point: tl::enums::InputGeoPoint) -> tl::enums::InputMedia {
+        tl::enums::InputMedia::GeoLive(tl::types::InputMediaGeoLive {
+            stopped: false,
+            geo_point,
+            heading: self.heading,
+            period: self.period,
+            proximity_notification_radius: self.proximity_alert_radius,
+        })
+    }
+}
+
+/// Edit a live location message's media (a move, or a stop) and return
+/// the edited message, tagged with the business connection it went through.
+pub(crate) async fn edit_live_location(
+    ctx: &Ctx,
+    chat_id: i64,
+    message_id: i32,
+    media: tl::enums::InputMedia,
+    reply_markup: Option<tl::enums::ReplyMarkup>,
+    business: Option<&str>,
+) -> CoreResult<Value> {
+    let peer_ref = ctx.peer_ref(chat_id).await?;
+    let request = tl::functions::messages::EditMessage {
+        no_webpage: false,
+        invert_media: false,
+        peer: peer_ref.into(),
+        id: message_id,
+        message: None,
+        media: Some(media),
+        reply_markup,
+        entities: None,
+        schedule_date: None,
+        schedule_repeat_period: None,
+        quick_reply_shortcut_id: None,
+        rich_message: None,
+    };
+    let updates = ctx.invoke_as(business, request).await?;
+    ctx.ingest_updates(&updates).await;
+    let mut edited = edited_message_json(&updates, chat_id, message_id, "");
+    tag_business(&mut edited, business);
+    Ok(edited)
 }
 
 /// The id of a forum's General topic: posting there takes no reply.
@@ -722,6 +790,31 @@ mod tests {
         let options = SendOptions::new(Some(Arg(serde_json::from_value(arg).unwrap()))).unwrap();
         assert_eq!(options.direct_topic, Some(42));
         assert!(options.suggested_post.is_some());
+    }
+
+    /// A point's accuracy is whole meters; a live location carries how it
+    /// moves.
+    #[test]
+    fn live_locations_carry_how_they_move() {
+        let tl::enums::InputGeoPoint::Point(point) = input_geo_point(1.5, 2.5, Some(12.6)) else {
+            panic!("not a point");
+        };
+        assert_eq!(
+            (point.lat, point.long, point.accuracy_radius),
+            (1.5, 2.5, Some(13))
+        );
+        let live = LiveLocation {
+            period: Some(900),
+            heading: Some(90),
+            proximity_alert_radius: None,
+        };
+        let tl::enums::InputMedia::GeoLive(live) = live.media(input_geo_point(1.0, 2.0, None))
+        else {
+            panic!("not a live location");
+        };
+        assert!(!live.stopped);
+        assert_eq!((live.period, live.heading), (Some(900), Some(90)));
+        assert!(live.proximity_notification_radius.is_none());
     }
 
     #[test]

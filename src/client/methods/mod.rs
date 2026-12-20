@@ -40,6 +40,7 @@ mod download_media;
 mod edit_chat_invite_link;
 mod edit_forum_topic;
 mod edit_inline_message;
+mod edit_message_live_location;
 mod edit_message_media;
 mod edit_message_reply_markup;
 mod edit_message_text;
@@ -171,6 +172,7 @@ mod sign_out;
 mod sign_up;
 mod start_updates;
 mod stop;
+mod stop_message_live_location;
 mod stop_poll;
 mod toggle_all_stories_hidden;
 mod toggle_peer_stories_hidden;
@@ -223,8 +225,9 @@ use crate::client::media::{
     send_media_and_echo, upload_local, uploaded_media,
 };
 use crate::client::messaging::{
-    Caption, Entity, SendOptions, SendOptionsArg, WebPageArg, generate_random_id, messages_filter,
-    patch_short_sent_chat, resolve_mention_entities, tag_business, tl_entities, web_page_media,
+    Caption, Entity, LiveLocation, SendOptions, SendOptionsArg, WebPageArg, edit_live_location,
+    generate_random_id, input_geo_point, messages_filter, patch_short_sent_chat,
+    resolve_mention_entities, tag_business, tl_entities, web_page_media,
 };
 use crate::client::peers::{decode_peer_lists, input_peer_json, updates_peer_lists};
 use crate::client::stories::{

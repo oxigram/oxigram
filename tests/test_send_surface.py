@@ -66,6 +66,10 @@ def test_send_location_marshal():
         "longitude": -46.65,
         "send_options": {"disable_notification": True},
         "reply_markup": None,
+        "horizontal_accuracy": None,
+        "live_period": None,
+        "heading": None,
+        "proximity_alert_radius": None,
     }
     assert len(native.calls) == 1
 
@@ -449,6 +453,10 @@ def test_message_bound_reply_geo_and_contact():
         "longitude": -46.65,
         "send_options": {"reply_to": {"message_id": 9, "message_thread_id": None}},
         "reply_markup": None,
+        "horizontal_accuracy": None,
+        "live_period": None,
+        "heading": None,
+        "proximity_alert_radius": None,
     }
 
     _run(message.reply_contact("+1-123-456-7890", "Name", quote=True))

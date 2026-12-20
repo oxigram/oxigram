@@ -99,6 +99,7 @@ from .methods.edit_inline_media import edit_inline_media
 from .methods.edit_inline_reply_markup import edit_inline_reply_markup
 from .methods.edit_inline_text import edit_inline_text
 from .methods.edit_message_caption import edit_message_caption
+from .methods.edit_message_live_location import edit_message_live_location
 from .methods.edit_message_media import edit_message_media
 from .methods.edit_message_reply_markup import edit_message_reply_markup
 from .methods.edit_message_text import edit_message_text
@@ -254,6 +255,7 @@ from .methods.sign_in_bot import sign_in_bot
 from .methods.sign_up import sign_up
 from .methods.start import start
 from .methods.stop import _do_stop, _hard_stop, stop
+from .methods.stop_message_live_location import stop_message_live_location
 from .methods.stop_poll import stop_poll
 from .methods.stop_transmission import stop_transmission
 from .methods.stream_media import stream_media
@@ -456,6 +458,8 @@ class Client(ClientBase):
     edit_message_text = edit_message_text
     edit_message_caption = edit_message_caption
     edit_message_media = edit_message_media
+    edit_message_live_location = edit_message_live_location
+    stop_message_live_location = stop_message_live_location
     edit_message_reply_markup = edit_message_reply_markup
     delete_messages = delete_messages
     forward_messages = forward_messages
