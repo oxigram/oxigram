@@ -373,6 +373,8 @@ from .methods.set_my_short_description import set_my_short_description
 from .methods.set_personal_chat import set_personal_chat
 from .methods.set_privacy import set_privacy
 from .methods.set_profile_photo import set_profile_photo
+from .methods.set_profile_widget_chat_data import set_profile_widget_chat_data
+from .methods.set_profile_widget_data import set_profile_widget_data
 from .methods.set_saved_reaction_tag_title import set_saved_reaction_tag_title
 from .methods.set_send_as_chat import set_send_as_chat
 from .methods.set_slow_mode import set_slow_mode
@@ -890,6 +892,8 @@ class Client(ClientBase):
     remove_my_profile_photo = remove_my_profile_photo
     set_my_settings = set_my_settings
     invite_users_to_bot = invite_users_to_bot
+    set_profile_widget_data = set_profile_widget_data
+    set_profile_widget_chat_data = set_profile_widget_chat_data
     remove_user_verification = remove_user_verification
     remove_chat_verification = remove_chat_verification
     set_user_emoji_status = set_user_emoji_status

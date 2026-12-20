@@ -9,7 +9,7 @@ use super::*;
 
 /// The keys every full chat carries (`null` when unset), so the shape is
 /// the same for every kind of chat.
-const FULL_INFO_KEYS: [&str; 16] = [
+const FULL_INFO_KEYS: [&str; 17] = [
     "max_reaction_count",
     "unrestrict_boost_count",
     "custom_emoji_sticker_set_name",
@@ -26,6 +26,7 @@ const FULL_INFO_KEYS: [&str; 16] = [
     "first_profile_audio",
     "parent_chat",
     "guard_bot",
+    "profile_widget",
 ];
 
 /// Every full-info key, set from `fields` or `null`.
@@ -140,6 +141,20 @@ pub(crate) fn profile_audios_json(reply: &tl::enums::users::SavedMusic) -> Value
     json!({"total_count": count, "audios": audios})
 }
 
+/// A bot's profile widget as schema `profile_widget` (TDLib's
+/// `botProfileWidget`; the Bot API has none): its HTML, its public data
+/// and the data it shows the account.
+fn profile_widget_json(widget: &tl::enums::BotProfileWidget) -> Value {
+    let tl::enums::BotProfileWidget::Widget(w) = widget;
+    json!({
+        "html": String::from_utf8_lossy(&w.payload),
+        "public_data": w.public_data.as_deref().unwrap_or_default(),
+        "chat_data": w.chat_data.as_deref().unwrap_or_default(),
+        "can_send_queries": w.can_query,
+        "can_send_background_queries": w.background_query,
+    })
+}
+
 /// A set's short name.
 fn set_name(set: &tl::enums::StickerSet) -> Value {
     let tl::enums::StickerSet::Set(set) = set;
@@ -197,6 +212,12 @@ pub(crate) fn user_full_info_fields(
             full.saved_music
                 .as_ref()
                 .map_or(Value::Null, profile_audio_json),
+        ),
+        (
+            "profile_widget",
+            full.bot_profile_widget
+                .as_ref()
+                .map_or(Value::Null, profile_widget_json),
         ),
     ])
 }
@@ -535,6 +556,7 @@ mod tests {
         assert_eq!(value(&fields, "rating")["rating"], 150);
         assert_eq!(value(&fields, "personal_chat")["title"], "Blog");
         assert!(value(&fields, "first_profile_audio").is_null());
+        assert!(value(&fields, "profile_widget").is_null());
 
         let plain = user_full_info_fields(&full_user(), &[]);
         assert_eq!(
@@ -542,6 +564,27 @@ mod tests {
             true
         );
         assert!(value(&plain, "birthdate").is_null());
+    }
+
+    #[test]
+    fn bots_carry_their_profile_widget() {
+        let mut full = full_user();
+        full.bot_profile_widget = Some(tl::enums::BotProfileWidget::Widget(
+            tl::types::BotProfileWidget {
+                can_query: true,
+                background_query: false,
+                payload: b"<b>hi</b>".to_vec(),
+                public_data: Some("{}".into()),
+                public_data_hash: Some(1),
+                chat_data: None,
+            },
+        ));
+        let fields = user_full_info_fields(&full, &[]);
+        assert_eq!(
+            value(&fields, "profile_widget"),
+            json!({"html": "<b>hi</b>", "public_data": "{}", "chat_data": "",
+                   "can_send_queries": true, "can_send_background_queries": false})
+        );
     }
 
     #[test]

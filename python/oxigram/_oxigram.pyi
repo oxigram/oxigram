@@ -432,6 +432,16 @@ class PyClient:
         `business_connection_id` edits a business account's message through
         its bot's connection.
         """
+    async def edit_profile_widget_chat_data(self, /, user_id: SupportsIndex, chat_data: str) -> bool:
+        """
+        Replace the data the bot's own profile widget shows one user
+        (`bots.editProfileWidgetChatData`).
+        """
+    async def edit_profile_widget_data(self, /, public_data: str, cache_time: SupportsIndex | None = None) -> bool:
+        """
+        Replace the public data of the bot's own profile widget, cached by
+        clients for `cache_time` seconds (`bots.editProfileWidgetData`).
+        """
     async def edit_star_subscription(self, /, subscription_id: str, is_canceled: bool) -> bool:
         """
         Cancel the account's Telegram Stars subscription `subscription_id`

@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Iterable
 
     from ..client import Client
+    from .bots import BotProfileWidget
     from .chat_info import (
         AcceptedGiftTypes,
         Birthdate,
@@ -169,6 +170,9 @@ class Chat(FromDict):
         guard_bot (User): The bot that processes the chat's join requests,
             when the account administers the chat. Filled by
             :meth:`Client.get_chat`. New in oxigram, past Pyrogram 2.0.106.
+        profile_widget (BotProfileWidget): The widget a bot shows instead of
+            its profile page. Filled by :meth:`Client.get_chat`. New in
+            oxigram, past Pyrogram 2.0.106.
     """
 
     def __init__(
@@ -228,8 +232,10 @@ class Chat(FromDict):
         first_profile_audio: dict[str, Any] | Audio | None = None,
         parent_chat: dict[str, Any] | Chat | None = None,
         guard_bot: dict[str, Any] | User | None = None,
+        profile_widget: dict[str, Any] | BotProfileWidget | None = None,
         **_extra: Any,
     ) -> None:
+        from .bots import BotProfileWidget
         from .chat_info import (
             AcceptedGiftTypes,
             Birthdate,
@@ -349,6 +355,11 @@ class Chat(FromDict):
         )
         self.guard_bot: User | None = (
             User._from_dict(guard_bot) if isinstance(guard_bot, dict) else guard_bot
+        )
+        self.profile_widget: BotProfileWidget | None = (
+            BotProfileWidget._from_dict(profile_widget)
+            if isinstance(profile_widget, dict)
+            else profile_widget
         )
         self._client: Client | None = None
 

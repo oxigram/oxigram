@@ -72,6 +72,8 @@ mod edit_message_live_location;
 mod edit_message_media;
 mod edit_message_reply_markup;
 mod edit_message_text;
+mod edit_profile_widget_chat_data;
+mod edit_profile_widget_data;
 mod edit_star_subscription;
 mod edit_story;
 mod edit_user_star_subscription;

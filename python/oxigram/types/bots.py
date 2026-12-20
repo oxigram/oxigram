@@ -1,6 +1,7 @@
 """Bot settings: command lists and their scopes, menu buttons, game high
 scores, web app answers, the bot's name and descriptions, managed bots'
-access settings, and what bots prepare for their Mini Apps."""
+access settings, what bots prepare for their Mini Apps, and bots' profile
+widgets."""
 
 from __future__ import annotations
 
@@ -412,3 +413,51 @@ class PreparedKeyboardButton(Object):
 
     def __repr__(self) -> str:
         return f"PreparedKeyboardButton(id={self.id!r})"
+
+
+class BotProfileWidget(Object):
+    """The widget a bot shows instead of its profile page, as
+    ``Chat.profile_widget`` carries it.
+
+    The Bot API has no such class: the fields follow TDLib's
+    ``botProfileWidget``. The bot sets the data with
+    :meth:`Client.set_profile_widget_data` and
+    :meth:`Client.set_profile_widget_chat_data`. New in oxigram, past
+    Pyrogram 2.0.106.
+
+    Attributes:
+        html (str): The widget's HTML code.
+        public_data (str): The data the widget shows everyone.
+        chat_data (str): The data the widget shows the current account.
+        can_send_queries (bool): Whether the widget can send queries to the
+            bot.
+        can_send_background_queries (bool): Whether the widget can send
+            queries to the bot in the background.
+    """
+
+    def __init__(
+        self,
+        *,
+        html: str = "",
+        public_data: str = "",
+        chat_data: str = "",
+        can_send_queries: bool = False,
+        can_send_background_queries: bool = False,
+    ) -> None:
+        self.html = html
+        self.public_data = public_data
+        self.chat_data = chat_data
+        self.can_send_queries = can_send_queries
+        self.can_send_background_queries = can_send_background_queries
+
+    @classmethod
+    def _from_dict(cls, data: dict[str, Any] | None) -> BotProfileWidget | None:
+        if not data:
+            return None
+        return cls(
+            html=data.get("html") or "",
+            public_data=data.get("public_data") or "",
+            chat_data=data.get("chat_data") or "",
+            can_send_queries=bool(data.get("can_send_queries")),
+            can_send_background_queries=bool(data.get("can_send_background_queries")),
+        )
