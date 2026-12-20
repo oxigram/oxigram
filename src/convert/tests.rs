@@ -337,7 +337,7 @@ pub(crate) fn tl_channel(id: i64, title: &str, megagroup: bool) -> tl::enums::Ch
     })
 }
 
-fn tl_message(
+pub(crate) fn tl_message(
     id: i32,
     text: &str,
     peer: tl::enums::Peer,

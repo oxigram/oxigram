@@ -68,6 +68,7 @@ from .payments import (
 )
 from .photo import Photo
 from .poll import Poll, PollOptionAdded, PollOptionDeleted
+from .reading import FactCheck
 from .reply import ReplyParameters, TextQuote
 from .reply_keyboard import ReplyKeyboardMarkup, ReplyMarkup, reply_markup_from_dict
 from .service import (
@@ -464,6 +465,8 @@ class Message(Update):
         business_connection_id (str): The id of the business connection the message
             arrived through, for messages of a connected business account
             (:attr:`Client.on_business_message`). ``None`` otherwise.
+        fact_check (FactCheck): The fact check Telegram added to the channel post, for
+            users in the countries it applies to. ``None`` without one.
         media_group_id (str): The id of the album the message is part of, the
             same on every message of the album. ``None`` outside albums.
         scheduled (bool): Whether the message is scheduled and not sent yet:
@@ -612,6 +615,7 @@ class Message(Update):
         self.community_chat_joined: CommunityChatJoined | None = None
         self.ton_wallet_transfer: TonWalletTransfer | None = None
         self.business_connection_id: str | None = None
+        self.fact_check: FactCheck | None = None
         self.media_group_id: str | None = None
         self.scheduled: bool | None = None
         self.from_scheduled: bool | None = None
@@ -714,6 +718,7 @@ class Message(Update):
         self.business_connection_id = data.get("business_connection_id")
         self.is_from_offline = bool(data.get("is_from_offline"))
         self.paid_star_count = data.get("paid_star_count")
+        self.fact_check = FactCheck._from_dict(client, data.get("fact_check"))
         self.is_paid_post = bool(data.get("is_paid_post"))
         self.suggested_post_info = SuggestedPostInfo._from_dict(data.get("suggested_post_info"))
         self.direct_messages_topic = DirectMessagesTopic._from_dict(

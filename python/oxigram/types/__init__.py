@@ -251,6 +251,12 @@ from .poll import (
     PollOptionDeleted,
 )
 from .profile import ChatPhoto, EmojiStatus, Restriction
+from .reading import (
+    FactCheck,
+    MessageReactor,
+    TranscribedAudio,
+    TranslatedText,
+)
 from .reply import ReplyParameters, TextQuote
 from .reply_keyboard import (
     ForceReply,
@@ -431,6 +437,7 @@ __all__ = [
     "Document",
     "EmojiStatus",
     "ExternalReplyInfo",
+    "FactCheck",
     "File",
     "Folder",
     "FolderInvite",
@@ -527,6 +534,7 @@ __all__ = [
     "MessageReactionCountUpdated",
     "MessageReactionUpdated",
     "MessageReactions",
+    "MessageReactor",
     "MyBoost",
     "Object",
     "OrderInfo",
@@ -618,6 +626,8 @@ __all__ = [
     "TransactionPartnerTelegramAds",
     "TransactionPartnerTelegramApi",
     "TransactionPartnerUser",
+    "TranscribedAudio",
+    "TranslatedText",
     "UniqueGift",
     "UniqueGiftBackdrop",
     "UniqueGiftBackdropColors",

@@ -179,6 +179,7 @@ from .methods.get_dialogs_count import get_dialogs_count
 from .methods.get_discussion_message import get_discussion_message
 from .methods.get_discussion_replies import get_discussion_replies
 from .methods.get_discussion_replies_count import get_discussion_replies_count
+from .methods.get_fact_checks import get_fact_checks
 from .methods.get_file import get_file
 from .methods.get_folder_invite_links import get_folder_invite_links
 from .methods.get_folders import get_folders
@@ -190,6 +191,8 @@ from .methods.get_managed_bot_access_settings import get_managed_bot_access_sett
 from .methods.get_managed_bot_token import get_managed_bot_token
 from .methods.get_me import get_me
 from .methods.get_media_group import get_media_group
+from .methods.get_message_reactors import get_message_reactors
+from .methods.get_message_read_date import get_message_read_date
 from .methods.get_messages import get_messages
 from .methods.get_my_boosts import get_my_boosts
 from .methods.get_my_description import get_my_description
@@ -272,6 +275,7 @@ from .methods.search_global import search_global
 from .methods.search_global_count import search_global_count
 from .methods.search_messages import search_messages
 from .methods.search_messages_count import search_messages_count
+from .methods.search_posts import search_posts
 from .methods.search_stories import search_stories
 from .methods.send_animation import send_animation
 from .methods.send_audio import send_audio
@@ -350,8 +354,11 @@ from .methods.stop_poll import stop_poll
 from .methods.stop_transmission import stop_transmission
 from .methods.stream_media import stream_media
 from .methods.terminate import terminate
+from .methods.transcribe_audio import transcribe_audio
 from .methods.transfer_business_account_stars import transfer_business_account_stars
 from .methods.transfer_gift import transfer_gift
+from .methods.translate_message_text import translate_message_text
+from .methods.translate_text import translate_text
 from .methods.unarchive_chats import unarchive_chats
 from .methods.unban_chat_member import unban_chat_member
 from .methods.unblock_user import unblock_user
@@ -755,6 +762,13 @@ class Client(ClientBase):
     delete_saved_history = delete_saved_history
     get_saved_reaction_tags = get_saved_reaction_tags
     set_saved_reaction_tag_title = set_saved_reaction_tag_title
+    get_message_read_date = get_message_read_date
+    get_message_reactors = get_message_reactors
+    translate_text = translate_text
+    translate_message_text = translate_message_text
+    transcribe_audio = transcribe_audio
+    get_fact_checks = get_fact_checks
+    search_posts = search_posts
     answer_web_app_query = answer_web_app_query
     get_managed_bot_token = get_managed_bot_token
     replace_managed_bot_token = replace_managed_bot_token

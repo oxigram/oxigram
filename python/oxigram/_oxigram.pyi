@@ -620,6 +620,12 @@ class PyClient:
         One page of the replies to a message (a channel post's comments) as
         `{"count", "messages"}`, newest first, skipping `offset`.
         """
+    async def get_fact_checks(self, /, chat_id: SupportsIndex, message_ids: SupportsGetItem[int, SupportsIndex]) -> Any:
+        """
+        The fact checks of messages `message_ids`, as a list of schema
+        `fact_check` (`null` for a message without one) in the same order
+        (`messages.getFactCheck`).
+        """
     async def get_folder_invite_links(self, /, folder_id: SupportsIndex) -> Any:
         """
         The shareable links of the folder `folder_id`, as a list of schema
@@ -650,6 +656,17 @@ class PyClient:
     async def get_me(self, /) -> Any:
         """
         Schema `user` for the logged-in account.
+        """
+    async def get_message_reactors(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, reaction: "dict[str, Any] | None" = None, offset: str | None = None, limit: SupportsIndex = 100) -> Any:
+        """
+        A page of up to `limit` of who reacted to a message, only with
+        `reaction` when given, from `offset` (none for the first page), as
+        `{"count", "reactors", "next_offset"}` (`messages.getMessageReactionsList`).
+        """
+    async def get_message_read_date(self, /, chat_id: SupportsIndex, message_id: SupportsIndex) -> int:
+        """
+        When the other side of a private chat read the account's message
+        `message_id`, as a unix time (`messages.getOutboxReadDate`).
         """
     async def get_messages(self, /, chat_id: SupportsIndex, message_ids: SupportsGetItem[int, SupportsIndex] | None = None, reply_to_message_ids: SupportsGetItem[int, SupportsIndex] | None = None) -> Any:
         """
@@ -987,6 +1004,13 @@ class PyClient:
         One page of a chat's search results as `{"count", "messages"}`,
         newest first; `filter` is a `MessagesFilter` value and
         `from_user` limits the results to one sender.
+        """
+    async def search_posts(self, /, hashtag: str | None = None, query: str | None = None, offset_rate: SupportsIndex = 0, offset_chat_id: SupportsIndex | None = None, offset_id: SupportsIndex = 0, limit: SupportsIndex = 100) -> Any:
+        """
+        One page of public channel posts with `hashtag` or matching `query`
+        as `{"count", "messages", "next_rate"}`, newest first
+        (`channels.searchPosts`). The next page starts at the previous
+        page's `next_rate`, after its last message's chat and id.
         """
     async def search_stories_page(self, /, hashtag: str | None = None, chat_id: SupportsIndex | None = None, offset: str = ..., limit: SupportsIndex = 100) -> Any:
         """
@@ -1405,6 +1429,11 @@ class PyClient:
         Mark tasks of a checklist as done (`completed`) or not done
         (`incompleted`), by their ids (`messages.toggleTodoCompleted`).
         """
+    async def transcribe_audio(self, /, chat_id: SupportsIndex, message_id: SupportsIndex) -> Any:
+        """
+        The text of the voice or video note `message_id`, as schema
+        `transcribed_audio` (`messages.transcribeAudio`).
+        """
     async def transfer_business_account_stars(self, /, business_connection_id: str, star_count: SupportsIndex) -> bool:
         """
         Move `star_count` Telegram Stars from a business account to the bot
@@ -1417,6 +1446,18 @@ class PyClient:
         the connection: for free (`payments.transferStarGift`), or paying up
         to `star_count` Telegram Stars from the account
         (`inputInvoiceStarGiftTransfer`).
+        """
+    async def translate_messages(self, /, chat_id: SupportsIndex, message_ids: SupportsGetItem[int, SupportsIndex], to_language_code: str, tone: str | None = None) -> Any:
+        """
+        The texts of messages `message_ids` translated to
+        `to_language_code`, in the style `tone` when given, as a list of
+        schema `translated_text` in the same order (`messages.translateText`).
+        """
+    async def translate_text(self, /, text: str, to_language_code: str, entities: "list[dict[str, Any]] | None" = None, tone: str | None = None) -> Any:
+        """
+        `text` with `entities` translated to `to_language_code`, in the
+        style `tone` when given, as schema `translated_text`
+        (`messages.translateText`).
         """
     async def unban_chat_member(self, /, chat_id: SupportsIndex, user_id: SupportsIndex) -> None:
         """

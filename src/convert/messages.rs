@@ -156,6 +156,10 @@ pub(crate) fn message_extra_fields(
     set("is_from_offline", json!(m.offline));
     set("paid_star_count", json!(m.paid_message_stars));
     set(
+        "fact_check",
+        m.factcheck.as_ref().map_or(Value::Null, fact_check_json),
+    );
+    set(
         "suggested_post_info",
         m.suggested_post
             .as_ref()

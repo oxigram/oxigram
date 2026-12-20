@@ -106,12 +106,15 @@ mod get_dialogs;
 mod get_dialogs_count;
 mod get_discussion_message;
 mod get_discussion_replies;
+mod get_fact_checks;
 mod get_folder_invite_links;
 mod get_folders;
 mod get_forum_topics;
 mod get_forum_topics_by_id;
 mod get_game_high_scores;
 mod get_me;
+mod get_message_reactors;
+mod get_message_read_date;
 mod get_messages;
 mod get_my_boosts;
 mod get_my_star_balance;
@@ -174,6 +177,7 @@ mod save_file;
 mod save_prepared_inline_message;
 mod search_global;
 mod search_messages;
+mod search_posts;
 mod search_stories_page;
 mod send_animation;
 mod send_audio;
@@ -249,8 +253,11 @@ mod toggle_peer_stories_hidden;
 mod toggle_stories_pinned;
 mod toggle_stories_pinned_to_top;
 mod toggle_todo_completed;
+mod transcribe_audio;
 mod transfer_business_account_stars;
 mod transfer_gift;
+mod translate_messages;
+mod translate_text;
 mod unban_chat_member;
 mod unpin_all_chat_messages;
 mod unpin_chat_message;
@@ -321,17 +328,17 @@ use crate::convert::{
     channel_full_info_fields, channel_member_json, chat_event_json, chat_full_info_fields,
     chat_joiner_json, chat_member_json, chat_reactions_json, custom_emoji_sticker_json,
     dialog_json, edited_message_json, emoji_status_json, entities_value, exported_invite_json,
-    first_new_message_json, folder_input_peers, folder_invite_json, folder_invite_link_json,
-    folders_json, forum_topics_page_json, found_stories_json, invite_link_json,
-    messages_envelope_parts, messages_page_json, my_boosts_json, new_messages_json,
-    owned_gifts_json, pack_inline_message_id, peer_from_marked, peer_json, peer_stories_json,
-    photo_json_from_photo, raw_message_json, raw_user_json, report_result_json, saved_dialogs_json,
-    saved_reaction_tags_json, sent_message_json, sticker_file_json, sticker_set_json,
-    stories_page_json, stories_views_json, story_album_json, story_albums_json,
-    story_reactions_page_json, story_views_page_json, unique_star_gift_json,
-    unpack_inline_message_id, update_json, updates_edited_message_json, updates_poll_json,
-    updates_stealth_mode_json, updates_story_json, user_chat_boosts_json, user_full_info_fields,
-    user_json, value_to_pyobject,
+    fact_check_json, first_new_message_json, folder_input_peers, folder_invite_json,
+    folder_invite_link_json, folders_json, forum_topics_page_json, found_stories_json,
+    invite_link_json, message_reactors_json, messages_envelope_parts, messages_page_json,
+    my_boosts_json, new_messages_json, owned_gifts_json, pack_inline_message_id, peer_from_marked,
+    peer_json, peer_stories_json, photo_json_from_photo, raw_message_json, raw_user_json,
+    report_result_json, saved_dialogs_json, saved_reaction_tags_json, sent_message_json,
+    sticker_file_json, sticker_set_json, stories_page_json, stories_views_json, story_album_json,
+    story_albums_json, story_reactions_page_json, story_views_page_json, transcribed_audio_json,
+    translated_texts_json, unique_star_gift_json, unpack_inline_message_id, update_json,
+    updates_edited_message_json, updates_poll_json, updates_stealth_mode_json, updates_story_json,
+    user_chat_boosts_json, user_full_info_fields, user_json, value_to_pyobject,
 };
 use crate::file_id::{
     FILE_TYPE_ANIMATION, FILE_TYPE_PHOTO, unpack_file_id_of_type, unpack_sendable_file_id,
