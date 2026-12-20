@@ -43,6 +43,7 @@ mod suggested_posts;
 #[cfg(test)]
 pub(crate) mod tests;
 mod updates;
+mod widgets;
 
 pub(crate) use chats::*;
 pub(crate) use entities::*;

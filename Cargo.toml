@@ -34,6 +34,8 @@ grammers-session = { git = "https://codeberg.org/Lonami/grammers", rev = "b2840b
 rusqlite = { version = "0.40", features = ["bundled"] }
 grammers-tl-parser = { git = "https://codeberg.org/Lonami/grammers", rev = "b2840bdc1db78047a874ea9dab8996b566097bc4" }
 grammers-tl-types = { git = "https://codeberg.org/Lonami/grammers", rev = "b2840bdc1db78047a874ea9dab8996b566097bc4" }
+# widget HTML arrives gzipped (src/convert/widgets.rs); grammers already pulls it in
+flate2 = "1"
 mime_guess = "2"
 pyo3 = { version = "0.30", features = [
     # no `extension-module`: maturin sets PYO3_BUILD_EXTENSION_MODULE for

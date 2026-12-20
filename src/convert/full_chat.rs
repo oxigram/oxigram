@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use super::bot_services::community_json;
 use super::share_themes::{share_theme_json, ton_wallet_card_json};
+use super::widgets;
 use super::*;
 
 /// The keys every full chat carries (`null` when unset), so the shape is
@@ -152,7 +153,7 @@ pub(crate) fn profile_audios_json(reply: &tl::enums::users::SavedMusic) -> Value
 fn profile_widget_json(widget: &tl::enums::BotProfileWidget) -> Value {
     let tl::enums::BotProfileWidget::Widget(w) = widget;
     json!({
-        "html": String::from_utf8_lossy(&w.payload),
+        "html": widgets::widget_html(&w.payload),
         "public_data": w.public_data.as_deref().unwrap_or_default(),
         "chat_data": w.chat_data.as_deref().unwrap_or_default(),
         "can_send_queries": w.can_query,
@@ -617,7 +618,7 @@ mod tests {
             tl::types::BotProfileWidget {
                 can_query: true,
                 background_query: false,
-                payload: b"<b>hi</b>".to_vec(),
+                payload: widgets::tests::gzipped("<b>hi</b>"),
                 public_data: Some("{}".into()),
                 public_data_hash: Some(1),
                 chat_data: None,
