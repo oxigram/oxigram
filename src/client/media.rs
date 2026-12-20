@@ -121,6 +121,8 @@ impl MediaKind {
             "voice" => Self::Voice,
             "animation" => Self::Animation,
             "document" => Self::Document,
+            // InputMediaSticker (past Pyrogram 2.0.106; poll options)
+            "sticker" => Self::Sticker,
             _ => return None,
         })
     }
@@ -255,6 +257,16 @@ impl MediaKind {
         if matches!(self, Self::Animation) {
             attributes.push(tl::enums::DocumentAttribute::Animated);
         }
+        if let (Self::Sticker, Some(emoji)) = (self, &fields.emoji) {
+            attributes.push(tl::enums::DocumentAttribute::Sticker(
+                tl::types::DocumentAttributeSticker {
+                    mask: false,
+                    alt: emoji.clone(),
+                    stickerset: tl::enums::InputStickerSet::Empty,
+                    mask_coords: None,
+                },
+            ));
+        }
         attributes
     }
 }
@@ -272,6 +284,8 @@ pub(crate) struct MediaFields {
     pub height: i32,
     pub performer: Option<String>,
     pub title: Option<String>,
+    /// An uploaded sticker's emoji (`InputMediaSticker.emoji`).
+    pub emoji: Option<String>,
     /// Called as `progress(read, total)` while the file uploads (see
     /// [`ProgressReader`]).
     pub progress: Option<Py<PyAny>>,
@@ -289,6 +303,7 @@ impl MediaFields {
             height: meta.height.unwrap_or(0),
             performer: meta.performer.clone(),
             title: meta.title.clone(),
+            emoji: meta.emoji.clone(),
             ..Self::default()
         }
     }
@@ -315,6 +330,8 @@ pub(crate) struct InputMediaArg {
     performer: Option<String>,
     #[serde(default)]
     title: Option<String>,
+    #[serde(default)]
+    emoji: Option<String>,
     #[serde(default)]
     pub(crate) caption: Option<String>,
     #[serde(default)]
@@ -1272,6 +1289,18 @@ mod tests {
     fn documents_and_stickers_carry_only_the_filename() {
         for kind in [MediaKind::Document, MediaKind::Sticker] {
             assert!(matches!(attributes(kind).as_slice(), [Attr::Filename(_)]));
+        }
+    }
+
+    #[test]
+    fn uploaded_stickers_carry_their_emoji() {
+        let fields = MediaFields {
+            emoji: Some("🙂".into()),
+            ..MediaFields::default()
+        };
+        match MediaKind::Sticker.attributes(&fields, "s.webp").as_slice() {
+            [Attr::Filename(_), Attr::Sticker(sticker)] => assert_eq!(sticker.alt, "🙂"),
+            other => panic!("unexpected attributes: {other:?}"),
         }
     }
 

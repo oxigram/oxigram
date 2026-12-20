@@ -482,6 +482,162 @@ class InputMediaDocument(InputMedia):
         self.thumb = thumb
 
 
+class InputMediaSticker(InputMedia):
+    """A sticker to attach to a poll option (:class:`~oxigram.types.InputPollOption`).
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        media (str | BinaryIO): The sticker: a local file path (a ``str``
+            naming a file that exists, or a :class:`~pathlib.Path`) of a
+            ``.webp``, ``.tgs`` or ``.webm`` sticker, an HTTP(S) URL of a
+            ``.webp`` sticker for Telegram to download, the ``file_id`` of a
+            sticker already on Telegram, or raw bytes or a binary file object
+            (its ``.name``, if any, names the upload).
+        emoji (str): The emoji the sticker stands for; for uploaded stickers
+            only.
+    """
+
+    _kind: ClassVar[str] = "sticker"
+
+    def __init__(self, media: str | BinaryIO | Any, emoji: str | None = None) -> None:
+        super().__init__(media, None)
+        self.emoji = emoji
+
+    def _to_native_meta(self) -> dict[str, Any]:
+        return {"kind": self._kind, "emoji": self.emoji}
+
+
+class InputMediaLocation(InputMedia):
+    """A location to attach to a poll, a quiz's explanation or a poll option
+    (:meth:`Client.send_poll`, :class:`~oxigram.types.InputPollOption`).
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        latitude (float): The location's latitude.
+        longitude (float): The location's longitude.
+        horizontal_accuracy (float): The radius of uncertainty of the
+            location, in meters: 0-1500.
+    """
+
+    _kind: ClassVar[str] = "location"
+
+    def __init__(
+        self, latitude: float, longitude: float, horizontal_accuracy: float | None = None
+    ) -> None:
+        super().__init__(None, None)
+        self.latitude = latitude
+        self.longitude = longitude
+        self.horizontal_accuracy = horizontal_accuracy
+
+    def _to_native_meta(self) -> dict[str, Any]:
+        return {
+            "kind": self._kind,
+            "latitude": float(self.latitude),
+            "longitude": float(self.longitude),
+            "horizontal_accuracy": self.horizontal_accuracy,
+        }
+
+    def __repr__(self) -> str:
+        return f"InputMediaLocation(latitude={self.latitude!r}, longitude={self.longitude!r})"
+
+
+class InputMediaVenue(InputMedia):
+    """A venue to attach to a poll, a quiz's explanation or a poll option
+    (:meth:`Client.send_poll`, :class:`~oxigram.types.InputPollOption`).
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        latitude (float): The venue's latitude.
+        longitude (float): The venue's longitude.
+        title (str): The venue's name.
+        address (str): The venue's address.
+        foursquare_id (str): The venue's Foursquare id.
+        foursquare_type (str): The venue's Foursquare type, such as
+            ``"arts_entertainment/default"`` or ``"food/icecream"``.
+        google_place_id (str): The venue's Google Places id, used instead of
+            ``foursquare_id`` when given.
+        google_place_type (str): The venue's Google Places type.
+    """
+
+    _kind: ClassVar[str] = "venue"
+
+    def __init__(
+        self,
+        latitude: float,
+        longitude: float,
+        title: str,
+        address: str,
+        foursquare_id: str | None = None,
+        foursquare_type: str | None = None,
+        google_place_id: str | None = None,
+        google_place_type: str | None = None,
+    ) -> None:
+        super().__init__(None, None)
+        self.latitude = latitude
+        self.longitude = longitude
+        self.title = title
+        self.address = address
+        self.foursquare_id = foursquare_id
+        self.foursquare_type = foursquare_type
+        self.google_place_id = google_place_id
+        self.google_place_type = google_place_type
+
+    def _to_native_meta(self) -> dict[str, Any]:
+        if self.google_place_id:
+            provider, venue_id, venue_type = (
+                "gplaces",
+                self.google_place_id,
+                self.google_place_type or "",
+            )
+        elif self.foursquare_id:
+            provider, venue_id, venue_type = (
+                "foursquare",
+                self.foursquare_id,
+                self.foursquare_type or "",
+            )
+        else:
+            provider, venue_id, venue_type = "", "", ""
+        return {
+            "kind": self._kind,
+            "latitude": float(self.latitude),
+            "longitude": float(self.longitude),
+            "title": self.title,
+            "address": self.address,
+            "provider": provider,
+            "venue_id": venue_id,
+            "venue_type": venue_type,
+        }
+
+    def __repr__(self) -> str:
+        return f"InputMediaVenue(title={self.title!r})"
+
+
+class InputMediaLink(InputMedia):
+    """An HTTP link to attach to a poll option
+    (:class:`~oxigram.types.InputPollOption`).
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        url (str): The link's HTTP(S) URL.
+    """
+
+    _kind: ClassVar[str] = "link"
+
+    def __init__(self, url: str) -> None:
+        super().__init__(None, None)
+        self.url = url
+
+    def _to_native_meta(self) -> dict[str, Any]:
+        return {"kind": self._kind, "url": self.url}
+
+    def __repr__(self) -> str:
+        return f"InputMediaLink(url={self.url!r})"
+
+
 class InputPaidMedia(Object):
     """A photo or video to send as paid media, with
     :meth:`Client.send_paid_media`: :class:`InputPaidMediaPhoto` or

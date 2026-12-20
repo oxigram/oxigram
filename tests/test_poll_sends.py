@@ -14,7 +14,7 @@ from test_message_effects import run
 SENT = envelope("ok", message_id=50)["message"]
 
 # What a Pyrogram-style send_poll passed to the core before the settings past
-# Pyrogram 2.0.106; ``extras`` stays None for it.
+# Pyrogram 2.0.106; ``extras``, ``media`` and ``live_videos`` stay None for it.
 PYROGRAM_CALL = {
     "chat_id": 111,
     "question": "**Q?**",
@@ -31,6 +31,8 @@ PYROGRAM_CALL = {
     "send_options": None,
     "reply_markup": None,
     "extras": None,
+    "media": None,
+    "live_videos": None,
 }
 
 

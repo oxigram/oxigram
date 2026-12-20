@@ -7,13 +7,26 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from ...enums import ParseMode, PollType
-from ...types import InputPollOption, Message, MessageEntity
+from ...types import InputMedia, InputPollOption, Message, MessageEntity
 from ...types.reply_keyboard import ReplyMarkup
 from ...utils import datetime_to_timestamp
+from ._inputs import _normalize_media_input, _normalize_thumb
 
 if TYPE_CHECKING:
     from ...types import ReplyParameters
     from .. import Client
+
+
+# The media kinds a poll and a quiz explanation (the Bot API's
+# `InputPollMedia`), and an option (`InputPollOptionMedia`), can hold.
+_POLL_MEDIA = frozenset(
+    {"animation", "audio", "document", "live_photo", "location", "photo", "venue", "video"}
+)
+_OPTION_MEDIA = frozenset(
+    {"animation", "link", "live_photo", "location", "photo", "sticker", "venue", "video"}
+)
+# kinds sent as they are, with no file
+_PLACE_KINDS = frozenset({"location", "venue", "link"})
 
 
 async def send_poll(
@@ -56,6 +69,8 @@ async def send_poll(
     description_entities: list[MessageEntity] | None = None,
     members_only: bool | None = None,
     country_codes: list[str] | None = None,
+    media: InputMedia | None = None,
+    explanation_media: InputMedia | None = None,
 ) -> Message:
     """Send a poll, or a quiz with one or more correct answers.
 
@@ -153,13 +168,31 @@ async def send_poll(
         country_codes: The two-letter ISO 3166-1 alpha-2 codes of the
             countries whose users can vote; every country's if left out. New
             in oxigram, past Pyrogram 2.0.106.
+        media: Media to attach to the poll's description
+            (:attr:`~oxigram.types.Poll.media`): an
+            :class:`~oxigram.types.InputMediaAnimation`,
+            :class:`~oxigram.types.InputMediaAudio`,
+            :class:`~oxigram.types.InputMediaDocument`,
+            :class:`~oxigram.types.InputMediaLivePhoto`,
+            :class:`~oxigram.types.InputMediaLocation`,
+            :class:`~oxigram.types.InputMediaPhoto`,
+            :class:`~oxigram.types.InputMediaVenue` or
+            :class:`~oxigram.types.InputMediaVideo`; its caption is ignored.
+            Options take media of their own
+            (:attr:`~oxigram.types.InputPollOption.media`). New in oxigram,
+            past Pyrogram 2.0.106.
+        explanation_media: Media to attach to a quiz's explanation
+            (:attr:`~oxigram.types.Poll.explanation_media`), of the kinds
+            ``media`` takes. New in oxigram, past Pyrogram 2.0.106.
 
     Returns:
         The sent message.
 
     Raises:
         ValueError: When both ``reply_to_message_id`` and ``reply_parameters``
-            are given, or both ``correct_option_id`` and ``correct_option_ids``.
+            are given, or both ``correct_option_id`` and ``correct_option_ids``,
+            or when media of a kind the poll, its explanation or an option
+            can't hold is given.
 
     Example:
         ```python
@@ -185,19 +218,55 @@ async def send_poll(
         question, extras["question_entities"] = await self._parse_text_entities(
             question, question_parse_mode, question_entities
         )
+    # files go beside the poll as album members do; the media slots name
+    # them by index
+    files: list[tuple[Any, Any | None, dict[str, Any]]] = []
+    live_videos: list[Any] = []
+
+    def add_media(value: Any, allowed: frozenset[str], what: str) -> dict[str, Any] | None:
+        if value is None:
+            return None
+        kind = getattr(value, "_kind", "")
+        if not isinstance(value, InputMedia) or kind not in allowed:
+            raise ValueError(f"{value.__class__.__name__} can't be attached to {what}")
+        if kind in _PLACE_KINDS:
+            return value._to_native_meta()
+        live_video = None
+        if kind == "live_photo":
+            # the still photo is the file; its video rides beside it
+            live_video, _ = _normalize_media_input(value.media, None, "live photo")
+            file, file_name = _normalize_media_input(getattr(value, "photo", None), None, "photo")
+        else:
+            file, file_name = _normalize_media_input(value.media, None, kind)
+        meta = {**value._to_native_meta(), "file_name": file_name}
+        files.append((file, _normalize_thumb(getattr(value, "thumb", None)), meta))
+        live_videos.append(live_video)
+        return {"kind": "file", "index": len(files) - 1}
+
     texts: list[str] = []
     option_entities: list[list[dict[str, Any]] | None] = []
+    option_media: list[dict[str, Any] | None] = []
     for option in options:
         if isinstance(option, InputPollOption):
             text, entities = await self._parse_text_entities(
                 option.text, option.text_parse_mode, option.text_entities
             )
+            option_media.append(add_media(option.media, _OPTION_MEDIA, "a poll option"))
         else:
             text, entities = option, None
+            option_media.append(None)
         texts.append(text)
         option_entities.append(entities)
     if any(option_entities):
         extras["option_entities"] = option_entities
+    if any(option_media):
+        extras["option_media"] = option_media
+    if media is not None:
+        extras["media"] = add_media(media, _POLL_MEDIA, "a poll")
+    if explanation_media is not None:
+        extras["explanation_media"] = add_media(
+            explanation_media, _POLL_MEDIA, "a quiz explanation"
+        )
     if description:
         extras["description"], extras["description_entities"] = await self._parse_text_entities(
             description, description_parse_mode, description_entities
@@ -252,4 +321,6 @@ async def send_poll(
         ),
         await self._reply_markup(reply_markup),
         extras or None,
+        files or None,
+        live_videos if any(live_videos) else None,
     )

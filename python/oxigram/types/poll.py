@@ -25,6 +25,7 @@ from .user import User
 if TYPE_CHECKING:
     from ..client import Client
     from ..enums import ParseMode
+    from .input_media import InputMedia
     from .message import Message
 
 
@@ -50,6 +51,17 @@ class InputPollOption(Object):
             formatting is kept.
         text_entities (list[MessageEntity]): Formatting entities to send with
             ``text``, instead of parsing it. ``text`` is then sent verbatim.
+        media (InputMedia): Media to attach to the option: an
+            :class:`~oxigram.types.InputMediaAnimation`,
+            :class:`~oxigram.types.InputMediaLink`,
+            :class:`~oxigram.types.InputMediaLivePhoto`,
+            :class:`~oxigram.types.InputMediaLocation`,
+            :class:`~oxigram.types.InputMediaPhoto`,
+            :class:`~oxigram.types.InputMediaSticker`,
+            :class:`~oxigram.types.InputMediaVenue` or
+            :class:`~oxigram.types.InputMediaVideo`; its caption is ignored.
+            Once an option has media, Telegram numbers the options itself, so
+            their :attr:`~oxigram.types.PollOption.data` isn't their index.
     """
 
     def __init__(
@@ -57,10 +69,12 @@ class InputPollOption(Object):
         text: str,
         text_parse_mode: ParseMode | None = None,
         text_entities: list[MessageEntity] | None = None,
+        media: InputMedia | None = None,
     ) -> None:
         self.text = text
         self.text_parse_mode = text_parse_mode
         self.text_entities = text_entities
+        self.media = media
 
 
 class PollOption(FromDict):
