@@ -13,6 +13,7 @@ from .profile import restrictions as _restrictions
 if TYPE_CHECKING:
     from ..client import Client
     from .chat import Chat
+    from .gifts import UniqueGiftColors
     from .profile import Restriction
 
 
@@ -61,6 +62,52 @@ class User(FromDict):
         photo (ChatPhoto): The user's current profile photo.
         restrictions (list[Restriction]): Why the user is restricted, and on
             which platforms. ``None`` when they aren't.
+        added_to_attachment_menu (bool): ``True`` when the account added the bot
+            to its attachment menu, ``None`` otherwise. New in oxigram, past
+            Pyrogram 2.0.106.
+        can_join_groups (bool): For a bot, whether it can be added to groups.
+            ``None`` for users. New in oxigram, past Pyrogram 2.0.106.
+        can_read_all_group_messages (bool): For a bot, whether its privacy mode
+            is off, so it sees every message in groups. ``None`` for users. New
+            in oxigram, past Pyrogram 2.0.106.
+        supports_inline_queries (bool): For a bot, whether it answers inline
+            queries. ``None`` for users. New in oxigram, past Pyrogram 2.0.106.
+        can_connect_to_business (bool): For a bot, whether it can be connected
+            to a Telegram Business account to manage it. ``None`` for users. New
+            in oxigram, past Pyrogram 2.0.106.
+        has_main_web_app (bool): For a bot, whether it has a main Web App.
+            ``None`` for users. New in oxigram, past Pyrogram 2.0.106.
+        has_topics_enabled (bool): For a bot, whether forum topics are on in
+            private chats with it. ``None`` for users. New in oxigram, past
+            Pyrogram 2.0.106.
+        allows_users_to_create_topics (bool): For a bot, whether users may
+            create and delete topics in private chats with it. ``None`` for
+            users. New in oxigram, past Pyrogram 2.0.106.
+        can_manage_bots (bool): For a bot, whether other bots can be created for
+            it to control. ``None`` for users. New in oxigram, past Pyrogram
+            2.0.106.
+        supports_guest_queries (bool): For a bot, whether it answers guest
+            queries from chats it isn't a member of. ``None`` for users. New in
+            oxigram, past Pyrogram 2.0.106.
+        supports_join_request_queries (bool): For a bot, whether it processes
+            join request queries and can be assigned to do so. ``None`` for
+            users. New in oxigram, past Pyrogram 2.0.106.
+        active_usernames (list[str]): Every active username of the user. New in
+            oxigram, past Pyrogram 2.0.106.
+        accent_color_id (int): The accent color of the user's name and of the
+            backgrounds of their photo, reply headers and link previews: one of
+            Telegram's accent colors. New in oxigram, past Pyrogram 2.0.106.
+        background_custom_emoji_id (str): The custom emoji the user chose for
+            their reply header and link preview backgrounds. New in oxigram,
+            past Pyrogram 2.0.106.
+        profile_accent_color_id (int): The accent color of the user's profile
+            background. New in oxigram, past Pyrogram 2.0.106.
+        profile_background_custom_emoji_id (str): The custom emoji the user
+            chose for their profile background. New in oxigram, past Pyrogram
+            2.0.106.
+        unique_gift_colors (UniqueGiftColors): The colors of a unique gift the
+            user wears for their name, replies and link previews. New in
+            oxigram, past Pyrogram 2.0.106.
     """
 
     def __init__(
@@ -89,8 +136,28 @@ class User(FromDict):
         phone_number: str | None = None,
         photo: dict[str, Any] | ChatPhoto | None = None,
         restrictions: list[dict[str, Any]] | list[Restriction] | None = None,
+        *,
+        added_to_attachment_menu: bool | None = None,
+        can_join_groups: bool | None = None,
+        can_read_all_group_messages: bool | None = None,
+        supports_inline_queries: bool | None = None,
+        can_connect_to_business: bool | None = None,
+        has_main_web_app: bool | None = None,
+        has_topics_enabled: bool | None = None,
+        allows_users_to_create_topics: bool | None = None,
+        can_manage_bots: bool | None = None,
+        supports_guest_queries: bool | None = None,
+        supports_join_request_queries: bool | None = None,
+        active_usernames: list[str] | None = None,
+        accent_color_id: int | None = None,
+        background_custom_emoji_id: str | None = None,
+        profile_accent_color_id: int | None = None,
+        profile_background_custom_emoji_id: str | None = None,
+        unique_gift_colors: dict[str, Any] | UniqueGiftColors | None = None,
         **_extra: Any,
     ) -> None:
+        from .gifts import UniqueGiftColors
+
         self.id = id
         self.is_bot = is_bot
         self.first_name = first_name
@@ -126,6 +193,28 @@ class User(FromDict):
         self.photo = ChatPhoto(**photo) if isinstance(photo, dict) else photo
         self.restrictions: list[Restriction] | None = (
             _restrictions(restrictions) if restrictions else None
+        )
+        # past Pyrogram 2.0.106: bot capabilities, usernames and colors
+        self.added_to_attachment_menu = added_to_attachment_menu
+        self.can_join_groups = can_join_groups
+        self.can_read_all_group_messages = can_read_all_group_messages
+        self.supports_inline_queries = supports_inline_queries
+        self.can_connect_to_business = can_connect_to_business
+        self.has_main_web_app = has_main_web_app
+        self.has_topics_enabled = has_topics_enabled
+        self.allows_users_to_create_topics = allows_users_to_create_topics
+        self.can_manage_bots = can_manage_bots
+        self.supports_guest_queries = supports_guest_queries
+        self.supports_join_request_queries = supports_join_request_queries
+        self.active_usernames = active_usernames
+        self.accent_color_id = accent_color_id
+        self.background_custom_emoji_id = background_custom_emoji_id
+        self.profile_accent_color_id = profile_accent_color_id
+        self.profile_background_custom_emoji_id = profile_background_custom_emoji_id
+        self.unique_gift_colors: UniqueGiftColors | None = (
+            UniqueGiftColors._from_dict(unique_gift_colors)
+            if isinstance(unique_gift_colors, dict)
+            else unique_gift_colors
         )
         self._client: Client | None = None
 

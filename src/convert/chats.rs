@@ -39,7 +39,7 @@ pub(crate) fn raw_user_json(user: &tl::enums::User) -> Value {
             } else {
                 user_status_fields(u.status.as_ref())
             };
-            versioned(json!({
+            let user = versioned(json!({
                 "id": u.id,
                 "is_self": u.is_self,
                 "is_contact": u.contact,
@@ -64,7 +64,43 @@ pub(crate) fn raw_user_json(user: &tl::enums::User) -> Value {
                 "phone_number": u.phone,
                 "photo": profile::user_photo_json(u),
                 "restrictions": profile::restrictions_json(u.restriction_reason.as_deref()),
-            }))
+            }));
+            // past Pyrogram 2.0.106: what a bot can do (null for users),
+            // usernames and colors
+            let bot = |flag: bool| if u.bot { json!(flag) } else { Value::Null };
+            let user = extend_object(
+                user,
+                [
+                    (
+                        "added_to_attachment_menu",
+                        json!(u.attach_menu_enabled.then_some(true)),
+                    ),
+                    ("can_join_groups", bot(!u.bot_nochats)),
+                    ("can_read_all_group_messages", bot(u.bot_chat_history)),
+                    (
+                        "supports_inline_queries",
+                        bot(u.bot_inline_placeholder.is_some()),
+                    ),
+                    ("can_connect_to_business", bot(u.bot_business)),
+                    ("has_main_web_app", bot(u.bot_has_main_app)),
+                    ("has_topics_enabled", bot(u.bot_forum_view)),
+                    (
+                        "allows_users_to_create_topics",
+                        bot(u.bot_forum_can_manage_topics),
+                    ),
+                    ("can_manage_bots", bot(u.bot_can_manage_bots)),
+                    ("supports_guest_queries", bot(u.bot_guestchat)),
+                    ("supports_join_request_queries", bot(u.bot_guard)),
+                    (
+                        "active_usernames",
+                        active_usernames_json(u.username.as_ref(), u.usernames.as_ref()),
+                    ),
+                ],
+            );
+            extend_object(
+                user,
+                peer_color_fields(u.id, u.color.as_ref(), u.profile_color.as_ref()),
+            )
         }
         tl::enums::User::Empty(empty) => versioned(json!({
             "id": empty.id,

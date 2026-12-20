@@ -2331,3 +2331,39 @@ fn raw_chats_carry_colors_emoji_status_and_usernames() {
     assert_eq!(user["active_usernames"], json!(["alice"]));
     assert_eq!(raw_chat_json(&tl_group(9, "Pals"))["accent_color_id"], 2);
 }
+
+/// Bots carry what they can do; users leave it null. Both carry their
+/// usernames and colors (past Pyrogram 2.0.106).
+#[test]
+fn raw_users_carry_bot_capabilities_and_colors() {
+    let value = raw_user_json(&raw_user(None));
+    assert!(value["can_join_groups"].is_null());
+    assert!(value["supports_inline_queries"].is_null());
+    assert!(value["added_to_attachment_menu"].is_null());
+    assert_eq!(value["active_usernames"], json!(["alice"]));
+    assert_eq!(value["accent_color_id"], 0);
+
+    let mut bot = raw_user(None);
+    let tl::enums::User::User(u) = &mut bot else {
+        unreachable!()
+    };
+    u.bot = true;
+    u.bot_chat_history = true;
+    u.bot_inline_placeholder = Some(String::new());
+    u.bot_business = true;
+    u.bot_guard = true;
+    u.color = Some(tl::enums::PeerColor::Color(tl::types::PeerColor {
+        color: Some(6),
+        background_emoji_id: Some(5),
+    }));
+    let value = raw_user_json(&bot);
+    assert_eq!(value["can_join_groups"], true);
+    assert_eq!(value["can_read_all_group_messages"], true);
+    assert_eq!(value["supports_inline_queries"], true);
+    assert_eq!(value["can_connect_to_business"], true);
+    assert_eq!(value["supports_join_request_queries"], true);
+    assert_eq!(value["has_main_web_app"], false);
+    assert_eq!(value["can_manage_bots"], false);
+    assert_eq!(value["accent_color_id"], 6);
+    assert_eq!(value["background_custom_emoji_id"], "5");
+}

@@ -133,3 +133,32 @@ def test_get_chat_fills_the_full_details():
     assert chat.first_profile_audio.title == "Song"
     assert isinstance(chat.guard_bot, User) and chat.guard_bot.id == 7
     assert chat.parent_chat is None and chat.max_reaction_count is None
+
+
+def test_users_carry_bot_capabilities_and_colors():
+    from oxigram.types import User
+
+    bot = User._from_dict(
+        {
+            "v": 1,
+            "id": 7,
+            "is_bot": True,
+            "first_name": "Bot",
+            "can_join_groups": True,
+            "supports_inline_queries": False,
+            "supports_join_request_queries": True,
+            "active_usernames": ["the_bot"],
+            "accent_color_id": 4,
+            "unique_gift_colors": COLORS,
+        }
+    )
+    assert bot is not None
+    assert bot.can_join_groups is True
+    assert bot.supports_inline_queries is False
+    assert bot.supports_join_request_queries is True
+    assert bot.can_manage_bots is None
+    assert bot.active_usernames == ["the_bot"]
+    assert bot.accent_color_id == 4
+    assert isinstance(bot.unique_gift_colors, UniqueGiftColors)
+    user = User._from_dict({"v": 1, "id": 8, "first_name": "U"})
+    assert user is not None and user.can_join_groups is None and user.unique_gift_colors is None
