@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC
+from pathlib import Path
 
 import pytest
 
@@ -300,7 +301,71 @@ def test_legacy_client_keeps_the_class_level_and_sync_surface(tmp_path):
     assert getattr(pyrogram.Client.send_message, "__oxigram_sync__", False)
 
 
+_PYROGRAM_MODULES = [
+    line
+    for line in (Path(__file__).parent / "pyrogram_modules.txt").read_text().splitlines()
+    if line and not line.startswith("#")
+]
+
+
+@pytest.mark.parametrize("prefix", ["pyrogram", "hydrogram"])
+def test_shims_import_every_pyrogram_module_path(prefix):
+    """Bots import from Pyrogram's deep paths too
+    (``pyrogram.errors.exceptions.bad_request_400``,
+    ``pyrogram.types.messages_and_media.message``, ...): every one of them
+    imports, and what it exports is the oxigram object of that name."""
+    import importlib
+    import inspect
+
+    import oxigram
+    import oxigram.errors
+    import oxigram.types.formatted
+
+    oxigram_objects = {
+        **{n: getattr(oxigram.errors, n) for n in oxigram.errors.__all__},
+        **vars(oxigram.types),
+        **vars(oxigram.enums),
+        **vars(oxigram.handlers),
+        "Client": oxigram.client.legacy.Client,
+        "Str": oxigram.types.formatted.Str,
+    }
+    del oxigram_objects["Link"]  # checked below
+    for path in _PYROGRAM_MODULES:
+        module = importlib.import_module(f"{prefix}.{path}")
+        parent, _, leaf = f"{prefix}.{path}".rpartition(".")
+        assert getattr(importlib.import_module(parent), leaf) is module
+        for name, value in vars(module).items():
+            if inspect.isclass(value) and name[:1].isupper() and name in oxigram_objects:
+                assert value is oxigram_objects[name], (path, name)
+        leaf_class = "".join(word.title() for word in leaf.split("_"))
+        if path.count(".") == 2 and not path.startswith("errors"):
+            # a leaf module holds the class it is named after
+            assert getattr(module, leaf_class) is oxigram_objects[leaf_class], path
+    # the mention link, not oxigram.types.Link (a poll media type)
+    user_module = importlib.import_module(f"{prefix}.types.user_and_chats.user")
+    assert user_module.Link is oxigram.types.formatted.Link
+
+
+def test_shim_error_modules_group_errors_by_code():
+    import oxigram.errors
+    from pyrogram.errors import FloodWait, PeerIdInvalid
+    from pyrogram.errors.exceptions import bad_request_400, flood_420, forbidden_403
+    from pyrogram.errors.exceptions.bad_request_400 import BadRequest
+    from pyrogram.errors.rpc_error import RPCError, UnknownError
+
+    assert bad_request_400.PeerIdInvalid is PeerIdInvalid
+    assert flood_420.FloodWait is FloodWait
+    assert BadRequest is oxigram.errors.BadRequest
+    assert RPCError is oxigram.errors.RPCError and UnknownError is oxigram.errors.UnknownError
+    assert not hasattr(bad_request_400, "FloodWait")
+    for module, code in ((bad_request_400, 400), (flood_420, 420), (forbidden_403, 403)):
+        classes = [v for v in vars(module).values() if isinstance(v, type) and v is not RPCError]
+        assert len(classes) > 5
+        assert all(code == cls.CODE for cls in classes)
+
+
 def test_shim_transport_errors_and_constants():
+    import pyrogram
     from pyrogram.errors import (
         BadMsgNotification,
         CDNFileHashMismatch,
@@ -327,3 +392,4 @@ def test_shim_transport_errors_and_constants():
         -2147483647,
     )
     assert (MAX_USER_ID_OLD, MAX_USER_ID) == (2147483647, 999999999999)
+    assert pyrogram.crypto_executor is not None

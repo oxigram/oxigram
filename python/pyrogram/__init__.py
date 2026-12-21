@@ -6,17 +6,28 @@ the two would win the import). Written clean-room — no Pyrogram code is used.
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+
 from oxigram import (
     ContinuePropagation,
     StopPropagation,
     StopTransmission,
     __version__,
+    _legacy_layout,
     compose,
     idle,
 )
-from oxigram.client.legacy import Client
 
-from . import emoji, enums, errors, filters, handlers, raw, sync, types, utils
+from . import client, emoji, enums, errors, filters, handlers, raw, sync, types, utils
+from .client import Client
+
+# Pyrogram's module paths (errors.exceptions.bad_request_400,
+# types.messages_and_media, handlers.message_handler, ...).
+_legacy_layout.install(__name__)
+
+# Pyrogram's session layer decrypts on this executor; nothing here uses it,
+# code that does still finds it. Its thread starts on first use.
+crypto_executor = ThreadPoolExecutor(1, thread_name_prefix="CryptoWorker")
 
 __all__ = [
     "Client",
@@ -24,7 +35,9 @@ __all__ = [
     "StopPropagation",
     "StopTransmission",
     "__version__",
+    "client",
     "compose",
+    "crypto_executor",
     "emoji",
     "enums",
     "errors",
