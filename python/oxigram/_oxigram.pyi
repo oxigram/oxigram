@@ -737,6 +737,11 @@ class PyClient:
         The account's folders as schema `folders` (`messages.getDialogFilters`),
         their chats looked up with `messages.getPeerDialogs`.
         """
+    async def get_forum_topic_icon_stickers(self, /) -> Any:
+        """
+        The custom emoji any user may set as a forum topic's icon, as schema
+        `sticker_set` (the default topic icons set).
+        """
     async def get_forum_topics(self, /, chat_id: SupportsIndex, query: str | None = None, limit: SupportsIndex = 100, offset_date: SupportsIndex = 0, offset_id: SupportsIndex = 0, offset_topic: SupportsIndex = 0) -> Any:
         """
         One page of a forum's topics, most recently active first, as

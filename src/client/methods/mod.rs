@@ -125,6 +125,7 @@ mod get_discussion_replies;
 mod get_fact_checks;
 mod get_folder_invite_links;
 mod get_folders;
+mod get_forum_topic_icon_stickers;
 mod get_forum_topics;
 mod get_forum_topics_by_id;
 mod get_game_high_scores;

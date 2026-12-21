@@ -203,6 +203,7 @@ from .methods.get_fact_checks import get_fact_checks
 from .methods.get_file import get_file
 from .methods.get_folder_invite_links import get_folder_invite_links
 from .methods.get_folders import get_folders
+from .methods.get_forum_topic_icon_stickers import get_forum_topic_icon_stickers
 from .methods.get_forum_topics import get_forum_topics
 from .methods.get_forum_topics_by_id import get_forum_topics_by_id
 from .methods.get_game_high_scores import get_game_high_scores
@@ -950,6 +951,7 @@ class Client(ClientBase):
     delete_forum_topic = delete_forum_topic
     hide_general_forum_topic = hide_general_forum_topic
     unhide_general_forum_topic = unhide_general_forum_topic
+    get_forum_topic_icon_stickers = get_forum_topic_icon_stickers
     get_forum_topics = get_forum_topics
     get_forum_topics_by_id = get_forum_topics_by_id
 

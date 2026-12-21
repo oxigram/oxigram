@@ -116,6 +116,21 @@ def test_unpin_all_chat_messages_in_one_topic_or_the_whole_chat():
     assert native.last("unpin_all_chat_messages")["message_thread_id"] is None
 
 
+def test_get_forum_topic_icon_stickers_returns_the_set_stickers():
+    sticker = {
+        "file_id": "S",
+        "file_unique_id": "U",
+        "emoji": "⭐",
+        "custom_emoji_id": 5,
+        "set_name": "Topics",
+    }
+    icon_set = {"name": "Topics", "title": "Topic icons", "stickers": [sticker]}
+    app, native = _client(get_forum_topic_icon_stickers=icon_set)
+    (icon,) = run(app.get_forum_topic_icon_stickers())
+    assert (icon.custom_emoji_id, icon.emoji, icon.set_name) == (5, "⭐", "Topics")
+    assert native.last("get_forum_topic_icon_stickers").args == {}
+
+
 def test_get_forum_topics_pages_after_the_last_topic():
     pages = [
         page(topic_dict(1, "General", top_id=50, date=300), topic_dict(4, top_id=40, date=200)),
