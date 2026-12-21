@@ -74,7 +74,7 @@ async def save_file(
     if progress is None:
         data = await self._call(native.save_file, value, name)
         return _read_tl(bytes(data))
-    reporter = UploadProgress(asyncio.get_running_loop(), progress, progress_args)
+    reporter = UploadProgress(asyncio.get_running_loop(), progress, progress_args, self.executor)
     try:
         data = await self._call(native.save_file, value, name, progress=reporter)
     except Exception as e:

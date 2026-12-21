@@ -594,7 +594,9 @@ class ClientBase:
         stops the transmission makes the send return None, as in Pyrogram."""
         if progress is None:
             return await self._send(method, chat_id, *args)
-        reporter = UploadProgress(asyncio.get_running_loop(), progress, progress_args)
+        reporter = UploadProgress(
+            asyncio.get_running_loop(), progress, progress_args, self.executor
+        )
         try:
             return await self._send(partial(method, progress=reporter), chat_id, *args)
         except Exception:

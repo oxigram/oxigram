@@ -9,6 +9,7 @@ import mimetypes
 import os
 from collections.abc import Callable
 from datetime import datetime
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from ...errors import StopTransmission
@@ -171,10 +172,16 @@ async def download_media(
             buffer.name = name
             return buffer
         buffer = io.BytesIO()
+        loop = asyncio.get_running_loop()
         try:
             async for chunk in self.get_file(file_id):
                 buffer.write(chunk)
-                outcome = progress(buffer.tell(), total, *progress_args)
+                if inspect.iscoroutinefunction(progress):
+                    await progress(buffer.tell(), total, *progress_args)
+                    continue
+                # a plain function runs in the client's executor, as in Pyrogram
+                call = partial(progress, buffer.tell(), total, *progress_args)
+                outcome = await loop.run_in_executor(self.executor, call)
                 if inspect.isawaitable(outcome):
                     await outcome
         except StopTransmission:

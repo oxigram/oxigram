@@ -390,6 +390,18 @@ def test_download_media_reports_progress_chunk_by_chunk(tmp_path):
     assert seen == [(524288, 524292, "t"), (524292, 524292, "t")]
     assert os.path.getsize(path) == 524292
 
+    # a plain callback runs in the client's executor, as in Pyrogram
+    import threading
+
+    threads = []
+    app.download_media(
+        document,
+        file_name=f"{tmp_path}/",
+        progress=lambda current, total: threads.append(threading.current_thread().name),
+    )
+    assert len(threads) == 2
+    assert all(name.startswith("Handler") for name in threads)
+
 
 def test_get_file_streams_chunks():
     app, _native = _client()

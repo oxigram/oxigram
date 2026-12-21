@@ -1,6 +1,7 @@
-"""Upload progress: the native upload reports from its own thread; the
-callback runs on the client's loop, sync or async, and stopping the
-transmission makes a send return None (save_file raises)."""
+"""Upload progress: the native upload reports from its own thread; an async
+callback runs on the client's loop and a plain one in the client's
+executor, and stopping the transmission makes a send return None (save_file
+raises)."""
 
 from __future__ import annotations
 
@@ -33,8 +34,8 @@ class Uploader:
                 for part in (1, 2, 3):
                     if progress(part * 512, TOTAL):
                         return False
-                    # wait until the loop ran what this part scheduled
-                    asyncio.run_coroutine_threadsafe(asyncio.sleep(0), loop).result()
+                    # wait until the callbacks this part scheduled ran
+                    asyncio.run_coroutine_threadsafe(progress.drain(), loop).result()
                 return True
 
             if not await asyncio.to_thread(parts):
@@ -134,3 +135,27 @@ def test_a_failed_upload_still_raises():
 
     with pytest.raises(RuntimeError, match="network down"):
         asyncio.run(main())
+
+
+def test_plain_callbacks_run_off_the_loop_and_may_call_the_client():
+    """As in Pyrogram, a plain callback runs in the client's executor: it
+    may block, and calling a client method synchronously from it (a sync
+    bot editing a status message) does the call instead of returning an
+    un-awaited coroutine."""
+    import threading
+
+    app, _ = _client()
+    seen = []
+
+    def on_progress(current, total):
+        seen.append((threading.current_thread().name, app.send_message(5, f"{current}")))
+
+    async def main():
+        app.loop = asyncio.get_running_loop()
+        await app.send_document(5, b"x" * TOTAL, progress=on_progress)
+
+    asyncio.run(main())
+    assert len(seen) == 3
+    for thread, status in seen:
+        assert thread.startswith("Handler")
+        assert isinstance(status, types.Message)
