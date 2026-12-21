@@ -1408,6 +1408,40 @@ class InlineQueryResultContact(InlineQueryResult):
         )
 
 
+class InlineQueryResultGame(InlineQueryResult):
+    """A game: picking it sends the game.
+
+    New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        game_short_name (str): The game's short name, its unique identifier,
+            as set up with BotFather.
+        id (str): The result's id, unique among the results of one answer; a
+            random UUID when not given. A
+            :class:`~oxigram.types.ChosenInlineResult` reports the picked
+            result's id as ``result_id``.
+        reply_markup (InlineKeyboardMarkup): An inline keyboard to attach to the
+            sent message. When given, its first button must start the game:
+            a :class:`~oxigram.types.CallbackGame` one.
+    """
+
+    def __init__(
+        self,
+        game_short_name: str,
+        id: str | None = None,
+        reply_markup: InlineKeyboardMarkup | None = None,
+    ) -> None:
+        super().__init__("game", id, None, reply_markup)
+        self.game_short_name = game_short_name
+
+    async def _write(self, client: Client) -> dict[str, Any]:
+        return self._descriptor(
+            "game",
+            short_name=self.game_short_name,
+            send_message=await self._send_message(client, {"kind": "game"}),
+        )
+
+
 class _CachedResult(_CaptionedResult):
     """Media already on Telegram's servers, by file_id."""
 

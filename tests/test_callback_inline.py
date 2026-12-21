@@ -275,6 +275,21 @@ def test_input_message_content_replaces_the_media():
     assert photo["send_message"]["message"] == "t"
 
 
+def test_game_results_send_the_game():
+    from oxigram.types import (
+        CallbackGame,
+        InlineKeyboardButton,
+        InlineKeyboardMarkup,
+        InlineQueryResultGame,
+    )
+
+    markup = InlineKeyboardMarkup([[InlineKeyboardButton("Play", callback_game=CallbackGame())]])
+    (game,) = _answer([InlineQueryResultGame("tetris", id="g1", reply_markup=markup)])
+    assert (game["kind"], game["id"], game["short_name"]) == ("game", "g1", "tetris")
+    assert game["send_message"]["kind"] == "game"
+    assert game["send_message"]["reply_markup"]["type"] == "inline"
+
+
 def test_location_venue_and_contact_message_contents():
     from oxigram.types import (
         InlineKeyboardButton,

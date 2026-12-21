@@ -53,6 +53,11 @@ enum ResultKind {
         #[serde(default)]
         description: Option<String>,
     },
+    /// Past Pyrogram 2.0.106: a game, by its short name
+    /// (`InlineQueryResultGame`).
+    Game {
+        short_name: String,
+    },
 }
 
 /// A web document Telegram fetches itself, with its size, video or audio
@@ -164,6 +169,8 @@ enum InlineMessageKind {
         #[serde(default, deserialize_with = "flag")]
         invert_media: bool,
     },
+    /// Past Pyrogram 2.0.106: the game of an `InlineQueryResultGame`.
+    Game,
     Contact {
         #[serde(default)]
         phone_number: String,
@@ -361,6 +368,7 @@ impl InlineMessageKind {
                 vcard,
                 reply_markup,
             }),
+            Self::Game => M::Game(tl::types::InputBotInlineMessageGame { reply_markup }),
             Self::Invoice { invoice } => invoice.into_inline_message(reply_markup),
             Self::Widget {
                 widget,
@@ -439,6 +447,13 @@ impl InlineResultArg {
                         access_hash: file.access_hash,
                         file_reference: file.file_reference,
                     }),
+                    send_message,
+                })
+            }
+            ResultKind::Game { short_name } => {
+                tl::enums::InputBotInlineResult::Game(tl::types::InputBotInlineResultGame {
+                    id,
+                    short_name,
                     send_message,
                 })
             }
@@ -557,10 +572,28 @@ mod tests {
             message(contact),
             tl::enums::InputBotInlineMessage::MediaContact(_)
         ));
-        assert!(serde_json::from_value::<InlineMessageKind>(json!({"kind": "game"})).is_err());
         let nope = json!({"kind": "nope", "send_message": {"kind": "auto"}});
         assert!(serde_json::from_value::<InlineResultArg>(nope).is_err());
     }
+    #[test]
+    fn game_results_send_their_game() {
+        let item = json!({
+            "kind": "game", "id": "g1", "type": "game", "short_name": "tetris",
+            "send_message": {"kind": "game"},
+        });
+        let tl::enums::InputBotInlineResult::Game(game) = result(item).unwrap() else {
+            panic!("a game result");
+        };
+        assert_eq!(
+            (game.id.as_str(), game.short_name.as_str()),
+            ("g1", "tetris")
+        );
+        assert!(matches!(
+            game.send_message,
+            tl::enums::InputBotInlineMessage::Game(_)
+        ));
+    }
+
     #[test]
     fn rich_messages_are_taken_out_to_resolve() {
         let item = json!({
