@@ -331,7 +331,7 @@ use std::time::Duration;
 use grammers_client::InvocationError;
 use grammers_client::client::{Client, PasswordToken};
 use grammers_client::peer::{Peer, User};
-use grammers_client::sender::{AutoSleep, ConnectionParams, SenderPool, UpdatesConfiguration};
+use grammers_client::sender::{ConnectionParams, SenderPool, UpdatesConfiguration};
 use grammers_client::update::Update;
 use grammers_session::Session as _;
 use grammers_session::types::{PeerId, PeerKind};

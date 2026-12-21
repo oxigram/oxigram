@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use crate::client::retry::FloodSleep;
 use crate::session::{PyrogramSession, SessionSeed};
 
 use super::*;
@@ -40,10 +41,7 @@ impl PyClient {
         }
         let mut params = ConnectionParams {
             use_ipv6: ipv6,
-            retry_policy: Box::new(AutoSleep {
-                threshold: Duration::from_secs(sleep_threshold),
-                ..AutoSleep::default()
-            }),
+            retry_policy: Box::new(FloodSleep::new(Duration::from_secs(sleep_threshold))),
             proxy_url,
             ..Default::default()
         };

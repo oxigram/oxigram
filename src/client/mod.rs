@@ -33,6 +33,7 @@ mod passport;
 mod payments;
 mod peers;
 mod polls;
+mod retry;
 mod rich_messages;
 mod stickers;
 mod stories;
