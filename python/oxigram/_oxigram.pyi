@@ -1555,6 +1555,11 @@ class PyClient:
         """
         Turn forwarding and saving protection of a chat's content on or off.
         """
+    async def set_chat_sticker_set(self, /, chat_id: SupportsIndex, name: str | None) -> None:
+        """
+        Set the sticker set of a supergroup by its short name, or remove it
+        with `None` (`channels.setStickers`).
+        """
     async def set_chat_title(self, /, chat_id: SupportsIndex, title: str) -> None:
         """
         Rename a group or channel; a user raises `ValueError`.

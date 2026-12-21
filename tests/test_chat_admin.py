@@ -39,6 +39,7 @@ def run(value):
         ("set_slow_mode", (-100, 30), {"chat_id": -100, "seconds": 30}),
         ("set_slow_mode", (-100, None), {"chat_id": -100, "seconds": 0}),
         ("delete_chat_photo", (-100,), {"chat_id": -100}),
+        ("set_chat_sticker_set", (-100, "Animals"), {"chat_id": -100, "name": "Animals"}),
         (
             "set_administrator_title",
             (-100, 5, "boss"),
@@ -50,6 +51,12 @@ def test_setters_return_true(method, args, native_args):
     app, native = _client()
     assert run(getattr(app, method)(*args)) is True
     assert native.last(method).args == native_args
+
+
+def test_delete_chat_sticker_set_sets_no_set():
+    app, native = _client()
+    assert run(app.delete_chat_sticker_set(-100)) is True
+    assert native.last("set_chat_sticker_set").args == {"chat_id": -100, "name": None}
 
 
 @pytest.mark.parametrize(

@@ -268,6 +268,7 @@ mod set_chat_menu_button;
 mod set_chat_permissions;
 mod set_chat_photo;
 mod set_chat_protected_content;
+mod set_chat_sticker_set;
 mod set_chat_title;
 mod set_chat_username;
 mod set_chats_folder;

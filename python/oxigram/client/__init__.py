@@ -103,6 +103,7 @@ from .methods.delete_channel import delete_channel
 from .methods.delete_chat_admin_invite_links import delete_chat_admin_invite_links
 from .methods.delete_chat_invite_link import delete_chat_invite_link
 from .methods.delete_chat_photo import delete_chat_photo
+from .methods.delete_chat_sticker_set import delete_chat_sticker_set
 from .methods.delete_contacts import delete_contacts
 from .methods.delete_ephemeral_message import delete_ephemeral_message
 from .methods.delete_folder import delete_folder
@@ -369,6 +370,7 @@ from .methods.set_chat_menu_button import set_chat_menu_button
 from .methods.set_chat_permissions import set_chat_permissions
 from .methods.set_chat_photo import set_chat_photo
 from .methods.set_chat_protected_content import set_chat_protected_content
+from .methods.set_chat_sticker_set import set_chat_sticker_set
 from .methods.set_chat_title import set_chat_title
 from .methods.set_chat_username import set_chat_username
 from .methods.set_custom_emoji_sticker_set_thumbnail import set_custom_emoji_sticker_set_thumbnail
@@ -741,6 +743,8 @@ class Client(ClientBase):
     unpin_chat_message = unpin_chat_message
     unpin_all_chat_messages = unpin_all_chat_messages
     set_chat_title = set_chat_title
+    set_chat_sticker_set = set_chat_sticker_set
+    delete_chat_sticker_set = delete_chat_sticker_set
     set_chat_description = set_chat_description
     set_chat_protected_content = set_chat_protected_content
     set_slow_mode = set_slow_mode
