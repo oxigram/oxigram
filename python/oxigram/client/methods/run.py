@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import asyncio
 import contextlib
 from collections.abc import Coroutine
 from typing import TYPE_CHECKING, Any
 
+from ...sync import _owner_loop, _sync_loop
 from ..base import idle
 
 if TYPE_CHECKING:
@@ -22,8 +22,10 @@ def run(self: Client, coroutine: Coroutine[Any, Any, Any] | None = None) -> None
     :meth:`Client.stop`. Given a coroutine, it runs that coroutine to
     completion instead, without starting the client, as Pyrogram does.
 
-    It runs its own event loop (with :func:`asyncio.run`), so call it from
-    plain synchronous code, not from inside a running event loop.
+    It runs the client's event loop: the one it was started on, else the
+    thread's current loop (``asyncio.get_event_loop()``, so tasks and
+    schedulers already bound to it run alongside), else a new one. Call it
+    from plain synchronous code, not from inside a running event loop.
 
     Args:
         coroutine: A coroutine to run to completion instead of starting the
@@ -51,10 +53,8 @@ def run(self: Client, coroutine: Coroutine[Any, Any, Any] | None = None) -> None
         app.run(main())
         ```
     """
-    if coroutine is not None:
-        asyncio.run(coroutine)
-        return
-    asyncio.run(self._run_idle())
+    loop = _owner_loop((self,)) or _sync_loop()
+    loop.run_until_complete(coroutine if coroutine is not None else self._run_idle())
 
 
 async def _run_idle(self: Client) -> None:

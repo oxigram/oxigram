@@ -452,3 +452,25 @@ def test_shim_download_media_resolves_relative_paths_against_the_script(tmp_path
     ox = oxigram.Client("ox_fake", api_id=1, api_hash="x", workers=1, in_memory=True)
     object.__setattr__(ox, "_client", NativeRecorder(native.replies))
     assert ox.download_media("ID", file_name="x.bin") == os.path.join(cwd, "downloads", "x.bin")
+
+
+@pytest.mark.parametrize("shim", ["pyrogram", "hydrogram"])
+def test_shim_import_makes_an_event_loop_current(shim):
+    """Pyrogram scripts call asyncio.get_event_loop() at module level (or
+    start an AsyncIOScheduler there) before app.run(); importing Pyrogram
+    made a loop current for that, which Python 3.14 no longer does itself."""
+    import subprocess
+    import sys
+
+    script = (
+        f"import asyncio, {shim}\n"
+        "loop = asyncio.get_event_loop()\n"
+        "fired = []\n"
+        "loop.call_soon(fired.append, 1)\n"
+        f"app = {shim}.Client('x', api_id=1, api_hash='h', in_memory=True)\n"
+        "async def main():\n"
+        "    await asyncio.sleep(0)\n"
+        "app.run(main())\n"
+        "assert fired == [1], fired\n"
+    )
+    subprocess.run([sys.executable, "-W", "error::DeprecationWarning", "-c", script], check=True)

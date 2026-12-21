@@ -17,6 +17,7 @@ from oxigram import (
     compose,
     idle,
 )
+from oxigram.sync import _sync_loop
 
 from . import client, emoji, enums, errors, filters, handlers, raw, sync, types, utils
 from .client import Client
@@ -24,6 +25,10 @@ from .client import Client
 # Pyrogram's module paths (errors.exceptions.bad_request_400,
 # types.messages_and_media, handlers.message_handler, ...).
 _legacy_layout.install(__name__)
+
+# Pyrogram makes an event loop current on import, so a script can call
+# asyncio.get_event_loop() (or start a scheduler) before run().
+_sync_loop()
 
 # Pyrogram's session layer decrypts on this executor; nothing here uses it,
 # code that does still finds it. Its thread starts on first use.

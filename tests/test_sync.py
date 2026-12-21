@@ -116,3 +116,48 @@ def test_a_closed_shared_loop_is_replaced():
     assert second is not first
     assert not second.is_closed()
     assert sync._owner_loop((object(),)) is None
+
+
+def test_run_drives_the_current_loop_not_a_fresh_one():
+    """As Pyrogram's run(): work already bound to the thread's loop (a
+    scheduler started before run(), say) runs, and a client started
+    synchronously keeps handling updates on the loop it was started on."""
+    app, _ = _client()
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        fired = []
+        loop.call_soon(fired.append, "scheduled")
+
+        async def main():
+            await asyncio.sleep(0)
+            return asyncio.get_running_loop()
+
+        ran_on = []
+        app.run(_capture(main(), ran_on))
+        assert ran_on == [loop]
+        assert fired == ["scheduled"]
+
+        # a client bound to another loop runs on its own
+        own = asyncio.new_event_loop()
+        app.loop = own
+        app.run(_capture(main(), ran_on))
+        assert ran_on == [loop, own]
+        own.close()
+    finally:
+        asyncio.set_event_loop(None)
+        loop.close()
+
+
+async def _capture(coroutine, into):
+    into.append(await coroutine)
+
+
+def test_the_shared_loop_becomes_current_when_none_is():
+    asyncio.set_event_loop(None)
+    loop = sync._sync_loop()
+    try:
+        assert asyncio.get_event_loop() is loop
+        assert sync._sync_loop() is loop
+    finally:
+        asyncio.set_event_loop(None)

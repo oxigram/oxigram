@@ -20,18 +20,41 @@ from __future__ import annotations
 import asyncio
 import functools
 import inspect
+import warnings
 from collections.abc import AsyncIterator, Callable, Iterator
 from typing import Any
 
-# The loop synchronous calls drive while no client owns one yet; a client
-# started synchronously keeps it as its own.
+# The loop synchronous calls (and Client.run) drive while no client owns one
+# yet; a client started synchronously keeps it as its own.
 _shared_loop: asyncio.AbstractEventLoop | None = None
 
 
+def _current_loop() -> asyncio.AbstractEventLoop | None:
+    """The thread's current (set, not running) event loop, if it has an
+    open one. Before Python 3.14 asking may create and set one, as
+    ``asyncio.get_event_loop()`` always did for scripts."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        try:
+            loop = asyncio.get_event_loop()
+        except RuntimeError:
+            return None
+    return None if loop.is_closed() else loop
+
+
 def _sync_loop() -> asyncio.AbstractEventLoop:
+    """The loop to drive from synchronous code: the thread's current loop
+    when there is one (so objects already bound to it, such as a scheduler
+    started earlier, run too), else the shared loop, made current when
+    nothing else is, as Pyrogram's import does."""
     global _shared_loop
-    if _shared_loop is None or _shared_loop.is_closed():
+    current = _current_loop()
+    if current is not None and not current.is_running():
+        _shared_loop = current
+    elif _shared_loop is None or _shared_loop.is_closed():
         _shared_loop = asyncio.new_event_loop()
+        if current is None:
+            asyncio.set_event_loop(_shared_loop)
     return _shared_loop
 
 
