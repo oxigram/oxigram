@@ -525,8 +525,7 @@ pub(crate) async fn uploaded_media(
     // just echo the fallback.
     let mime_type = given_name
         .as_deref()
-        .and_then(|name| mime_guess::from_path(name).first())
-        .map(|mime| mime.essence_str().to_string())
+        .and_then(guess_mime_type)
         .unwrap_or_else(|| kind.mime_fallback().to_string());
     let name = given_name.unwrap_or_else(|| kind.default_name().to_string());
     let attributes = kind.attributes(&fields, &name);
@@ -548,6 +547,25 @@ pub(crate) async fn uploaded_media(
             ttl_seconds: fields.ttl_seconds,
         },
     ))
+}
+
+/// The mime type a file name's extension implies. mime_guess covers the
+/// general case; the overrides are the Telegram-specific types it lacks
+/// (animated `.tgs` stickers) or names with an unregistered type (`.m4a` is
+/// `audio/mp4`, RFC 4337), which Telegram's clients would not recognize.
+pub(crate) fn guess_mime_type(name: &str) -> Option<String> {
+    let extension = std::path::Path::new(name)
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .map(str::to_ascii_lowercase);
+    match extension.as_deref() {
+        Some("tgs") => return Some("application/x-tgsticker".to_string()),
+        Some("m4a") => return Some("audio/mp4".to_string()),
+        _ => {}
+    }
+    mime_guess::from_path(name)
+        .first()
+        .map(|mime| mime.essence_str().to_string())
 }
 
 pub(crate) fn input_photo_media(
@@ -1195,6 +1213,27 @@ impl PyClient {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn mime_types_cover_telegram_formats() {
+        use super::guess_mime_type;
+        let guess = guess_mime_type;
+        assert_eq!(
+            guess("anim.tgs").as_deref(),
+            Some("application/x-tgsticker")
+        );
+        assert_eq!(
+            guess("ANIM.TGS").as_deref(),
+            Some("application/x-tgsticker")
+        );
+        assert_eq!(guess("song.m4a").as_deref(), Some("audio/mp4"));
+        assert_eq!(guess("sticker.webm").as_deref(), Some("video/webm"));
+        assert_eq!(guess("sticker.webp").as_deref(), Some("image/webp"));
+        assert_eq!(guess("voice.ogg").as_deref(), Some("audio/ogg"));
+        assert_eq!(guess("voice.oga").as_deref(), Some("audio/ogg"));
+        assert_eq!(guess("voice.opus").as_deref(), Some("audio/ogg"));
+        assert_eq!(guess("clip.mp4").as_deref(), Some("video/mp4"));
+        assert_eq!(guess("no_extension"), None);
+    }
 
     /// Read everything through a `ProgressReader` whose Python callable
     /// records `(read, total)` and answers `stop_at <= read`.
