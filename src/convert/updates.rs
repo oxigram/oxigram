@@ -37,7 +37,7 @@ pub(crate) fn message_json(
         Some(peer @ (Peer::Group(_) | Peer::Channel(_) | Peer::Community(_))) => {
             (Value::Null, peer_json(peer))
         }
-        None => (Value::Null, Value::Null),
+        None => senderless_message_sender(&mut value, message.peer().map(peer_json)),
     };
     if let Some(chat) = message.peer() {
         value["chat"] = peer_json(chat);
@@ -45,6 +45,18 @@ pub(crate) fn message_json(
     value["from_user"] = from_user;
     value["sender_chat"] = sender_chat;
     value
+}
+
+/// The sender of a live message grammers has none for: channel posts
+/// (grammers only falls back to the chat in private conversations). Keeps
+/// the raw conversion's fallback, the channel itself, as grammers' fuller
+/// `chat` peer when there is one.
+fn senderless_message_sender(value: &mut Value, chat: Option<Value>) -> (Value, Value) {
+    match (&value["sender_chat"], chat) {
+        (Value::Null, _) => (value["from_user"].take(), Value::Null),
+        (_, Some(chat)) => (Value::Null, chat),
+        (_, None) => (Value::Null, value["sender_chat"].take()),
+    }
 }
 
 /// An `Update` as an envelope: `new_message` / `edited_message` /
@@ -581,6 +593,29 @@ pub(crate) fn message_reaction_count_json(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A live channel post keeps the channel as its sender (grammers has
+    /// none), as grammers' peer when it resolved one.
+    #[test]
+    fn live_channel_posts_are_sent_by_the_channel() {
+        let mut post = bare_message(6, -1000000000007, "news", false);
+        post.post = true;
+        let raw = raw_message_json(&tl::enums::Message::Message(post), &[], &[]);
+        let full = json!({"id": -1000000000007_i64, "type": "channel", "title": "News"});
+        let (from_user, chat) = senderless_message_sender(&mut raw.clone(), Some(full.clone()));
+        assert_eq!((from_user, chat), (Value::Null, full));
+        let (from_user, chat) = senderless_message_sender(&mut raw.clone(), None);
+        assert_eq!(from_user, Value::Null);
+        assert_eq!(chat["id"], json!(-1000000000007_i64));
+
+        let private = raw_message_json(
+            &tl::enums::Message::Message(bare_message(4, 42, "hi", false)),
+            &[user(42)],
+            &[],
+        );
+        let (from_user, chat) = senderless_message_sender(&mut private.clone(), None);
+        assert_eq!((from_user["id"].clone(), chat), (json!(42), Value::Null));
+    }
 
     fn user(id: i64) -> tl::enums::User {
         let mut user = super::super::tests::raw_user(None);

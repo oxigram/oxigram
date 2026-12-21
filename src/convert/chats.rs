@@ -454,6 +454,46 @@ pub(crate) fn raw_sender_json(
     }
 }
 
+/// A raw message's sender as `(from_user, sender_chat)`, falling back to the
+/// chat when `from_id` is absent: Telegram leaves it out of incoming private
+/// messages (the sender is the other user; an outgoing one is from the
+/// account itself) and of channel posts (the sender is the channel).
+pub(crate) fn raw_message_sender_json(
+    from_id: Option<&tl::enums::Peer>,
+    peer_id: &tl::enums::Peer,
+    outgoing: bool,
+    post: bool,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> (Value, Value) {
+    if from_id.is_some() {
+        return raw_sender_json(from_id, users, chats);
+    }
+    match peer_id {
+        tl::enums::Peer::User(_) if outgoing => (
+            users
+                .iter()
+                .find(|u| matches!(u, tl::enums::User::User(u) if u.is_self))
+                .map(raw_user_json)
+                .unwrap_or(Value::Null),
+            Value::Null,
+        ),
+        tl::enums::Peer::User(_) => raw_sender_json(Some(peer_id), users, chats),
+        tl::enums::Peer::Channel(p) => {
+            let broadcast = matches!(
+                find_chat(chats, p.channel_id),
+                Some(tl::enums::Chat::Channel(c)) if c.broadcast
+            );
+            if post || broadcast {
+                raw_sender_json(Some(peer_id), users, chats)
+            } else {
+                (Value::Null, Value::Null)
+            }
+        }
+        tl::enums::Peer::Chat(_) => (Value::Null, Value::Null),
+    }
+}
+
 /// A user from the reply's list, or a stub with just the id (live updates
 /// do not expose their users).
 pub(crate) fn user_or_stub(users: &[tl::enums::User], user_id: i64) -> Value {

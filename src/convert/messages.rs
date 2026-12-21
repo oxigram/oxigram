@@ -54,6 +54,7 @@ pub(crate) fn raw_message_json(
                 m.id,
                 m.date,
                 m.out,
+                m.post,
                 m.from_id.as_ref(),
                 &m.peer_id,
                 m.reply_to.as_ref(),
@@ -74,6 +75,7 @@ pub(crate) fn raw_message_json(
                 m.id,
                 m.date,
                 m.out,
+                m.post,
                 m.from_id.as_ref(),
                 &m.peer_id,
                 m.reply_to.as_ref(),
@@ -397,13 +399,15 @@ pub(crate) fn common_message_fields(
     id: i32,
     date: i32,
     outgoing: bool,
+    post: bool,
     from_id: Option<&tl::enums::Peer>,
     peer_id: &tl::enums::Peer,
     reply_to: Option<&tl::enums::MessageReplyHeader>,
     users: &[tl::enums::User],
     chats: &[tl::enums::Chat],
 ) -> serde_json::Map<String, Value> {
-    let (from_user, sender_chat) = raw_sender_json(from_id, users, chats);
+    let (from_user, sender_chat) =
+        raw_message_sender_json(from_id, peer_id, outgoing, post, users, chats);
     let (reply_to_message_id, message_thread_id, is_topic_message) = match reply_to {
         // In a forum topic, a message that replies to no other one replies
         // to the topic's first message, which is the thread id.

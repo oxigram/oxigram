@@ -2475,3 +2475,51 @@ fn channel_members_carry_their_tag_and_subscription() {
     assert_eq!(value["subscription_until_date"], 2000);
     assert!(value["until_date"].is_null());
 }
+
+/// Without `from_id`, the sender comes from the chat as in Pyrogram: the
+/// other user of an incoming private message, the account itself for an
+/// outgoing one, the channel for a channel post.
+#[test]
+fn raw_messages_without_from_id_take_the_sender_from_the_chat() {
+    let incoming = raw_message_json(
+        &tl::enums::Message::Message(bare_message(4, 42, "hi", false)),
+        &[raw_user(None)],
+        &[],
+    );
+    assert_eq!(incoming.pointer("/from_user/id"), Some(&json!(42)));
+    assert_eq!(incoming.pointer("/sender_chat"), Some(&Value::Null));
+
+    let mut me = raw_user(None);
+    if let tl::enums::User::User(u) = &mut me {
+        u.id = 7;
+        u.is_self = true;
+    }
+    let outgoing = raw_message_json(
+        &tl::enums::Message::Message(bare_message(5, 42, "hey", true)),
+        &[raw_user(None), me],
+        &[],
+    );
+    assert_eq!(outgoing.pointer("/from_user/id"), Some(&json!(7)));
+
+    let mut post = bare_message(6, -1000000000007, "news", false);
+    post.post = true;
+    let post = raw_message_json(
+        &tl::enums::Message::Message(post),
+        &[],
+        &[tl_channel(7, "News", false)],
+    );
+    assert_eq!(post.pointer("/from_user"), Some(&Value::Null));
+    assert_eq!(
+        post.pointer("/sender_chat/id"),
+        Some(&json!(-1000000000007_i64))
+    );
+    assert_eq!(post.pointer("/sender_chat/type"), Some(&json!("channel")));
+
+    // a supergroup message without a sender (a send echo) stays unattributed
+    let group = raw_message_json(
+        &tl::enums::Message::Message(bare_message(7, -1000000000008, "hi", true)),
+        &[],
+        &[tl_channel(8, "Pals", true)],
+    );
+    assert_eq!(group.pointer("/sender_chat"), Some(&Value::Null));
+}
