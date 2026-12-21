@@ -45,12 +45,7 @@ impl PyClient {
                 results.push(spec.resolve(&ctx).await?);
             }
 
-            let switch_pm = match (switch_pm_text, switch_pm_param) {
-                (Some(text), Some(start_param)) => Some(tl::enums::InlineBotSwitchPm::Pm(
-                    tl::types::InlineBotSwitchPm { text, start_param },
-                )),
-                _ => None,
-            };
+            let switch_pm = switch_pm_button(switch_pm_text, switch_pm_param);
             let switch_webview = match (switch_webview_text, switch_webview_url) {
                 (Some(text), Some(url)) => Some(tl::enums::InlineBotWebView::View(
                     tl::types::InlineBotWebView { text, url },
@@ -72,5 +67,38 @@ impl PyClient {
             .map(|_| ())
         })
         .await
+    }
+}
+
+/// The "switch to private chat" button: shown whenever it has a text, the
+/// start parameter being optional (an empty one opens a plain `/start`).
+fn switch_pm_button(
+    text: Option<String>,
+    start_param: Option<String>,
+) -> Option<tl::enums::InlineBotSwitchPm> {
+    text.map(|text| {
+        tl::enums::InlineBotSwitchPm::Pm(tl::types::InlineBotSwitchPm {
+            text,
+            start_param: start_param.unwrap_or_default(),
+        })
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn switch_pm_button_needs_only_a_text() {
+        let Some(tl::enums::InlineBotSwitchPm::Pm(button)) =
+            switch_pm_button(Some("Start".into()), None)
+        else {
+            panic!("no button");
+        };
+        assert_eq!(
+            (button.text.as_str(), button.start_param.as_str()),
+            ("Start", "")
+        );
+        assert!(switch_pm_button(None, Some("ref".into())).is_none());
     }
 }

@@ -44,7 +44,7 @@ async def answer_inline_query(
             more results. Empty, the default, means there are no more results.
         switch_pm_text: The text of a button shown above the results that opens
             a private chat with the bot and sends it ``/start`` with
-            ``switch_pm_parameter``. The button is shown only when both are given.
+            ``switch_pm_parameter``. The button is shown whenever this is given.
         switch_pm_parameter: The parameter the ``/start`` message carries when
             the ``switch_pm_text`` button is pressed.
         button: A button shown above the results, which opens a Web App or a
