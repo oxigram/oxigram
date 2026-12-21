@@ -1773,9 +1773,11 @@ class PyClient:
         """
         Unban a member (restore default permissions).
         """
-    async def unpin_all_chat_messages(self, /, chat_id: SupportsIndex) -> None:
+    async def unpin_all_chat_messages(self, /, chat_id: SupportsIndex, message_thread_id: SupportsIndex | None = None) -> None:
         """
-        Unpin every message in a chat.
+        Unpin every message in a chat, or in one forum topic of it. Telegram
+        unpins a long list in batches, so the request repeats until nothing
+        is left.
         """
     async def unpin_chat_message(self, /, chat_id: SupportsIndex, message_id: SupportsIndex = 0, business_connection_id: str | None = None) -> None:
         """

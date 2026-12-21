@@ -105,6 +105,17 @@ def test_delete_forum_topic():
     assert native.last("delete_forum_topic").args == {"chat_id": -1007, "topic_id": 10}
 
 
+def test_unpin_all_chat_messages_in_one_topic_or_the_whole_chat():
+    app, native = _client()
+    assert run(app.unpin_all_chat_messages(-1007, message_thread_id=10)) is True
+    assert native.last("unpin_all_chat_messages").args == {
+        "chat_id": -1007,
+        "message_thread_id": 10,
+    }
+    assert run(app.unpin_all_chat_messages(-1007)) is True
+    assert native.last("unpin_all_chat_messages")["message_thread_id"] is None
+
+
 def test_get_forum_topics_pages_after_the_last_topic():
     pages = [
         page(topic_dict(1, "General", top_id=50, date=300), topic_dict(4, top_id=40, date=200)),
