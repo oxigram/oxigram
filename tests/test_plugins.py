@@ -113,3 +113,77 @@ def test_class_level_decorator_without_positional_arguments():
     assert func is catch_all
     assert flt is None
     assert group == -1
+
+
+def _write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _handler_module(*names, group=0):
+    lines = ["from oxigram import Client", ""]
+    for name in names:
+        lines += [
+            f"@Client.on_message(group={group})",
+            f"async def {name}(client, message):",
+            "    pass",
+            "",
+        ]
+    return "\n".join(lines)
+
+
+@pytest.fixture
+def plugin_tree(tmp_path, monkeypatch):
+    """``tree_plugins``: a package whose subfolders have no ``__init__.py``,
+    as Pyrogram's smart plugins allow."""
+    root = tmp_path / "tree_plugins"
+    _write(root / "basic.py", _handler_module("hello", "bye"))
+    _write(root / "admin" / "ban.py", _handler_module("ban", "unban", "kick"))
+    _write(root / "admin" / "deep" / "audit.py", _handler_module("audit"))
+    monkeypatch.syspath_prepend(str(tmp_path))
+    yield
+    for name in list(sys.modules):
+        if name.startswith("tree_plugins"):
+            sys.modules.pop(name, None)
+
+
+def _loaded(app):
+    return [h.callback.__name__ for group in app.dispatcher.groups.values() for h in group]
+
+
+@pytest.mark.usefixtures("plugin_tree")
+def test_loader_walks_subfolders_without_init_files():
+    app = make_client(plugins=None)
+    assert app.load_plugins({"root": "tree_plugins"}) == 6
+    # path order: admin/ban.py, admin/deep/audit.py, basic.py
+    assert _loaded(app) == ["ban", "unban", "kick", "audit", "hello", "bye"]
+
+
+@pytest.mark.usefixtures("plugin_tree")
+def test_loader_include_and_exclude_entries_follow_pyrogram():
+    app = make_client(plugins=None)
+    config = {"root": "tree_plugins", "include": ["basic", "admin.ban ban kick", "missing"]}
+    assert app.load_plugins(config) == 4  # the missing module is skipped
+    assert _loaded(app) == ["hello", "bye", "ban", "kick"]
+
+    app = make_client(plugins=None)
+    config = {"root": "tree_plugins", "exclude": ["admin.ban unban", "admin.deep.audit"]}
+    assert app.load_plugins(config) == 4
+    assert _loaded(app) == ["ban", "kick", "hello", "bye"]
+
+    app = make_client(plugins=None)
+    assert app.load_plugins({"root": "tree_plugins", "enabled": False}) == 0
+    assert _loaded(app) == []
+
+
+@pytest.mark.usefixtures("plugin_tree")
+def test_shim_exclude_entries_are_only_relative_to_root():
+    """oxigram also matches an exclude entry against a module's last name;
+    Pyrogram only resolves it under ``root``, and the shims keep that."""
+    import pyrogram
+
+    config = {"root": "tree_plugins", "exclude": ["ban"]}
+    app = make_client(plugins=None)
+    assert app.load_plugins(config) == 3
+    legacy = pyrogram.Client("t_plugins_legacy", api_id=1, api_hash="h", in_memory=True)
+    assert legacy.load_plugins(config) == 6
