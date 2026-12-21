@@ -323,7 +323,8 @@ pub(crate) fn poll_update_json(
                 "total_voter_count": results.total_voters.unwrap_or(0),
                 "is_closed": false,
                 "chosen_option_id": chosen,
-                "correct_option_id": correct.first(),
+                // the last correct option, as for a full poll
+                "correct_option_id": correct.last(),
                 "correct_option_ids": (!correct.is_empty()).then_some(&correct),
             }))
         }
@@ -662,6 +663,42 @@ mod tests {
         assert_eq!(envelope["deleted_messages"]["chat_id"], -1000000001234_i64);
         assert_eq!(envelope["deleted_messages"]["message_ids"], json!([5, 6]));
         assert!(deleted_messages_json(None, &[5])["deleted_messages"]["chat_id"].is_null());
+    }
+
+    /// A quiz with several correct options reports the last one as
+    /// `correct_option_id`, with or without the poll in the update.
+    #[test]
+    fn a_poll_update_without_the_poll_picks_the_last_correct_option() {
+        let voters = |option: u8| {
+            tl::enums::PollAnswerVoters::Voters(tl::types::PollAnswerVoters {
+                chosen: false,
+                correct: true,
+                option: vec![option],
+                voters: Some(1),
+                recent_voters: None,
+            })
+        };
+        let update = tl::types::UpdateMessagePoll {
+            peer: None,
+            msg_id: None,
+            top_msg_id: None,
+            poll_id: 78,
+            poll: None,
+            results: tl::enums::PollResults::Results(Box::new(tl::types::PollResults {
+                min: false,
+                has_unread_votes: false,
+                can_view_stats: false,
+                results: Some(vec![voters(0), voters(1)]),
+                total_voters: Some(2),
+                recent_voters: None,
+                solution: None,
+                solution_entities: None,
+                solution_media: None,
+            })),
+        };
+        let poll = &poll_update_json(&update, &[], &[])["poll"];
+        assert_eq!(poll["correct_option_id"], 1);
+        assert_eq!(poll["correct_option_ids"], json!([0, 1]));
     }
 
     #[test]

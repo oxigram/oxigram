@@ -695,7 +695,7 @@ pub(crate) fn poll_media_json(
         "type": if poll.quiz { POLL_TYPE_QUIZ } else { POLL_TYPE_REGULAR },
         "allows_multiple_answers": poll.multiple_choice,
         "chosen_option_id": chosen_option_id,
-        // a quiz may have several correct options; Pyrogram's field is the first
+        // a quiz may have several correct options; Pyrogram's field is the last
         "correct_option_id": correct_option_ids.last(),
         "correct_option_ids": (!correct_option_ids.is_empty()).then_some(&correct_option_ids),
         "explanation": results.solution,
