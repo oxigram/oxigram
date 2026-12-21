@@ -390,7 +390,7 @@ class PyClient:
         Rename, re-icon, close, reopen, hide or unhide a forum topic; the
         fields left `None` stay as they are.
         """
-    async def edit_inline_message(self, /, inline_message_id: str, text: str | None = None, entities: "list[dict[str, Any]] | None" = None, link_preview: bool = True, media: Any | None = None, media_meta: "dict[str, Any] | None" = None, thumb: Any | None = None, reply_markup: "dict[str, Any] | None" = None, invert_media: bool = False, web_page: "dict[str, Any] | None" = None, rich_message: "dict[str, Any] | None" = None, rich_media: SupportsGetItem[int, tuple[Any, Any | None, Any]] | None = None, cover: Any | None = None) -> bool:
+    async def edit_inline_message(self, /, inline_message_id: str, text: str | None = None, entities: "list[dict[str, Any]] | None" = None, link_preview: bool = True, media: Any | None = None, media_meta: "dict[str, Any] | None" = None, thumb: Any | None = None, reply_markup: "dict[str, Any] | None" = None, invert_media: bool = False, web_page: "dict[str, Any] | None" = None, rich_message: "dict[str, Any] | None" = None, rich_media: SupportsGetItem[int, tuple[Any, Any | None, Any]] | None = None, cover: Any | None = None, live_video: Any | None = None) -> bool:
         """
         Edit a message sent through inline mode, on the DC its id names:
         its text (or caption) with `entities`, its media (as in
@@ -400,7 +400,8 @@ class PyClient:
         `rich_message` (with the `media` it names, as in
         `send_rich_message`) replaces the text with a rich message. A new
         video's `cover` (a photo, in any of the media input forms) goes on
-        it as in `edit_message_media`.
+        it, and a live photo's video (`live_video`, `kind` `live_photo`) on
+        the new photo, as in `edit_message_media`.
         Returns whether Telegram applied the edit.
         """
     async def edit_inline_widget_data(self, /, inline_message_id: str, public_data: str | None = None, chat_data: str | None = None) -> bool:

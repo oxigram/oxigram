@@ -12,9 +12,10 @@ impl PyClient {
     /// `rich_message` (with the `media` it names, as in
     /// `send_rich_message`) replaces the text with a rich message. A new
     /// video's `cover` (a photo, in any of the media input forms) goes on
-    /// it as in `edit_message_media`.
+    /// it, and a live photo's video (`live_video`, `kind` `live_photo`) on
+    /// the new photo, as in `edit_message_media`.
     /// Returns whether Telegram applied the edit.
-    #[pyo3(signature = (inline_message_id, text = None, entities: "list[dict[str, Any]] | None" = None, link_preview = true, media = None, media_meta: "dict[str, Any] | None" = None, thumb = None, reply_markup: "dict[str, Any] | None" = None, invert_media = false, web_page: "dict[str, Any] | None" = None, rich_message: "dict[str, Any] | None" = None, rich_media = None, cover = None))]
+    #[pyo3(signature = (inline_message_id, text = None, entities: "list[dict[str, Any]] | None" = None, link_preview = true, media = None, media_meta: "dict[str, Any] | None" = None, thumb = None, reply_markup: "dict[str, Any] | None" = None, invert_media = false, web_page: "dict[str, Any] | None" = None, rich_message: "dict[str, Any] | None" = None, rich_media = None, cover = None, live_video = None))]
     #[allow(clippy::too_many_arguments)]
     async fn edit_inline_message(
         &self,
@@ -31,6 +32,7 @@ impl PyClient {
         rich_message: Option<Arg<InputRichMessageArg>>,
         rich_media: Option<Vec<AlbumItem>>,
         cover: Option<Py<PyAny>>,
+        live_video: Option<Py<PyAny>>,
     ) -> PyResult<bool> {
         let rich = rich_message
             .map(|rich_message| RichSend::new(rich_message, rich_media))
@@ -43,7 +45,7 @@ impl PyClient {
         let web_page = web_page_media(web_page);
         let media = match (media, media_meta) {
             (Some(media), Some(Arg(meta))) => {
-                let media = EditMedia::parse(&media, meta, thumb, cover, None)?;
+                let media = EditMedia::parse(&media, meta, thumb, cover, live_video)?;
                 invert_media |= media.invert_media;
                 Some(media)
             }

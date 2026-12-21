@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from ...types import InputMediaLivePhoto
 from ._inputs import _normalize_media_input, _normalize_thumb
 
 if TYPE_CHECKING:
@@ -28,7 +29,8 @@ async def edit_inline_media(
             :class:`~oxigram.types.InputMediaAnimation`,
             :class:`~oxigram.types.InputMediaAudio`,
             :class:`~oxigram.types.InputMediaDocument`,
-            :class:`~oxigram.types.InputMediaPhoto` or
+            :class:`~oxigram.types.InputMediaPhoto`,
+            :class:`~oxigram.types.InputMediaLivePhoto` (past Pyrogram 2.0.106) or
             :class:`~oxigram.types.InputMediaVideo`. Its ``caption`` replaces the
             message's caption; ``None`` keeps the current one.
         reply_markup: An inline keyboard to attach to the message.
@@ -49,7 +51,13 @@ async def edit_inline_media(
         ```
     """
     meta = media._to_native_meta()
-    value, name = _normalize_media_input(media.media, None, "media")
+    live_video = None
+    if isinstance(media, InputMediaLivePhoto):
+        # the still photo is the new media; its video rides beside it
+        live_video, _ = _normalize_media_input(media.media, None, "live photo")
+        value, name = _normalize_media_input(media.photo, None, "photo")
+    else:
+        value, name = _normalize_media_input(media.media, None, "media")
     if name is not None:
         meta["file_name"] = name
     text, parsed_entities = None, None
@@ -67,4 +75,5 @@ async def edit_inline_media(
         thumb=_normalize_thumb(getattr(media, "thumb", None)),
         reply_markup=await self._reply_markup(reply_markup),
         cover=_normalize_thumb(getattr(media, "cover", None)),
+        live_video=live_video,
     )
