@@ -34,7 +34,10 @@ pub(crate) fn download_location(file_id: &str) -> Result<FileIdDownloadable, Val
                 photo_id: decoded.id,
             },
         )
-    } else if crate::file_id::is_photo_file_type(decoded.file_type) {
+    } else if decoded.file_type == crate::file_id::FILE_TYPE_PHOTO {
+        // Only message photos (and their sizes, packed as PHOTO) live in a
+        // photo location; THUMBNAIL ids are a document's thumbnails, and
+        // download from the document with the size as `thumb_size`.
         tl::enums::InputFileLocation::InputPhotoFileLocation(tl::types::InputPhotoFileLocation {
             id: decoded.id,
             access_hash: decoded.access_hash,
@@ -102,6 +105,41 @@ mod tests {
                 access_hash: 9
             })
         ));
+    }
+
+    #[test]
+    fn photo_ids_download_from_the_photo() {
+        let packed = crate::file_id::pack_photo_file_id(11, -12, 2, b"ref", "m");
+        let location = download_location(&packed).expect("a location");
+        let Some(tl::enums::InputFileLocation::InputPhotoFileLocation(location)) =
+            location.to_raw_input_location()
+        else {
+            panic!("a photo location");
+        };
+        assert_eq!((location.id, location.access_hash), (11, -12));
+        assert_eq!(location.thumb_size, "m");
+    }
+
+    #[test]
+    fn document_thumbnail_ids_download_from_the_document() {
+        let packed = crate::file_id::pack_thumbnail_file_id(
+            crate::file_id::FILE_TYPE_THUMBNAIL,
+            crate::file_id::FILE_TYPE_THUMBNAIL,
+            21,
+            -22,
+            4,
+            b"ref",
+            "m",
+        );
+        let location = download_location(&packed).expect("a location");
+        let Some(tl::enums::InputFileLocation::InputDocumentFileLocation(location)) =
+            location.to_raw_input_location()
+        else {
+            panic!("a document location");
+        };
+        assert_eq!((location.id, location.access_hash), (21, -22));
+        assert_eq!(location.file_reference, b"ref");
+        assert_eq!(location.thumb_size, "m");
     }
 
     #[test]
