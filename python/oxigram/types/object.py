@@ -3,6 +3,7 @@ Pyrogram prints them (a JSON dump naming each object's type)."""
 
 from __future__ import annotations
 
+import copy
 import json
 from datetime import datetime
 from enum import Enum
@@ -85,6 +86,30 @@ class Object:
             for item in value if isinstance(value, list) else [value]:
                 if isinstance(item, Object):
                     item.bind(client)
+
+    def __getstate__(self) -> dict[str, Any]:
+        # The client stays behind: it can't be pickled. Unpickled objects are
+        # bound again with `bind`.
+        state = dict(vars(self))
+        state.pop("_client", None)
+        return state
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        self.__dict__.update(state)
+        self._client = None
+
+    def __copy__(self) -> Object:
+        new = type(self).__new__(type(self))
+        new.__dict__.update(vars(self))
+        return new
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> Object:
+        # A copy shares the client (it isn't copied) and stays bound to it.
+        new = type(self).__new__(type(self))
+        memo[id(self)] = new
+        new.__dict__.update(copy.deepcopy(self.__getstate__(), memo))
+        new.__dict__["_client"] = vars(self).get("_client")
+        return new
 
     def __str__(self) -> str:
         return json.dumps(pyrogram_dump(self), indent=4, ensure_ascii=False)

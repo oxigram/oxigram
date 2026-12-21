@@ -33,3 +33,55 @@ def test_str_masks_phone_numbers():
     assert user.phone_number == "+15550100"
     contact = Contact(phone_number="+15550100", first_name="Ann")
     assert json.loads(str(contact))["phone_number"] == "*********"
+
+
+class _UnpicklableClient:
+    """Holds a queue, as the real client does: it can't be pickled or copied."""
+
+    def __init__(self):
+        import queue
+
+        self.queue = queue.SimpleQueue()
+        self.sent: list[tuple] = []
+
+    async def send_message(self, chat_id, text, **kwargs):
+        self.sent.append((chat_id, text))
+
+
+def test_pickle_leaves_the_client_behind_and_bind_restores_it():
+    import pickle
+
+    from oxigram.types import ChatMember
+
+    client = _UnpicklableClient()
+    message = _message(from_user={"id": 7, "first_name": "Ann"})
+    message.bind(client)  # type: ignore[arg-type]
+
+    restored = pickle.loads(pickle.dumps(message))
+    assert restored == message
+    assert restored._client is None
+    assert restored.chat._client is None
+    restored.bind(client)  # type: ignore[arg-type]
+    assert restored.from_user._client is client
+    restored.reply_text("back")  # run to completion by the sync wrapper
+    assert client.sent == [(5, "back")]
+
+    member = ChatMember._from_dict({"status": "member", "user": {"id": 7}})
+    restored_member = pickle.loads(pickle.dumps(member))
+    assert restored_member.user.id == 7
+
+
+def test_copies_stay_bound_to_the_same_client():
+    import copy
+
+    client = _UnpicklableClient()
+    message = _message()
+    message.bind(client)  # type: ignore[arg-type]
+    for copied in (copy.copy(message), copy.deepcopy(message)):
+        assert copied is not message
+        assert copied._client is client
+        assert copied.chat._client is client
+    deep = copy.deepcopy(message)
+    assert deep.chat is not message.chat
+    deep.chat.title = "changed"
+    assert message.chat.title is None
