@@ -1175,3 +1175,6 @@ def test_mime_type_helpers():
     assert app.guess_mime_type("no-extension") is None
     assert app.guess_extension("image/jpeg") == ".jpg"
     assert app.guess_extension("application/x-not-a-thing") is None
+    # animated stickers, which Python's registry does not know
+    assert app.guess_mime_type("anim.TGS") == "application/x-tgsticker"
+    assert app.guess_extension("application/x-tgsticker") == ".tgs"
