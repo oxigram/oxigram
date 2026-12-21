@@ -14,6 +14,7 @@ As in Pyrogram, an id missing from the table is raised as its code family
 from __future__ import annotations
 
 import json
+from typing import ClassVar
 
 from ._rpc_errors import *  # noqa: F403
 from ._rpc_errors import NAMED_ERRORS
@@ -35,6 +36,59 @@ class StopTransmission(Exception):
 
 class OxigramError(Exception):
     """A fault raised by the native core that is not an RPC error."""
+
+
+# MTProto transport errors. Pyrogram's own session layer raises these; here
+# grammers runs the transport and reports its faults as ConnectionError, so
+# nothing raises them. They exist so ``except BadMsgNotification:`` and the
+# imports of code written for Pyrogram keep working.
+
+
+class BadMsgNotification(Exception):
+    """The server rejected a message for a transport-level reason (MTProto's
+    ``bad_msg_notification``)."""
+
+    descriptions: ClassVar[dict[int, str]] = {
+        16: "msg_id too low: the client clock needs syncing.",
+        17: "msg_id too high: the client clock needs syncing.",
+        18: "msg_id is not divisible by 4.",
+        19: "The container reused the msg_id of an earlier message.",
+        20: "The message is too old for the server to verify it.",
+        32: "msg_seqno too low.",
+        33: "msg_seqno too high.",
+        34: "Expected an even msg_seqno, got an odd one.",
+        35: "Expected an odd msg_seqno, got an even one.",
+        48: "Wrong server salt.",
+        64: "Invalid container.",
+    }
+
+    def __init__(self, code: int) -> None:
+        self.code = code
+        super().__init__(f"[{code}] {self.descriptions.get(code, 'Unknown error code')}")
+
+
+class SecurityError(Exception):
+    """A security check on data from the server failed."""
+
+    @classmethod
+    def check(cls, cond: bool, msg: str) -> None:
+        """Raise this error, naming ``msg``, unless ``cond`` holds."""
+        if not cond:
+            raise cls(f"Check failed: {msg}")
+
+
+class SecurityCheckMismatch(SecurityError):
+    """A value from the server did not match what the protocol requires."""
+
+    def __init__(self, msg: str | None = None) -> None:
+        super().__init__("A security check mismatch has occurred." if msg is None else msg)
+
+
+class CDNFileHashMismatch(SecurityError):
+    """A file part from a CDN did not match its expected hash."""
+
+    def __init__(self, msg: str | None = None) -> None:
+        super().__init__("A CDN file hash mismatch has occurred." if msg is None else msg)
 
 
 def from_native(payload: str) -> BaseException:
@@ -114,6 +168,7 @@ __all__ = [
     "AuthTokenInvalid2",
     "AuthTokenInvalidx",
     "AutoarchiveNotAvailable",
+    "BadMsgNotification",
     "BadRequest",
     "BankCardNumberInvalid",
     "BannedRightsInvalid",
@@ -145,6 +200,7 @@ __all__ = [
     "ButtonTypeInvalid",
     "ButtonUrlInvalid",
     "ButtonUserPrivacyRestricted",
+    "CDNFileHashMismatch",
     "CallAlreadyAccepted",
     "CallAlreadyDeclined",
     "CallOccupyFailed",
@@ -514,6 +570,8 @@ __all__ = [
     "SearchQueryEmpty",
     "SearchWithLinkNotSupported",
     "SecondsInvalid",
+    "SecurityCheckMismatch",
+    "SecurityError",
     "SeeOther",
     "SendAsPeerInvalid",
     "SendCodeUnavailable",

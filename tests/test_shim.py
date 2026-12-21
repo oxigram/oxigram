@@ -298,3 +298,32 @@ def test_legacy_client_keeps_the_class_level_and_sync_surface(tmp_path):
     assert app._legacy
     assert isinstance(app.message_cache, Cache)
     assert getattr(pyrogram.Client.send_message, "__oxigram_sync__", False)
+
+
+def test_shim_transport_errors_and_constants():
+    from pyrogram.errors import (
+        BadMsgNotification,
+        CDNFileHashMismatch,
+        SecurityCheckMismatch,
+        SecurityError,
+    )
+    from pyrogram.utils import (
+        MAX_CHANNEL_ID,
+        MAX_USER_ID,
+        MAX_USER_ID_OLD,
+        MIN_CHANNEL_ID,
+        MIN_CHAT_ID,
+    )
+
+    assert str(BadMsgNotification(48)).startswith("[48] ")
+    assert issubclass(SecurityCheckMismatch, SecurityError)
+    assert issubclass(CDNFileHashMismatch, SecurityError)
+    with pytest.raises(SecurityCheckMismatch, match="Check failed: salt"):
+        SecurityCheckMismatch.check(False, "salt")
+    SecurityError.check(True, "fine")
+    assert (MIN_CHANNEL_ID, MAX_CHANNEL_ID, MIN_CHAT_ID) == (
+        -1002147483647,
+        -1000000000000,
+        -2147483647,
+    )
+    assert (MAX_USER_ID_OLD, MAX_USER_ID) == (2147483647, 999999999999)

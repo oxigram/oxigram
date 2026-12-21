@@ -27,6 +27,7 @@ TARGET = ROOT / "python" / "oxigram" / "_rpc_errors.py"
 ERRORS_MODULE = ROOT / "python" / "oxigram" / "errors.py"
 # The public names errors.py itself defines, and the families of rpc_error.py.
 OWN_NAMES = ["ContinuePropagation", "OxigramError", "StopPropagation", "StopTransmission"]
+OWN_NAMES += ["BadMsgNotification", "CDNFileHashMismatch", "SecurityCheckMismatch", "SecurityError"]
 OWN_NAMES += ["from_native", "RPCError", "UnknownError"]
 
 FAMILIES = {

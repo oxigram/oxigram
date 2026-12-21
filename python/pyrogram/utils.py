@@ -6,6 +6,8 @@ from oxigram.client.base import ainput
 from oxigram.utils import (
     MAX_CHANNEL_ID,
     MAX_USER_ID,
+    MAX_USER_ID_OLD,
+    MIN_CHANNEL_ID,
     MIN_CHAT_ID,
     btoi,
     compute_password_check,
@@ -27,6 +29,8 @@ from oxigram.utils import (
 __all__ = [
     "MAX_CHANNEL_ID",
     "MAX_USER_ID",
+    "MAX_USER_ID_OLD",
+    "MIN_CHANNEL_ID",
     "MIN_CHAT_ID",
     "ainput",
     "btoi",

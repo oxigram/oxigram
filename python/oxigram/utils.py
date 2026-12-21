@@ -49,8 +49,10 @@ def zero_datetime() -> datetime:
 
 # Marked (Bot API) ids: users are positive, basic groups negative, and
 # channels sit below this offset (-100 followed by the bare id).
+MIN_CHANNEL_ID = -1002147483647
 MAX_CHANNEL_ID = -1000000000000
 MIN_CHAT_ID = -2147483647
+MAX_USER_ID_OLD = 2147483647
 MAX_USER_ID = 999999999999
 
 
