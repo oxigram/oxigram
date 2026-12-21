@@ -40,6 +40,8 @@ class InlineQuery(Update):
         offset: str | None = None,
         chat_type: str | ChatType | None = None,
         location: Location | None = None,
+        *,
+        client: Client | None = None,
         **_extra: Any,
     ) -> None:
         self.id = id
@@ -50,6 +52,8 @@ class InlineQuery(Update):
         self.location = location
         self._client: Client | None = None
         self.__dict__.update(_extra)
+        if client is not None:
+            self.bind(client)
 
     @classmethod
     def _from_dict(cls, client: Client | None, data: dict[str, Any]) -> InlineQuery:

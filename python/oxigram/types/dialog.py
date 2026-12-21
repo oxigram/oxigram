@@ -39,6 +39,8 @@ class Dialog(Object):
         unread_mentions_count: int = 0,
         unread_mark: bool = False,
         is_pinned: bool = False,
+        *,
+        client: Client | None = None,
         **_extra: Any,
     ) -> None:
         self.chat = chat
@@ -48,6 +50,8 @@ class Dialog(Object):
         self.unread_mark = unread_mark
         self.is_pinned = is_pinned
         self._client: Client | None = None
+        if client is not None:
+            self.bind(client)
 
     @classmethod
     async def _parse(cls, client: Client | None, data: dict[str, Any]) -> Dialog:

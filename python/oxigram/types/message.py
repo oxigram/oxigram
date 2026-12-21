@@ -507,7 +507,7 @@ class Message(Update):
             the :class:`re.Match` objects found. ``None`` otherwise.
     """
 
-    def __init__(self, **kwargs: Any) -> None:
+    def __init__(self, *, client: Client | None = None, **kwargs: Any) -> None:
         # Every Pyrogram-visible field defaults to None so `if message.photo:`
         # style checks work on fields oxigram does not fill.
         self._client: Client | None = None
@@ -658,6 +658,8 @@ class Message(Update):
         self.command: Any | None = None
         self.matches: Any | None = None
         self.__dict__.update(kwargs)
+        if client is not None:
+            self.bind(client)
 
     # -- construction ---------------------------------------------------------
 

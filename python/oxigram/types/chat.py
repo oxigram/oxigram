@@ -247,6 +247,7 @@ class Chat(FromDict):
         community: dict[str, Any] | Community | None = None,
         ton_wallet_card: dict[str, Any] | TonWalletCard | None = None,
         share_theme: dict[str, Any] | ChatShareTheme | None = None,
+        client: Client | None = None,
         **_extra: Any,
     ) -> None:
         from .bot_services import Community, TonWalletCard
@@ -391,6 +392,8 @@ class Chat(FromDict):
             else share_theme
         )
         self._client: Client | None = None
+        if client is not None:
+            self.bind(client)
 
     # -- client binding ------------------------------------------------------
 

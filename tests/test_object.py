@@ -134,3 +134,22 @@ def test_objects_compare_by_their_public_attributes():
         hash(bold)
     # ...except those that keep their own identity-based hash
     assert hash(_message()) == hash(_message())
+
+
+def test_constructors_bind_the_client_they_are_given():
+    from oxigram.types import CallbackQuery, Chat, Dialog, InlineQuery, User
+
+    client = _UnpicklableClient()
+    chat = Chat(id=5, type="private", client=client)  # type: ignore[arg-type]
+    assert chat._client is client
+    assert User(id=7, client=client)._client is client  # type: ignore[arg-type]
+    assert CallbackQuery(id="1", client=client).client is client  # type: ignore[arg-type]
+    assert InlineQuery(id="1", client=client)._client is client  # type: ignore[arg-type]
+    assert Dialog(chat=Chat(id=5), client=client)._client is client  # type: ignore[arg-type]
+
+    message = Message(id=1, chat=Chat(id=5, type="private"), client=client)  # type: ignore[arg-type]
+    assert message.client is client
+    assert message.chat is not None and message.chat._client is client
+    assert "client" not in vars(message)
+    message.reply_text("hi", quote=False)
+    assert client.sent == [(5, "hi")]

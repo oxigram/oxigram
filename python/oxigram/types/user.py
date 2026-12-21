@@ -167,6 +167,7 @@ class User(FromDict):
         profile_accent_color_id: int | None = None,
         profile_background_custom_emoji_id: str | None = None,
         unique_gift_colors: dict[str, Any] | UniqueGiftColors | None = None,
+        client: Client | None = None,
         **_extra: Any,
     ) -> None:
         from .gifts import UniqueGiftColors
@@ -233,6 +234,8 @@ class User(FromDict):
             else unique_gift_colors
         )
         self._client: Client | None = None
+        if client is not None:
+            self.bind(client)
 
     @classmethod
     def _parse(cls, client: Client | None, data: dict[str, Any] | None) -> User | None:
