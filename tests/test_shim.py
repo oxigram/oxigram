@@ -500,3 +500,30 @@ def test_shim_copy_message_drops_the_keyboard_unless_given():
     object.__setattr__(app, "_client", native)
     app.copy_message(77, -1001, 5)
     assert native.last("send_message")["reply_markup"] is not None
+
+
+def test_shim_copy_media_group_blanks_the_other_captions_for_a_string():
+    """With ``captions="X"``, Pyrogram captions the first item and removes
+    the others' captions; oxigram keeps the others' own."""
+    import oxigram
+    from conftest import NativeRecorder
+
+    album = [
+        _message_dict(
+            i, media_group_id="13579", media="photo", photo={"file_id": f"P{i}"}, caption="own"
+        )
+        for i in (5, 6)
+    ]
+    replies = {
+        "get_messages": lambda params: [m for m in album if m["id"] in params["message_ids"]],
+        "send_media_group": [_message_dict(20), _message_dict(21)],
+    }
+    legacy, native = _legacy_client(replies)
+    legacy.copy_media_group(99, -1001, 5, captions="X")
+    assert [item[2]["caption"] for item in native.last("send_media_group")["items"]] == ["X", ""]
+
+    app = oxigram.Client("ox_album", api_id=1, api_hash="h", workers=1, in_memory=True)
+    native = NativeRecorder(replies)
+    object.__setattr__(app, "_client", native)
+    app.copy_media_group(99, -1001, 5, captions="X")
+    assert [item[2]["caption"] for item in native.last("send_media_group")["items"]] == ["X", "own"]

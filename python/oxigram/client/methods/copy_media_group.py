@@ -19,13 +19,14 @@ if TYPE_CHECKING:
     from .. import Client
 
 
-def _caption(captions: list[str] | str | None, index: int) -> str | None:
+def _caption(captions: list[str] | str | None, index: int, legacy: bool) -> str | None:
     """The new caption of the album's ``index``-th item: a list sets one
-    per item, a string only the first; ``None`` keeps the original."""
+    per item, a string only the first (Pyrogram blanks the others' instead
+    of keeping them); ``None`` keeps the original."""
     if isinstance(captions, list):
         return captions[index] if index < len(captions) and captions[index] else None
     if isinstance(captions, str):
-        return captions if index == 0 else None
+        return captions if index == 0 else "" if legacy else None
     return None
 
 
@@ -58,8 +59,9 @@ async def copy_media_group(
         message_id: The id of any message of the album.
         captions: New captions. A list sets one per item, in order; a missing
             or empty entry keeps that item's original caption. A string sets the
-            caption of the first item only. ``None`` keeps every original
-            caption, with its formatting.
+            caption of the first item only (the ``pyrogram`` and ``hydrogram``
+            shims' clients remove the other items' captions, as in Pyrogram).
+            ``None`` keeps every original caption, with its formatting.
         disable_notification: Deliver the messages silently: recipients get a
             notification with no sound.
         reply_to_message_id: The id of a message in the same chat to reply to.
@@ -89,7 +91,7 @@ async def copy_media_group(
     """
     media: list[InputMedia] = []
     for index, message in enumerate(await self.get_media_group(from_chat_id, message_id)):
-        caption = _caption(captions, index)
+        caption = _caption(captions, index, self._legacy)
         if caption is not None:
             text, parse_mode, entities = caption, None, None
         else:
