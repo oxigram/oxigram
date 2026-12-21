@@ -693,6 +693,9 @@ class Message(Update):
         self.scheduled = bool(data.get("scheduled"))
         self.has_protected_content = data.get("has_protected_content")
         self.media_group_id = data.get("media_group_id")
+        if is_legacy(client) and self.media_group_id is not None:
+            # Pyrogram 2.0.106 gave the raw grouped id, an int
+            self.media_group_id = int(self.media_group_id)  # type: ignore[assignment]
         self.author_signature = data.get("author_signature")
         self.edit_date = timestamp_to_datetime(data.get("edit_date"))
         self.views = data.get("views")

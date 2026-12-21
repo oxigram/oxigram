@@ -89,3 +89,20 @@ def test_shim_clients_see_no_reply_id_on_service_messages(shim):
     data["reply_to_message_id"] = 3
     reply = Message._from_dict(app, data)
     assert reply.reply_to_message_id == 3
+
+
+def _album_item(app):
+    data = envelope("pic", media_group_id="13579246801357924")["message"]
+    return Message._from_dict(app, data)
+
+
+def test_album_ids_are_strings():
+    assert _album_item(_app(oxigram.Client)).media_group_id == "13579246801357924"
+
+
+@pytest.mark.parametrize("shim", ["pyrogram", "hydrogram"])
+def test_shim_clients_get_album_ids_as_ints(shim):
+    module = importlib.import_module(shim)
+    app = _app(module.Client)
+    assert _album_item(app).media_group_id == 13579246801357924
+    assert asyncio.run(module.filters.media_group(app, _album_item(app)))
