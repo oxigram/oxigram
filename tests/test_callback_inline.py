@@ -275,6 +275,55 @@ def test_input_message_content_replaces_the_media():
     assert photo["send_message"]["message"] == "t"
 
 
+def test_location_venue_and_contact_message_contents():
+    from oxigram.types import (
+        InlineKeyboardButton,
+        InlineKeyboardMarkup,
+        InlineQueryResultArticle,
+        InputContactMessageContent,
+        InputLocationMessageContent,
+        InputVenueMessageContent,
+    )
+
+    markup = InlineKeyboardMarkup([[InlineKeyboardButton("Go", callback_data="go")]])
+    location, venue, contact = _answer(
+        [
+            InlineQueryResultArticle(
+                "Here",
+                InputLocationMessageContent(1.5, 2.5, horizontal_accuracy=29.6, live_period=60),
+                reply_markup=markup,
+            ),
+            InlineQueryResultArticle(
+                "Cafe", InputVenueMessageContent(1.0, 2.0, "Cafe", "Main St", foursquare_id="f1")
+            ),
+            InlineQueryResultArticle("Ann", InputContactMessageContent("+1", "Ann")),
+        ]
+    )
+    geo = location["send_message"]
+    assert (geo["kind"], geo["latitude"], geo["longitude"]) == ("geo", 1.5, 2.5)
+    assert (geo["accuracy_radius"], geo["period"], geo["heading"]) == (30, 60, None)
+    assert geo["reply_markup"]["type"] == "inline"
+    assert venue["send_message"] == {
+        "kind": "venue",
+        "latitude": 1.0,
+        "longitude": 2.0,
+        "title": "Cafe",
+        "address": "Main St",
+        "provider": "foursquare",
+        "venue_id": "f1",
+        "venue_type": "",
+        "reply_markup": None,
+    }
+    assert contact["send_message"] == {
+        "kind": "contact",
+        "phone_number": "+1",
+        "first_name": "Ann",
+        "last_name": "",
+        "vcard": "",
+        "reply_markup": None,
+    }
+
+
 def test_callback_query_message_is_cached_fetched_or_a_stub():
 
     from oxigram.dispatcher import Dispatcher

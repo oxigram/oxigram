@@ -43,12 +43,42 @@ async def _markup(
     return await client._reply_markup(reply_markup)
 
 
+def _venue(
+    latitude: float,
+    longitude: float,
+    title: str,
+    address: str,
+    foursquare_id: str | None,
+    foursquare_type: str | None,
+    google_place_id: str | None,
+    google_place_type: str | None,
+) -> dict[str, Any]:
+    """A venue message; the Foursquare fields win over the Google ones."""
+    if foursquare_id or foursquare_type:
+        provider = "foursquare"
+    elif google_place_id or google_place_type:
+        provider = "google"
+    else:
+        provider = ""
+    return {
+        "kind": "venue",
+        "latitude": latitude,
+        "longitude": longitude,
+        "title": title,
+        "address": address,
+        "provider": provider,
+        "venue_id": foursquare_id or google_place_id or "",
+        "venue_type": foursquare_type or google_place_type or "",
+    }
+
+
 class InputMessageContent(Object):
     """The content of the message an inline result sends, in place of its own.
 
     The base of :class:`InputTextMessageContent`,
-    :class:`InputInvoiceMessageContent`, :class:`InputRichMessageContent`,
-    :class:`InputWidgetMessageContent` and
+    :class:`InputLocationMessageContent`, :class:`InputVenueMessageContent`,
+    :class:`InputContactMessageContent`, :class:`InputInvoiceMessageContent`,
+    :class:`InputRichMessageContent`, :class:`InputWidgetMessageContent` and
     :class:`InputSharedWidgetMessageContent`; pass one as an inline result's
     ``input_message_content``.
     """
@@ -98,6 +128,155 @@ class InputTextMessageContent(InputMessageContent):
             "message": text,
             "entities": entities,
             "no_webpage": bool(self.disable_web_page_preview),
+            "reply_markup": await _markup(client, reply_markup),
+        }
+
+
+class InputLocationMessageContent(InputMessageContent):
+    """A location for an inline result to send, a live one with
+    ``live_period``.
+
+    Pass it as an inline result's ``input_message_content``. New in oxigram,
+    past Pyrogram 2.0.106.
+
+    Attributes:
+        latitude (float): The latitude, in degrees.
+        longitude (float): The longitude, in degrees.
+        horizontal_accuracy (float): How far off the point may be, in meters,
+            up to 1500.
+        live_period (int): For a live location, how many seconds it keeps
+            updating: 60 to 86400, or ``0x7FFFFFFF`` for as long as it is
+            not stopped.
+        heading (int): For a live location, the direction the user is moving,
+            in degrees, 1 to 360.
+        proximity_alert_radius (int): For a live location, the distance in
+            meters at which the chat is alerted that another member came
+            close, up to 100000.
+    """
+
+    def __init__(
+        self,
+        latitude: float,
+        longitude: float,
+        horizontal_accuracy: float | None = None,
+        live_period: int | None = None,
+        heading: int | None = None,
+        proximity_alert_radius: int | None = None,
+    ) -> None:
+        self.latitude = latitude
+        self.longitude = longitude
+        self.horizontal_accuracy = horizontal_accuracy
+        self.live_period = live_period
+        self.heading = heading
+        self.proximity_alert_radius = proximity_alert_radius
+
+    async def _write(
+        self, client: Client, reply_markup: InlineKeyboardMarkup | None
+    ) -> dict[str, Any]:
+        accuracy = self.horizontal_accuracy
+        return {
+            "kind": "geo",
+            "latitude": self.latitude,
+            "longitude": self.longitude,
+            "accuracy_radius": round(accuracy) if accuracy is not None else None,
+            "heading": self.heading,
+            "period": self.live_period,
+            "proximity_notification_radius": self.proximity_alert_radius,
+            "reply_markup": await _markup(client, reply_markup),
+        }
+
+
+class InputVenueMessageContent(InputMessageContent):
+    """A venue for an inline result to send: a named place on the map,
+    optionally a Foursquare or Google Places one.
+
+    Pass it as an inline result's ``input_message_content``. Give either the
+    Foursquare fields or the Google ones: when both are given, the
+    Foursquare ones are sent. New in oxigram, past Pyrogram 2.0.106.
+
+    Attributes:
+        latitude (float): The venue's latitude, in degrees.
+        longitude (float): The venue's longitude, in degrees.
+        title (str): The venue's name.
+        address (str): The venue's address.
+        foursquare_id (str): The venue's Foursquare id.
+        foursquare_type (str): The venue's Foursquare type, such as
+            ``"arts_entertainment/default"`` or ``"food/icecream"``.
+        google_place_id (str): The venue's Google Places id.
+        google_place_type (str): The venue's Google Places type.
+    """
+
+    def __init__(
+        self,
+        latitude: float,
+        longitude: float,
+        title: str,
+        address: str,
+        foursquare_id: str | None = None,
+        foursquare_type: str | None = None,
+        google_place_id: str | None = None,
+        google_place_type: str | None = None,
+    ) -> None:
+        self.latitude = latitude
+        self.longitude = longitude
+        self.title = title
+        self.address = address
+        self.foursquare_id = foursquare_id
+        self.foursquare_type = foursquare_type
+        self.google_place_id = google_place_id
+        self.google_place_type = google_place_type
+
+    async def _write(
+        self, client: Client, reply_markup: InlineKeyboardMarkup | None
+    ) -> dict[str, Any]:
+        venue = _venue(
+            self.latitude,
+            self.longitude,
+            self.title,
+            self.address,
+            self.foursquare_id,
+            self.foursquare_type,
+            self.google_place_id,
+            self.google_place_type,
+        )
+        return {**venue, "reply_markup": await _markup(client, reply_markup)}
+
+
+class InputContactMessageContent(InputMessageContent):
+    """A contact for an inline result to send.
+
+    Pass it as an inline result's ``input_message_content``. New in oxigram,
+    past Pyrogram 2.0.106.
+
+    Attributes:
+        phone_number (str): The contact's phone number.
+        first_name (str): The contact's first name.
+        last_name (str): The contact's last name.
+        vcard (str): More data about the contact, as a vCard, up to 2048
+            bytes.
+    """
+
+    def __init__(
+        self,
+        phone_number: str,
+        first_name: str,
+        last_name: str | None = None,
+        vcard: str | None = None,
+    ) -> None:
+        self.phone_number = phone_number
+        self.first_name = first_name
+        self.last_name = last_name
+        self.vcard = vcard
+
+    async def _write(
+        self, client: Client, reply_markup: InlineKeyboardMarkup | None
+    ) -> dict[str, Any]:
+        return {
+            "kind": "contact",
+            "phone_number": self.phone_number,
+            "first_name": self.first_name,
+            "last_name": self.last_name or "",
+            "vcard": self.vcard or "",
             "reply_markup": await _markup(client, reply_markup),
         }
 
@@ -1146,22 +1325,16 @@ class InlineQueryResultVenue(InlineQueryResult):
         self.thumb_height = thumb_height
 
     async def _write(self, client: Client) -> dict[str, Any]:
-        if self.foursquare_id or self.foursquare_type:
-            provider = "foursquare"
-        elif self.google_place_id or self.google_place_type:
-            provider = "google"
-        else:
-            provider = ""
-        venue = {
-            "kind": "venue",
-            "latitude": self.latitude,
-            "longitude": self.longitude,
-            "title": self.title,
-            "address": self.address,
-            "provider": provider,
-            "venue_id": self.foursquare_id or self.google_place_id or "",
-            "venue_type": self.foursquare_type or self.google_place_type or "",
-        }
+        venue = _venue(
+            self.latitude,
+            self.longitude,
+            self.title,
+            self.address,
+            self.foursquare_id,
+            self.foursquare_type,
+            self.google_place_id,
+            self.google_place_type,
+        )
         return self._descriptor(
             title=self.title, send_message=await self._send_message(client, venue)
         )

@@ -182,6 +182,9 @@ struct GeoPointArg {
     latitude: f64,
     #[serde(default)]
     longitude: f64,
+    /// Past Pyrogram 2.0.106: how far off the point may be, in meters.
+    #[serde(default)]
+    accuracy_radius: Option<i32>,
 }
 
 /// A result with the parts parsed while holding the GIL: its send-message
@@ -241,7 +244,7 @@ impl GeoPointArg {
         tl::enums::InputGeoPoint::Point(tl::types::InputGeoPoint {
             lat: self.latitude,
             long: self.longitude,
-            accuracy_radius: None,
+            accuracy_radius: self.accuracy_radius,
         })
     }
 }
@@ -524,6 +527,22 @@ mod tests {
             message(geo),
             tl::enums::InputBotInlineMessage::MediaGeo(tl::types::InputBotInlineMessageMediaGeo {
                 period: Some(60),
+                geo_point: tl::enums::InputGeoPoint::Point(tl::types::InputGeoPoint {
+                    accuracy_radius: None,
+                    ..
+                }),
+                ..
+            })
+        ));
+        let accurate = json!({"kind": "geo", "latitude": 1.5, "longitude": 2.5,
+                              "accuracy_radius": 30});
+        assert!(matches!(
+            message(accurate),
+            tl::enums::InputBotInlineMessage::MediaGeo(tl::types::InputBotInlineMessageMediaGeo {
+                geo_point: tl::enums::InputGeoPoint::Point(tl::types::InputGeoPoint {
+                    accuracy_radius: Some(30),
+                    ..
+                }),
                 ..
             })
         ));
