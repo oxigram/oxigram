@@ -389,6 +389,10 @@ pub(crate) fn service_action_fields(
     let mut map = serde_json::Map::new();
     map.insert("service".into(), json!(kind));
     map.insert(key.into(), value);
+    if matches!(m.action, A::ChatJoinedByRequest) {
+        // Pyrogram 2.0.106 had no kind for it: shim clients drop it
+        map.insert("joined_by_request".into(), json!(true));
+    }
     map
 }
 

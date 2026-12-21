@@ -704,6 +704,9 @@ class Message(Update):
             for member in data.get("new_chat_members") or []
             if (user := User._parse(client, member)) is not None
         ] or None
+        if is_legacy(client) and data.get("joined_by_request"):
+            # Pyrogram 2.0.106 saw no new member in an approved join request
+            self.service = self.new_chat_members = None
         self.left_chat_member = User._parse(client, data.get("left_chat_member"))
         self.new_chat_title = data.get("new_chat_title")
         self.new_chat_photo = Photo._from_dict(data.get("new_chat_photo"))

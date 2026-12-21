@@ -2523,3 +2523,48 @@ fn raw_messages_without_from_id_take_the_sender_from_the_chat() {
     );
     assert_eq!(group.pointer("/sender_chat"), Some(&Value::Null));
 }
+
+fn tl_service(action: tl::enums::MessageAction) -> tl::enums::Message {
+    tl::enums::Message::Service(tl::types::MessageService {
+        out: false,
+        mentioned: false,
+        media_unread: false,
+        reactions_are_possible: false,
+        silent: false,
+        post: false,
+        legacy: false,
+        id: 9,
+        from_id: Some(tl::enums::Peer::User(tl::types::PeerUser { user_id: 42 })),
+        peer_id: tl::enums::Peer::Chat(tl::types::PeerChat { chat_id: 7 }),
+        saved_peer_id: None,
+        reply_to: None,
+        date: 60,
+        action,
+        reactions: None,
+        ttl_period: None,
+    })
+}
+
+/// An approved join request lists the new member, and is marked so shim
+/// clients (Pyrogram 2.0.106 had no kind for it) can drop it.
+#[test]
+fn joins_by_request_are_marked() {
+    let joined = raw_message_json(
+        &tl_service(tl::enums::MessageAction::ChatJoinedByRequest),
+        &[raw_user(None)],
+        &[tl_group(7, "Pals")],
+    );
+    assert_eq!(joined["service"], "new_chat_members");
+    assert_eq!(joined.pointer("/new_chat_members/0/id"), Some(&json!(42)));
+    assert_eq!(joined["joined_by_request"], true);
+
+    let by_link = raw_message_json(
+        &tl_service(tl::enums::MessageAction::ChatJoinedByLink(
+            tl::types::MessageActionChatJoinedByLink { inviter_id: 5 },
+        )),
+        &[raw_user(None)],
+        &[tl_group(7, "Pals")],
+    );
+    assert_eq!(by_link["service"], "new_chat_members");
+    assert!(by_link.get("joined_by_request").is_none());
+}
