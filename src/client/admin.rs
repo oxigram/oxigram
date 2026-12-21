@@ -277,16 +277,7 @@ pub(crate) async fn edit_admin_raw(
         }
         PeerKind::Chat => {
             // Basic groups have no granular rights: any right makes an admin.
-            let promote = rights.anonymous
-                || rights.change_info
-                || rights.post_messages
-                || rights.edit_messages
-                || rights.delete_messages
-                || rights.ban_users
-                || rights.invite_users
-                || rights.pin_messages
-                || rights.add_admins
-                || rights.manage_call;
+            let promote = makes_admin(&rights);
             let _ = ctx
                 .client
                 .invoke(&tl::functions::messages::EditChatAdmin {
@@ -300,6 +291,12 @@ pub(crate) async fn edit_admin_raw(
         }
         PeerKind::User => Err(peer_id_invalid()),
     }
+}
+
+/// Whether `rights` make a basic group admin: basic groups have no granular
+/// rights, so any right granted, including ones they don't know, promotes.
+fn makes_admin(rights: &tl::types::ChatAdminRights) -> bool {
+    *rights != no_admin_rights()
 }
 
 #[cfg(test)]
@@ -348,6 +345,19 @@ mod tests {
         let rights = admin_rights_from_privileges(&privileges);
         assert!(rights.manage_direct_messages && rights.manage_ranks);
         assert!(!rights.manage_welcome_messages);
+    }
+
+    #[test]
+    fn any_right_makes_a_basic_group_admin() {
+        assert!(!makes_admin(&no_admin_rights()));
+        // ChatPrivileges() grants only can_manage_chat
+        let default: Privileges = serde_json::from_value(json!({"can_manage_chat": true})).unwrap();
+        assert!(makes_admin(&admin_rights_from_privileges(&default)));
+        let topics: Privileges =
+            serde_json::from_value(json!({"can_manage_topics": true})).unwrap();
+        assert!(makes_admin(&admin_rights_from_privileges(&topics)));
+        let none: Privileges = serde_json::from_value(json!({"can_manage_chat": false})).unwrap();
+        assert!(!makes_admin(&admin_rights_from_privileges(&none)));
     }
 
     #[test]
