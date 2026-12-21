@@ -252,8 +252,9 @@ pub(crate) async fn edit_banned_raw(
     }
 }
 
-/// Promote or demote: `channels.editAdmin` for supergroups/channels (with an
-/// empty rank), `messages.editChatAdmin` for basic groups.
+/// Promote or demote: `channels.editAdmin` for supergroups/channels (keeping
+/// the member's current custom title), `messages.editChatAdmin` for basic
+/// groups.
 pub(crate) async fn edit_admin_raw(
     ctx: &Ctx,
     chat_ref: PeerRef,
@@ -262,13 +263,28 @@ pub(crate) async fn edit_admin_raw(
 ) -> CoreResult<()> {
     match chat_ref.id.kind() {
         PeerKind::Channel => {
+            // Read the member first so a promotion or a change of rights
+            // keeps their custom title; if they can't be read, send an empty one.
+            let rank = match ctx
+                .invoke(&tl::functions::channels::GetParticipant {
+                    channel: chat_ref.into(),
+                    participant: user_ref.into(),
+                })
+                .await
+            {
+                Ok(tl::enums::channels::ChannelParticipant::Participant(reply)) => {
+                    ctx.ingest_wire(reply.users, reply.chats).await;
+                    participant_rank(&reply.participant)
+                }
+                Err(_) => None,
+            };
             let updates = ctx
                 .client
                 .invoke(&tl::functions::channels::EditAdmin {
                     channel: chat_ref.into(),
                     user_id: user_ref.into(),
                     admin_rights: tl::enums::ChatAdminRights::Rights(rights),
-                    rank: Some(String::new()),
+                    rank: Some(rank.unwrap_or_default()),
                 })
                 .await
                 .map_err(|e| invocation_payload(&e))?;
@@ -297,6 +313,19 @@ pub(crate) async fn edit_admin_raw(
 /// rights, so any right granted, including ones they don't know, promotes.
 fn makes_admin(rights: &tl::types::ChatAdminRights) -> bool {
     *rights != no_admin_rights()
+}
+
+/// A member's custom title, whatever their status.
+fn participant_rank(participant: &tl::enums::ChannelParticipant) -> Option<String> {
+    use tl::enums::ChannelParticipant as P;
+    match participant {
+        P::Participant(p) => p.rank.clone(),
+        P::ParticipantSelf(p) => p.rank.clone(),
+        P::Creator(p) => p.rank.clone(),
+        P::Admin(p) => p.rank.clone(),
+        P::Banned(p) => p.rank.clone(),
+        P::Left(_) => None,
+    }
 }
 
 #[cfg(test)]
@@ -358,6 +387,28 @@ mod tests {
         assert!(makes_admin(&admin_rights_from_privileges(&topics)));
         let none: Privileges = serde_json::from_value(json!({"can_manage_chat": false})).unwrap();
         assert!(!makes_admin(&admin_rights_from_privileges(&none)));
+    }
+
+    #[test]
+    fn promotion_keeps_the_current_custom_title() {
+        let admin = tl::enums::ChannelParticipant::Admin(tl::types::ChannelParticipantAdmin {
+            can_edit: true,
+            is_self: false,
+            user_id: 1,
+            inviter_id: None,
+            promoted_by: 2,
+            date: 0,
+            admin_rights: tl::enums::ChatAdminRights::Rights(no_admin_rights()),
+            rank: Some("Boss".into()),
+        });
+        assert_eq!(participant_rank(&admin).as_deref(), Some("Boss"));
+        let member = tl::enums::ChannelParticipant::Participant(tl::types::ChannelParticipant {
+            user_id: 1,
+            date: 0,
+            subscription_until_date: None,
+            rank: None,
+        });
+        assert_eq!(participant_rank(&member), None);
     }
 
     #[test]
