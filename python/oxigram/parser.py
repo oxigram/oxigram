@@ -107,12 +107,13 @@ _FIXED_WIDTH_DELIMS = (CODE_DELIM, PRE_DELIM)
 def _time_tag(url: str) -> str | None:
     """The ``<tg-time>`` tag a ``tg://time?unix=…&format=…`` link stands
     for, or None for any other URL."""
-    parts = urlsplit(url)
+    # The text is HTML by now (MARKDOWN escaped it): ``&`` reads ``&amp;``.
+    parts = urlsplit(html_module.unescape(url))
     if parts.scheme != "tg" or parts.netloc != "time":
         return None
     query = parse_qs(parts.query)
-    unix = query.get("unix", [""])[0]
-    time_format = query.get("format", [""])[0]
+    unix = html_module.escape(query.get("unix", [""])[0])
+    time_format = html_module.escape(query.get("format", [""])[0])
     return f'<tg-time unix="{unix}" format="{time_format}">'
 
 
@@ -132,8 +133,10 @@ class Markdown:
 
         delims: set[str] = set()
         is_fixed_width = False
+        # The matches index this; ``text`` grows as they are replaced.
+        source = text
 
-        for match in re.finditer(MARKDOWN_RE, text):
+        for match in re.finditer(MARKDOWN_RE, source):
             start = match.start()
             delim, text_url, url = match.groups()
             full = match.group(0)
@@ -149,7 +152,7 @@ class Markdown:
 
             if text_url:
                 # ![text](tg://time?…) is a date
-                tag = _time_tag(url) if self.extended and text[start - 1 : start] == "!" else None
+                tag = _time_tag(url) if self.extended and source[start - 1 : start] == "!" else None
                 if tag is not None:
                     text = replace_once(text, "!" + full, f"{tag}{text_url}</tg-time>", start - 1)
                     continue

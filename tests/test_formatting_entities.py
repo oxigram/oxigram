@@ -131,3 +131,26 @@ def test_sending_dates():
     ]
     entity = MessageEntity(type=MessageEntityType.DATE_TIME, length=3, unix_time=9)
     assert entity._to_native_dict()["date_time_format"] == ""
+
+
+@pytest.mark.parametrize("mode", [ParseMode.DEFAULT, ParseMode.MARKDOWN])
+def test_markdown_dates_after_other_markup_and_in_strict_markdown(mode):
+    """The ``!`` before a date link is found after earlier markup lengthened
+    the text, and strict MARKDOWN (which escapes ``&``) keeps the format."""
+    parsed = parse("**a** `b` ![noon](tg://time?unix=7&format=t)", mode)
+    assert parsed["message"] == "a b noon"
+    date = parsed["entities"][-1]
+    assert (date["type"], date["unix_time"], date["date_time_format"]) == ("date_time", 7, "t")
+
+
+def test_a_received_date_round_trips_through_markdown():
+    data = envelope("see you tomorrow & after")["message"]
+    data["entities"] = [
+        {"type": "bold", "offset": 0, "length": 3},
+        {"type": "date_time", "offset": 8, "length": 8, **DATE},
+    ]
+    message = Message._from_dict(_client()[0], data)
+    for mode in (ParseMode.DEFAULT, ParseMode.MARKDOWN):
+        parsed = parse(message.text.markdown, mode)
+        assert parsed["message"] == data["text"]
+        assert parsed["entities"] == data["entities"]
