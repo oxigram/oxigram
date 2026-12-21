@@ -474,3 +474,29 @@ def test_shim_import_makes_an_event_loop_current(shim):
         "assert fired == [1], fired\n"
     )
     subprocess.run([sys.executable, "-W", "error::DeprecationWarning", "-c", script], check=True)
+
+
+def _message_dict(message_id, **fields):
+    chat = {"v": 1, "id": -1001, "type": "supergroup", "title": "G"}
+    return {"v": 1, "id": message_id, "date": 1, "chat": chat, **fields}
+
+
+def test_shim_copy_message_drops_the_keyboard_unless_given():
+    """Pyrogram's copy_message sends the copy without the original's
+    keyboard (Message.copy keeps it); oxigram's keeps it in both."""
+    import oxigram
+    from conftest import NativeRecorder
+
+    replies = {
+        "get_messages": [_message_dict(5, text="hi", reply_markup={"type": "remove"})],
+        "send_message": _message_dict(30, text="hi"),
+    }
+    legacy, native = _legacy_client(replies)
+    legacy.copy_message(77, -1001, 5)
+    assert native.last("send_message")["reply_markup"] is None
+
+    app = oxigram.Client("ox_copy", api_id=1, api_hash="h", workers=1, in_memory=True)
+    native = NativeRecorder(replies)
+    object.__setattr__(app, "_client", native)
+    app.copy_message(77, -1001, 5)
+    assert native.last("send_message")["reply_markup"] is not None

@@ -65,8 +65,9 @@ async def copy_message(
         protect_content: Keep the message from being forwarded or saved.
         reply_markup: An inline keyboard, a custom reply keyboard, or an
             instruction to remove the reply keyboard or force a reply. Left out,
-            the original message's keyboard is copied; ``None`` sends the copy
-            without one.
+            the original message's keyboard is copied (by the ``pyrogram`` and
+            ``hydrogram`` shims' clients too, the copy goes without one, as in
+            Pyrogram); ``None`` sends the copy without one.
         message_thread_id: The forum topic to send to, by the id of its first
             message.
         reply_parameters: What to reply to, when ``reply_to_message_id`` is not
@@ -102,6 +103,8 @@ async def copy_message(
         await app.copy_message("me", chat_id, message.id, caption="Copied")
         ```
     """
+    if reply_markup is object and self._legacy:
+        reply_markup = None  # Pyrogram's copy_message drops the keyboard
     fetched: Any = await self.get_messages(from_chat_id, message_id)
     message: Message = fetched
     return await message.copy(
