@@ -83,6 +83,9 @@ pub(crate) fn raw_message_json(
                 chats,
             );
             map.insert("mentioned".into(), json!(m.mentioned));
+            // set even for kinds with no `service`: Pyrogram 2.0.106 gave no
+            // service message a reply id, so shim clients drop it
+            map.insert("service_message".into(), json!(true));
             map.insert(
                 "direct_messages_topic".into(),
                 suggested_posts::direct_messages_topic_json(

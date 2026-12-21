@@ -569,6 +569,7 @@ class Message(Update):
         self.migrate_from_chat_id: int | None = None
         self.pinned_message: Message | None = None
         self._pinned_message_id: int | None = None
+        self._reply_id: int | None = None
         self.game_high_score: int | None = None
         self.video_chat_started: VideoChatStarted | None = None
         self.video_chat_ended: VideoChatEnded | None = None
@@ -681,7 +682,12 @@ class Message(Update):
         self.sender_chat = Chat._from_dict(data.get("sender_chat"))
         if self.sender_chat is not None and client is not None:
             self.sender_chat._bind(client)
-        self.reply_to_message_id = data.get("reply_to_message_id")
+        self.reply_to_message_id = self._reply_id = data.get("reply_to_message_id")
+        if is_legacy(client) and data.get("service_message"):
+            # Pyrogram 2.0.106 gave service messages no reply id, so
+            # `filters.reply` skipped pins and game scores; `_reply_id` still
+            # finds the pinned or game message
+            self.reply_to_message_id = None
         self.mentioned = data.get("mentioned")
         self.from_scheduled = data.get("from_scheduled")
         self.scheduled = bool(data.get("scheduled"))
@@ -854,6 +860,14 @@ class Message(Update):
             # the pinned message is the one this service message replies to
             self.pinned_message = await self._fetch_replied(client)
         if (
+            is_legacy(client)
+            and self.service is MessageServiceType.GAME_HIGH_SCORE
+            and self._reply_id is not None
+            and replies > 0
+        ):
+            # Pyrogram set the game message as a score's reply
+            self.reply_to_message = await self._fetch_replied(client)
+        if (
             self.giveaway_completed is not None
             and self.reply_to_message_id is not None
             and replies > 0
@@ -908,7 +922,7 @@ class Message(Update):
     async def _fetch_replied(self, client: Client | None) -> Message | None:
         """The message this one replies to: from the client's message cache,
         else fetched (a vanished one is ``None``)."""
-        reply_id = self.reply_to_message_id or self._pinned_message_id
+        reply_id = self.reply_to_message_id or self._reply_id or self._pinned_message_id
         if client is None or reply_id is None or self.id is None:
             return None
         if self.chat is None or self.chat.id is None:

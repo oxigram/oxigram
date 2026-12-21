@@ -2568,3 +2568,47 @@ fn joins_by_request_are_marked() {
     assert_eq!(by_link["service"], "new_chat_members");
     assert!(by_link.get("joined_by_request").is_none());
 }
+
+/// Service messages, of any kind, are marked as such, with their reply id;
+/// regular messages are not.
+#[test]
+fn service_messages_are_marked() {
+    let tl::enums::Message::Service(mut pin) = tl_service(tl::enums::MessageAction::PinMessage)
+    else {
+        unreachable!()
+    };
+    pin.reply_to = Some(tl::enums::MessageReplyHeader::Header(
+        tl::types::MessageReplyHeader {
+            reply_to_scheduled: false,
+            forum_topic: false,
+            quote: false,
+            reply_to_ephemeral: false,
+            reply_to_msg_id: Some(3),
+            reply_to_peer_id: None,
+            reply_from: None,
+            reply_media: None,
+            reply_to_top_id: None,
+            quote_text: None,
+            quote_entities: None,
+            quote_offset: None,
+            todo_item_id: None,
+            poll_option: None,
+            quote_rich: None,
+        },
+    ));
+    let pin = raw_message_json(&tl::enums::Message::Service(pin), &[raw_user(None)], &[]);
+    assert_eq!(pin["service_message"], true);
+    assert_eq!(pin["reply_to_message_id"], 3);
+    let unknown = raw_message_json(
+        &tl_service(tl::enums::MessageAction::Empty),
+        &[raw_user(None)],
+        &[],
+    );
+    assert_eq!(unknown["service_message"], true);
+    let plain = raw_message_json(
+        &tl::enums::Message::Message(bare_message(4, 42, "hi", false)),
+        &[],
+        &[],
+    );
+    assert!(plain.get("service_message").is_none());
+}
