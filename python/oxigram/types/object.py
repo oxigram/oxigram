@@ -17,7 +17,8 @@ def pyrogram_dump(value: Any) -> Any:
     type, then every public attribute that is not None; datetimes and enums as
     strings, bytes as their repr. Values that aren't objects of this library,
     such as the ``re.Match`` objects ``filters.regex`` stores in ``matches``,
-    are written as their repr."""
+    are written as their repr. A ``phone_number`` attribute is masked as
+    ``"*********"``, so printed objects don't leak phone numbers."""
     if isinstance(value, Enum):
         return f"enums.{value!r}"
     if value is None or isinstance(value, (str, int, float, bool)):
@@ -38,7 +39,7 @@ def pyrogram_dump(value: Any) -> Any:
     out: dict[str, Any] = {"_": type(value).__name__}
     for key, item in vars(value).items():
         if not key.startswith("_") and item is not None:
-            out[key] = pyrogram_dump(item)
+            out[key] = "*" * 9 if key == "phone_number" else pyrogram_dump(item)
     return out
 
 
@@ -47,7 +48,8 @@ class Object:
 
     ``str(obj)`` gives the object as indented JSON, the way Pyrogram prints
     its objects: a ``"_"`` key naming the type, then every public attribute
-    that isn't ``None``, with dates and enums written as strings.
+    that isn't ``None``, with dates and enums written as strings and phone
+    numbers masked.
     ``repr(obj)`` lists the same attributes as a constructor call.
 
     Example:

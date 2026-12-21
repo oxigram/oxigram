@@ -23,3 +23,13 @@ def test_str_writes_values_that_are_not_objects_as_their_repr():
     assert dumped["matches"] == [repr(match)]
     assert dumped["slotted"] == repr(message.slotted)
     assert dumped["plain"] == repr(message.plain)
+
+
+def test_str_masks_phone_numbers():
+    from oxigram.types import Contact, User
+
+    user = User(id=5, first_name="Ann", phone_number="+15550100")
+    assert json.loads(str(user))["phone_number"] == "*********"
+    assert user.phone_number == "+15550100"
+    contact = Contact(phone_number="+15550100", first_name="Ann")
+    assert json.loads(str(contact))["phone_number"] == "*********"
