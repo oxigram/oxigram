@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from ...errors import StopTransmission
-from ..base import random_id
+from ..base import random_id, script_dir
 
 if TYPE_CHECKING:
     from .. import Client
@@ -96,7 +96,8 @@ async def download_media(
     with an extension guessed from its MIME type or its kind (a bare
     ``file_id`` gets no extension). A bare file name with no directory goes
     into ``downloads/``. Relative paths are relative to the current working
-    directory, and missing directories are created.
+    directory (the running script's directory in the ``pyrogram`` and
+    ``hydrogram`` shims, as in Pyrogram), and missing directories are created.
 
     Args:
         message: What to download: a :class:`~oxigram.types.Message` with
@@ -151,7 +152,9 @@ async def download_media(
 
     directory, name = os.path.split(file_name)
     name = name or _file_name(kind, media)
-    path = os.path.abspath(os.path.join(directory or "downloads", name))
+    # Pyrogram resolves relative paths against the script's directory.
+    base = script_dir() if self._legacy else ""
+    path = os.path.abspath(os.path.join(base, directory or "downloads", name))
     total = getattr(media, "file_size", None) or 0
 
     async def run() -> str | io.BytesIO | None:

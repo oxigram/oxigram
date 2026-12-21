@@ -417,3 +417,38 @@ def test_shim_workdir_defaults_to_the_script_directory(tmp_path, monkeypatch):
     assert pyrogram.Client("my", api_id=1, api_hash="x").workdir == Path(".")
     (bot_dir / "my.session").touch()
     assert pyrogram.Client("my", api_id=1, api_hash="x").workdir == bot_dir
+
+
+def _legacy_client(replies=None):
+    """A shim Client with the recording fake standing in for the core."""
+    import pyrogram
+    from conftest import NativeRecorder
+
+    app = pyrogram.Client("legacy_fake", api_id=1, api_hash="x", workers=1, in_memory=True)
+    native = NativeRecorder(replies or {})
+    object.__setattr__(app, "_client", native)
+    return app, native
+
+
+def test_shim_download_media_resolves_relative_paths_against_the_script(tmp_path, monkeypatch):
+    import os
+
+    import oxigram
+    from conftest import NativeRecorder
+
+    bot_dir, cwd = tmp_path / "bot", tmp_path / "elsewhere"
+    bot_dir.mkdir()
+    cwd.mkdir()
+    monkeypatch.chdir(cwd)
+    monkeypatch.setattr("sys.argv", [str(bot_dir / "bot.py")])
+
+    app, native = _legacy_client({"download_media": lambda params: params["file_path"]})
+    assert app.download_media("ID", file_name="x.bin") == str(bot_dir / "downloads" / "x.bin")
+    assert app.download_media("ID", file_name="out/x.bin") == str(bot_dir / "out" / "x.bin")
+    absolute = str(tmp_path / "abs" / "x.bin")
+    assert app.download_media("ID", file_name=absolute) == absolute
+
+    # oxigram's own client keeps the current directory
+    ox = oxigram.Client("ox_fake", api_id=1, api_hash="x", workers=1, in_memory=True)
+    object.__setattr__(ox, "_client", NativeRecorder(native.replies))
+    assert ox.download_media("ID", file_name="x.bin") == os.path.join(cwd, "downloads", "x.bin")
