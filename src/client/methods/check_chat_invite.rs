@@ -14,6 +14,9 @@ impl PyClient {
                 .await?
             {
                 tl::enums::ChatInvite::Invite(invite) => {
+                    if let Some(users) = &invite.participants {
+                        ctx.ingest_wire(users.clone(), Vec::new()).await;
+                    }
                     let chat_type = match (invite.channel, invite.broadcast) {
                         (false, _) => "group",
                         (true, true) => "channel",

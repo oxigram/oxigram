@@ -30,6 +30,11 @@ impl PyClient {
                     title: name,
                 })
                 .await?;
+            let users = match &reply {
+                tl::enums::messages::ExportedChatInvite::Invite(reply) => &reply.users,
+                tl::enums::messages::ExportedChatInvite::Replaced(reply) => &reply.users,
+            };
+            ctx.ingest_wire(users.clone(), Vec::new()).await;
             exported_invite_json(&reply)
                 .map(Schema)
                 .ok_or_else(|| err_payload("other", "Telegram answered with no invite link"))
