@@ -240,6 +240,8 @@ class ClientBase:
         self.is_initialized = False
         # The DisconnectHandler callback, called with the client on stop.
         self.disconnect_handler: Callable[..., Any] | None = None
+        # (handler, group) pairs `initialize` loaded from the plugins.
+        self._plugin_handlers: list[tuple[Any, int]] = []
 
     def _legacy_workdir(self) -> Path:
         """Pyrogram's default workdir: the script's directory. Earlier

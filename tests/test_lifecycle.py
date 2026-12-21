@@ -197,3 +197,52 @@ def test_other_proxy_schemes_are_ignored_as_before(native, tmp_path, caplog):
     app.connect()
     assert native.params["proxy_url"] is None
     assert "only socks5" in caplog.text
+
+
+def test_restart_does_not_register_plugins_twice(native, tmp_path, monkeypatch):
+    """Plugins load on every start; a restart replaces the handlers the last
+    start loaded instead of adding them again, and keeps the ones added by
+    hand."""
+    import sys
+
+    from oxigram.handlers import MessageHandler
+
+    package = tmp_path / "restart_plugins"
+    package.mkdir()
+    (package / "echo.py").write_text(
+        "from oxigram import Client\n\n"
+        "@Client.on_message()\n"
+        "async def echo(client, message):\n"
+        "    pass\n",
+        encoding="utf-8",
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    app = Client(
+        "t_life",
+        api_id=1,
+        api_hash="h",
+        workers=1,
+        workdir=str(tmp_path),
+        plugins={"root": "restart_plugins"},
+    )
+
+    async def manual(client, message):
+        pass
+
+    def callbacks():
+        return [h.callback.__name__ for group in app.dispatcher.groups.values() for h in group]
+
+    async def main():
+        await app.start()
+        app.add_handler(MessageHandler(manual))
+        assert callbacks() == ["echo", "manual"]
+        await app.restart()
+        assert callbacks() == ["manual", "echo"]
+        await app.stop()
+
+    try:
+        asyncio.run(main())
+    finally:
+        for name in list(sys.modules):
+            if name.startswith("restart_plugins"):
+                sys.modules.pop(name)

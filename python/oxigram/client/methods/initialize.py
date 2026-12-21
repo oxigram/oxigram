@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 from typing import TYPE_CHECKING
+
+from .load_plugins import _load as _load_plugins
 
 if TYPE_CHECKING:
     from .. import Client
@@ -40,8 +43,11 @@ async def initialize(self: Client) -> None:
         await self._call(self._require_client().start_updates, self.catch_up)
     # Plugins load before the dispatcher starts consuming updates, so no
     # early update is lost.
-    if self.plugins:
-        count = self.load_plugins(self.plugins)
-        log.info("Loaded %d handlers from plugins", count)
+    # A restart loads the plugins again: drop the handlers the last start
+    # loaded first (handlers added by hand stay).
+    for handler, group in self._plugin_handlers:
+        with contextlib.suppress(ValueError):
+            self.remove_handler(handler, group)
+    self._plugin_handlers = _load_plugins(self, self.plugins)
     await self.dispatcher.start()
     self.is_initialized = True
