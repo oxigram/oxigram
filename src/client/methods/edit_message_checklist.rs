@@ -1,5 +1,5 @@
 use super::*;
-use crate::client::checklists::ChecklistArg;
+use crate::client::checklists::{ChecklistArg, resolve_checklist_mentions};
 
 #[pymethods]
 impl PyClient {
@@ -15,9 +15,10 @@ impl PyClient {
         reply_markup: Option<Arg<ReplyMarkupArg>>,
         business_connection_id: Option<String>,
     ) -> PyResult<Schema> {
-        let media = checklist.0.into_media()?;
+        let mut media = checklist.0.into_media()?;
         let reply_markup = tl_reply_markup(reply_markup)?;
         self.run(move |ctx| async move {
+            resolve_checklist_mentions(&ctx.session, &mut media).await;
             let business = business_connection_id.as_deref();
             let peer: tl::enums::InputPeer = ctx.peer_ref(chat_id).await?.into();
             let request = tl::functions::messages::EditMessage {

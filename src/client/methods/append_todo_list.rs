@@ -1,5 +1,5 @@
 use super::*;
-use crate::client::checklists::ChecklistTaskArg;
+use crate::client::checklists::{ChecklistTaskArg, resolve_task_mentions};
 
 #[pymethods]
 impl PyClient {
@@ -12,12 +12,13 @@ impl PyClient {
         message_id: i32,
         tasks: Arg<Vec<ChecklistTaskArg>>,
     ) -> PyResult<bool> {
-        let list = tasks
+        let mut list = tasks
             .0
             .into_iter()
             .map(ChecklistTaskArg::into_tl)
             .collect::<PyResult<Vec<_>>>()?;
         self.run(move |ctx| async move {
+            resolve_task_mentions(&ctx.session, &mut list).await;
             let peer = ctx.peer_ref(chat_id).await?;
             ctx.invoke_updates(&tl::functions::messages::AppendTodoList {
                 peer: peer.into(),

@@ -51,7 +51,7 @@ impl PyClient {
         let poll_media = extras.media.take();
         let explanation_media = extras.explanation_media.take();
         let option_media = extras.option_media.take().unwrap_or_default();
-        let question_entities = entity_list(extras.question_entities)?;
+        let mut question_entities = entity_list(extras.question_entities)?;
         let mut option_entities = extras
             .option_entities
             .unwrap_or_default()
@@ -59,7 +59,7 @@ impl PyClient {
             .map(entity_list)
             .collect::<PyResult<Vec<_>>>()?
             .into_iter();
-        let answers: Vec<_> = options
+        let mut answers: Vec<_> = options
             .into_iter()
             .map(|text| (text, option_entities.next().unwrap_or_default()))
             .collect();
@@ -73,13 +73,23 @@ impl PyClient {
         let options = SendOptions::new(send_options)?;
         let solution_entities = tl_entities(solution_entities)?;
         // The wire ties the entities to the solution's flag.
-        let solution_entities = solution.as_ref().map(|_| solution_entities);
+        let mut solution_entities = solution.as_ref().map(|_| solution_entities);
 
         let reply_markup = tl_reply_markup(reply_markup)?;
         let question = question.to_string();
         let solution = solution.clone();
 
         self.run(move |ctx| async move {
+            // Mentions go out with the session's access hashes, as in
+            // every other text.
+            let session = &ctx.session;
+            question_entities = resolve_mentions(session, question_entities).await;
+            for (_, entities) in &mut answers {
+                *entities = resolve_mentions(session, std::mem::take(entities)).await;
+            }
+            if let Some(entities) = solution_entities.take() {
+                solution_entities = Some(resolve_mentions(session, entities).await);
+            }
             let has_media = poll_media.is_some()
                 || explanation_media.is_some()
                 || option_media.iter().any(Option::is_some);

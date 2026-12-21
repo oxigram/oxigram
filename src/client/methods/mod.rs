@@ -371,7 +371,7 @@ use crate::client::media::{
 use crate::client::messaging::{
     Caption, Entity, LiveLocation, SendOptions, SendOptionsArg, WebPageArg, edit_live_location,
     generate_random_id, input_geo_point, messages_filter, patch_short_sent_chat,
-    resolve_mention_entities, tag_business, tl_entities, web_page_media,
+    resolve_mention_entities, resolve_mentions, tag_business, tl_entities, web_page_media,
 };
 use crate::client::peers::{decode_peer_lists, input_peer_json, updates_peer_lists};
 use crate::client::stickers::{

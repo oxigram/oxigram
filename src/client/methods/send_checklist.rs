@@ -1,5 +1,5 @@
 use super::*;
-use crate::client::checklists::ChecklistArg;
+use crate::client::checklists::{ChecklistArg, resolve_checklist_mentions};
 use crate::convert::MEDIA_KIND_CHECKLIST;
 
 #[pymethods]
@@ -17,8 +17,9 @@ impl PyClient {
     ) -> PyResult<Schema> {
         let options = SendOptions::new(send_options)?;
         let reply_markup = tl_reply_markup(reply_markup)?;
-        let media = checklist.0.into_media()?;
+        let mut media = checklist.0.into_media()?;
         self.run(move |ctx| async move {
+            resolve_checklist_mentions(&ctx.session, &mut media).await;
             send_media_and_echo(
                 &ctx,
                 chat_id,

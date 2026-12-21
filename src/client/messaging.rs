@@ -625,6 +625,27 @@ pub(crate) fn is_date_time_format(format: &str) -> bool {
     rest.is_empty()
 }
 
+/// [`resolve_mention_entities`] as a list, empty for no entities.
+pub(crate) async fn resolve_mentions(
+    session: &PyrogramSession,
+    entities: Vec<tl::enums::MessageEntity>,
+) -> Vec<tl::enums::MessageEntity> {
+    resolve_mention_entities(session, entities)
+        .await
+        .unwrap_or_default()
+}
+
+/// [`resolve_mention_entities`] for a text that carries its own entities
+/// (poll questions and options, checklist titles and tasks).
+pub(crate) async fn resolve_text_mentions(
+    session: &PyrogramSession,
+    text: &mut tl::enums::TextWithEntities,
+) {
+    let tl::enums::TextWithEntities::Entities(text) = text;
+    let entities = std::mem::take(&mut text.entities);
+    text.entities = resolve_mentions(session, entities).await;
+}
+
 /// Bind the session's access hash to mention-name entities, which the
 /// parser emits with a bare user id. Returns `None` for no entities.
 pub(crate) async fn resolve_mention_entities(

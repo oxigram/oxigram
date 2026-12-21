@@ -7,7 +7,8 @@ use pyo3::PyResult;
 use serde::Deserialize;
 
 use crate::client::bridge::flag;
-use crate::client::messaging::Entity;
+use crate::client::messaging::{Entity, resolve_text_mentions};
+use crate::session::PyrogramSession;
 
 /// One task as the Python layer passes it (`InputChecklistTask`).
 #[derive(Deserialize)]
@@ -60,6 +61,29 @@ impl ChecklistArg {
     }
 }
 
+/// Bind access hashes to the mentions in checklist tasks.
+pub(crate) async fn resolve_task_mentions(
+    session: &PyrogramSession,
+    tasks: &mut [tl::enums::TodoItem],
+) {
+    for tl::enums::TodoItem::Item(task) in tasks {
+        resolve_text_mentions(session, &mut task.title).await;
+    }
+}
+
+/// Bind access hashes to the mentions in a checklist's title and tasks;
+/// other media is left as is.
+pub(crate) async fn resolve_checklist_mentions(
+    session: &PyrogramSession,
+    media: &mut tl::enums::InputMedia,
+) {
+    if let tl::enums::InputMedia::Todo(todo) = media {
+        let tl::enums::TodoList::List(list) = &mut todo.todo;
+        resolve_text_mentions(session, &mut list.title).await;
+        resolve_task_mentions(session, &mut list.list).await;
+    }
+}
+
 fn text_with_entities(
     text: String,
     entities: Option<Vec<Entity>>,
@@ -100,5 +124,33 @@ mod tests {
             .map(|tl::enums::TodoItem::Item(item)| item.id)
             .collect();
         assert_eq!(ids, [1, 2]);
+    }
+
+    #[test]
+    fn checklist_mentions_carry_an_access_hash() {
+        let arg: ChecklistArg = serde_json::from_value(serde_json::json!({
+            "title": "Ask Bob",
+            "title_entities": [{"type": "text_mention", "offset": 4, "length": 3, "user_id": 42}],
+            "tasks": [{"id": 1, "text": "Bob", "text_entities": [
+                {"type": "text_mention", "offset": 0, "length": 3, "user_id": 42}
+            ]}],
+        }))
+        .unwrap();
+        let mut media = arg.into_media().unwrap();
+        let session = PyrogramSession::open(None, 12345, false, None).unwrap();
+        crate::runtime::runtime().block_on(resolve_checklist_mentions(&session, &mut media));
+        let tl::enums::InputMedia::Todo(media) = media else {
+            panic!("not a todo");
+        };
+        let tl::enums::TodoList::List(list) = media.todo;
+        let tl::enums::TextWithEntities::Entities(title) = list.title;
+        let tl::enums::TodoItem::Item(task) = &list.list[0];
+        let tl::enums::TextWithEntities::Entities(task) = &task.title;
+        for entities in [&title.entities, &task.entities] {
+            assert!(matches!(
+                entities[..],
+                [tl::enums::MessageEntity::InputMessageEntityMentionName(_)]
+            ));
+        }
     }
 }
