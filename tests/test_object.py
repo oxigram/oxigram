@@ -85,3 +85,31 @@ def test_copies_stay_bound_to_the_same_client():
     assert deep.chat is not message.chat
     deep.chat.title = "changed"
     assert message.chat.title is None
+
+
+def test_chat_member_users_and_chat_are_bound_and_printed():
+    from oxigram.types import ChatMember
+
+    client = _UnpicklableClient()
+    member = ChatMember._from_dict(
+        {
+            "status": "restricted",
+            "user": {"id": 7, "first_name": "Ann"},
+            "chat": {"id": -100, "type": "channel"},
+            "invited_by": {"id": 8},
+            "promoted_by": {"id": 9},
+            "restricted_by": {"id": 10},
+        },
+        client,  # type: ignore[arg-type]
+    )
+    assert member._client is client
+    for user in (member.user, member.invited_by, member.promoted_by, member.restricted_by):
+        assert user is not None
+        assert user._client is client
+    assert member.chat is not None
+    assert member.chat._client is client
+    dumped = json.loads(str(member))
+    assert dumped["user"]["id"] == 7
+    assert dumped["restricted_by"]["id"] == 10
+    assert dumped["chat"]["id"] == -100
+    assert "_client" not in dumped

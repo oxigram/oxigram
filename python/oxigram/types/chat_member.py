@@ -85,7 +85,11 @@ class ChatMember(Object):
         self.status: ChatMemberStatus | None = (
             ChatMemberStatus(status) if status is not None else None
         )
+        self._client = client
+        self.user: User = User._parse(client, user) or User()
         self.chat: Chat | None = Chat._from_dict(chat)
+        if self.chat is not None and client is not None:
+            self.chat._bind(client)
         self.joined_date = timestamp_to_datetime(joined_date)
         self.custom_title = custom_title
         self.until_date = timestamp_to_datetime(until_date)
@@ -94,9 +98,9 @@ class ChatMember(Object):
             # past Pyrogram 2.0.106: when a subscriber's subscription ends
             self.until_date = timestamp_to_datetime(subscription_until_date)
         self.tag = tag
-        self.invited_by: User | None = User._from_dict(invited_by)
-        self.promoted_by: User | None = User._from_dict(promoted_by)
-        self.restricted_by: User | None = User._from_dict(restricted_by)
+        self.invited_by: User | None = User._parse(client, invited_by)
+        self.promoted_by: User | None = User._parse(client, promoted_by)
+        self.restricted_by: User | None = User._parse(client, restricted_by)
         self.is_member = is_member
         self.can_be_edited = can_be_edited
         self.privileges: ChatPrivileges | None = (
@@ -109,21 +113,10 @@ class ChatMember(Object):
         self.banned_rights: ChatPermissions | None = (
             ChatPermissions._from_dict(banned_rights) if banned_rights else self.permissions
         )
-        # filled lazily by the `user` property
-        self._user: User | None = None
 
     @classmethod
     def _from_dict(cls, data: dict[str, Any], client: Client | None = None) -> ChatMember:
         return cls(**data, client=client)
-
-    @property
-    def user(self) -> User:
-        """The member, as a user (an empty ``User`` when the member is a chat)."""
-        from .user import User
-
-        if self._user is None:
-            self._user = User._from_dict(self._user_data) or User()
-        return self._user
 
     def json(self) -> dict[str, Any]:
         """A few of this member's fields as a plain dict.
