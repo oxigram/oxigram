@@ -393,3 +393,27 @@ def test_shim_transport_errors_and_constants():
     )
     assert (MAX_USER_ID_OLD, MAX_USER_ID) == (2147483647, 999999999999)
     assert pyrogram.crypto_executor is not None
+
+
+def test_shim_workdir_defaults_to_the_script_directory(tmp_path, monkeypatch):
+    """Pyrogram keeps the session next to the script, so a bot started from
+    another directory (systemd, cron) finds it; oxigram's own Client keeps
+    the current directory. A session only in the current directory (written
+    there by earlier oxigram versions) is still used."""
+    import oxigram
+    import pyrogram
+
+    bot_dir, cwd = tmp_path / "bot", tmp_path / "elsewhere"
+    bot_dir.mkdir()
+    cwd.mkdir()
+    monkeypatch.chdir(cwd)
+    monkeypatch.setattr("sys.argv", [str(bot_dir / "bot.py")])
+
+    assert pyrogram.Client("my", api_id=1, api_hash="x").workdir == bot_dir
+    assert oxigram.Client("my", api_id=1, api_hash="x").workdir == Path(".")
+    assert pyrogram.Client("my", api_id=1, api_hash="x", workdir="w").workdir == Path("w")
+
+    (cwd / "my.session").touch()
+    assert pyrogram.Client("my", api_id=1, api_hash="x").workdir == Path(".")
+    (bot_dir / "my.session").touch()
+    assert pyrogram.Client("my", api_id=1, api_hash="x").workdir == bot_dir

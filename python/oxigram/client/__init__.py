@@ -497,7 +497,8 @@ class Client(ClientBase):
             thread pool that runs plain (non-``async``) handlers and filters.
             The number of CPUs plus 4, at most 32, by default.
         workdir (str | Path): The directory the session file goes in, created if missing.
-            The current directory by default.
+            The current directory by default (the ``pyrogram``/``hydrogram``
+            shims default to the running script's directory, as Pyrogram).
         plugins (dict): Load handlers from a package on start, as a dict:
             ``{"root": "plugins"}`` imports every module of the ``plugins``
             package and registers the functions decorated with

@@ -17,6 +17,7 @@ import os
 import platform
 import re
 import signal
+import sys
 from collections.abc import Awaitable, Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
@@ -150,6 +151,14 @@ class Cache:
                 del self.store[next(iter(self.store))]
 
 
+def script_dir() -> Path:
+    """The directory of the script Python was started with (Pyrogram's
+    base for the session file and downloads): relative when the script
+    was named by a relative path, ``.`` in an interactive session."""
+    argv = getattr(sys, "argv", None) or [""]
+    return Path(argv[0]).parent
+
+
 class ClientBase:
     """The state and plumbing shared by every `Client` method."""
 
@@ -194,7 +203,10 @@ class ClientBase:
         self.password: str | None = kwargs.get("password")
         self.hide_password: bool = bool(kwargs.get("hide_password"))
         self.workers: int = kwargs.get("workers") or WORKERS
-        self.workdir: Path = Path(kwargs.get("workdir") or ".")
+        workdir = kwargs.get("workdir")
+        if not workdir and self._legacy:
+            workdir = self._legacy_workdir()
+        self.workdir: Path = Path(workdir or ".")
         self.parse_mode: ParseMode | None = kwargs.get("parse_mode") or ParseMode.DEFAULT
         self.no_updates: bool = bool(kwargs.get("no_updates"))
         self.catch_up: bool = bool(kwargs.get("catch_up"))
@@ -228,6 +240,17 @@ class ClientBase:
         self.is_initialized = False
         # The DisconnectHandler callback, called with the client on stop.
         self.disconnect_handler: Callable[..., Any] | None = None
+
+    def _legacy_workdir(self) -> Path:
+        """Pyrogram's default workdir: the script's directory. Earlier
+        oxigram versions used the current directory for shim clients too,
+        so a session file found only there keeps being used (nobody is
+        logged out by the change)."""
+        directory = script_dir()
+        session = f"{self.name}.session"
+        if not (directory / session).exists() and Path(session).exists():
+            return Path(".")
+        return directory
 
     def _chat(self, data: dict[str, Any]) -> Chat:
         """A schema ``chat`` as a Chat bound to this client."""
