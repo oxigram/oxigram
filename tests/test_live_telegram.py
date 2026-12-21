@@ -16,6 +16,7 @@ group it is member of):
 from __future__ import annotations
 
 import asyncio
+import base64
 import os
 import struct
 import zlib
@@ -61,6 +62,85 @@ def make_client(session_dir):
         workdir=str(session_dir),
         workers=1,
     )
+
+
+# Real 64x64, one-second H.264 MP4s, made with ffmpeg's color source:
+# Telegram now files a video by its bytes, not the attributes sent with it.
+# A silent one is an animation (1.8 KB) ...
+TINY_MP4 = base64.b64decode(
+    "AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAOybW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAA"
+    "A+gAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAA"
+    "AAAAAAAAAAAAAAAAAAAAAgAAAtx0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAA+gAAAAAAAAAAAAA"
+    "AAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAEAAAABAAAAAAAAkZWR0cwAAABxlbHN0"
+    "AAAAAAAAAAEAAAPoAAAIAAABAAAAAAJUbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAoAAAAKABVxAAAAAAALWhk"
+    "bHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAAB/21pbmYAAAAUdm1oZAAAAAEAAAAAAAAA"
+    "AAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAb9zdGJsAAAAv3N0c2QAAAAAAAAAAQAAAK9h"
+    "dmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAEAAQABIAAAASAAAAAAAAAABFUxhdmM2My4yNC4xMDAgbGlieDI2"
+    "NAAAAAAAAAAAAAAAGP//AAAANWF2Y0MBZAAK/+EAGGdkAAqs2UQmwEQAAAMABAAAAwBQPEiWWAEABmjr48siwP34"
+    "+AAAAAAQcGFzcAAAAAEAAAABAAAAFGJ0cnQAAAAAAAAa6AAAAAAAAAAYc3R0cwAAAAAAAAABAAAACgAABAAAAAAU"
+    "c3RzcwAAAAAAAAABAAAAAQAAAGBjdHRzAAAAAAAAAAoAAAABAAAIAAAAAAEAABQAAAAAAQAACAAAAAABAAAAAAAA"
+    "AAEAAAQAAAAAAQAAFAAAAAABAAAIAAAAAAEAAAAAAAAAAQAABAAAAAABAAAIAAAAABxzdHNjAAAAAAAAAAEAAAAB"
+    "AAAACgAAAAEAAAA8c3RzegAAAAAAAAAAAAAACgAAAt0AAAAOAAAADAAAAAwAAAAMAAAAFAAAAA4AAAAMAAAADAAA"
+    "ABQAAAAUc3RjbwAAAAAAAAABAAAD4gAAAGJ1ZHRhAAAAWm1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBs"
+    "AAAAAAAAAAAAAAAALWlsc3QAAAAlqXRvbwAAAB1kYXRhAAAAAQAAAABMYXZmNjMuMTYuMTAwAAAACGZyZWUAAANl"
+    "bWRhdAAAAq4GBf//qtxF6b3m2Ui3lizYINkj7u94MjY0IC0gY29yZSAxNjUgcjMyMjIgYjM1NjA1YSAtIEguMjY0"
+    "L01QRUctNCBBVkMgY29kZWMgLSBDb3B5bGVmdCAyMDAzLTIwMjUgLSBodHRwOi8vd3d3LnZpZGVvbGFuLm9yZy94"
+    "MjY0Lmh0bWwgLSBvcHRpb25zOiBjYWJhYz0xIHJlZj0zIGRlYmxvY2s9MTowOjAgYW5hbHlzZT0weDM6MHgxMTMg"
+    "bWU9aGV4IHN1Ym1lPTcgcHN5PTEgcHN5X3JkPTEuMDA6MC4wMCBtaXhlZF9yZWY9MSBtZV9yYW5nZT0xNiBjaHJv"
+    "bWFfbWU9MSB0cmVsbGlzPTEgOHg4ZGN0PTEgY3FtPTAgZGVhZHpvbmU9MjEsMTEgZmFzdF9wc2tpcD0xIGNocm9t"
+    "YV9xcF9vZmZzZXQ9LTIgdGhyZWFkcz0yIGxvb2thaGVhZF90aHJlYWRzPTEgc2xpY2VkX3RocmVhZHM9MCBucj0w"
+    "IGRlY2ltYXRlPTEgaW50ZXJsYWNlZD0wIGJsdXJheV9jb21wYXQ9MCBjb25zdHJhaW5lZF9pbnRyYT0wIGJmcmFt"
+    "ZXM9MyBiX3B5cmFtaWQ9MiBiX2FkYXB0PTEgYl9iaWFzPTAgZGlyZWN0PTEgd2VpZ2h0Yj0xIG9wZW5fZ29wPTAg"
+    "d2VpZ2h0cD0yIGtleWludD0yNTAga2V5aW50X21pbj0xMCBzY2VuZWN1dD00MCBpbnRyYV9yZWZyZXNoPTAgcmNf"
+    "bG9va2FoZWFkPTQwIHJjPWNyZiBtYnRyZWU9MSBjcmY9MjMuMCBxY29tcD0wLjYwIHFwbWluPTAgcXBtYXg9Njkg"
+    "cXBzdGVwPTQgaXBfcmF0aW89MS40MCBhcT0xOjEuMDAAgAAAACdliIQAEf/+5+P8CmZV9xMalj/e/W13Ki6Nce2K"
+    "M2pLx924Q9sRn8EAAAAKQZokbEEP/qpX3gAAAAhBnkJ4h38FvQAAAAgBnmF0Q38HfAAAAAgBnmNqQ38HfQAAABBB"
+    "mmhJqEFomUwId//+qZ01AAAACkGehkURLDv/Bb0AAAAIAZ6ldEN/B30AAAAIAZ6nakN/B3wAAAAQQZqpSahBbJlM"
+    "CG///qePiA=="
+)
+# ... and one with a (silent) AAC track a video note or a video (2.6 KB).
+TINY_MP4_WITH_AUDIO = base64.b64decode(
+    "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"
+    "3EXpvebZSLeWLNgg2SPu73gyNjQgLSBjb3JlIDE2NSByMzIyMiBiMzU2MDVhIC0gSC4yNjQvTVBFRy00IEFWQyBj"
+    "b2RlYyAtIENvcHlsZWZ0IDIwMDMtMjAyNSAtIGh0dHA6Ly93d3cudmlkZW9sYW4ub3JnL3gyNjQuaHRtbCAtIG9w"
+    "dGlvbnM6IGNhYmFjPTEgcmVmPTMgZGVibG9jaz0xOjA6MCBhbmFseXNlPTB4MzoweDExMyBtZT1oZXggc3VibWU9"
+    "NyBwc3k9MSBwc3lfcmQ9MS4wMDowLjAwIG1peGVkX3JlZj0xIG1lX3JhbmdlPTE2IGNocm9tYV9tZT0xIHRyZWxs"
+    "aXM9MSA4eDhkY3Q9MSBjcW09MCBkZWFkem9uZT0yMSwxMSBmYXN0X3Bza2lwPTEgY2hyb21hX3FwX29mZnNldD0t"
+    "MiB0aHJlYWRzPTIgbG9va2FoZWFkX3RocmVhZHM9MSBzbGljZWRfdGhyZWFkcz0wIG5yPTAgZGVjaW1hdGU9MSBp"
+    "bnRlcmxhY2VkPTAgYmx1cmF5X2NvbXBhdD0wIGNvbnN0cmFpbmVkX2ludHJhPTAgYmZyYW1lcz0zIGJfcHlyYW1p"
+    "ZD0yIGJfYWRhcHQ9MSBiX2JpYXM9MCBkaXJlY3Q9MSB3ZWlnaHRiPTEgb3Blbl9nb3A9MCB3ZWlnaHRwPTIga2V5"
+    "aW50PTI1MCBrZXlpbnRfbWluPTEwIHNjZW5lY3V0PTQwIGludHJhX3JlZnJlc2g9MCByY19sb29rYWhlYWQ9NDAg"
+    "cmM9Y3JmIG1idHJlZT0xIGNyZj0yMy4wIHFjb21wPTAuNjAgcXBtaW49MCBxcG1heD02OSBxcHN0ZXA9NCBpcF9y"
+    "YXRpbz0xLjQwIGFxPTE6MS4wMACAAAAAJ2WIhAAR//7n4/wKZlX3ExqWP979bXcqLo1x7YozakvH3bhD2xGfwd4C"
+    "AExhdmM2My4yNC4xMDAAAABADgAAAApBmiRsQQ/+qlfeAAAACEGeQniHfwW9AAAgBwAAAAgBnmF0Q38HfAAAIAcA"
+    "AAAIAZ5jakN/B30AACAHAAAAEEGaaEmoQWiZTAh3//6pnTUAACAHAAAACkGehkURLDv/Bb0AAAAIAZ6ldEN/B30A"
+    "ACAHAAAACAGep2pDfwd8AAAgBwAAABBBmqlJqEFsmUwIb//+p4+IAAAgBwAAIAc="
+)
 
 
 def png_bytes(width=64, height=64):
@@ -263,8 +343,11 @@ def test_edit_media_roundtrip(tmp_path, session_dir):
             assert isinstance(by_id.photo, Photo)
 
             # the bound Message shortcuts
-            bound = await by_id.edit_caption("bound caption")
+            # an edit without a markup drops the keyboard: give it back, for
+            # edit_reply_markup to have one to clear
+            bound = await by_id.edit_caption("bound caption", reply_markup=markup)
             assert bound.caption == "bound caption"
+            assert isinstance(bound.reply_markup, InlineKeyboardMarkup)
             cleared = await bound.edit_reply_markup()
             assert cleared.reply_markup is None
 
@@ -311,7 +394,7 @@ def test_send_document_family_roundtrip(tmp_path, session_dir):
             ids.append(voice.id)
 
             animation = await app.send_animation(
-                chat_id, png_bytes(), duration=1, width=64, height=64, caption="gif"
+                chat_id, TINY_MP4, duration=1, width=64, height=64, caption="gif"
             )
             assert animation.media == MessageMediaType.ANIMATION
             assert animation.animation is not None
@@ -370,7 +453,8 @@ def test_send_geo_contact_actions_albums_reactions_roundtrip(tmp_path, session_d
 
             contact = await app.send_contact(chat_id, "+1-123-456-7890", "Name", last_name="McName")
             assert contact.media == MessageMediaType.CONTACT
-            assert contact.contact.phone_number == "+1-123-456-7890"
+            # Telegram strips the separators
+            assert contact.contact.phone_number == "+11234567890"
             assert contact.contact.first_name == "Name"
             assert contact.contact.last_name == "McName"
             ids.append(contact.id)
@@ -379,10 +463,11 @@ def test_send_geo_contact_actions_albums_reactions_roundtrip(tmp_path, session_d
             assert dice.media == MessageMediaType.DICE
             assert dice.dice.emoji == "🎯"
             assert 1 <= dice.dice.value <= 6
-            ids.append(dice.id)
+            # not in ids: Telegram won't delete a fresh dice in a private
+            # chat (it reports 0 messages deleted), so the count would vary
 
             video_note_path = tmp_path / "live_test_note.mp4"
-            video_note_path.write_bytes(png_bytes())
+            video_note_path.write_bytes(TINY_MP4_WITH_AUDIO)
             video_note = await app.send_video_note(
                 chat_id, str(video_note_path), duration=1, length=64
             )
@@ -552,14 +637,17 @@ def test_parse_mode_entities_roundtrip(tmp_path, session_dir):
     async def main():
         app = make_client(session_dir)
         async with app:
-            text = "**bold** __italic__ --underline-- ~~strike~~ `code` [link](https://example.com)"
+            # Telegram normalizes a bare host's URL to end in "/"
+            text = (
+                "**bold** __italic__ --underline-- ~~strike~~ `code` [link](https://example.com/)"
+            )
             sent = await app.send_message(chat_id, text)
             assert sent.text == "bold italic underline strike code link"
             types_found = {e.type for e in sent.entities or []}
             expected = {"bold", "italic", "underline", "strikethrough", "code", "text_link"}
             assert expected <= types_found
             assert any(
-                e.type == "text_link" and e.url == "https://example.com"
+                e.type == "text_link" and e.url == "https://example.com/"
                 for e in sent.entities or []
             )
 
