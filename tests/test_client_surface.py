@@ -374,6 +374,26 @@ def test_download_media_names_files_after_the_media(tmp_path):
     assert path.endswith(".oga") or path.endswith(".ogg")
 
 
+def test_download_media_names_a_bare_file_id_after_its_type(tmp_path):
+    """As in Pyrogram, a bare file_id is downloaded as ``<type>_<time>_<n>``
+    with that type's extension, read from the id itself."""
+    app, native = _client()
+    native.replies["download_media"] = lambda params: params["file_path"]
+    tail = "ADAwAD___________-_________x4AAwQAAx4E"  # after the type word
+    cases = {
+        "AgADAwAD___________-_________wAIAQADAgADdwAHHgQ": ("photo_", ".jpg"),
+        "CA" + tail: ("sticker_", ".webp"),
+        "BQ" + tail: ("document_", ".zip"),
+        "Aw" + tail: ("voice_", ".ogg"),
+        "DQACAgIAAxRyZWd1bGFyX3JlZl9ub196ZXJvcwADlTxGpdiU6Ugf02e1ulZelx4E": ("video_note_", ".mp4"),
+        "not a file id": ("document_", ""),
+    }
+    for file_id, (prefix, extension) in cases.items():
+        name = os.path.basename(app.download_media(file_id, file_name=f"{tmp_path}/"))
+        assert name.startswith(prefix), (file_id, name)
+        assert os.path.splitext(name)[1] == extension, (file_id, name)
+
+
 def test_download_media_reports_progress_chunk_by_chunk(tmp_path):
     app, native = _client()
     native.replies["download_chunk"] = lambda params: [b"a" * 524288, b"tail", b""][

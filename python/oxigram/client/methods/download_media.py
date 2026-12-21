@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import inspect
 import io
 import mimetypes
@@ -43,6 +44,74 @@ _DEFAULT_EXTENSION = {
     "sticker": ".webp",
     "audio": ".mp3",
 }
+
+
+# Pyrogram's FileType names, by the type id a file_id starts with.
+_FILE_TYPES = (
+    "thumbnail",
+    "chat_photo",
+    "photo",
+    "voice",
+    "video",
+    "document",
+    "encrypted",
+    "temp",
+    "sticker",
+    "audio",
+    "animation",
+    "encrypted_thumbnail",
+    "wallpaper",
+    "video_note",
+    "secure_raw",
+    "secure",
+    "background",
+    "document_as_file",
+)
+_PHOTO_FILE_TYPES = {"thumbnail", "chat_photo", "photo", "encrypted_thumbnail", "wallpaper"}
+# The file_id's type word carries these flags above the type.
+_FILE_ID_FLAGS = 1 << 24 | 1 << 25
+
+
+def _file_id_type(file_id: str) -> str | None:
+    """The file type a ``file_id`` encodes (``"photo"``, ``"voice"``, ...),
+    read from its first word; ``None`` when it does not decode."""
+    try:
+        packed = base64.urlsafe_b64decode(file_id + "=" * (-len(file_id) % 4))
+    except (ValueError, TypeError):
+        return None
+    # zero-run-length encoded: a zero byte is followed by how many zeros
+    head = bytearray()
+    zeros = False
+    for byte in packed:
+        if zeros:
+            head += bytes(byte)
+            zeros = False
+        elif byte == 0:
+            zeros = True
+        else:
+            head.append(byte)
+        if len(head) >= 4:
+            break
+    if len(head) < 4:
+        return None
+    type_id = int.from_bytes(head[:4], "little") & ~_FILE_ID_FLAGS
+    return _FILE_TYPES[type_id] if 0 <= type_id < len(_FILE_TYPES) else None
+
+
+def _file_id_name(file_id: str) -> str:
+    """The name a bare ``file_id`` downloads under, as in Pyrogram: its file
+    type, the time and an extension for that type."""
+    kind = _file_id_type(file_id)
+    if kind is None:
+        return _file_name("document", None)
+    if kind in _PHOTO_FILE_TYPES:
+        extension = ".jpg"
+    elif kind == "document":
+        extension = ".zip"
+    else:
+        extension = _DEFAULT_EXTENSION.get(kind, ".unknown")
+    stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+    return f"{kind}_{stamp}_{random_id()}{extension}"
 
 
 def _media_of(message: Any) -> tuple[str, Any]:
@@ -94,8 +163,8 @@ async def download_media(
 
     When ``file_name`` names a directory, the file keeps the media's own file
     name, or else gets one like ``photo_2024-01-31_12-00-00_<random>.jpg``,
-    with an extension guessed from its MIME type or its kind (a bare
-    ``file_id`` gets no extension). A bare file name with no directory goes
+    with an extension guessed from its MIME type or its kind (for a bare
+    ``file_id``, the kind it encodes). A bare file name with no directory goes
     into ``downloads/``. Relative paths are relative to the current working
     directory (the running script's directory in the ``pyrogram`` and
     ``hydrogram`` shims, as in Pyrogram), and missing directories are created.
@@ -145,14 +214,14 @@ async def download_media(
         data = file.getvalue()
         ```
     """
+    directory, name = os.path.split(file_name)
     if isinstance(message, str):
-        kind, media, file_id = "document", None, message
+        media, file_id = None, message
+        name = name or _file_id_name(file_id)
     else:
         kind, media = _media_of(message)
         file_id = media.file_id
-
-    directory, name = os.path.split(file_name)
-    name = name or _file_name(kind, media)
+        name = name or _file_name(kind, media)
     # Pyrogram resolves relative paths against the script's directory.
     base = script_dir() if self._legacy else ""
     path = os.path.abspath(os.path.join(base, directory or "downloads", name))
