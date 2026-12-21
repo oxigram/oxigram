@@ -113,3 +113,24 @@ def test_chat_member_users_and_chat_are_bound_and_printed():
     assert dumped["restricted_by"]["id"] == 10
     assert dumped["chat"]["id"] == -100
     assert "_client" not in dumped
+
+
+def test_objects_compare_by_their_public_attributes():
+    import pytest
+    from oxigram.enums import MessageEntityType
+    from oxigram.types import ChatPermissions, InlineKeyboardButton, MessageEntity
+
+    assert ChatPermissions(can_send_messages=True) == ChatPermissions(can_send_messages=True)
+    assert ChatPermissions(can_send_messages=True) != ChatPermissions(can_send_messages=False)
+    bold = MessageEntity(type=MessageEntityType.BOLD, offset=0, length=2)
+    assert bold == MessageEntity(type=MessageEntityType.BOLD, offset=0, length=2)
+    assert bold != MessageEntity(type=MessageEntityType.BOLD, offset=1, length=2)
+    assert InlineKeyboardButton("a", callback_data="x") == InlineKeyboardButton(
+        "a", callback_data="x"
+    )
+    assert bold != "bold"
+    # as in Pyrogram, value-compared objects are unhashable...
+    with pytest.raises(TypeError):
+        hash(bold)
+    # ...except those that keep their own identity-based hash
+    assert hash(_message()) == hash(_message())

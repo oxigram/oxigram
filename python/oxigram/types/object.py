@@ -44,6 +44,10 @@ def pyrogram_dump(value: Any) -> Any:
     return out
 
 
+def _public(obj: Object) -> dict[str, Any]:
+    return {key: value for key, value in vars(obj).items() if not key.startswith("_")}
+
+
 class Object:
     """The base of every oxigram type.
 
@@ -51,7 +55,8 @@ class Object:
     its objects: a ``"_"`` key naming the type, then every public attribute
     that isn't ``None``, with dates and enums written as strings and phone
     numbers masked.
-    ``repr(obj)`` lists the same attributes as a constructor call.
+    ``repr(obj)`` lists the same attributes as a constructor call. Two objects
+    are equal when their public attributes are.
 
     Example:
         ```python
@@ -86,6 +91,14 @@ class Object:
             for item in value if isinstance(value, list) else [value]:
                 if isinstance(item, Object):
                     item.bind(client)
+
+    def __eq__(self, other: object) -> bool:
+        # Objects are equal when their public attributes are, as in Pyrogram
+        # (where they are unhashable too, unless a type defines its own hash:
+        # defining __eq__ here leaves __hash__ None).
+        if not isinstance(other, Object):
+            return NotImplemented
+        return _public(self) == _public(other)
 
     def __getstate__(self) -> dict[str, Any]:
         # The client stays behind: it can't be pickled. Unpickled objects are
