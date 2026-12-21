@@ -89,6 +89,14 @@ def find_class(category: str, namespace: tuple[str, ...], name: str) -> type[TLO
     return None if definition is None else _class_for(definition)
 
 
+def type_of(obj: Any) -> str | None:
+    """The TL type of a raw object (``User`` for a ``user``), or the return
+    type of a raw function (``Vector<User>`` for ``users.getUsers``);
+    ``None`` for anything else."""
+    definition = _index()["by_id"].get(getattr(obj, "ID", None))
+    return None if definition is None else definition["ty"]
+
+
 def layer() -> int:
     """The MTProto layer of the bundled schema."""
     return int(_index()["layer"])
@@ -307,8 +315,24 @@ class TLUnknown(TLObject):
         return f"TLUnknown(id=0x{self.ID:08x}, {len(self._bytes)} bytes)"
 
 
-def read_object(constructor_id: int, body: bytes) -> Any:
-    """Parse a response body (everything after its constructor id)."""
+def read_object(constructor_id: int, body: bytes, ty: str | None = None) -> Any:
+    """Parse a response body (everything after its constructor id).
+
+    A vector comes back as a list. Its items are read as ``ty`` says (the
+    function's return type, such as ``Vector<User>``); without it they are
+    inferred as Pyrogram does: 4-byte items are ints, 8-byte ones longs,
+    anything else boxed objects.
+    """
+    if constructor_id == _VECTOR_ID:
+        buf = io.BytesIO(body)
+        if ty is not None and ty[:7] in ("Vector<", "vector<"):
+            return _read_vector(buf, ty[7:-1])
+        count = _read_int(buf)
+        if count <= 0:
+            return []
+        size = (len(body) - 4) / count
+        inner = "int" if size == 4 else "long" if size == 8 else "Object"
+        return [_read_object_value(buf, inner) for _ in range(count)]
     definition = _index()["by_id"].get(constructor_id)
     if definition is None:
         return TLUnknown(constructor_id, body)

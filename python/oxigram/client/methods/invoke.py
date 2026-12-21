@@ -66,6 +66,7 @@ async def invoke(
         ```
     """
     from ... import raw as _raw
+    from ...raw.core import type_of
 
     if not hasattr(query, "write"):
         raise TypeError(f"invoke() expects a raw function object, got {type(query).__name__}")
@@ -84,7 +85,7 @@ async def invoke(
             except TimeoutError:
                 # asyncio's is not the builtin (an OSError) before Python 3.11
                 raise TimeoutError("Request timed out") from None
-            result = _raw.read_object(response_id, body)
+            result = _raw.read_object(response_id, body, type_of(query))
             await _cache_peers(self, result)
             return result
         except errors.FloodWait as e:
@@ -107,16 +108,28 @@ async def invoke(
 
 
 async def _cache_peers(client: Client, result: Any) -> None:
-    """Hand the response's ``users`` and ``chats`` (raw ``User``/``Chat``
-    objects; some constructors use the names for plain ids) to the core's
-    peer cache."""
+    """Hand the raw ``User``/``Chat`` objects of a response (its ``users``
+    and ``chats``, or the response itself, or the items of a returned
+    vector) to the core's peer cache. Some constructors use the field names
+    for plain ids; those are skipped."""
+    from ...raw.core import type_of
 
-    def serialized(field: str) -> list[bytes]:
-        items = getattr(result, field, None)
+    def serialized(container: Any, field: str) -> list[bytes]:
+        items = getattr(container, field, None)
         if not isinstance(items, list):
             return []
         return [item.write() for item in items if hasattr(item, "write")]
 
-    users, chats = serialized("users"), serialized("chats")
+    users: list[bytes] = []
+    chats: list[bytes] = []
+    for item in result if isinstance(result, list) else [result]:
+        kind = type_of(item)
+        if kind == "User":
+            users.append(item.write())
+        elif kind == "Chat":
+            chats.append(item.write())
+        else:
+            users += serialized(item, "users")
+            chats += serialized(item, "chats")
     if users or chats:
         await client._call(client._require_client().ingest_raw_peers, users, chats)

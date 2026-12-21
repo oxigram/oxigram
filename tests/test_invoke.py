@@ -143,3 +143,38 @@ def test_a_reply_without_peers_caches_nothing():
     app, native = _client()
     run(app.invoke(functions.Ping(ping_id=2)))
     assert not any(call.name == "ingest_raw_peers" for call in native.calls)
+
+
+def _vector(*items: bytes) -> bytes:
+    return len(items).to_bytes(4, "little", signed=True) + b"".join(items)
+
+
+def test_vector_replies_are_lists_and_their_peers_are_cached():
+    """users.GetUsers answers with a bare Vector<User>: it comes back as a
+    list of users, and those users reach the peer cache."""
+    from oxigram.raw.core import read_object
+
+    ann = types.User(id=42, access_hash=7, first_name="Ann")
+    bob = types.User(id=43, access_hash=8, first_name="Bob")
+    app = Client("t_invoke", api_id=1, api_hash="h")
+    native = NativeRecorder({"raw_invoke": (0x1CB5C415, _vector(ann.write(), bob.write()))})
+    object.__setattr__(app, "_client", native)
+
+    query = functions.users.GetUsers(id=[types.InputUserSelf()])
+    result = run(app.invoke(query))
+    assert [user.first_name for user in result] == ["Ann", "Bob"]
+    assert native.last("ingest_raw_peers").args == {
+        "users": [ann.write(), bob.write()],
+        "chats": [],
+    }
+
+    # without the return type, items are inferred as Pyrogram does
+    assert read_object(0x1CB5C415, _vector(ann.write()))[0].first_name == "Ann"
+    ints = _vector((5).to_bytes(4, "little"), (6).to_bytes(4, "little"))
+    assert read_object(0x1CB5C415, ints) == [5, 6]
+    longs = _vector((2**40).to_bytes(8, "little"))
+    assert read_object(0x1CB5C415, longs) == [2**40]
+    assert read_object(0x1CB5C415, _vector()) == []
+    # with it, 4-byte items that are not ints
+    flags = _vector((0x997275B5).to_bytes(4, "little"), (0xBC799737).to_bytes(4, "little"))
+    assert read_object(0x1CB5C415, flags, "Vector<Bool>") == [True, False]
