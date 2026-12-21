@@ -33,7 +33,7 @@ impl PyClient {
         };
         self.run(move |ctx| async move {
             let peer: tl::enums::InputPeer = ctx.peer_ref(chat_id).await?.into();
-            edit.media = Some(new_media.resolve(&ctx, chat_id, &peer, None).await?);
+            edit.media = Some(new_media.resolve(&ctx, &peer, None).await?);
             edit_ephemeral(&ctx, chat_id, receiver_user_id, ephemeral_message_id, edit).await
         })
         .await

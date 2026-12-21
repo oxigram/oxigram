@@ -10,9 +10,11 @@ impl PyClient {
     /// a caption above the media (or the link preview above the text), and
     /// `web_page` picks a text's link preview (see [`web_page_media`]).
     /// `rich_message` (with the `media` it names, as in
-    /// `send_rich_message`) replaces the text with a rich message.
+    /// `send_rich_message`) replaces the text with a rich message. A new
+    /// video's `cover` (a photo, in any of the media input forms) goes on
+    /// it as in `edit_message_media`.
     /// Returns whether Telegram applied the edit.
-    #[pyo3(signature = (inline_message_id, text = None, entities: "list[dict[str, Any]] | None" = None, link_preview = true, media = None, media_meta: "dict[str, Any] | None" = None, thumb = None, reply_markup: "dict[str, Any] | None" = None, invert_media = false, web_page: "dict[str, Any] | None" = None, rich_message: "dict[str, Any] | None" = None, rich_media = None))]
+    #[pyo3(signature = (inline_message_id, text = None, entities: "list[dict[str, Any]] | None" = None, link_preview = true, media = None, media_meta: "dict[str, Any] | None" = None, thumb = None, reply_markup: "dict[str, Any] | None" = None, invert_media = false, web_page: "dict[str, Any] | None" = None, rich_message: "dict[str, Any] | None" = None, rich_media = None, cover = None))]
     #[allow(clippy::too_many_arguments)]
     async fn edit_inline_message(
         &self,
@@ -28,6 +30,7 @@ impl PyClient {
         web_page: Option<Arg<WebPageArg>>,
         rich_message: Option<Arg<InputRichMessageArg>>,
         rich_media: Option<Vec<AlbumItem>>,
+        cover: Option<Py<PyAny>>,
     ) -> PyResult<bool> {
         let rich = rich_message
             .map(|rich_message| RichSend::new(rich_message, rich_media))
@@ -40,18 +43,9 @@ impl PyClient {
         let web_page = web_page_media(web_page);
         let media = match (media, media_meta) {
             (Some(media), Some(Arg(meta))) => {
-                let kind = MediaKind::from_input_media(&meta).ok_or_else(|| {
-                    config_err(format!("unknown InputMedia kind {:?}", meta.kind))
-                })?;
-                let fields = MediaFields::from_descriptor(&meta, kind);
-                invert_media |= meta.show_caption_above_media;
-                let input = MediaInput::classify(&media, kind.kind_string())?;
-                Some((
-                    kind,
-                    fields,
-                    input,
-                    MediaInput::classify_opt(thumb, "thumb")?,
-                ))
+                let media = EditMedia::parse(&media, meta, thumb, cover, None)?;
+                invert_media |= media.invert_media;
+                Some(media)
             }
             _ => None,
         };
@@ -66,21 +60,13 @@ impl PyClient {
                 None => None,
             };
             let media = match media {
-                Some((kind, fields, input, thumb)) => {
-                    let spoiler = fields.spoiler;
-                    Some(match input {
-                        // Uploads land on the home DC; the edit needs the
-                        // stored media they become.
-                        MediaInput::Local(payload) => {
-                            let upload =
-                                uploaded_media(&ctx.client, kind, payload, thumb, fields).await?;
-                            let peer = tl::enums::InputPeer::PeerSelf;
-                            reupload_reference(&ctx.client, &peer, upload, spoiler, None).await?
-                        }
-                        MediaInput::Url(url) => external_media(kind, url, spoiler, None),
-                        MediaInput::FileId(file_id) => file_id_media(&file_id, kind, false, None)?,
-                    })
-                }
+                // Uploads land on the home DC; the edit needs the stored
+                // media they become.
+                Some(media) => Some(
+                    media
+                        .resolve(&ctx, &tl::enums::InputPeer::PeerSelf, None)
+                        .await?,
+                ),
                 None => web_page,
             };
             let entities = match text {

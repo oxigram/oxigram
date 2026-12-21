@@ -364,9 +364,8 @@ use crate::client::inline_results::{InlineResultArg, ResultSpec};
 use crate::client::markup::{ReplyMarkupArg, tl_reply_markup};
 use crate::client::media::{
     EditMedia, InputMediaArg, MediaFields, MediaInput, MediaKind, MediaSend, VideoStart,
-    classify_live_photo, external_media, file_id_media, input_document_media, input_photo_media,
-    live_photo_video, reupload_reference, send_media_and_echo, set_live_photo, upload_local,
-    uploaded_media,
+    classify_live_photo, file_id_media, input_document_media, input_photo_media, live_photo_video,
+    send_media_and_echo, set_live_photo, upload_local, uploaded_media,
 };
 use crate::client::messaging::{
     Caption, Entity, LiveLocation, SendOptions, SendOptionsArg, WebPageArg, edit_live_location,

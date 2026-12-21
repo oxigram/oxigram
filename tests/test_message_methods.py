@@ -370,6 +370,17 @@ def test_edit_inline_media_sends_the_descriptor():
     assert call["media_meta"]["kind"] == "photo"
     assert call["text"] is None
 
+    assert call["cover"] is None
+
+
+def test_edit_inline_media_sends_the_video_cover():
+    app, native = _client(edit_inline_message=True)
+    media = types.InputMediaVideo("BAACAgIAAx0", cover="AgACAgIAAx0")
+    assert run(app.edit_inline_media(INLINE_ID, media)) is True
+    call = native.last("edit_inline_message")
+    assert call["media_meta"]["kind"] == "video"
+    assert call["cover"] == "AgACAgIAAx0"
+
 
 def test_callback_query_edits_inline_messages_inline():
     from oxigram.types import CallbackQuery

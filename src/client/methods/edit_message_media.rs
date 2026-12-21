@@ -39,7 +39,7 @@ impl PyClient {
             let business = business_connection_id.as_deref();
             let peer: tl::enums::InputPeer = ctx.peer_ref(chat_id).await?.into();
 
-            let media = new_media.resolve(&ctx, chat_id, &peer, business).await?;
+            let media = new_media.resolve(&ctx, &peer, business).await?;
 
             let (message, entities) = match caption {
                 Some(caption) => (

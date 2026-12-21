@@ -726,12 +726,27 @@ impl VideoStart {
         if self.cover.is_none() && self.timestamp.is_none() {
             return Ok(());
         }
-        let cover = match self.cover {
-            Some(cover) => {
-                let peer: tl::enums::InputPeer = ctx.peer_ref(chat_id).await?.into();
-                Some(cover_photo(&ctx.client, &peer, cover, business).await?)
-            }
+        let peer: Option<tl::enums::InputPeer> = match self.cover {
+            Some(_) => Some(ctx.peer_ref(chat_id).await?.into()),
             None => None,
+        };
+        self.apply_to(ctx, peer.as_ref(), media, business).await
+    }
+
+    /// [`Self::apply`] with the cover uploaded to `peer` (needed when
+    /// there is a cover).
+    pub(crate) async fn apply_to(
+        self,
+        ctx: &Ctx,
+        peer: Option<&tl::enums::InputPeer>,
+        media: &mut tl::enums::InputMedia,
+        business: Option<&str>,
+    ) -> CoreResult<()> {
+        let cover = match (self.cover, peer) {
+            (Some(cover), Some(peer)) => {
+                Some(cover_photo(&ctx.client, peer, cover, business).await?)
+            }
+            _ => None,
         };
         set_video_start(media, cover, self.timestamp);
         Ok(())
@@ -899,7 +914,6 @@ impl EditMedia {
     pub(crate) async fn resolve(
         self,
         ctx: &Ctx,
-        chat_id: i64,
         peer: &tl::enums::InputPeer,
         business: Option<&str>,
     ) -> CoreResult<tl::enums::InputMedia> {
@@ -923,7 +937,7 @@ impl EditMedia {
             MediaInput::FileId(file_id) => file_id_media(&file_id, kind, false, None)?,
         };
         video_start
-            .apply(ctx, chat_id, &mut media, business)
+            .apply_to(ctx, Some(peer), &mut media, business)
             .await?;
         if let Some(video) = live_video {
             let fields = MediaFields::default();

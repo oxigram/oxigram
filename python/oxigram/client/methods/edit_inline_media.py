@@ -66,4 +66,5 @@ async def edit_inline_media(
         media_meta=meta,
         thumb=_normalize_thumb(getattr(media, "thumb", None)),
         reply_markup=await self._reply_markup(reply_markup),
+        cover=_normalize_thumb(getattr(media, "cover", None)),
     )
