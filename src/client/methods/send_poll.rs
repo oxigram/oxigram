@@ -3,6 +3,13 @@ use crate::client::bridge::CoreResult;
 use crate::client::media::{AlbumItem, GroupItem};
 use crate::client::polls::{PollExtrasArg, PollMediaArg, entity_list};
 
+/// The `option` bytes of the `i`-th answer: an ASCII digit (b"0", b"1", …),
+/// as TDLib numbers them. Telegram refuses a quiz whose answers are numbered
+/// `bytes([i])`, as Pyrogram did.
+fn answer_option(i: usize) -> Vec<u8> {
+    vec![b'0' + i as u8]
+}
+
 #[pymethods]
 impl PyClient {
     /// Send a poll. `options` are the answer texts;
@@ -116,7 +123,6 @@ impl PyClient {
                 answer_media.push(resolve(option_media.next().flatten()).await?);
             }
             let with_option_media = answer_media.iter().any(Option::is_some);
-            // Answers are numbered `bytes([i])`, as Pyrogram does.
             let poll =
                 tl::types::Poll {
                     id: generate_random_id(),
@@ -152,7 +158,7 @@ impl PyClient {
                             } else {
                                 tl::enums::PollAnswer::Answer(tl::types::PollAnswer {
                                     text,
-                                    option: vec![i as u8],
+                                    option: answer_option(i),
                                     media: None,
                                     added_by: None,
                                     date: None,
@@ -188,5 +194,17 @@ impl PyClient {
         })
         .await
         .map(Schema)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::answer_option;
+
+    #[test]
+    fn answers_are_numbered_with_ascii_digits() {
+        assert_eq!(answer_option(0), b"0");
+        assert_eq!(answer_option(1), b"1");
+        assert_eq!(answer_option(9), b"9");
     }
 }
