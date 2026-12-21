@@ -241,3 +241,30 @@ def test_message_json_is_str_json():
     dumped = json.loads(str(message))
     assert (dumped["_"], dumped["id"]) == ("Message", 7)
     assert dumped["chat"]["_"] == "Chat"
+
+
+@pytest.mark.parametrize("shim", ["pyrogram", "hydrogram"])
+def test_shims_receive_plain_reply_buttons_as_text(shim):
+    """Pyrogram 2.0.106 gave a received plain reply button as its text."""
+    import importlib
+
+    import oxigram
+    from oxigram.types import KeyboardButton, Message
+
+    data = {
+        "id": 1,
+        "date": 0,
+        "chat": {"id": 5, "type": "private"},
+        "reply_markup": {
+            "type": "reply",
+            "keyboard": [[{"text": "Yes"}, {"text": "Share", "request_contact": True}]],
+        },
+    }
+    legacy = importlib.import_module(shim).Client("t_keyboard", api_id=1, api_hash="h")
+    row = Message._from_dict(legacy, data).reply_markup.keyboard[0]
+    assert row[0] == "Yes"
+    assert isinstance(row[1], KeyboardButton) and row[1].request_contact is True
+
+    app = oxigram.Client("t_keyboard", api_id=1, api_hash="h")
+    row = Message._from_dict(app, data).reply_markup.keyboard[0]
+    assert isinstance(row[0], KeyboardButton) and row[0].text == "Yes"

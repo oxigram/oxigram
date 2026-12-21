@@ -834,7 +834,7 @@ class Message(Update):
             self.text = Str(self.text).init(entities or [])
         if self.caption:
             self.caption = Str(self.caption).init(entities or [])
-        self.reply_markup = reply_markup_from_dict(data.get("reply_markup"))
+        self.reply_markup = reply_markup_from_dict(data.get("reply_markup"), client)
         self.command = None
         self.matches = None
         return self

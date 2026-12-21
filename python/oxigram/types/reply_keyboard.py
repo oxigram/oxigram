@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
+from .._compat import is_legacy
 from .chat import ChatPrivileges
 from .inline_keyboard import InlineKeyboardMarkup, WebAppInfo, _add_style
 from .object import Object
@@ -315,6 +316,8 @@ class ReplyKeyboardMarkup(Object):
         keyboard (list[list[KeyboardButton | str]]): The rows of buttons, top
             to bottom. Any sequence of sequences is accepted and stored as
             lists; received keyboards hold :class:`KeyboardButton` objects.
+            Under the ``pyrogram`` and ``hydrogram`` shims, as in Pyrogram
+            2.0.106, a received plain button is its text, a ``str``.
         is_persistent (bool): Keep the keyboard shown when the user's own
             keyboard is hidden.
         resize_keyboard (bool): Fit the keyboard's height to its buttons
@@ -363,12 +366,16 @@ class ReplyKeyboardMarkup(Object):
         self.force_reply = force_reply
 
     @classmethod
-    def _from_dict(cls, data: dict[str, Any]) -> ReplyKeyboardMarkup:
+    def _from_dict(cls, data: dict[str, Any], legacy: bool = False) -> ReplyKeyboardMarkup:
+        def button(value: dict[str, Any]) -> KeyboardButton | str:
+            parsed = KeyboardButton._from_dict(value)
+            if legacy and _is_plain(parsed):
+                # Pyrogram 2.0.106 gave a plain button as its text
+                return parsed.text
+            return parsed
+
         return cls(
-            keyboard=[
-                [KeyboardButton._from_dict(button) for button in row]
-                for row in data.get("keyboard", [])
-            ],
+            keyboard=[[button(value) for value in row] for row in data.get("keyboard", [])],
             is_persistent=data.get("is_persistent"),
             resize_keyboard=data.get("resize_keyboard"),
             one_time_keyboard=data.get("one_time_keyboard"),
@@ -393,6 +400,18 @@ class ReplyKeyboardMarkup(Object):
         if self.force_reply:
             markup["force_reply"] = True
         return markup
+
+
+def _is_plain(button: KeyboardButton) -> bool:
+    """Whether pressing ``button`` only sends its text."""
+    return not (
+        button.request_contact
+        or button.request_location
+        or button.web_app is not None
+        or button.request_users is not None
+        or button.request_chat is not None
+        or button.request_managed_bot is not None
+    )
 
 
 class ReplyKeyboardRemove(Object):
@@ -442,15 +461,16 @@ class ForceReply(Object):
 ReplyMarkup = InlineKeyboardMarkup | ReplyKeyboardMarkup | ReplyKeyboardRemove | ForceReply
 
 
-def reply_markup_from_dict(data: dict[str, Any] | None) -> ReplyMarkup | None:
-    """A message's schema ``reply_markup`` as the matching Pyrogram type."""
+def reply_markup_from_dict(data: dict[str, Any] | None, client: Any = None) -> ReplyMarkup | None:
+    """A message's schema ``reply_markup`` as the matching Pyrogram type, as
+    ``client`` (when it is a shim's) would have seen it."""
     if data is None:
         return None
     kind = data.get("type")
     if kind == "inline":
         return InlineKeyboardMarkup._from_dict(data)
     if kind == "reply":
-        return ReplyKeyboardMarkup._from_dict(data)
+        return ReplyKeyboardMarkup._from_dict(data, is_legacy(client))
     if kind == "remove":
         return ReplyKeyboardRemove._from_dict(data)
     if kind == "force_reply":
