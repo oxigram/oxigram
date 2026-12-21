@@ -7,7 +7,9 @@ impl PyClient {
         self.run(move |ctx| async move {
             let mut users = Vec::with_capacity(user_ids.len());
             for id in user_ids {
-                let peer_ref = match ctx.cached_ref(id) {
+                // Cache, then session file; only ids known nowhere go out
+                // without an access hash.
+                let peer_ref = match ctx.known_ref(id).await {
                     Some(peer_ref) => peer_ref,
                     None => PeerId::from_bot_api_dialog_id(id)
                         .ok_or_else(|| err_payload("config", format!("invalid user id: {id}")))?

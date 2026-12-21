@@ -17,19 +17,25 @@ impl Ctx {
     /// file (as Pyrogram's `resolve_peer` reads its storage), else resolved
     /// (and cached) over the wire.
     pub(crate) async fn peer_ref(&self, chat_id: i64) -> CoreResult<PeerRef> {
-        if let Some(peer_ref) = self.cached_ref(chat_id) {
-            return Ok(peer_ref);
-        }
-        if let Some(peer_id) = PeerId::from_bot_api_dialog_id(chat_id)
-            && let Ok(Some(peer_ref)) = self.session.peer_ref(peer_id).await
-        {
-            self.peers.lock().unwrap().insert(chat_id, peer_ref);
+        if let Some(peer_ref) = self.known_ref(chat_id).await {
             return Ok(peer_ref);
         }
         let peer = self.resolve_peer_obj(chat_id).await?;
         let peer_ref = peer_to_ref(&peer, chat_id).await?;
         self.peers.lock().unwrap().insert(chat_id, peer_ref);
         Ok(peer_ref)
+    }
+
+    /// The ref of a marked chat id from the cache, else from the session
+    /// file (cached on the way), without going over the wire.
+    pub(crate) async fn known_ref(&self, chat_id: i64) -> Option<PeerRef> {
+        if let Some(peer_ref) = self.cached_ref(chat_id) {
+            return Some(peer_ref);
+        }
+        let peer_id = PeerId::from_bot_api_dialog_id(chat_id)?;
+        let peer_ref = self.session.peer_ref(peer_id).await.ok().flatten()?;
+        self.peers.lock().unwrap().insert(chat_id, peer_ref);
+        Some(peer_ref)
     }
 
     /// The cached ref of a marked chat id, if any.
