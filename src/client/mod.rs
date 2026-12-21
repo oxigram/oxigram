@@ -66,10 +66,13 @@ pub struct PyClient {
     peers_full: PeerCache,
     /// update receiver from the sender pool, consumed by `start_updates`.
     updates_rx: Mutex<Option<mpsc::Receiver<UpdatesLike>>>,
-    /// the update stream once started; `next_update` borrows it through a
-    /// `StreamGuard`.
+    /// the update stream once started; a `next_update` task holds it through
+    /// a `StreamGuard` while reading.
     stream: Arc<Mutex<Option<UpdateStream>>>,
     /// per-call cancellation sender while `next_update` is in flight.
     cancel_slot: Mutex<Option<oneshot::Sender<()>>>,
+    /// the task of a `next_update` whose await was cancelled, still running;
+    /// the next call picks up its update.
+    pending_update: updates::PendingSlot,
     stopped: AtomicBool,
 }

@@ -353,8 +353,8 @@ use crate::client::bots::{
     BotCommandArg, CommandScopeArg, MenuButtonArg, command_scope, menu_button, menu_button_json,
 };
 use crate::client::bridge::{
-    Arg, Schema, config_err, err_payload, invocation_payload, peer_id_invalid, rpc_payload_name,
-    to_py_err,
+    Arg, Schema, config_err, err_payload, invocation_payload, native_task_panic, peer_id_invalid,
+    rpc_payload_name, to_py_err,
 };
 use crate::client::downloads::{DownloadOutcome, download_location};
 use crate::client::ephemeral::{EphemeralEdit, edit_ephemeral, send_ephemeral};
@@ -380,7 +380,7 @@ use crate::client::stickers::{
 use crate::client::stories::{
     AreaArg, Areas, Privacy, ReactionArg, StoryMedia, music_from_file_id, tl_reactions,
 };
-use crate::client::updates::{StreamGuard, peer_map_lists};
+use crate::client::updates::{PendingUpdate, StreamGuard, UpdateTask, peer_map_lists};
 use crate::convert::{
     MEDIA_KIND_LIVE_PHOTO, MEDIA_KIND_WEB_PAGE, admin_rights_json, admin_with_invites_json,
     all_stories_json, available_gifts_json, boosts_page_json, boosts_status_json,
