@@ -107,6 +107,13 @@ def test_bound_replies_stay_in_the_topic():
     assert reply_to(native) == {"message_id": None, "message_thread_id": 10}
 
 
+def test_bound_replies_take_another_topic():
+    app, native = _client()
+    message = Message._from_dict(app, topic_message())
+    run(message.reply_text("answer", quote=False, message_thread_id=9))
+    assert reply_to(native) == {"message_id": None, "message_thread_id": 9}
+
+
 @pytest.mark.parametrize("shim", ["pyrogram", "hydrogram"])
 def test_shim_bound_replies_keep_pyrogram_behavior(shim):
     """Pyrogram's unquoted reply to a topic message names no topic (and

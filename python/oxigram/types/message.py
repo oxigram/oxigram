@@ -985,9 +985,10 @@ class Message(Update):
         kwargs: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Target chat and reply id for a ``reply_*`` call, applying the quote
-        rule. With the call's other ``kwargs``, it also sends through the
-        message's business connection and to its direct messages topic,
-        unless the call names its own."""
+        rule, keeping the reply in the message's forum topic. With the call's
+        other ``kwargs``, it also sends through the message's business
+        connection and to its direct messages topic. The call's own
+        ``kwargs`` win over all three."""
         if reply_to_message_id is None:
             if quote is None:
                 quote = self.chat is not None and self.chat.type != ChatType.PRIVATE
@@ -998,8 +999,14 @@ class Message(Update):
             "reply_to_message_id": reply_to_message_id,
         }
         # Past Pyrogram 2.0.106, whose replies to a topic message without
-        # quoting it land in the General topic: the reply stays in the topic.
-        if self.is_topic_message and self.message_thread_id and not is_legacy(self._client):
+        # quoting it land in the General topic: the reply stays in the topic,
+        # unless the call names its own.
+        if (
+            self.is_topic_message
+            and self.message_thread_id
+            and not is_legacy(self._client)
+            and "message_thread_id" not in (kwargs or {})
+        ):
             args["message_thread_id"] = self.message_thread_id
         if kwargs is not None:
             extra = self._business_args()
