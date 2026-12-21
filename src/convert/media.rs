@@ -206,6 +206,14 @@ pub(crate) fn sticker_json(
         tl::enums::DocumentAttribute::CustomEmoji(emoji) => Some(&emoji.stickerset),
         _ => None,
     });
+    // A custom emoji's id is its document's id.
+    if doc
+        .attributes
+        .iter()
+        .any(|a| matches!(a, tl::enums::DocumentAttribute::CustomEmoji(_)))
+    {
+        map.insert("custom_emoji_id".into(), json!(doc.id));
+    }
     match set {
         Some(tl::enums::InputStickerSet::ShortName(set)) => {
             map.insert("set_name".into(), json!(set.short_name));

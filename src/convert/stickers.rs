@@ -174,6 +174,25 @@ mod tests {
         assert_eq!(stickers[0]["emoji"], "😺");
         assert_eq!(stickers[1]["set_name"], "cats_by_bot");
         assert!(stickers[0].get("set_id").is_none());
+        assert!(stickers[0].get("custom_emoji_id").is_none());
+    }
+
+    #[test]
+    fn custom_emoji_carry_their_id() {
+        let mut emoji = document(9, "");
+        if let tl::enums::Document::Document(doc) = &mut emoji {
+            doc.attributes = vec![tl::enums::DocumentAttribute::CustomEmoji(
+                tl::types::DocumentAttributeCustomEmoji {
+                    free: true,
+                    text_color: false,
+                    alt: "⭐".into(),
+                    stickerset: tl::enums::InputStickerSet::EmojiDefaultTopicIcons,
+                },
+            )];
+        }
+        let value = custom_emoji_sticker_json(&emoji).unwrap();
+        assert_eq!(value["custom_emoji_id"], 9);
+        assert_eq!(value["emoji"], "⭐");
     }
 
     #[test]

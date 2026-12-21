@@ -403,6 +403,10 @@ class Sticker(_DocumentMedia):
             set's id is known, the name is looked up (and cached) as the
             message holding the sticker is parsed. ``None`` for a sticker
             with no set, or one whose set Telegram no longer knows.
+        custom_emoji_id (int): For a custom emoji, its id: the one
+            :attr:`~oxigram.types.MessageEntity.custom_emoji_id` carries.
+            ``None`` for a regular sticker. New in oxigram, past Pyrogram
+            2.0.106.
 
     Args:
         set_id: The set's id and access hash, which ``set_name`` is looked up
@@ -422,6 +426,7 @@ class Sticker(_DocumentMedia):
         emoji=None,
         set_name: str | None = None,
         set_id: list[int] | None = None,
+        custom_emoji_id: int | None = None,
         **kwargs,
     ) -> None:
         super().__init__(**kwargs)
@@ -431,6 +436,7 @@ class Sticker(_DocumentMedia):
         self.is_video = bool(is_video)
         self.emoji = emoji
         self.set_name = set_name
+        self.custom_emoji_id = custom_emoji_id
         self._set_id: tuple[int, int] | None = (set_id[0], set_id[1]) if set_id else None
 
     async def _resolve_set_name(self, client: Client) -> None:

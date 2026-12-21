@@ -328,11 +328,19 @@ def test_discussion_message_and_replies():
 
 
 def test_get_custom_emoji_stickers():
-    sticker = {"file_id": "S", "file_unique_id": "U", "width": 100, "height": 100, "emoji": "🙂"}
+    sticker = {
+        "file_id": "S",
+        "file_unique_id": "U",
+        "width": 100,
+        "height": 100,
+        "emoji": "🙂",
+        "custom_emoji_id": 5,
+    }
     app, native = _client(get_custom_emoji_stickers=[sticker])
     stickers = run(app.get_custom_emoji_stickers([5, 6]))
     assert isinstance(stickers[0], types.Sticker)
     assert stickers[0].emoji == "🙂"
+    assert stickers[0].custom_emoji_id == 5
     assert native.last("get_custom_emoji_stickers").args == {"custom_emoji_ids": [5, 6]}
 
 
