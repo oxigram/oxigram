@@ -15,7 +15,9 @@ if TYPE_CHECKING:
 def pyrogram_dump(value: Any) -> Any:
     """``value`` the way Pyrogram prints its objects: a ``"_"`` key naming the
     type, then every public attribute that is not None; datetimes and enums as
-    strings, bytes as their repr."""
+    strings, bytes as their repr. Values that aren't objects of this library,
+    such as the ``re.Match`` objects ``filters.regex`` stores in ``matches``,
+    are written as their repr."""
     if isinstance(value, Enum):
         return f"enums.{value!r}"
     if value is None or isinstance(value, (str, int, float, bool)):
@@ -28,6 +30,11 @@ def pyrogram_dump(value: Any) -> Any:
         return [pyrogram_dump(item) for item in value]
     if isinstance(value, dict):
         return {key: pyrogram_dump(item) for key, item in value.items()}
+    if not isinstance(value, Object):
+        from ..raw.core import TLObject
+
+        if not isinstance(value, TLObject):
+            return repr(value)
     out: dict[str, Any] = {"_": type(value).__name__}
     for key, item in vars(value).items():
         if not key.startswith("_") and item is not None:
