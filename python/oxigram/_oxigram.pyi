@@ -1620,6 +1620,12 @@ class PyClient:
         one whose frame at `main_frame_timestamp` seconds is the still
         (`photos.uploadProfilePhoto`). Each is a local path or bytes.
         """
+    async def set_passport_data_errors(self, /, user_id: SupportsIndex, errors: "list[dict[str, Any]]") -> None:
+        """
+        Tell a user that some of the Telegram Passport data they shared is
+        wrong (`users.setSecureValueErrors`); they can't share it again until
+        it is fixed.
+        """
     async def set_personal_chat(self, /, chat_id: SupportsIndex | None = None) -> bool:
         """
         Show the channel `chat_id` on the account's profile, or with no

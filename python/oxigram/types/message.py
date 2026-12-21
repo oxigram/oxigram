@@ -60,6 +60,7 @@ from .location import Location
 from .message_entity import MessageEntity
 from .message_origin import MessageOrigin
 from .object import pyrogram_dump
+from .passport import PassportData
 from .payments import (
     Invoice,
     PaidMediaInfo,
@@ -143,6 +144,7 @@ SERVICE_PARSERS: dict[str, Callable[[Client | None, dict[str, Any]], Any]] = {
     "community_chat_removed": CommunityChatRemoved._from_dict,
     "community_chat_joined": CommunityChatJoined._from_dict,
     "ton_wallet_transfer": TonWalletTransfer._from_dict,
+    "passport_data": PassportData._from_dict,
 }
 
 
@@ -465,6 +467,8 @@ class Message(Update):
             community a user joined the chat from. ``None`` otherwise.
         ton_wallet_transfer (TonWalletTransfer): For a service message, the transfer
             with a TON wallet. ``None`` otherwise.
+        passport_data (PassportData): For a service message, the Telegram Passport
+            data a user shared with the bot. ``None`` otherwise.
         business_connection_id (str): The id of the business connection the message
             arrived through, for messages of a connected business account
             (:attr:`Client.on_business_message`). ``None`` otherwise.
@@ -643,6 +647,7 @@ class Message(Update):
         self.community_chat_removed: CommunityChatRemoved | None = None
         self.community_chat_joined: CommunityChatJoined | None = None
         self.ton_wallet_transfer: TonWalletTransfer | None = None
+        self.passport_data: PassportData | None = None
         self.business_connection_id: str | None = None
         self.fact_check: FactCheck | None = None
         self.guest_query_id: str | None = None

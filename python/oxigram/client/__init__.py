@@ -384,6 +384,7 @@ from .methods.set_my_name import set_my_name
 from .methods.set_my_profile_photo import set_my_profile_photo
 from .methods.set_my_settings import set_my_settings
 from .methods.set_my_short_description import set_my_short_description
+from .methods.set_passport_data_errors import set_passport_data_errors
 from .methods.set_personal_chat import set_personal_chat
 from .methods.set_privacy import set_privacy
 from .methods.set_profile_photo import set_profile_photo
@@ -861,6 +862,7 @@ class Client(ClientBase):
     set_birthdate = set_birthdate
     get_birthdays = get_birthdays
     set_personal_chat = set_personal_chat
+    set_passport_data_errors = set_passport_data_errors
     set_business_opening_hours = set_business_opening_hours
     set_business_location = set_business_location
     set_business_intro = set_business_intro

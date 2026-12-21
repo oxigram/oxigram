@@ -282,6 +282,10 @@ class MessageServiceType(AutoName):
     """A transfer with a TON wallet (``Message.ton_wallet_transfer``). New in oxigram: the
     ``pyrogram`` and ``hydrogram`` shims never produce it.
     """
+    PASSPORT_DATA = auto()
+    """Telegram Passport data a user shared with the bot (``Message.passport_data``). New in
+    oxigram: the ``pyrogram`` and ``hydrogram`` shims never produce it.
+    """
 
 
 class MessageMediaType(AutoName):

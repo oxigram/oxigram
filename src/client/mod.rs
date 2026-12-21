@@ -29,6 +29,7 @@ mod markup;
 mod media;
 mod messaging;
 mod methods;
+mod passport;
 mod payments;
 mod peers;
 mod polls;

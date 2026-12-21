@@ -34,6 +34,11 @@ pub(crate) fn download_location(file_id: &str) -> Result<FileIdDownloadable, Val
                 photo_id: decoded.id,
             },
         )
+    } else if crate::file_id::is_secure_file_type(decoded.file_type) {
+        tl::enums::InputFileLocation::InputSecureFileLocation(tl::types::InputSecureFileLocation {
+            id: decoded.id,
+            access_hash: decoded.access_hash,
+        })
     } else if decoded.file_type == crate::file_id::FILE_TYPE_PHOTO {
         // Only message photos (and their sizes, packed as PHOTO) live in a
         // photo location; THUMBNAIL ids are a document's thumbnails, and
@@ -105,6 +110,24 @@ mod tests {
                 access_hash: 9
             })
         ));
+    }
+
+    #[test]
+    fn passport_file_ids_download_from_a_secure_location() {
+        let packed = crate::file_id::pack_document_file_id(
+            crate::file_id::FILE_TYPE_SECURE,
+            31,
+            -32,
+            2,
+            &[],
+        );
+        let location = download_location(&packed).expect("a location");
+        let Some(tl::enums::InputFileLocation::InputSecureFileLocation(location)) =
+            location.to_raw_input_location()
+        else {
+            panic!("a secure file location");
+        };
+        assert_eq!((location.id, location.access_hash), (31, -32));
     }
 
     #[test]

@@ -280,6 +280,7 @@ mod set_gift_resale_price;
 mod set_global_privacy_settings;
 mod set_join_chat_results;
 mod set_my_profile_photo;
+mod set_passport_data_errors;
 mod set_personal_chat;
 mod set_privacy;
 mod set_profile_photo;
@@ -374,6 +375,7 @@ use crate::client::messaging::{
     generate_random_id, input_geo_point, messages_filter, patch_short_sent_chat,
     resolve_mention_entities, resolve_mentions, tag_business, tl_entities, web_page_media,
 };
+use crate::client::passport::PassportErrorArg;
 use crate::client::peers::{decode_peer_lists, input_peer_json, updates_peer_lists};
 use crate::client::stickers::{
     MaskPositionArg, StickerFormat, StickerItemArg, short_name_set, sticker_document,

@@ -26,6 +26,7 @@ mod media_extras;
 mod members;
 mod messages;
 mod origin;
+mod passport;
 mod payments;
 mod polls;
 mod profile;

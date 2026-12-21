@@ -18,6 +18,10 @@ pub(crate) const FILE_TYPE_STICKER: i32 = 8;
 pub(crate) const FILE_TYPE_AUDIO: i32 = 9;
 pub(crate) const FILE_TYPE_ANIMATION: i32 = 10;
 pub(crate) const FILE_TYPE_VIDEO_NOTE: i32 = 13;
+/// A Telegram Passport file (TDLib's `Secure`), which lives in a secure file
+/// location and can only be downloaded.
+pub(crate) const FILE_TYPE_SECURE: i32 = 15;
+const FILE_TYPE_SECURE_RAW: i32 = 14;
 const FILE_TYPE_CHAT_PHOTO: i32 = 1;
 const FILE_TYPE_ENCRYPTED_THUMBNAIL: i32 = 11;
 const FILE_TYPE_WALLPAPER: i32 = 12;
@@ -39,8 +43,8 @@ fn file_type_name(file_type: i32) -> Option<&'static str> {
         FILE_TYPE_ENCRYPTED_THUMBNAIL => "ENCRYPTED_THUMBNAIL",
         FILE_TYPE_WALLPAPER => "WALLPAPER",
         FILE_TYPE_VIDEO_NOTE => "VIDEO_NOTE",
-        14 => "SECURE_RAW",
-        15 => "SECURE",
+        FILE_TYPE_SECURE_RAW => "SECURE_RAW",
+        FILE_TYPE_SECURE => "SECURE",
         16 => "BACKGROUND",
         17 => "DOCUMENT_AS_FILE",
         _ => return None,
@@ -77,6 +81,7 @@ const FILE_ID_MAJOR: u8 = 4;
 
 // Pyrogram's `FileUniqueType` values.
 const FILE_UNIQUE_TYPE_DOCUMENT: i32 = 2;
+const FILE_UNIQUE_TYPE_SECURE: i32 = 3;
 
 // ---------------------------------------------------------------------------
 // Primitives
@@ -351,6 +356,21 @@ pub fn pack_document_unique_id(id: i64) -> String {
     b64_urlsafe_encode(&rle_encode(&buf))
 }
 
+/// The `file_unique_id` of a Telegram Passport file: the secure unique type
+/// over the file's id.
+pub fn pack_secure_unique_id(id: i64) -> String {
+    let mut buf: Vec<u8> = Vec::with_capacity(12);
+    buf.extend_from_slice(&FILE_UNIQUE_TYPE_SECURE.to_le_bytes());
+    buf.extend_from_slice(&id.to_le_bytes());
+    b64_urlsafe_encode(&rle_encode(&buf))
+}
+
+/// Whether a file type is a Telegram Passport file's, which downloads from a
+/// secure file location.
+pub(crate) fn is_secure_file_type(file_type: i32) -> bool {
+    matches!(file_type, FILE_TYPE_SECURE | FILE_TYPE_SECURE_RAW)
+}
+
 /// The `file_unique_id` of a sticker set's thumbnail: the document unique
 /// type over the set's id and the thumbnail's version, so a new thumbnail
 /// gets a new unique id.
@@ -605,15 +625,17 @@ pub struct SendableFileId {
     pub file_reference: Vec<u8>,
 }
 
-/// Decode a file_id of any re-sendable type. Thumbnails and chat photos are
-/// download-only and refused, with Pyrogram's error text.
+/// Decode a file_id of any re-sendable type. Thumbnails, chat photos and
+/// Telegram Passport files are download-only and refused, with Pyrogram's
+/// error text.
 pub fn unpack_sendable_file_id(file_id: &str) -> Result<SendableFileId, Value> {
     let decoded = unpack_raw_file_id(file_id)?;
 
     if matches!(
         decoded.file_type,
         FILE_TYPE_THUMBNAIL | FILE_TYPE_CHAT_PHOTO
-    ) {
+    ) || is_secure_file_type(decoded.file_type)
+    {
         return Err(err_payload(
             "invalid_file_id",
             format!("This file id can only be used for download: {file_id}"),
@@ -983,8 +1005,24 @@ mod tests {
             Some(format!("This file id can only be used for download: {chat_photo}").as_str())
         );
 
+        // A Telegram Passport file id: download-only too.
+        let secure = pack_document_file_id(FILE_TYPE_SECURE, 7, 8, 2, &[]);
+        let err = unpack_sendable_file_id(&secure).unwrap_err();
+        assert_eq!(
+            err.get("message").and_then(|m| m.as_str()),
+            Some(format!("This file id can only be used for download: {secure}").as_str())
+        );
+
         // Garbage is the undecodable-file-id payload.
         assert!(unpack_sendable_file_id("!!!!").is_err());
+    }
+
+    #[test]
+    fn secure_unique_ids_differ_from_document_ones() {
+        assert_ne!(pack_secure_unique_id(7), pack_document_unique_id(7));
+        let decoded = rle_decode(&b64_urlsafe_decode(&pack_secure_unique_id(7)).unwrap());
+        assert_eq!(&decoded[..4], &FILE_UNIQUE_TYPE_SECURE.to_le_bytes());
+        assert_eq!(&decoded[4..], &7i64.to_le_bytes());
     }
 
     /// Runs of 256+ zero bytes take several `00 <count>` pairs instead of

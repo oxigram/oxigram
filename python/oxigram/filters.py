@@ -664,6 +664,12 @@ ton_wallet_transfer = _bool_filter("ton_wallet_transfer")
 New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
 """
 
+passport_data = _bool_filter("passport_data")
+"""Match service messages with Telegram Passport data a user shared with the bot.
+
+New in oxigram: not in the ``pyrogram`` and ``hydrogram`` shims.
+"""
+
 live_photo = _bool_filter("live_photo")
 """Match live photo messages (``Message.live_photo``); :data:`photo` matches them
 too.
@@ -1026,6 +1032,7 @@ __all__ = [
     "paid_media",
     "paid_message_price_changed",
     "paid_messages_waived",
+    "passport_data",
     "photo",
     "pinned_message",
     "poll",
