@@ -48,7 +48,8 @@ def from_native(payload: str) -> BaseException:
     message = data.get("message") or "unknown core error"
 
     if kind == "rpc":
-        # grammers strips the number out of ids like FLOOD_WAIT_31 into `value`
+        # The core splits ids like FLOOD_WAIT_31 into `name` and `value` the
+        # way Pyrogram does (src/client/bridge.rs, `rpc_name_and_value`).
         name = data.get("name") or ""
         value = data.get("value")
         rpc_name = data.get("rpc")

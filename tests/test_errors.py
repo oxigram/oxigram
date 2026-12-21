@@ -72,6 +72,24 @@ def test_ids_with_an_inner_number_match_their_class():
     assert error.value == 3
 
 
+@pytest.mark.parametrize(
+    ("code", "name", "value", "cls"),
+    [
+        # As the core reports 2FA_CONFIRM_WAIT_604800, MD5_CHECKSUM_INVALID
+        # and SHA256_HASH_INVALID: the digits inside the id are not a value.
+        (420, "2FA_CONFIRM_WAIT", 604800, errors.TwoFaConfirmWait),
+        (400, "MD5_CHECKSUM_INVALID", None, errors.Md5ChecksumInvalid),
+        (400, "SHA256_HASH_INVALID", None, errors.Sha256HashInvalid),
+        (420, "FLOOD_WAIT", 30, errors.FloodWait),
+        (400, "PEER_ID_INVALID", None, errors.PeerIdInvalid),
+    ],
+)
+def test_ids_with_digits_map_to_their_class(code, name, value, cls):
+    error = errors.from_native(_rpc_payload(code, name, value))
+    assert type(error) is cls
+    assert error.value == value
+
+
 def test_commonly_caught_errors_exist():
     for name in (
         "MessageNotModified",

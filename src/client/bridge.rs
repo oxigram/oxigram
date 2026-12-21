@@ -37,14 +37,38 @@ pub(crate) fn err_payload(kind: &str, message: impl Into<String>) -> Value {
 }
 
 pub(crate) fn rpc_payload(rpc: &grammers_client::sender::RpcError) -> Value {
+    let (name, value) = rpc_name_and_value(&rpc.name, rpc.value);
     json!({
         "kind": "rpc",
-        "message": format!("Telegram says: [{} {}]", rpc.code, rpc.name),
+        "message": format!("Telegram says: [{} {}]", rpc.code, name),
         "code": rpc.code,
-        "name": rpc.name.to_string(),
-        "value": rpc.value,
+        "name": name,
+        "value": value,
         "rpc": rpc.caused_by.map(request_name),
     })
+}
+
+/// An RPC error's id without its number, and the number, as Pyrogram reads
+/// them: the value is the first `_<digits>` word (`FLOOD_WAIT_31` is
+/// `FLOOD_WAIT` and 31). grammers already split the id that way when its
+/// first digit run was such a word; when it was not (`2FA_CONFIRM_WAIT_604800`,
+/// `MD5_CHECKSUM_INVALID`), grammers took that run as the value and left the
+/// id whole, so the split is redone here.
+fn rpc_name_and_value(name: &str, value: Option<u32>) -> (String, Option<u32>) {
+    if !name.bytes().any(|b| b.is_ascii_digit()) {
+        return (name.to_string(), value);
+    }
+    let mut kept: Vec<&str> = Vec::new();
+    let mut value = None;
+    for (i, word) in name.split('_').enumerate() {
+        let numeric = !word.is_empty() && word.bytes().all(|b| b.is_ascii_digit());
+        if i > 0 && numeric {
+            value = value.or_else(|| word.parse().ok());
+        } else {
+            kept.push(word);
+        }
+    }
+    (kept.join("_"), value)
 }
 
 /// The request a constructor id names, spelled like Pyrogram's raw class
@@ -224,6 +248,58 @@ pub(crate) fn rpc_payload_name(code: i32, name: &str, value: Option<Value>) -> V
 mod tests {
     use super::*;
     use grammers_tl_types::Identifiable;
+
+    #[test]
+    fn rpc_values_are_the_numeric_words() {
+        // As grammers hands them over: first digit run as the value, its
+        // `_<digits>` word removed from the id when it was one.
+        let split = |name: &str, value| rpc_name_and_value(name, value);
+        assert_eq!(
+            split("FLOOD_WAIT", Some(30)),
+            ("FLOOD_WAIT".into(), Some(30))
+        );
+        assert_eq!(
+            split("PEER_ID_INVALID", None),
+            ("PEER_ID_INVALID".into(), None)
+        );
+        assert_eq!(
+            split("2FA_CONFIRM_WAIT_604800", Some(2)),
+            ("2FA_CONFIRM_WAIT".into(), Some(604800))
+        );
+        assert_eq!(
+            split("MD5_CHECKSUM_INVALID", Some(5)),
+            ("MD5_CHECKSUM_INVALID".into(), None)
+        );
+        assert_eq!(
+            split("SHA256_HASH_INVALID", Some(256)),
+            ("SHA256_HASH_INVALID".into(), None)
+        );
+        assert_eq!(
+            split("AUTH_TOKEN_INVALID2", Some(2)),
+            ("AUTH_TOKEN_INVALID2".into(), None)
+        );
+    }
+
+    #[test]
+    fn rpc_payloads_carry_pyrogram_names_and_values() {
+        let payload = |message: &str| {
+            rpc_payload(&grammers_client::sender::RpcError::from(
+                grammers_tl_types::types::RpcError {
+                    error_code: 420,
+                    error_message: message.into(),
+                },
+            ))
+        };
+        let wait = payload("2FA_CONFIRM_WAIT_604800");
+        assert_eq!(wait["name"], "2FA_CONFIRM_WAIT");
+        assert_eq!(wait["value"], 604800);
+        let flood = payload("FLOOD_WAIT_30");
+        assert_eq!(flood["name"], "FLOOD_WAIT");
+        assert_eq!(flood["value"], 30);
+        let md5 = payload("MD5_CHECKSUM_INVALID");
+        assert_eq!(md5["name"], "MD5_CHECKSUM_INVALID");
+        assert_eq!(md5["value"], Value::Null);
+    }
 
     #[test]
     fn request_name_spells_the_pyrogram_class_path() {
