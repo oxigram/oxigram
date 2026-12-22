@@ -11,8 +11,10 @@ The behavior is pinned against real Pyrogram by the golden corpus
 ``tests/parse_mode_corpus.json`` (generated from its parser, no code copied).
 
 Clients created from ``oxigram`` (not the shims) parse past it, with the Bot
-API's syntax: ``<blockquote expandable>``, ``<tg-time unix=… format=…>``
-and Markdown's ``![text](tg://time?unix=…&format=…)``.
+API's syntax: ``<blockquote expandable>``, ``<tg-time unix=… format=…>``,
+``<tg-spoiler>`` and ``<span class="tg-spoiler">``, ``<ins>``,
+``<tg-emoji emoji-id=…>``, ``<pre><code class="language-…">`` and Markdown's
+``![text](tg://time?unix=…&format=…)``.
 """
 
 from __future__ import annotations
@@ -204,6 +206,14 @@ _TAG_TYPES = {
     "spoiler": "spoiler",
 }
 
+# the Bot API's names for the same, past Pyrogram 2.0.106
+_EXTENDED_TAG_TYPES = {
+    "ins": "underline",
+    "tg-spoiler": "spoiler",
+}
+
+_LANGUAGE_CLASS = "language-"
+
 
 class _EntityTagParser(StdlibHTMLParser):
     """Collects entities from HTML markup on the surrogate-augmented text;
@@ -217,10 +227,45 @@ class _EntityTagParser(StdlibHTMLParser):
         # open entities per literal tag name — <b>…</strong> does not pair
         self.tag_entities: dict[str, list[dict[str, Any]]] = {}
 
+    def _extended_entity(self, tag: str, attrs: dict[str, Any]) -> dict[str, Any] | None:
+        """The entity a tag past Pyrogram 2.0.106 opens; None for the others.
+        One of type None formats nothing: it only pairs with its closing tag."""
+        entity: dict[str, Any] = {"type": None, "offset": len(self.text), "length": 0}
+        classes = (attrs.get("class") or "").split()
+        if tag in _EXTENDED_TAG_TYPES:
+            entity["type"] = _EXTENDED_TAG_TYPES[tag]
+        elif tag == "span":
+            if "tg-spoiler" in classes:
+                entity["type"] = "spoiler"
+        elif tag == "tg-emoji":
+            emoji_id = attrs.get("emoji-id")
+            if not emoji_id or not emoji_id.isdecimal():
+                raise ValueError("<tg-emoji> needs an emoji-id attribute holding a custom emoji id")
+            entity["type"] = "custom_emoji"
+            entity["custom_emoji_id"] = int(emoji_id)
+        elif tag == "code" and self.tag_entities.get("pre"):
+            # <pre><code class="language-…">: one block, not code inside it
+            pre = self.tag_entities["pre"][-1]
+            if not pre["length"] and not pre["language"]:
+                pre["language"] = next(
+                    (
+                        name.removeprefix(_LANGUAGE_CLASS)
+                        for name in classes
+                        if name.startswith(_LANGUAGE_CLASS)
+                    ),
+                    "",
+                )
+        else:
+            return None
+        return entity
+
     def handle_starttag(self, tag, attrs) -> None:
         attrs = dict(attrs)
 
-        if tag in _TAG_TYPES:
+        extended = self._extended_entity(tag, attrs) if self.extended else None
+        if extended is not None:
+            entity = extended
+        elif tag in _TAG_TYPES:
             entity = {"type": _TAG_TYPES[tag], "offset": len(self.text), "length": 0}
             if tag == "blockquote" and self.extended and "expandable" in attrs:
                 entity["type"] = "expandable_blockquote"
@@ -315,7 +360,7 @@ class Html:
             log.info("Unclosed tags: %s", unclosed)
 
         # zero-length entities are dropped
-        entities = [entity for entity in parser.entities if entity["length"] > 0]
+        entities = [entity for entity in parser.entities if entity["type"] and entity["length"] > 0]
         entities.sort(key=lambda entity: entity["offset"])
 
         return {

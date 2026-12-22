@@ -154,3 +154,38 @@ def test_a_received_date_round_trips_through_markdown():
         parsed = parse(message.text.markdown, mode)
         assert parsed["message"] == data["text"]
         assert parsed["entities"] == data["entities"]
+
+
+@pytest.mark.parametrize(
+    ("text", "message", "entities"),
+    [
+        ("<tg-spoiler>x</tg-spoiler>", "x", [("spoiler", 0, 1)]),
+        (
+            '<span class="tg-spoiler">a<span>b</span>c</span> <span>d</span>',
+            "abc d",
+            [("spoiler", 0, 3)],
+        ),
+        ("<ins>x</ins>", "x", [("underline", 0, 1)]),
+        ("<pre><code>x</code></pre> <code>y</code>", "x y", [("pre", 0, 1), ("code", 2, 1)]),
+    ],
+)
+def test_html_reads_the_bot_api_tags(text, message, entities):
+    parsed = parse(text)
+    assert parsed["message"] == message
+    assert [(e["type"], e["offset"], e["length"]) for e in parsed["entities"]] == entities
+    # Pyrogram strips those it does not know
+    legacy = parse(text, cls=pyrogram.Client)
+    assert legacy["message"] == message
+    assert legacy["entities"] != parsed["entities"]
+
+
+def test_html_reads_code_languages_and_custom_emoji():
+    parsed = parse('<pre><code class="language-python">x</code></pre>')
+    assert parsed["entities"] == [{"type": "pre", "offset": 0, "length": 1, "language": "python"}]
+    parsed = parse('<tg-emoji emoji-id="5">x</tg-emoji>')
+    assert parsed["entities"] == [
+        {"type": "custom_emoji", "offset": 0, "length": 1, "custom_emoji_id": 5}
+    ]
+    with pytest.raises(ValueError, match="emoji-id"):
+        parse("<tg-emoji>x</tg-emoji>")
+    assert parse("<tg-emoji>x</tg-emoji>", cls=pyrogram.Client)["entities"] is None
