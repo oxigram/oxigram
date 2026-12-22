@@ -33,7 +33,7 @@ from .chat_events import (
 from .checklist import Checklist, ChecklistTasksAdded, ChecklistTasksDone
 from .contact import Contact
 from .dice import Dice
-from .external_reply import ExternalReplyInfo, media_fields
+from .external_reply import MEDIA_FIELDS, ExternalReplyInfo, media_fields
 from .formatted import Str
 from .forum_topic import (
     TOPIC_SERVICE_TYPES,
@@ -146,6 +146,169 @@ SERVICE_PARSERS: dict[str, Callable[[Client | None, dict[str, Any]], Any]] = {
     "ton_wallet_transfer": TonWalletTransfer._from_dict,
     "passport_data": PassportData._from_dict,
 }
+
+
+def _bound_chat(client: Client | None, data: dict[str, Any]) -> Chat | None:
+    """A schema ``chat`` bound to ``client``."""
+    chat = Chat._from_dict(data)
+    if chat is not None and client is not None:
+        chat._bind(client)
+    return chat
+
+
+def _users(client: Client | None, data: list[dict[str, Any]]) -> list[User]:
+    return [user for member in data if (user := User._parse(client, member)) is not None]
+
+
+def _quote(client: Client | None, data: dict[str, Any]) -> TextQuote | None:
+    quote = TextQuote._from_dict(data, client)
+    if quote is not None:
+        quote.entities = legacy_entities(client, quote.entities)
+    return quote
+
+
+# How `Message._from_dict` reads a schema message: only the keys that are
+# there and not ``None`` are looked at, as most of a message's are not. A
+# new key goes in one of these.
+#
+# Keys copied to the attribute of the same name.
+_PLAIN_FIELDS = frozenset(
+    {
+        "id",
+        "text",
+        "caption",
+        "mentioned",
+        "from_scheduled",
+        "has_protected_content",
+        "media_group_id",
+        "author_signature",
+        "views",
+        "forwards",
+        "forward_sender_name",
+        "forward_from_message_id",
+        "forward_signature",
+        "new_chat_title",
+        "delete_chat_photo",
+        "group_chat_created",
+        "channel_chat_created",
+        "migrate_to_chat_id",
+        "migrate_from_chat_id",
+        "game_high_score",
+        "reply_to_message_id",
+        "reply_to_top_message_id",
+        "message_thread_id",
+        "is_topic_message",
+        "reply_to_checklist_task_id",
+        "reply_to_poll_option_id",
+        "effect_id",
+        "sender_boost_count",
+        "sender_tag",
+        "business_connection_id",
+        "guest_query_id",
+        "ephemeral_message_id",
+        "paid_star_count",
+    }
+)
+# Attributes that are always a bool: ``False`` without their key.
+_FLAG_FIELDS = (
+    "outgoing",
+    "empty",
+    "scheduled",
+    "show_caption_above_media",
+    "is_from_offline",
+    "is_paid_post",
+    "has_media_spoiler",
+)
+# Keys whose attribute, of the same name, is built from the value.
+_FIELD_PARSERS: dict[str, Callable[[Client | None, Any], Any]] = {
+    "date": lambda _client, value: timestamp_to_datetime(value),
+    "edit_date": lambda _client, value: timestamp_to_datetime(value),
+    "forward_date": lambda _client, value: timestamp_to_datetime(value),
+    "service": lambda _client, value: MessageServiceType(value) if value else None,
+    "chat": _bound_chat,
+    "sender_chat": _bound_chat,
+    "forward_from_chat": lambda _client, value: Chat._from_dict(value),
+    "guest_bot_caller_chat": lambda _client, value: Chat._from_dict(value),
+    "from_user": User._parse,
+    "via_bot": User._parse,
+    "forward_from": User._parse,
+    "left_chat_member": User._parse,
+    "sender_business_bot": User._parse,
+    "receiver_user": User._parse,
+    "guest_bot_caller_user": User._parse,
+    "forward_origin": MessageOrigin._from_dict,
+    "new_chat_members": lambda client, value: _users(client, value) or None,
+    "new_chat_photo": lambda _client, value: Photo._from_dict(value),
+    "video_chat_started": lambda _client, _value: VideoChatStarted(),
+    "video_chat_ended": lambda _client, value: VideoChatEnded(**value) if value else None,
+    "video_chat_scheduled": lambda _client, value: video_chat_scheduled(value),
+    "video_chat_members_invited": lambda client, value: (
+        VideoChatMembersInvited(users=_users(client, value.get("users") or [])) if value else None
+    ),
+    "web_app_data": lambda _client, value: WebAppData(**value) if value else None,
+    "reactions": lambda _client, value: MessageReactions._from_dict(value),
+    "quote": _quote,
+    "external_reply": ExternalReplyInfo._from_dict,
+    "reply_to_story": lambda client, value: Story._parse(client, value) if value else None,
+    "fact_check": FactCheck._from_dict,
+    "rich_message": RichMessage._from_dict,
+    "suggested_post_info": lambda _client, value: SuggestedPostInfo._from_dict(value),
+    "direct_messages_topic": DirectMessagesTopic._from_dict,
+    "link_preview_options": lambda _client, value: LinkPreviewOptions._from_dict(value),
+    "users_shared": lambda _client, value: UsersShared._from_dict(value),
+    "chat_shared": lambda _client, value: ChatShared._from_dict(value),
+    "reply_markup": lambda client, value: reply_markup_from_dict(value, client),
+    **{
+        key: lambda _client, value, service_cls=service_cls: service_cls(**value)  # type: ignore[misc]
+        for key, service_cls in TOPIC_SERVICE_TYPES.items()
+    },
+    **SERVICE_PARSERS,
+}
+
+
+def _keep_legacy_fields(fields: dict[str, Any], data: dict[str, Any]) -> None:
+    """Change a message's attributes to what Pyrogram 2.0.106 had, for a
+    shim's client."""
+    if fields.get("service") not in PYROGRAM_SERVICE_TYPES:
+        # a kind Pyrogram did not know leaves `service` unset there
+        fields.pop("service", None)
+    if data.get("service_message"):
+        # Pyrogram 2.0.106 gave service messages no reply id, so
+        # `filters.reply` skipped pins and game scores; `_reply_id` still
+        # finds the pinned or game message
+        fields.pop("reply_to_message_id", None)
+    if "media_group_id" in fields:
+        # Pyrogram 2.0.106 gave the raw grouped id, an int
+        fields["media_group_id"] = int(fields["media_group_id"])
+    if data.get("joined_by_request"):
+        # Pyrogram 2.0.106 saw no new member in an approved join request
+        fields.pop("service", None)
+        fields.pop("new_chat_members", None)
+
+    media = fields.get("media")
+    location = fields.get("location")
+    if media is MessageMediaType.LIVE_PHOTO:
+        # Pyrogram saw a live photo as the photo it carries
+        fields["media"] = MessageMediaType.PHOTO
+        return
+    if (
+        media is MessageMediaType.LOCATION
+        and location is not None
+        and location.live_period is not None
+    ):
+        # Pyrogram 2.0.106 had no live locations
+        del fields["location"]
+    elif media in (None, True) or media in PYROGRAM_MEDIA_TYPES:
+        # `True` is an untyped document, which Pyrogram knew
+        return
+    # Media Pyrogram did not know: no media there, and the body is text, as
+    # it was without the media.
+    del fields["media"]
+    if "caption" in fields:
+        fields["text"] = fields.pop("caption")
+        fields.pop("entities", None)
+        if (entities := fields.pop("caption_entities", None)) is not None:
+            fields["entities"] = entities
 
 
 def _obj_json(obj: Any) -> Any:
@@ -672,180 +835,54 @@ class Message(SparseObject, Update):
 
     @classmethod
     def _from_dict(cls, client: Client | None, data: dict[str, Any]) -> Message:
-        self = cls()
-        self._client = client
-        self.id = data.get("id")
-        self.text = data.get("text")
-        self.caption = data.get("caption")
-        self.date = timestamp_to_datetime(data.get("date"))
-        self.outgoing = bool(data.get("outgoing"))
-        self.service = MessageServiceType(data["service"]) if data.get("service") else None
-        if is_legacy(client) and self.service not in PYROGRAM_SERVICE_TYPES:
-            # a kind Pyrogram did not know leaves `service` unset there
-            self.service = None
-        self.empty = bool(data.get("empty"))
-        self.chat = Chat._from_dict(data.get("chat"))
-        if self.chat is not None and client is not None:
-            self.chat._bind(client)
-        self.from_user = User._parse(client, data.get("from_user"))
-        self.sender_chat = Chat._from_dict(data.get("sender_chat"))
-        if self.sender_chat is not None and client is not None:
-            self.sender_chat._bind(client)
-        self.reply_to_message_id = self._reply_id = data.get("reply_to_message_id")
-        if is_legacy(client) and data.get("service_message"):
-            # Pyrogram 2.0.106 gave service messages no reply id, so
-            # `filters.reply` skipped pins and game scores; `_reply_id` still
-            # finds the pinned or game message
-            self.reply_to_message_id = None
-        self.mentioned = data.get("mentioned")
-        self.from_scheduled = data.get("from_scheduled")
-        self.scheduled = bool(data.get("scheduled"))
-        self.has_protected_content = data.get("has_protected_content")
-        self.media_group_id = data.get("media_group_id")
-        if is_legacy(client) and self.media_group_id is not None:
-            # Pyrogram 2.0.106 gave the raw grouped id, an int
-            self.media_group_id = int(self.media_group_id)  # type: ignore[assignment]
-        self.author_signature = data.get("author_signature")
-        self.edit_date = timestamp_to_datetime(data.get("edit_date"))
-        self.views = data.get("views")
-        self.forwards = data.get("forwards")
-        self.via_bot = User._parse(client, data.get("via_bot"))
-        self.forward_from = User._parse(client, data.get("forward_from"))
-        self.forward_sender_name = data.get("forward_sender_name")
-        self.forward_from_chat = Chat._from_dict(data.get("forward_from_chat"))
-        self.forward_from_message_id = data.get("forward_from_message_id")
-        self.forward_signature = data.get("forward_signature")
-        self.forward_date = timestamp_to_datetime(data.get("forward_date"))
-        self.forward_origin = MessageOrigin._from_dict(client, data.get("forward_origin"))
-        self.new_chat_members = [
-            user
-            for member in data.get("new_chat_members") or []
-            if (user := User._parse(client, member)) is not None
-        ] or None
-        if is_legacy(client) and data.get("joined_by_request"):
-            # Pyrogram 2.0.106 saw no new member in an approved join request
-            self.service = self.new_chat_members = None
-        self.left_chat_member = User._parse(client, data.get("left_chat_member"))
-        self.new_chat_title = data.get("new_chat_title")
-        self.new_chat_photo = Photo._from_dict(data.get("new_chat_photo"))
-        self.delete_chat_photo = data.get("delete_chat_photo")
-        self.group_chat_created = data.get("group_chat_created")
-        self.channel_chat_created = data.get("channel_chat_created")
-        self.migrate_to_chat_id = data.get("migrate_to_chat_id")
-        self.migrate_from_chat_id = data.get("migrate_from_chat_id")
-        self.game_high_score = data.get("game_high_score")
-        self.video_chat_started = (
-            VideoChatStarted() if data.get("video_chat_started") is not None else None
-        )
-        ended = data.get("video_chat_ended")
-        self.video_chat_ended = VideoChatEnded(**ended) if ended else None
-        self.video_chat_scheduled = video_chat_scheduled(data.get("video_chat_scheduled"))
-        invited = data.get("video_chat_members_invited")
-        self.video_chat_members_invited = (
-            VideoChatMembersInvited(
-                users=[
-                    user
-                    for member in invited.get("users") or []
-                    if (user := User._parse(client, member)) is not None
-                ]
-            )
-            if invited
-            else None
-        )
-        web_app_data = data.get("web_app_data")
-        self.web_app_data = WebAppData(**web_app_data) if web_app_data else None
-        self.reactions = MessageReactions._from_dict(data.get("reactions"))
-        self.reply_to_top_message_id = data.get("reply_to_top_message_id")
-        self.message_thread_id = data.get("message_thread_id")
-        self.is_topic_message = data.get("is_topic_message")
-        self.quote = TextQuote._from_dict(data.get("quote"), client)
-        self.external_reply = ExternalReplyInfo._from_dict(client, data.get("external_reply"))
-        reply_to_story = data.get("reply_to_story")
-        self.reply_to_story = Story._parse(client, reply_to_story) if reply_to_story else None
-        self.reply_to_checklist_task_id = data.get("reply_to_checklist_task_id")
-        self.reply_to_poll_option_id = data.get("reply_to_poll_option_id")
-        if self.quote is not None:
-            self.quote.entities = legacy_entities(client, self.quote.entities)
-        self.effect_id = data.get("effect_id")
-        self.show_caption_above_media = bool(data.get("show_caption_above_media"))
-        self.sender_boost_count = data.get("sender_boost_count")
-        self.sender_tag = data.get("sender_tag")
-        self.sender_business_bot = User._parse(client, data.get("sender_business_bot"))
-        self.business_connection_id = data.get("business_connection_id")
-        self.guest_query_id = data.get("guest_query_id")
-        self.ephemeral_message_id = data.get("ephemeral_message_id")
-        self.receiver_user = User._parse(client, data.get("receiver_user"))
-        self.guest_bot_caller_user = User._parse(client, data.get("guest_bot_caller_user"))
-        self.guest_bot_caller_chat = Chat._from_dict(data.get("guest_bot_caller_chat"))
-        self.is_from_offline = bool(data.get("is_from_offline"))
-        self.paid_star_count = data.get("paid_star_count")
-        self.fact_check = FactCheck._from_dict(client, data.get("fact_check"))
-        self.rich_message = RichMessage._from_dict(client, data.get("rich_message"))
-        self.is_paid_post = bool(data.get("is_paid_post"))
-        self.suggested_post_info = SuggestedPostInfo._from_dict(data.get("suggested_post_info"))
-        self.direct_messages_topic = DirectMessagesTopic._from_dict(
-            client, data.get("direct_messages_topic")
-        )
-        self.link_preview_options = LinkPreviewOptions._from_dict(data.get("link_preview_options"))
-        for key, service_cls in TOPIC_SERVICE_TYPES.items():
-            if (value := data.get(key)) is not None:
-                setattr(self, key, service_cls(**value))
-        self._pinned_message_id = data.get("pinned_message_id")
-        self.users_shared = UsersShared._from_dict(data.get("users_shared"))
-        self.chat_shared = ChatShared._from_dict(data.get("chat_shared"))
-        for key, parse in SERVICE_PARSERS.items():
-            if (value := data.get(key)) is not None:
-                setattr(self, key, parse(client, value))
-        for key, value in media_fields(client, data).items():
-            if value is not None:
-                setattr(self, key, value)
+        # Gathered in a dict of its own: attributes not in it are the
+        # class's defaults (see `SparseObject`), so none of those goes in.
+        fields: dict[str, Any] = {
+            name: flag
+            for name in _FLAG_FIELDS
+            if (flag := bool(data.get(name))) is not cls._defaults[name]
+        }
+        if client is not None:
+            fields["_client"] = client
+        has_media = False
+        for key, value in data.items():
+            if value is None:
+                continue
+            if key in _PLAIN_FIELDS:
+                fields[key] = value
+            elif (parse := _FIELD_PARSERS.get(key)) is not None:
+                if (parsed := parse(client, value)) is not None:
+                    fields[key] = parsed
+            elif key in MEDIA_FIELDS:
+                has_media = True
+        if has_media:
+            for key, value in media_fields(client, data).items():
+                if value is not None:
+                    fields[key] = value
+        if (reply_id := data.get("reply_to_message_id")) is not None:
+            fields["_reply_id"] = reply_id
+        if (pinned_id := data.get("pinned_message_id")) is not None:
+            fields["_pinned_message_id"] = pinned_id
         # Entities follow the body: caption entities when the core routed
         # the body to `caption`, text entities otherwise.
         entities = legacy_entities(
             client, [MessageEntity(**entity) for entity in data.get("entities") or []]
         )
-        if self.caption is not None:
-            self.caption_entities = entities
-        else:
-            self.entities = entities
-        if self.poll is not None and self.caption is not None:
+        if entities is not None:
+            fields["caption_entities" if "caption" in fields else "entities"] = entities
+        poll = fields.get("poll")
+        if poll is not None and "caption" in fields:
             # a poll's caption is its description
-            self.poll.description = self.caption
-            self.poll.description_entities = list(entities) if entities else None
-        if (
-            is_legacy(client)
-            and self.media is MessageMediaType.LOCATION
-            and self.location is not None
-            and self.location.live_period is not None
-        ):
-            # Pyrogram 2.0.106 had no live locations: no media there, and the
-            # body is text
-            self.media = self.location = None
-            if self.caption is not None:
-                self.text, self.caption = self.caption, None
-                self.entities, self.caption_entities = self.caption_entities, None
-        if is_legacy(client) and self.media is MessageMediaType.LIVE_PHOTO:
-            # Pyrogram saw a live photo as the photo it carries
-            self.media = MessageMediaType.PHOTO
-        if (
-            is_legacy(client)
-            and self.media not in (None, True)
-            and self.media not in PYROGRAM_MEDIA_TYPES
-        ):
-            # media Pyrogram did not know (`True` is an untyped document,
-            # which it did): no media there, and the body is text, as it
-            # was without the media
-            self.media = None
-            if self.caption is not None:
-                self.text, self.caption = self.caption, None
-                self.entities, self.caption_entities = self.caption_entities, None
+            poll.description = fields["caption"]
+            poll.description_entities = list(entities) if entities else None
+        if is_legacy(client):
+            _keep_legacy_fields(fields, data)
         # Str remembers the entities, for `text.html` / `text.markdown`
-        if self.text:
-            self.text = Str._received(client, self.text, entities)
-        if self.caption:
-            self.caption = Str._received(client, self.caption, entities)
-        self.reply_markup = reply_markup_from_dict(data.get("reply_markup"), client)
-        self._drop_defaults()
+        for body in ("text", "caption"):
+            if fields.get(body):
+                fields[body] = Str._received(client, fields[body], entities)
+        self = cls()
+        _stored(self).update(fields)
         return self
 
     @classmethod
