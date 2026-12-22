@@ -30,20 +30,22 @@ pub(crate) fn message_json(
     users: &[tl::enums::User],
     chats: &[tl::enums::Chat],
 ) -> Value {
-    let mut value = raw_message_json(&message.raw, users, chats);
-    let (from_user, sender_chat) = match message.sender() {
-        Some(Peer::User(user)) => (user_json(user), Value::Null),
+    let sender = message.sender().map(|sender| match sender {
+        Peer::User(user) => (user_json(user), Value::Null),
         // Anonymous admins and channel posts.
-        Some(peer @ (Peer::Group(_) | Peer::Channel(_) | Peer::Community(_))) => {
-            (Value::Null, peer_json(peer))
-        }
-        None => senderless_message_sender(&mut value, message.peer().map(peer_json)),
-    };
-    if let Some(chat) = message.peer() {
-        value["chat"] = peer_json(chat);
+        Peer::Group(_) | Peer::Channel(_) | Peer::Community(_) => (Value::Null, peer_json(sender)),
+    });
+    let senderless = sender.is_none();
+    let chat = message.peer().map(peer_json);
+    let has_chat = chat.is_some();
+    let known = KnownPeers { chat, sender };
+    let mut value = raw_message_json_with(&message.raw, users, chats, known);
+    if senderless {
+        let chat = has_chat.then(|| value["chat"].clone());
+        let (from_user, sender_chat) = senderless_message_sender(&mut value, chat);
+        value["from_user"] = from_user;
+        value["sender_chat"] = sender_chat;
     }
-    value["from_user"] = from_user;
-    value["sender_chat"] = sender_chat;
     value
 }
 

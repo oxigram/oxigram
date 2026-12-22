@@ -448,6 +448,38 @@ fn edit_envelope(
     })
 }
 
+/// The chat and sender a caller already has replace the lists' ones, and one
+/// it lacks is still looked up.
+#[test]
+fn known_peers_replace_the_ones_in_the_lists() {
+    let raw = tl_message(
+        1,
+        "hi",
+        tl::types::PeerChat { chat_id: 5 }.into(),
+        Some(tl::types::PeerUser { user_id: 42 }.into()),
+        false,
+    );
+    let (users, chats) = ([raw_user(None)], [tl_group(5, "Listed")]);
+    let listed = raw_message_json(&raw, &users, &chats);
+
+    let known = KnownPeers {
+        chat: Some(json!({"id": -5, "title": "Known"})),
+        sender: None,
+    };
+    let value = raw_message_json_with(&raw, &users, &chats, known);
+    assert_eq!(value["chat"]["title"], "Known");
+    assert_eq!(value["from_user"], listed["from_user"]);
+
+    let known = KnownPeers {
+        chat: None,
+        sender: Some((Value::Null, json!({"id": -5}))),
+    };
+    let value = raw_message_json_with(&raw, &users, &chats, known);
+    assert_eq!(value["chat"], listed["chat"]);
+    assert!(value["from_user"].is_null());
+    assert_eq!(value["sender_chat"]["id"], -5);
+}
+
 /// A user chat is typed `private` or `bot`.
 #[test]
 fn raw_user_chat_json_marks_the_id_and_types_the_user() {
