@@ -359,7 +359,7 @@ use crate::client::bridge::{
     Arg, Schema, config_err, err_payload, invocation_payload, native_task_panic, peer_id_invalid,
     rpc_payload_name, to_py_err,
 };
-use crate::client::downloads::{DownloadOutcome, download_location};
+use crate::client::downloads::DownloadOutcome;
 use crate::client::ephemeral::{EphemeralEdit, edit_ephemeral, send_ephemeral};
 use crate::client::folders::FolderArg;
 use crate::client::gifts::{AcceptedGiftTypesArg, GiftFilters, text_with_entities};

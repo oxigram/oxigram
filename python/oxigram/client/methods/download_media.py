@@ -246,7 +246,10 @@ async def download_media(
             if not in_memory:
                 os.makedirs(os.path.dirname(path), exist_ok=True)
             data = await self._call(
-                self._require_client().download_media, file_id, None if in_memory else path
+                self._require_client().download_media,
+                file_id,
+                None if in_memory else path,
+                total or None,
             )
             if not in_memory:
                 return path

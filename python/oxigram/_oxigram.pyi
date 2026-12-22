@@ -329,11 +329,12 @@ class PyClient:
         the start; MTProto requires the size to be a power of two between
         4 KiB and 512 KiB, and anything else is an error.
         """
-    async def download_media(self, /, file_id: str, file_path: str | None = None) -> Any:
+    async def download_media(self, /, file_id: str, file_path: str | None = None, file_size: SupportsIndex | None = None) -> Any:
         """
         Download the media a file_id points at. With `file_path` the file is
         written there and the path returned; without it the bytes are
-        returned (Pyrogram's `in_memory=True`).
+        returned (Pyrogram's `in_memory=True`). `file_size` is a hint: a file
+        it says is over 10 MiB downloads several parts at a time.
         """
     async def edit_bot_access_settings(self, /, user_id: SupportsIndex, restricted: bool, added_user_ids: SupportsGetItem[int, SupportsIndex] | None = None) -> bool:
         """

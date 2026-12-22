@@ -346,12 +346,12 @@ def test_download_media_in_memory_and_paths(tmp_path):
         data = await app.download_media("FILEID", in_memory=True)
         assert data.read() == b"bytes"
         assert native.calls[0].name == "download_media"
-        assert native.calls[0].args == {"file_id": "FILEID", "file_path": None}
+        assert native.calls[0].args == {"file_id": "FILEID", "file_path": None, "file_size": None}
 
         path = await app.download_media("FILEID", file_name=f"{tmp}/out/thing.bin")
         assert path == os.path.abspath(f"{tmp}/out/thing.bin")
         assert native.calls[1].name == "download_media"
-        assert native.calls[1].args == {"file_id": "FILEID", "file_path": path}
+        assert native.calls[1].args == {"file_id": "FILEID", "file_path": path, "file_size": None}
 
     asyncio.run(main())
 
@@ -359,7 +359,9 @@ def test_download_media_in_memory_and_paths(tmp_path):
 def test_download_media_names_files_after_the_media(tmp_path):
     app, native = _client()
     native.replies["download_media"] = lambda params: params["file_path"]
-    document = types.Document(file_id="DOC", file_name="report.pdf", mime_type="application/pdf")
+    document = types.Document(
+        file_id="DOC", file_name="report.pdf", mime_type="application/pdf", file_size=20_000_000
+    )
     message = types.Message(document=document)
 
     # a media object works as well as its message
@@ -367,6 +369,8 @@ def test_download_media_names_files_after_the_media(tmp_path):
         path = app.download_media(target, file_name=f"{tmp_path}/")
         assert path == str(tmp_path / "report.pdf")
         assert native.last("download_media")["file_id"] == "DOC"
+        # the core downloads big files several parts at a time
+        assert native.last("download_media")["file_size"] == 20_000_000
 
     voice = types.Voice(file_id="V", mime_type="audio/ogg")
     path = app.download_media(types.Message(voice=voice), file_name=f"{tmp_path}/")

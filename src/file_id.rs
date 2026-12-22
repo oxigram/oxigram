@@ -463,10 +463,10 @@ pub fn unpack_file_id_of_type(
 }
 
 /// The decoded identity fields every file_id layout shares, plus the body
-/// and where the photo location fields start in it. (The DC is skipped:
-/// grammers' downloads follow `FILE_MIGRATE` themselves.)
+/// and where the photo location fields start in it.
 struct RawFileId {
     file_type: i32,
+    dc_id: i32,
     file_reference: Vec<u8>,
     id: i64,
     access_hash: i64,
@@ -509,6 +509,7 @@ fn unpack_raw_file_id(file_id: &str) -> Result<RawFileId, Value> {
         return Err(invalid());
     }
 
+    let dc_id = i32::from_le_bytes(body[4..8].try_into().expect("checked length"));
     // past the type word and the DC
     let mut offset = 8usize;
     let file_reference = if has_file_reference {
@@ -529,6 +530,7 @@ fn unpack_raw_file_id(file_id: &str) -> Result<RawFileId, Value> {
 
     Ok(RawFileId {
         file_type,
+        dc_id,
         file_reference,
         id,
         access_hash,
@@ -657,6 +659,8 @@ pub fn unpack_sendable_file_id(file_id: &str) -> Result<SendableFileId, Value> {
 /// profile photo, whose `id` is the photo's.
 pub struct DownloadFileId {
     pub file_type: i32,
+    /// The datacenter that keeps the file.
+    pub dc_id: i32,
     pub id: i64,
     pub access_hash: i64,
     pub file_reference: Vec<u8>,
@@ -682,6 +686,7 @@ pub fn unpack_download_file_id(file_id: &str) -> Result<DownloadFileId, Value> {
 
     Ok(DownloadFileId {
         file_type: decoded.file_type,
+        dc_id: decoded.dc_id,
         id: decoded.id,
         access_hash: decoded.access_hash,
         file_reference: decoded.file_reference,
@@ -945,12 +950,14 @@ mod tests {
         assert_eq!(decoded.file_type, FILE_TYPE_PHOTO);
         assert_eq!((decoded.id, decoded.access_hash), (11, -12));
         assert_eq!(decoded.thumb_size, "w");
+        assert_eq!(decoded.dc_id, 2);
 
         // A document id: empty thumb size ("the file itself").
         let video = pack_document_file_id(FILE_TYPE_VIDEO, 21, 22, 4, b"ref");
         let decoded = unpack_download_file_id(&video).expect("decodable");
         assert_eq!(decoded.file_type, FILE_TYPE_VIDEO);
         assert_eq!(decoded.thumb_size, "");
+        assert_eq!(decoded.dc_id, 4);
 
         // Garbage still rejected.
         assert!(unpack_download_file_id("!!!!").is_err());

@@ -23,7 +23,7 @@ impl PyClient {
 
         let bytes = self
             .run(move |ctx| async move {
-                let downloadable = download_location(&file_id)?;
+                let downloadable = ctx.downloadable(&file_id)?;
                 let mut chunk = Vec::new();
                 let mut download = ctx
                     .client
