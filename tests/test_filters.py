@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 
 import pytest
 from oxigram import Client, filters
@@ -261,3 +262,32 @@ def test_keyboard_filters_tell_the_markups_apart():
     assert not matches(app, filters.inline_keyboard, plain)
     assert matches(app, filters.reply_keyboard, reply)
     assert not matches(app, filters.reply_keyboard, inline)
+
+
+def test_filters_are_told_apart_by_how_their_type_is_called():
+    from oxigram._callables import _has_async_call, is_async_callable
+
+    class Sync:
+        def __call__(self, client, update):
+            return True
+
+    class Async:
+        async def __call__(self, client, update):
+            return True
+
+    async def function(client, update):
+        return True
+
+    assert not is_async_callable(Sync())
+    assert is_async_callable(Async())
+    assert is_async_callable(filters.private & filters.text)
+    assert is_async_callable(
+        filters.create(lambda _, __, ___: True)
+    ) is inspect.iscoroutinefunction(filters.create(lambda _, __, ___: True).__call__)
+    # as before the answer was remembered: a function's own type is not async
+    assert not is_async_callable(function)
+
+    # a bot that makes filters as it runs doesn't keep them all alive
+    for _ in range(2000):
+        is_async_callable(filters.create(lambda _, __, ___: True))
+    assert _has_async_call.cache_info().currsize <= 1024

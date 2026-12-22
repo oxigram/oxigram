@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import inspect
 import re
 from collections.abc import Callable
 from functools import partial
@@ -10,6 +9,7 @@ from re import Pattern
 from typing import TYPE_CHECKING, Any
 
 from . import bridge, enums
+from ._callables import is_async_callable
 from .types import (
     CallbackQuery,
     InlineKeyboardMarkup,
@@ -111,7 +111,7 @@ class OrFilter(Filter):
 
 async def _await(filter: Filter, client: Client, update: Any) -> bool:
     """Call a filter, supporting both coroutine and plain functions."""
-    if inspect.iscoroutinefunction(filter.__call__):
+    if is_async_callable(filter):
         return await filter(client, update)
     # custom filters built from plain functions run on the handler executor
     call: Any = partial(filter, client, update)

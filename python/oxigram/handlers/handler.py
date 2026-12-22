@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-import inspect
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
+
+from .._callables import is_async_callable
 
 if TYPE_CHECKING:
     from ..client import Client
@@ -59,7 +60,7 @@ class Handler:
 
         # re-alias as Any so the callable() narrowing doesn't erase awaitability
         call: Any = check
-        if inspect.iscoroutinefunction(call.__call__):
+        if is_async_callable(call):
             return bool(await call(client, update))
 
         return bool(
