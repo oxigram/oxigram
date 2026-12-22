@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 from .._compat import is_legacy
 from ..enums import ParseMode
-from ..parser import Parser, add_surrogates, remove_surrogates
+from ..parser import Parser, add_surrogates, escape_markdown, remove_surrogates
 
 if TYPE_CHECKING:
     from ..client import Client
@@ -125,7 +125,9 @@ class Link(str):
 
         Args:
             url: The link's target.
-            text: The link's text. It is HTML-escaped in both styles.
+            text: The link's text, shown as it is: in both styles it is
+                HTML-escaped, and what would be Markdown in it is written as
+                character references (``&#42;&#42;`` for ``**``).
             style: :attr:`~oxigram.enums.ParseMode.MARKDOWN` for a Markdown
                 link; anything else gives an HTML link.
 
@@ -133,7 +135,7 @@ class Link(str):
             The link as an HTML or Markdown string.
         """
         template = Link.MARKDOWN if style == ParseMode.MARKDOWN else Link.HTML
-        return template.format(url=url, text=html.escape(text))
+        return template.format(url=url, text=escape_markdown(html.escape(text)))
 
     def __call__(self, other: str | None = None, *, style: ParseMode | None = None) -> str:
         return Link.format(self.url, other or self.text, style or self.style)

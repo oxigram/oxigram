@@ -112,6 +112,23 @@ _DELIM_TAGS = {
 _FIXED_WIDTH_DELIMS = (CODE_DELIM, PRE_DELIM)
 
 
+# What could be markup in a text: brackets, backticks and doubled delimiters
+_MARKUP_CHARS_RE = re.compile(r"[\[\]`]|([*_~|-])\1+")
+# The character references `escape_markdown` writes, once HTML-escaped
+_ESCAPED_REFERENCE_RE = re.compile(
+    "&amp;(#(?:{});)".format("|".join(str(ord(char)) for char in "[]`*_~|-"))
+)
+
+
+def escape_markdown(text: str) -> str:
+    """HTML ``text`` with what Markdown would read as markup written as
+    character references. Every parse mode but DISABLED reads those back as
+    plain characters; text without such markup stays the same."""
+    return _MARKUP_CHARS_RE.sub(
+        lambda match: "".join(f"&#{ord(char)};" for char in match.group()), text
+    )
+
+
 def _time_tag(url: str) -> str | None:
     """The ``<tg-time>`` tag a ``tg://time?unix=…&format=…`` link stands
     for, or None for any other URL."""
@@ -259,6 +276,9 @@ class Markdown:
         DEFAULT mode parses Markdown *and* HTML together."""
         if strict:
             text = html_module.escape(text)
+            if self.extended:
+                # the legacy HTML stage unescapes twice, which reads them
+                text = _ESCAPED_REFERENCE_RE.sub(r"&\1", text)
         if self.extended:
             return await self.html.parse(
                 _extended_html(text, _ESCAPED_QUOTES if strict else _QUOTES)
@@ -769,6 +789,7 @@ __all__ = [
     "Markdown",
     "Parser",
     "add_surrogates",
+    "escape_markdown",
     "remove_surrogates",
     "unparse_html",
     "unparse_markdown",

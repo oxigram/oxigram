@@ -5,10 +5,12 @@ from __future__ import annotations
 import asyncio
 import json
 
+import pyrogram
 import pytest
 from conftest import envelope
 from oxigram import Client
 from oxigram.enums import ParseMode
+from oxigram.parser import Parser
 from oxigram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
@@ -268,3 +270,48 @@ def test_shims_receive_plain_reply_buttons_as_text(shim):
     app = oxigram.Client("t_keyboard", api_id=1, api_hash="h")
     row = Message._from_dict(app, data).reply_markup.keyboard[0]
     assert isinstance(row[0], KeyboardButton) and row[0].text == "Yes"
+
+
+@pytest.mark.parametrize("cls", [Client, pyrogram.Client])
+@pytest.mark.parametrize(
+    ("style", "mode"),
+    [
+        (ParseMode.HTML, ParseMode.HTML),
+        (ParseMode.HTML, ParseMode.DEFAULT),
+        (ParseMode.MARKDOWN, ParseMode.DEFAULT),
+        (ParseMode.MARKDOWN, ParseMode.MARKDOWN),
+    ],
+)
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Bob [Support](http://evil.tld)",
+        "x](http://evil.tld) [",
+        "**a** __b__ --c-- ~~d~~ ||e||",
+        "***",
+        "`a` ```b",
+        "[",
+        "snake_case - a*b",
+    ],
+)
+def test_a_name_cannot_add_markup_to_its_mention(cls, style, mode, name):
+    """A user picks their own name: it must not put links in a bot's message,
+    a shim's bot included."""
+    app = cls("t_mention", api_id=1, api_hash="h", workers=1)
+    mention = User(id=42, first_name=name).mention(style=style)
+    parsed = asyncio.run(
+        Parser(None, not app._legacy).parse(f"**Hi** {mention}, [ok](http://a.b)", mode)
+    )
+    if mode == ParseMode.HTML:
+        assert parsed["message"] == f"**Hi** {name}, [ok](http://a.b)"
+    else:
+        assert parsed["message"] == f"Hi {name}, ok"
+        assert [e["type"] for e in parsed["entities"]] == ["bold", "text_mention", "text_link"]
+        assert parsed["entities"][2]["url"] == "http://a.b"
+    (found,) = [e for e in parsed["entities"] if e["type"] == "text_mention"]
+    assert (found["user_id"], found["length"]) == (42, len(name))
+
+
+def test_an_ordinary_name_is_mentioned_as_pyrogram_does():
+    mention = User(id=42, first_name="snake_case - a*b (c)").mention
+    assert mention == "<a href=tg://user?id=42>snake_case - a*b (c)</a>"
