@@ -2,6 +2,7 @@
 //! without a Telegram connection.
 
 use pyo3::prelude::*;
+use pyo3::types::PyDict;
 use serde_json::{Value, json};
 
 mod account;
@@ -130,6 +131,47 @@ pub(crate) fn versioned(mut v: Value) -> Value {
     v
 }
 
+/// An update's envelope as a dict. The null fields of its message, and of
+/// that message's chat and senders, are left out: most of them are null, and
+/// `Message._from_dict` reads a missing key as `None`. Every other object
+/// keeps its nulls, which some types tell from a missing key.
+pub(crate) fn envelope_to_pyobject<'py>(
+    py: Python<'py>,
+    envelope: &Value,
+) -> PyResult<Bound<'py, PyDict>> {
+    let dict = PyDict::new(py);
+    for (key, value) in envelope.as_object().into_iter().flatten() {
+        match value {
+            Value::Object(message) if key == "message" => {
+                dict.set_item(key, message_to_pyobject(py, message)?)?;
+            }
+            _ => dict.set_item(key, value_to_pyobject(py, value)?)?,
+        }
+    }
+    Ok(dict)
+}
+
+fn message_to_pyobject<'py>(
+    py: Python<'py>,
+    message: &serde_json::Map<String, Value>,
+) -> PyResult<Bound<'py, PyDict>> {
+    let dict = PyDict::new(py);
+    for (key, value) in message {
+        match value {
+            Value::Null => {}
+            Value::Object(peer) if matches!(key.as_str(), "chat" | "from_user" | "sender_chat") => {
+                let fields = PyDict::new(py);
+                for (key, value) in peer.iter().filter(|(_, value)| !value.is_null()) {
+                    fields.set_item(key, value_to_pyobject(py, value)?)?;
+                }
+                dict.set_item(key, fields)?;
+            }
+            _ => dict.set_item(key, value_to_pyobject(py, value)?)?,
+        }
+    }
+    Ok(dict)
+}
+
 /// Convert a schema `Value` tree to Python objects (what `Schema` and
 /// `next_updates` hand back, skipping a JSON round trip).
 pub(crate) fn value_to_pyobject(py: Python<'_>, value: &Value) -> PyResult<Py<PyAny>> {
@@ -152,7 +194,7 @@ pub(crate) fn value_to_pyobject(py: Python<'_>, value: &Value) -> PyResult<Py<Py
             pyo3::types::PyList::new(py, entries)?.into_py_any(py)
         }
         Value::Object(map) => {
-            let dict = pyo3::types::PyDict::new(py);
+            let dict = PyDict::new(py);
             for (key, item) in map {
                 dict.set_item(key, value_to_pyobject(py, item)?)?;
             }

@@ -3,7 +3,8 @@ use super::*;
 #[pymethods]
 impl PyClient {
     /// Wait for updates and return the envelopes of all that are ready (at
-    /// least one), oldest first, as dicts (built directly, not via JSON), or
+    /// least one), oldest first, as dicts (built directly, not via JSON; the
+    /// null fields of a message and of its peers are left out), or
     /// `None` once `stop()` has been called and the updates read before it
     /// have been returned.
     ///
@@ -42,14 +43,13 @@ impl PyClient {
 
 /// An update's envelope as a dict, with its raw TL when it was asked for.
 fn envelope_dict(py: Python<'_>, (envelope, raw): &FetchedUpdate) -> PyResult<Py<PyAny>> {
-    let dict = value_to_pyobject(py, envelope)?;
+    let dict = envelope_to_pyobject(py, envelope)?;
     if let Some((raw, users, chats)) = raw {
-        let bound = dict.bind(py).cast::<PyDict>()?;
-        bound.set_item("raw", PyBytes::new(py, raw))?;
+        dict.set_item("raw", PyBytes::new(py, raw))?;
         let users: Vec<_> = users.iter().map(|u| PyBytes::new(py, u)).collect();
         let chats: Vec<_> = chats.iter().map(|c| PyBytes::new(py, c)).collect();
-        bound.set_item("users", users)?;
-        bound.set_item("chats", chats)?;
+        dict.set_item("users", users)?;
+        dict.set_item("chats", chats)?;
     }
-    Ok(dict)
+    Ok(dict.into_any().unbind())
 }
