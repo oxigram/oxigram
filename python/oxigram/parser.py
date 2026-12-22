@@ -14,7 +14,8 @@ Clients created from ``oxigram`` (not the shims) parse past it, with the Bot
 API's syntax: ``<blockquote expandable>``, ``<tg-time unix=… format=…>``,
 ``<tg-spoiler>`` and ``<span class="tg-spoiler">``, ``<ins>``,
 ``<tg-emoji emoji-id=…>``, ``<pre><code class="language-…">`` and Markdown's
-``![text](tg://time?unix=…&format=…)``.
+``![text](tg://time?unix=…&format=…)``. Their Markdown also differs where
+Pyrogram's loses text: see :func:`_extended_html`.
 """
 
 from __future__ import annotations
@@ -119,6 +120,80 @@ def _time_tag(url: str) -> str | None:
     return f'<tg-time unix="{unix}" format="{time_format}">'
 
 
+def _whole_url(text: str, start: int, end: int) -> int:
+    """Where the URL ``text[start:end]`` of a link really ends: past the
+    first ``)`` when that one closes a parenthesis of the URL's own."""
+    whole = end
+    while text.count("(", start, whole) > text.count(")", start, whole):
+        closing = text.find(")", whole + 1)
+        if closing == -1 or re.search(r"\s", text[whole:closing]):
+            return end  # never balanced: the first ")" it is
+        whole = closing
+    return whole
+
+
+def _extended_html(text: str, label: bool = False) -> str:
+    """The HTML for Markdown ``text``, past Pyrogram 2.0.106: its dialect,
+    except that a link's text can be formatted and its URL can hold
+    parentheses, and that a code block on one line has no language. In a
+    link's ``label``, delimiters without a pair are plain text."""
+    out: list[str] = []
+    # delimiter → where in ``out`` it opened, and what it was
+    opened: dict[str, tuple[int, str]] = {}
+    is_fixed_width = False
+    position = 0
+
+    while match := MARKDOWN_RE.search(text, position):
+        out.append(text[position : match.start()])
+        position = match.end()
+        delim, link_text, url = match.groups()
+
+        if delim in _FIXED_WIDTH_DELIMS:
+            is_fixed_width = not is_fixed_width
+        elif is_fixed_width:
+            out.append(match.group())
+            continue
+
+        if link_text:
+            end = _whole_url(text, match.start(3), match.end(3))
+            url = text[match.start(3) : end]
+            position = end + 1
+            inner = _extended_html(link_text, label=True)
+            # ![text](tg://time?…) is a date
+            time_tag = _time_tag(url) if out[-1].endswith("!") else None
+            if time_tag is not None:
+                out[-1] = out[-1][:-1]
+                out.append(f"{time_tag}{inner}</tg-time>")
+            else:
+                href = url.replace('"', "&quot;")
+                out.append(f'<a href="{href}">{inner}</a>')
+            continue
+
+        tag = _DELIM_TAGS[delim]
+        if delim in opened:
+            del opened[delim]
+            out.append(f"</{tag}>")
+            continue
+
+        source, opening = delim, f"<{tag}>"
+        if delim == PRE_DELIM:
+            # The rest of the line is the language, unless the block ends there
+            language, newline, _ = text[position:].partition("\n")
+            if newline and PRE_DELIM not in language:
+                position += len(language)
+                source += language
+                language = language.replace('"', "&quot;")
+                opening = f'<pre language="{language}">'
+        opened[delim] = (len(out), source)
+        out.append(opening)
+
+    if label:
+        for index, source in opened.values():
+            out[index] = source
+    out.append(text[position:])
+    return "".join(out)
+
+
 class Markdown:
     """The Markdown stage: converts to HTML, then delegates to :class:`Html`.
     ``extended`` reads the syntax past Pyrogram 2.0.106."""
@@ -132,6 +207,8 @@ class Markdown:
         DEFAULT mode parses Markdown *and* HTML together."""
         if strict:
             text = html_module.escape(text)
+        if self.extended:
+            return await self.html.parse(_extended_html(text))
 
         delims: set[str] = set()
         is_fixed_width = False
@@ -153,11 +230,6 @@ class Markdown:
                 continue
 
             if text_url:
-                # ![text](tg://time?…) is a date
-                tag = _time_tag(url) if self.extended and source[start - 1 : start] == "!" else None
-                if tag is not None:
-                    text = replace_once(text, "!" + full, f"{tag}{text_url}</tg-time>", start - 1)
-                    continue
                 text = replace_once(text, full, f'<a href="{url}">{text_url}</a>', start)
                 continue
 
@@ -429,7 +501,17 @@ def _html_tags(entity: MessageEntity, extended: bool) -> tuple[str, str] | None:
     return None
 
 
-def _markdown_delims(entity: MessageEntity) -> tuple[str, str] | None:
+def _markdown_url(url: str | None) -> str:
+    """A link's URL, its parentheses encoded when they would end it early."""
+    url = url or ""
+    ended = f"{url})"
+    balanced = url.count("(") == url.count(")")
+    if not balanced or _whole_url(ended, 0, ended.find(")")) != len(url):
+        return url.replace("(", "%28").replace(")", "%29")
+    return url
+
+
+def _markdown_delims(entity: MessageEntity, extended: bool) -> tuple[str, str] | None:
     """What opens and closes an entity in Markdown; None if it does not
     format (custom emoji have no Markdown form)."""
     kind = entity.type
@@ -439,7 +521,8 @@ def _markdown_delims(entity: MessageEntity) -> tuple[str, str] | None:
     if kind == MessageEntityType.PRE:
         return f"{PRE_DELIM}{entity.language or ''}\n", f"\n{PRE_DELIM}"
     if kind == MessageEntityType.TEXT_LINK:
-        return "[", f"]({entity.url})"
+        url = _markdown_url(entity.url) if extended else entity.url
+        return "[", f"]({url})"
     if kind == MessageEntityType.TEXT_MENTION:
         return "[", f"]({_mention_url(entity)})"
     if kind == MessageEntityType.DATE_TIME:
@@ -490,14 +573,14 @@ def unparse_html(text: str, entities: list[MessageEntity], extended: bool = Fals
     return _insert(text, [(event[0], event[4]) for event in events], True, escape_all=extended)
 
 
-def unparse_markdown(text: str, entities: list[MessageEntity]) -> str:
+def unparse_markdown(text: str, entities: list[MessageEntity], extended: bool = False) -> str:
     """Pyrogram's Markdown for ``text`` with ``entities``: every delimiter at
     its position, those at the same position in entity order (so nested
     spans that end together close in opening order: ``**a __b**__``).
     Nothing is escaped."""
     inserts: list[tuple[int, str]] = []
     for entity in entities:
-        delims = _markdown_delims(entity)
+        delims = _markdown_delims(entity, extended)
         if delims is not None:
             inserts.append((entity.offset, delims[0]))
             inserts.append((entity.offset + entity.length, delims[1]))
@@ -567,7 +650,7 @@ class Parser:
         read back as the same text."""
         if is_html:
             return unparse_html(text, list(entities or []), extended)
-        return unparse_markdown(text, list(entities or []))
+        return unparse_markdown(text, list(entities or []), extended)
 
 
 __all__ = [

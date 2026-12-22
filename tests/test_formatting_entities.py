@@ -221,3 +221,62 @@ def test_the_shims_keep_pyrogram_html(shim):
     bold = [{"type": "bold", "offset": 0, "length": 1}]
     assert with_entities("a <b> b", bold, shim).text.html == "<b>a</b> <b> b"
     assert parse("&amp;lt;", cls=shim)["message"] == "<"
+
+
+MARKDOWN_MODES = [ParseMode.DEFAULT, ParseMode.MARKDOWN]
+
+
+def spans(parsed):
+    return [
+        (e["type"], e["offset"], e["length"], e.get("url", e.get("language")))
+        for e in parsed["entities"] or []
+    ]
+
+
+@pytest.mark.parametrize("mode", MARKDOWN_MODES)
+@pytest.mark.parametrize(
+    ("text", "message", "entities"),
+    [
+        # a code block on one line has no language, and keeps its text
+        ("```x y```", "x y", [("pre", 0, 3, "")]),
+        ("```x", "x", []),
+        ("```py\nx\n```", "x", [("pre", 0, 1, "py")]),
+        # parentheses in a URL
+        ("[a](http://x/(y)) b)", "a b)", [("text_link", 0, 1, "http://x/(y)")]),
+        ("[a](http://x/(y) (b))", "a (b))", [("text_link", 0, 1, "http://x/(y")]),
+        ("([a](http://x))", "(a)", [("text_link", 1, 1, "http://x")]),
+        ('[a](http://x/"b)', "a", [("text_link", 0, 1, 'http://x/"b')]),
+        # formatting in a link's text
+        ("[a **b**](u)", "a b", [("text_link", 0, 3, "u"), ("bold", 2, 1, None)]),
+        ("**[a ** b](u)**", "a ** b", [("text_link", 0, 6, "u"), ("bold", 0, 6, None)]),
+        # what is in code stays as it is, also before the same markup
+        ("`**` **b**", "** b", [("code", 0, 2, None), ("bold", 3, 1, None)]),
+    ],
+)
+def test_markdown_keeps_what_pyrogram_loses(mode, text, message, entities):
+    parsed = parse(text, mode)
+    assert parsed["message"] == message
+    assert sorted(spans(parsed), key=str) == sorted(entities, key=str)
+
+
+@pytest.mark.parametrize("shim", [pyrogram.Client, hydrogram.Client])
+def test_the_shims_keep_pyrogram_markdown(shim):
+    assert parse("```x```", ParseMode.DEFAULT, shim)["message"] == ""
+    assert parse("[a](http://x/(y))", ParseMode.DEFAULT, shim)["message"] == "a)"
+    assert parse("[a **b**](u)", ParseMode.DEFAULT, shim)["message"] == "a **b**"
+
+
+@pytest.mark.parametrize("mode", MARKDOWN_MODES)
+@pytest.mark.parametrize(
+    ("url", "read"),
+    [
+        ("http://a/(b)", "http://a/(b)"),
+        ("http://a/b)", "http://a/b%29"),
+        ("http://a/(", "http://a/%28"),
+    ],
+)
+def test_links_round_trip_through_markdown(mode, url, read):
+    link = [{"type": "text_link", "offset": 0, "length": 1, "url": url}]
+    parsed = parse(with_entities("x)y", link).text.markdown, mode)
+    assert parsed["message"] == "x)y"
+    assert parsed["entities"][0]["url"] == read

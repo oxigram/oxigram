@@ -72,7 +72,7 @@ class Str(str):
     @property
     def markdown(self) -> str:
         """The text with its entities written as Markdown, in Pyrogram's dialect."""
-        return Parser.unparse(self, self.entities, False)
+        return Parser.unparse(self, self.entities, False, self._extended)
 
     @property
     def html(self) -> str:
