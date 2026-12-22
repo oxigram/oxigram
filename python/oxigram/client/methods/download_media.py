@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
 import inspect
 import io
 import mimetypes
@@ -256,29 +257,51 @@ async def download_media(
             buffer = io.BytesIO(data)
             buffer.name = name
             return buffer
-        buffer = io.BytesIO()
-        loop = asyncio.get_running_loop()
-        try:
-            async for chunk in self.get_file(file_id):
-                buffer.write(chunk)
-                if inspect.iscoroutinefunction(progress):
-                    await progress(buffer.tell(), total, *progress_args)
-                    continue
-                # a plain function runs in the client's executor, as in Pyrogram
-                call = partial(progress, buffer.tell(), total, *progress_args)
-                outcome = await loop.run_in_executor(self.executor, call)
-                if inspect.isawaitable(outcome):
-                    await outcome
-        except StopTransmission:
-            # `stop_transmission()` from the progress callback.
-            return None
         if in_memory:
+            buffer = io.BytesIO()
+            if not await follow(buffer.write):
+                return None
             buffer.name = name
             buffer.seek(0)
             return buffer
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        await asyncio.get_running_loop().run_in_executor(None, _write_file, path, buffer.getvalue())
+        part = _part_path(path)
+        try:
+            with open(part, "wb") as file:
+                if not await follow(lambda chunk: asyncio.to_thread(file.write, chunk)):
+                    return None
+            if part != path:
+                os.replace(part, os.path.realpath(path))
+        finally:
+            # whatever ended the download early, no part of it stays behind
+            if part != path:
+                with contextlib.suppress(FileNotFoundError):
+                    os.remove(part)
         return path
+
+    async def follow(write: Callable[[bytes], Any]) -> bool:
+        """Pass each chunk to ``write`` as it arrives, then report the
+        progress; False when the callback stopped the download."""
+        assert progress is not None
+        received = 0
+        try:
+            async for chunk in self.get_file(file_id):
+                written = write(chunk)
+                if inspect.isawaitable(written):
+                    await written
+                received += len(chunk)
+                if inspect.iscoroutinefunction(progress):
+                    await progress(received, total, *progress_args)
+                    continue
+                # a plain function runs in the client's executor, as in Pyrogram
+                call = partial(progress, received, total, *progress_args)
+                outcome = await asyncio.get_running_loop().run_in_executor(self.executor, call)
+                if inspect.isawaitable(outcome):
+                    await outcome
+        except StopTransmission:
+            # `stop_transmission()` from the progress callback.
+            return False
+        return True
 
     if block:
         return await run()
@@ -288,6 +311,11 @@ async def download_media(
     return None
 
 
-def _write_file(path: str, data: bytes) -> None:
-    with open(path, "wb") as f:
-        f.write(data)
+def _part_path(path: str) -> str:
+    """Where a download to ``path`` is written until it is complete, so that
+    one that stops leaves a file already there as it was: next to it, or
+    ``path`` itself when that is something else than a file (a device, a
+    pipe), which must not be replaced."""
+    if os.path.exists(path) and not os.path.isfile(path):
+        return path
+    return os.path.join(os.path.dirname(os.path.realpath(path)), f".{random_id()}.part")

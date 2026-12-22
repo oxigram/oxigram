@@ -427,6 +427,71 @@ def test_download_media_reports_progress_chunk_by_chunk(tmp_path):
     assert all(name.startswith("Handler") for name in threads)
 
 
+def test_download_media_with_progress_writes_chunks_as_they_arrive(tmp_path):
+    app, native = _client()
+    target = tmp_path / "big.bin"
+    target.write_bytes(b"old")
+    chunk = b"a" * 524288
+    native.replies["download_chunk"] = lambda params: (
+        chunk if params["chunk_offset"] < 3 else b"tail"
+    )
+    on_disk = []
+
+    async def progress(current, total):
+        # complete only at the end: until then the old file stays
+        assert target.read_bytes() == b"old"
+        [part] = [p for p in tmp_path.iterdir() if p != target]
+        on_disk.append((current, part.stat().st_size))
+
+    assert app.download_media("DOC", str(target), progress=progress) == str(target)
+    assert target.read_bytes() == chunk * 3 + b"tail"
+    # nothing piles up in memory: the full chunks reach the disk at once
+    assert on_disk[:3] == [(524288 * n, 524288 * n) for n in (1, 2, 3)]
+    assert list(tmp_path.iterdir()) == [target]
+
+
+@pytest.mark.parametrize("how", ["stopped", "failed"])
+def test_a_progress_download_that_ends_early_leaves_no_part(tmp_path, how):
+    app, native = _client()
+    target = tmp_path / "big.bin"
+    target.write_bytes(b"old")
+    native.replies["download_chunk"] = b"a" * 524288
+
+    def progress(current, total):
+        if how == "failed":
+            raise RuntimeError("no luck")
+        app.stop_transmission()
+
+    if how == "stopped":
+        assert app.download_media("DOC", str(target), progress=progress) is None
+    else:
+        with pytest.raises(RuntimeError, match="no luck"):
+            app.download_media("DOC", str(target), progress=progress)
+    assert target.read_bytes() == b"old"
+    assert list(tmp_path.iterdir()) == [target]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs symbolic links")
+def test_a_progress_download_follows_links_and_keeps_devices(tmp_path):
+    app, native = _client()
+    native.replies["download_chunk"] = b"tail"
+    (tmp_path / "real").mkdir()
+    real = tmp_path / "real" / "file"
+    real.write_bytes(b"old")
+    link = tmp_path / "link"
+    link.symlink_to(real)
+    app.download_media("DOC", str(link), progress=lambda *_: None)
+    assert link.is_symlink()
+    assert real.read_bytes() == b"tail"
+
+    # through a link of our own, so nothing here could replace /dev/null
+    null = tmp_path / "null"
+    null.symlink_to(os.devnull)
+    app.download_media("DOC", str(null), progress=lambda *_: None)
+    assert null.is_symlink()
+    assert not os.path.isfile(null)
+
+
 def test_get_file_streams_chunks():
     app, _native = _client()
 
