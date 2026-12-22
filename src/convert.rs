@@ -131,7 +131,7 @@ pub(crate) fn versioned(mut v: Value) -> Value {
 }
 
 /// Convert a schema `Value` tree to Python objects (what `Schema` and
-/// `next_update` hand back, skipping a JSON round trip).
+/// `next_updates` hand back, skipping a JSON round trip).
 pub(crate) fn value_to_pyobject(py: Python<'_>, value: &Value) -> PyResult<Py<PyAny>> {
     use pyo3::conversion::IntoPyObjectExt;
 

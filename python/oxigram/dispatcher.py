@@ -218,7 +218,7 @@ class Dispatcher:
 
     async def stop(self) -> None:
         """Stop workers. The client must have requested native stop first, so
-        the pump exits on its own (next_update returns None)."""
+        the pump exits on its own (next_updates returns None)."""
         if self.pump_task is not None:
             await asyncio.gather(self.pump_task, return_exceptions=True)
             self.pump_task = None
@@ -234,7 +234,7 @@ class Dispatcher:
     async def _pump(self, queue: asyncio.Queue[dict | None]) -> None:
         """Pull update envelopes from the native core into the queue.
 
-        Exits when the native stream is stopped (`next_update` returns
+        Exits when the native stream is stopped (`next_updates` returns
         `None`), after the queue has been fully processed. A failing stream
         is logged and retried with backoff; an unauthorized session (the
         key was revoked) cannot recover, so pumping stops.
@@ -242,7 +242,7 @@ class Dispatcher:
         delay = _PUMP_RETRY_MIN
         while True:
             try:
-                raw = await self.client._fetch_update()
+                updates = await self.client._fetch_updates()
             except Unauthorized:
                 log.critical("Session is no longer authorized; updates stopped", exc_info=True)
                 break
@@ -252,9 +252,10 @@ class Dispatcher:
                 delay = min(delay * 2, _PUMP_RETRY_MAX)
                 continue
             delay = _PUMP_RETRY_MIN
-            if raw is None:
+            if updates is None:
                 break
-            await queue.put(raw)
+            for raw in updates:
+                queue.put_nowait(raw)
 
         await queue.join()
 

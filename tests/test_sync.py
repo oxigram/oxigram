@@ -78,7 +78,7 @@ def test_with_starts_and_stops_synchronously(monkeypatch, tmp_path):
         {
             "is_authorized": True,
             "get_me": {"v": 1, "id": 7, "first_name": "Bot", "is_bot": True},
-            "next_update": None,
+            "next_updates": None,
             "send_message": SENT,
         }
     )

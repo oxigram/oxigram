@@ -106,7 +106,8 @@ impl PyClient {
             updates_rx: Mutex::new(Some(updates_rx)),
             stream: Arc::new(Mutex::new(None)),
             cancel_slot: Mutex::new(None),
-            pending_update: Arc::new(Mutex::new(None)),
+            pump: tokio::sync::Mutex::new(None),
+            with_raw: Arc::new(AtomicBool::new(false)),
             stopped: AtomicBool::new(false),
         })
     }

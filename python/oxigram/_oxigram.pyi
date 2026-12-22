@@ -1035,15 +1035,18 @@ class PyClient:
         """
         Mark a dialog as unread.
         """
-    async def next_update(self, /, with_raw: bool = True) -> Any | None:
+    async def next_updates(self, /, with_raw: bool = True) -> list[Any] | None:
         """
-        Wait for the next update and return its envelope as a dict (built
-        directly, not via JSON), or `None` once `stop()` has been called.
+        Wait for updates and return the envelopes of all that are ready (at
+        least one), oldest first, as dicts (built directly, not via JSON), or
+        `None` once `stop()` has been called and the updates read before it
+        have been returned.
 
-        With `with_raw`, the envelope also carries the update as raw TL for
+        With `with_raw`, an envelope also carries its update as raw TL for
         raw handlers: `raw` (the serialized update) and `users`/`chats` (the
         serialized peers it arrived with). Without it those keys are absent
-        and nothing is re-serialized.
+        and nothing is re-serialized. Updates are read ahead, so a change
+        applies to the ones read after it.
         """
     async def pin_chat_message(self, /, chat_id: SupportsIndex, message_id: SupportsIndex, disable_notification: bool = False, both_sides: bool = False, business_connection_id: str | None = None) -> Any | None:
         """
@@ -1711,7 +1714,8 @@ class PyClient:
         """
     async def stop(self, /, updates_only: bool = False) -> None:
         """
-        Cancel any in-flight `next_update`, sync update state, close connections.
+        End the update stream (`next_updates` still returns the updates read
+        before it), sync update state, close connections.
         `updates_only` leaves the sender pool alive so in-flight handler calls
         (e.g. replies) can still complete while the dispatcher drains.
         """

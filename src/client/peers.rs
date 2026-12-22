@@ -169,7 +169,7 @@ impl Ctx {
     }
 
     /// Cache the peers an update arrived with, objects and refs, in memory
-    /// (`next_update` records them in the session).
+    /// (the update pump records them in the session).
     pub(crate) async fn remember_peers(&self, peers: &[Peer]) {
         for peer in peers {
             self.cache_full_peer(peer);

@@ -68,13 +68,15 @@ pub struct PyClient {
     peers_full: PeerCache,
     /// update receiver from the sender pool, consumed by `start_updates`.
     updates_rx: Mutex<Option<mpsc::Receiver<UpdatesLike>>>,
-    /// the update stream once started; a `next_update` task holds it through
-    /// a `StreamGuard` while reading.
+    /// the update stream once started; the pump holds it while
+    /// reading.
     stream: Arc<Mutex<Option<UpdateStream>>>,
-    /// per-call cancellation sender while `next_update` is in flight.
+    /// cancels the running pump.
     cancel_slot: Mutex<Option<oneshot::Sender<()>>>,
-    /// the task of a `next_update` whose await was cancelled, still running;
-    /// the next call picks up its update.
-    pending_update: updates::PendingSlot,
+    /// the task reading the stream, started by the first `next_updates`.
+    pump: tokio::sync::Mutex<Option<updates::UpdatePump<updates::FetchedUpdate>>>,
+    /// whether the pump keeps each update's raw TL, as the last
+    /// `next_updates` asked.
+    with_raw: Arc<AtomicBool>,
     stopped: AtomicBool,
 }
