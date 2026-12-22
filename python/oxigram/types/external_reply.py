@@ -31,6 +31,30 @@ if TYPE_CHECKING:
     from ..client import Client
     from .media import Animation, Audio, Document, Sticker, Video, VideoNote, Voice
 
+# The schema keys `media_fields` builds media from.
+MEDIA_FIELDS = frozenset(
+    {
+        "media",
+        "story",
+        "photo",
+        *MEDIA_KIND_TYPES,
+        "poll",
+        "location",
+        "venue",
+        "contact",
+        "dice",
+        "game",
+        "web_page",
+        "giveaway",
+        "giveaway_winners",
+        "invoice",
+        "paid_media",
+        "checklist",
+        "live_photo",
+        "widget",
+    }
+)
+
 
 def media_fields(client: Client | None, data: dict[str, Any]) -> dict[str, Any]:
     """The media attributes of a schema message (or the replied-to message of
