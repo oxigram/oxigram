@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import time
 
 import pytest
 from conftest import NativeRecorder
@@ -168,3 +169,14 @@ def test_given_mentions_of_unknown_users_raise():
     entity = MessageEntity(type="text_mention", offset=0, length=1, user_id=2)
     with pytest.raises(errors.PeerIdInvalid):
         asyncio.run(app._parse_text_entities("x", None, [entity]))
+
+
+@pytest.mark.parametrize("extended", [True, False])
+@pytest.mark.parametrize("mode", [ParseMode.DEFAULT, ParseMode.MARKDOWN])
+@pytest.mark.parametrize("text", ["[a](" * 4096, "[a]((x)" * 585], ids=["unclosed", "unbalanced"])
+def test_link_like_text_parses_quickly(extended, mode, text):
+    """A sender can't stall the event loop with half-written links: the first
+    text took minutes when the link pattern was cubic."""
+    started = time.perf_counter()
+    asyncio.run(Parser(None, extended).parse(text, mode))
+    assert time.perf_counter() - started < 5

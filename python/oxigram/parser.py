@@ -79,8 +79,11 @@ SPOILER_DELIM = "||"
 CODE_DELIM = "`"
 PRE_DELIM = "```"
 
+# A link's text ends at the first "](": the atomic group doesn't try the later
+# ones, which can't match if that one has no ")" after it. Without it a text
+# full of "[a](" takes cubic time.
 MARKDOWN_RE = re.compile(
-    r"({d})|\[(.+?)\]\((.+?)\)".format(
+    r"({d})|\[(?>(.+?)\]\()(.+?)\)".format(
         d="|".join(
             "".join(rf"\{j}" for j in delim)
             for delim in (
@@ -126,10 +129,12 @@ def _whole_url(text: str, start: int, end: int) -> int:
     """Where the URL ``text[start:end]`` of a link really ends: past the
     first ``)`` when that one closes a parenthesis of the URL's own."""
     whole = end
-    while text.count("(", start, whole) > text.count(")", start, whole):
+    depth = text.count("(", start, end) - text.count(")", start, end)
+    while depth > 0:
         closing = text.find(")", whole + 1)
         if closing == -1 or re.search(r"\s", text[whole:closing]):
             return end  # never balanced: the first ")" it is
+        depth += text.count("(", whole, closing) - 1  # the ")" at ``whole``
         whole = closing
     return whole
 
