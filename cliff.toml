@@ -5,6 +5,7 @@
 #   git cliff --bump -o CHANGELOG.md   # rewrite the changelog for it
 
 [changelog]
+# "<" is escaped in the messages: GitHub would read "<ins>" as a tag, not show it.
 header = """
 # Changelog
 
@@ -29,7 +30,7 @@ body = """
 {% for commit in commits %}
 - {% if commit.scope %}**{{ commit.scope }}:** {% endif %}\
   {% if commit.breaking %}[**breaking**] {% endif %}\
-  {{ commit.message | upper_first }} \
+  {{ commit.message | upper_first | replace(from="<", to="&lt;") }} \
   ([{{ commit.id | truncate(length=7, end="") }}]({{ self::remote_url() }}/commit/{{ commit.id }}))\
 {% endfor %}
 {% endfor %}\n
