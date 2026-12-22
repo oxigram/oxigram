@@ -23,7 +23,7 @@ class _Native:
             {
                 "is_authorized": self.authorized,
                 "get_me": {"v": 1, "id": 7, "first_name": "Bot", "is_bot": True},
-                "next_update": None,
+                "next_updates": None,
             }
         )
         recorder.session_path = session_path

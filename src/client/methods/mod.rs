@@ -181,7 +181,7 @@ mod leave_chat;
 mod leave_folder;
 mod mark_chat_unread;
 mod new;
-mod next_update;
+mod next_updates;
 mod pin_chat_message;
 mod promote_chat_member;
 mod raw_invoke;
@@ -332,7 +332,6 @@ use grammers_client::InvocationError;
 use grammers_client::client::{Client, PasswordToken};
 use grammers_client::peer::{Peer, User};
 use grammers_client::sender::{ConnectionParams, SenderPool, UpdatesConfiguration};
-use grammers_client::update::Update;
 use grammers_session::Session as _;
 use grammers_session::types::{PeerId, PeerKind};
 use grammers_tl_types as tl;
@@ -340,7 +339,6 @@ use grammers_tl_types::Serializable as _;
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyBytes, PyDict, PyString};
 use serde_json::{Value, json};
-use tokio::sync::oneshot;
 
 use crate::client::PyClient;
 use crate::client::account::{
@@ -383,7 +381,7 @@ use crate::client::stickers::{
 use crate::client::stories::{
     AreaArg, Areas, Privacy, ReactionArg, StoryMedia, music_from_file_id, tl_reactions,
 };
-use crate::client::updates::{PendingUpdate, StreamGuard, UpdateTask, peer_map_lists};
+use crate::client::updates::FetchedUpdate;
 use crate::convert::{
     MEDIA_KIND_LIVE_PHOTO, MEDIA_KIND_WEB_PAGE, admin_rights_json, admin_with_invites_json,
     all_stories_json, available_gifts_json, boosts_page_json, boosts_status_json,
@@ -402,7 +400,7 @@ use crate::convert::{
     star_subscriptions_json, sticker_file_json, sticker_set_json, stories_page_json,
     stories_views_json, story_album_json, story_albums_json, story_reactions_page_json,
     story_views_page_json, transcribed_audio_json, translated_texts_json, unique_star_gift_json,
-    unpack_inline_message_id, update_json, updates_edited_message_json, updates_poll_json,
+    unpack_inline_message_id, updates_edited_message_json, updates_poll_json,
     updates_stealth_mode_json, updates_story_json, user_chat_boosts_json, user_full_info_fields,
     user_json, value_to_pyobject,
 };

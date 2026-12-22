@@ -303,21 +303,21 @@ def test_remove_missing_group_raises():
 
 
 def _pump_client(monkeypatch, feed):
-    """A client whose native stream replays `feed`: envelopes, exceptions to
-    raise, then the `None` that ends the stream."""
+    """A client whose native stream replays `feed`: batches of envelopes,
+    exceptions to raise, then the `None` that ends the stream."""
     import oxigram.dispatcher
 
     monkeypatch.setattr(oxigram.dispatcher, "_PUMP_RETRY_MIN", 0)
     app = make_client()
     items = iter(feed)
 
-    async def fetch_update():
+    async def fetch_updates():
         item = next(items)
         if isinstance(item, BaseException):
             raise item
         return item
 
-    app._fetch_update = fetch_update
+    app._fetch_updates = fetch_updates
     seen = []
 
     async def handler(client, message):
@@ -329,7 +329,8 @@ def _pump_client(monkeypatch, feed):
 
 def test_pump_survives_a_failing_fetch(monkeypatch):
     app, seen = _pump_client(
-        monkeypatch, [envelope("one"), ConnectionError("drop"), envelope("two"), None]
+        monkeypatch,
+        [[envelope("one"), envelope("two")], ConnectionError("drop"), [envelope("three")], None],
     )
 
     async def main():
@@ -337,13 +338,13 @@ def test_pump_survives_a_failing_fetch(monkeypatch):
         await app.dispatcher.stop()
 
     asyncio.run(main())
-    assert seen == ["one", "two"]
+    assert seen == ["one", "two", "three"]
 
 
 def test_pump_stops_when_the_session_is_unauthorized(monkeypatch):
     from oxigram.errors import Unauthorized
 
-    app, seen = _pump_client(monkeypatch, [envelope("one"), Unauthorized(), envelope("never")])
+    app, seen = _pump_client(monkeypatch, [[envelope("one")], Unauthorized(), [envelope("never")]])
 
     async def main():
         await app.dispatcher.start()
@@ -356,7 +357,7 @@ def test_pump_stops_when_the_session_is_unauthorized(monkeypatch):
 def test_dispatcher_restarts_on_a_new_event_loop(monkeypatch):
     """`Client.run()` uses `asyncio.run`, so the queue must belong to the loop
     the dispatcher starts on, not the one alive at construction."""
-    app, seen = _pump_client(monkeypatch, [envelope("a"), None, envelope("b"), None])
+    app, seen = _pump_client(monkeypatch, [[envelope("a")], None, [envelope("b")], None])
 
     async def cycle():
         await app.dispatcher.start()
@@ -391,12 +392,12 @@ def test_raw_tl_is_requested_only_while_a_raw_handler_is_registered():
     from conftest import NativeRecorder
 
     app = make_client()
-    native = NativeRecorder({"next_update": None})
+    native = NativeRecorder({"next_updates": None})
     object.__setattr__(app, "_client", native)
 
     def fetch():
-        asyncio.run(app._fetch_update())
-        return native.last("next_update")["with_raw"]
+        asyncio.run(app._fetch_updates())
+        return native.last("next_updates")["with_raw"]
 
     assert fetch() is False
     app.add_handler(MessageHandler(lambda c, m: None))

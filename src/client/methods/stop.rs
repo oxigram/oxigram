@@ -2,7 +2,8 @@ use super::*;
 
 #[pymethods]
 impl PyClient {
-    /// Cancel any in-flight `next_update`, sync update state, close connections.
+    /// End the update stream (`next_updates` still returns the updates read
+    /// before it), sync update state, close connections.
     /// `updates_only` leaves the sender pool alive so in-flight handler calls
     /// (e.g. replies) can still complete while the dispatcher drains.
     #[pyo3(signature = (updates_only = false))]
@@ -13,9 +14,8 @@ impl PyClient {
             None => false,
         };
 
-        // Persist the update state (a restart's catch-up starts from it). A
-        // cancelled `next_update` returns the stream as its task winds
-        // down, so wait for it, up to two seconds.
+        // Persist the update state (a restart's catch-up starts from it). The
+        // cancelled pump returns the stream as its task winds down, so wait for it, up to two seconds.
         let slot = Arc::clone(&self.stream);
         self.run(move |_| async move {
             let mut stream = slot.lock().unwrap().take();

@@ -623,12 +623,12 @@ class ClientBase:
             raise errors.OxigramError(f"message {message_id} holds no poll")
         return poll
 
-    async def _fetch_update(self) -> dict | None:
-        """The next update envelope (a schema v1 dict), or ``None`` once the
-        core has stopped. It carries the raw TL only while a raw handler is
-        registered."""
+    async def _fetch_updates(self) -> list[dict] | None:
+        """The update envelopes that are ready (schema v1 dicts, at least one),
+        or ``None`` once the core has stopped. They carry the raw TL only
+        while a raw handler is registered."""
         return await self._call(
-            self._require_client().next_update, with_raw=self.dispatcher.wants_raw
+            self._require_client().next_updates, with_raw=self.dispatcher.wants_raw
         )
 
     # -- handler registry -----------------------------------------------------------
