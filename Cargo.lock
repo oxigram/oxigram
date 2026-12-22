@@ -1289,7 +1289,7 @@ dependencies = [
 
 [[package]]
 name = "oxigram-core"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "flate2",
  "getrandom 0.4.4",

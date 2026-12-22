@@ -1,6 +1,6 @@
 [package]
 name = "oxigram-core"
-version = "0.5.1"
+version = "0.5.2"
 edition = "2024"
 rust-version = "1.88"
 description = "Native MTProto engine for oxigram, powered by grammers"
