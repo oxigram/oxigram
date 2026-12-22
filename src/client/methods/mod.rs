@@ -337,7 +337,7 @@ use grammers_session::types::{PeerId, PeerKind};
 use grammers_tl_types as tl;
 use grammers_tl_types::Serializable as _;
 use pyo3::prelude::*;
-use pyo3::types::{PyAny, PyBytes, PyDict, PyString};
+use pyo3::types::{PyAny, PyBytes, PyString};
 use serde_json::{Value, json};
 
 use crate::client::PyClient;
@@ -388,21 +388,21 @@ use crate::convert::{
     business_connection_from_updates, channel_full_info_fields, channel_member_json,
     chat_event_json, chat_full_info_fields, chat_joiner_json, chat_member_json,
     chat_reactions_json, connected_bots_json, contact_birthdays_json, custom_emoji_sticker_json,
-    dialog_json, edited_message_json, emoji_status_json, entities_value, exported_invite_json,
-    fact_check_json, first_new_message_json, folder_input_peers, folder_invite_json,
-    folder_invite_link_json, folders_json, forum_topics_page_json, found_stories_json,
-    giveaway_info_json, global_privacy_settings_json, invite_link_json, message_reactors_json,
-    messages_envelope_parts, messages_page_json, my_boosts_json, new_messages_json,
-    owned_gifts_json, pack_inline_message_id, peer_from_marked, peer_json, peer_stories_json,
-    photo_json_from_photo, privacy_rules_json, profile_audios_json, quick_replies_json,
-    raw_message_json, raw_user_json, report_result_json, resale_gifts_json, saved_dialogs_json,
-    saved_reaction_tags_json, sent_message_json, share_theme_backdrops_json,
+    dialog_json, edited_message_json, emoji_status_json, entities_value, envelope_to_pyobject,
+    exported_invite_json, fact_check_json, first_new_message_json, folder_input_peers,
+    folder_invite_json, folder_invite_link_json, folders_json, forum_topics_page_json,
+    found_stories_json, giveaway_info_json, global_privacy_settings_json, invite_link_json,
+    message_reactors_json, messages_envelope_parts, messages_page_json, my_boosts_json,
+    new_messages_json, owned_gifts_json, pack_inline_message_id, peer_from_marked, peer_json,
+    peer_stories_json, photo_json_from_photo, privacy_rules_json, profile_audios_json,
+    quick_replies_json, raw_message_json, raw_user_json, report_result_json, resale_gifts_json,
+    saved_dialogs_json, saved_reaction_tags_json, sent_message_json, share_theme_backdrops_json,
     star_subscriptions_json, sticker_file_json, sticker_set_json, stories_page_json,
     stories_views_json, story_album_json, story_albums_json, story_reactions_page_json,
     story_views_page_json, transcribed_audio_json, translated_texts_json, unique_star_gift_json,
     unpack_inline_message_id, updates_edited_message_json, updates_poll_json,
     updates_stealth_mode_json, updates_story_json, user_chat_boosts_json, user_full_info_fields,
-    user_json, value_to_pyobject,
+    user_json,
 };
 use crate::file_id::{
     FILE_TYPE_ANIMATION, FILE_TYPE_PHOTO, unpack_file_id_of_type, unpack_sendable_file_id,

@@ -1038,7 +1038,8 @@ class PyClient:
     async def next_updates(self, /, with_raw: bool = True) -> list[Any] | None:
         """
         Wait for updates and return the envelopes of all that are ready (at
-        least one), oldest first, as dicts (built directly, not via JSON), or
+        least one), oldest first, as dicts (built directly, not via JSON; the
+        null fields of a message and of its peers are left out), or
         `None` once `stop()` has been called and the updates read before it
         have been returned.
 

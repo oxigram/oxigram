@@ -2644,3 +2644,41 @@ fn service_messages_are_marked() {
     );
     assert!(plain.get("service_message").is_none());
 }
+
+/// Only the message and its chat and senders lose their nulls: other objects
+/// keep them.
+#[test]
+fn envelopes_leave_out_the_nulls_of_a_message_and_its_peers() {
+    let envelope = json!({
+        "type": "new_message",
+        "other": null,
+        "message": {
+            "id": 1,
+            "caption": null,
+            "outgoing": false,
+            "chat": {"id": 5, "title": null},
+            "from_user": {"id": 6, "username": null, "photo": {"small": null}},
+            "sender_chat": null,
+            "video": {"width": null},
+            "entities": [{"url": null}],
+        },
+    });
+    let expected = json!({
+        "type": "new_message",
+        "other": null,
+        "message": {
+            "id": 1,
+            "outgoing": false,
+            "chat": {"id": 5},
+            "from_user": {"id": 6, "photo": {"small": null}},
+            "video": {"width": null},
+            "entities": [{"url": null}],
+        },
+    });
+    Python::initialize();
+    Python::attach(|py| {
+        let dict = envelope_to_pyobject(py, &envelope).unwrap();
+        let expected = value_to_pyobject(py, &expected).unwrap();
+        assert!(dict.eq(expected).unwrap());
+    });
+}
