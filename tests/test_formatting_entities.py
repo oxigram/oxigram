@@ -53,7 +53,7 @@ def test_received_entities():
         'format="wDT">tomorrow</tg-time>'
     )
     assert message.text.markdown == (
-        "```quote``` then ![tomorrow](tg://time?unix=1647531900&format=wDT)"
+        "**> quote\n then ![tomorrow](tg://time?unix=1647531900&format=wDT)"
     )
 
 
@@ -280,3 +280,67 @@ def test_links_round_trip_through_markdown(mode, url, read):
     parsed = parse(with_entities("x)y", link).text.markdown, mode)
     assert parsed["message"] == "x)y"
     assert parsed["entities"][0]["url"] == read
+
+
+@pytest.mark.parametrize("mode", MARKDOWN_MODES)
+@pytest.mark.parametrize(
+    ("text", "message", "entities"),
+    [
+        ("> a\n>\n> b\nc", "a\n\nb\nc", [("blockquote", 0, 4, None)]),
+        ("x\n**> a\n> b", "x\na\nb", [("expandable_blockquote", 2, 3, None)]),
+        ("> a **b**", "a b", [("blockquote", 0, 3, None), ("bold", 2, 1, None)]),
+        (
+            "> ```py\n> x\n> ```",
+            "x",
+            [("blockquote", 0, 1, None), ("pre", 0, 1, "py")],
+        ),
+        # not quotes
+        ("x\n**> a**", "x\n> a", [("bold", 2, 3, None)]),
+        (">a >_< 1 > 2", ">a >_< 1 > 2", []),
+        ("x\n```\n> a\n```", "x\n\n> a", [("pre", 2, 4, "")]),
+    ],
+)
+def test_markdown_reads_quotes(mode, text, message, entities):
+    parsed = parse(text, mode)
+    assert parsed["message"] == message
+    assert sorted(spans(parsed), key=str) == sorted(entities, key=str)
+
+
+@pytest.mark.parametrize("shim", [pyrogram.Client, hydrogram.Client])
+def test_the_shims_do_not_read_or_write_markdown_quotes(shim):
+    assert parse("> a", ParseMode.DEFAULT, shim) == {"message": "> a", "entities": None}
+    quote = [{"type": "blockquote", "offset": 0, "length": 1}]
+    assert with_entities("a", quote, shim).text.markdown == "```a```"
+
+
+@pytest.mark.parametrize("mode", MARKDOWN_MODES)
+@pytest.mark.parametrize(
+    ("text", "entities", "message"),
+    [
+        ("x\na😀\nb\ny", [("blockquote", 2, 5), ("bold", 3, 2), ("italic", 8, 1)], None),
+        ("a\nb", [("expandable_blockquote", 0, 3), ("bold", 0, 3)], None),
+        ("a\n\nb", [("blockquote", 0, 1), ("blockquote", 3, 1)], None),
+        # quotes take whole lines
+        ("a\nb", [("blockquote", 0, 1), ("blockquote", 2, 1)], "a\n\nb"),
+        ("a b c", [("blockquote", 2, 1)], "a \nb\n c"),
+    ],
+)
+def test_quotes_round_trip_through_markdown(mode, text, entities, message):
+    data = [{"type": t, "offset": o, "length": n} for t, o, n in entities]
+    parsed = parse(with_entities(text, data).text.markdown, mode)
+    assert parsed["message"] == (message or text)
+    assert sorted(e["type"] for e in parsed["entities"]) == sorted(t for t, _, _ in entities)
+    if message is None:
+        got = [(e["type"], e["offset"], e["length"]) for e in parsed["entities"]]
+        assert sorted(got) == sorted(entities)
+
+
+def test_formatting_across_a_quote_is_split_at_its_edges():
+    message = with_entities(
+        "a\nb\nc",
+        [
+            {"type": "bold", "offset": 0, "length": 5},
+            {"type": "blockquote", "offset": 2, "length": 1},
+        ],
+    )
+    assert message.text.markdown == "**a**\n> **b**\n**c**"

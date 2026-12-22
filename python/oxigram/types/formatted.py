@@ -71,7 +71,11 @@ class Str(str):
 
     @property
     def markdown(self) -> str:
-        """The text with its entities written as Markdown, in Pyrogram's dialect."""
+        """The text with its entities written as Markdown, in Pyrogram's dialect.
+        In a received message block quotes are lines that start with ``> ``
+        (``**> `` for an expandable one), on lines of their own; the shims
+        keep Pyrogram's output, which writes them as code. Nothing is
+        escaped: use :attr:`html` for text that may hold markup itself."""
         return Parser.unparse(self, self.entities, False, self._extended)
 
     @property

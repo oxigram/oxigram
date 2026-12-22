@@ -14,8 +14,9 @@ Clients created from ``oxigram`` (not the shims) parse past it, with the Bot
 API's syntax: ``<blockquote expandable>``, ``<tg-time unix=… format=…>``,
 ``<tg-spoiler>`` and ``<span class="tg-spoiler">``, ``<ins>``,
 ``<tg-emoji emoji-id=…>``, ``<pre><code class="language-…">`` and Markdown's
-``![text](tg://time?unix=…&format=…)``. Their Markdown also differs where
-Pyrogram's loses text: see :func:`_extended_html`.
+``![text](tg://time?unix=…&format=…)``. Their Markdown also has
+quotes (lines that start with ``> ``; ``**> `` starts an expandable one) and
+differs where Pyrogram's loses text: see :func:`_extended_html`.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from __future__ import annotations
 import html as html_module
 import logging
 import re
+from copy import copy
 from html.parser import HTMLParser as StdlibHTMLParser
 from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qs, urlsplit
@@ -132,21 +134,56 @@ def _whole_url(text: str, start: int, end: int) -> int:
     return whole
 
 
-def _extended_html(text: str, label: bool = False) -> str:
+class _Quotes:
+    """Quotes in Markdown past Pyrogram 2.0.106: the lines that start with
+    ``marker`` (``>``) and a space, or are just ``marker``. ``**>`` starts an
+    expandable one."""
+
+    def __init__(self, marker: str) -> None:
+        self.markup = re.compile(
+            rf"(^(?:\*\*)?{marker}(?= |$))|{MARKDOWN_RE.pattern}", re.MULTILINE
+        )
+        self.line = re.compile(rf"{marker}(?: (.*))?(\n|\Z)")
+
+    def read(self, text: str, start: int) -> tuple[str, int, bool] | None:
+        """The quote at ``start``: its text, where it ends (before its last
+        line break) and whether it is expandable. None if it is rather bold
+        text that starts with ``>``."""
+        expandable = text.startswith(BOLD_DELIM, start)
+        position = first = start + (len(BOLD_DELIM) if expandable else 0)
+        lines = []
+        line_break = ""
+        while match := self.line.match(text, position):
+            lines.append(match[1] or "")
+            line_break = match[2]
+            position = match.end()
+        if expandable and text.count(BOLD_DELIM, first, position) % 2:
+            return None  # **> text**
+        return "\n".join(lines), position - len(line_break), expandable
+
+
+_QUOTES = _Quotes(">")
+_ESCAPED_QUOTES = _Quotes("&gt;")  # in text that was HTML-escaped
+_NESTED_MARKUP_RE = re.compile(rf"((?!))|{MARKDOWN_RE.pattern}")  # no quotes, same groups
+
+
+def _extended_html(text: str, quotes: _Quotes | None) -> str:
     """The HTML for Markdown ``text``, past Pyrogram 2.0.106: its dialect,
     except that a link's text can be formatted and its URL can hold
-    parentheses, and that a code block on one line has no language. In a
-    link's ``label``, delimiters without a pair are plain text."""
+    parentheses, that a code block on one line has no language, and that
+    there are ``quotes``. Those are None inside a quote or a link's text,
+    where delimiters without a pair are plain text."""
+    markup = _NESTED_MARKUP_RE if quotes is None else quotes.markup
     out: list[str] = []
     # delimiter → where in ``out`` it opened, and what it was
     opened: dict[str, tuple[int, str]] = {}
     is_fixed_width = False
     position = 0
 
-    while match := MARKDOWN_RE.search(text, position):
+    while match := markup.search(text, position):
         out.append(text[position : match.start()])
         position = match.end()
-        delim, link_text, url = match.groups()
+        quote_start, delim, link_text, url = match.groups()
 
         if delim in _FIXED_WIDTH_DELIMS:
             is_fixed_width = not is_fixed_width
@@ -154,11 +191,21 @@ def _extended_html(text: str, label: bool = False) -> str:
             out.append(match.group())
             continue
 
+        if quote_start and quotes is not None:
+            quote = quotes.read(text, match.start())
+            if quote is not None:
+                inner, position, expandable = quote
+                opening = "<blockquote expandable>" if expandable else "<blockquote>"
+                out.append(f"{opening}{_extended_html(inner, None)}</blockquote>")
+                continue
+            delim = BOLD_DELIM
+            position = match.start() + len(delim)
+
         if link_text:
-            end = _whole_url(text, match.start(3), match.end(3))
-            url = text[match.start(3) : end]
+            end = _whole_url(text, match.start(4), match.end(4))
+            url = text[match.start(4) : end]
             position = end + 1
-            inner = _extended_html(link_text, label=True)
+            inner = _extended_html(link_text, None)
             # ![text](tg://time?…) is a date
             time_tag = _time_tag(url) if out[-1].endswith("!") else None
             if time_tag is not None:
@@ -187,7 +234,7 @@ def _extended_html(text: str, label: bool = False) -> str:
         opened[delim] = (len(out), source)
         out.append(opening)
 
-    if label:
+    if quotes is None:
         for index, source in opened.values():
             out[index] = source
     out.append(text[position:])
@@ -208,7 +255,9 @@ class Markdown:
         if strict:
             text = html_module.escape(text)
         if self.extended:
-            return await self.html.parse(_extended_html(text))
+            return await self.html.parse(
+                _extended_html(text, _ESCAPED_QUOTES if strict else _QUOTES)
+            )
 
         delims: set[str] = set()
         is_fixed_width = False
@@ -469,6 +518,9 @@ _MARKDOWN_DELIMS = {
 }
 
 
+_QUOTE_TYPES = (MessageEntityType.BLOCKQUOTE, MessageEntityType.EXPANDABLE_BLOCKQUOTE)
+
+
 def _mention_url(entity: MessageEntity) -> str:
     return f"tg://user?id={entity.user.id if entity.user is not None else None}"
 
@@ -577,7 +629,61 @@ def unparse_markdown(text: str, entities: list[MessageEntity], extended: bool = 
     """Pyrogram's Markdown for ``text`` with ``entities``: every delimiter at
     its position, those at the same position in entity order (so nested
     spans that end together close in opening order: ``**a __b**__``).
-    Nothing is escaped."""
+    Nothing is escaped. ``extended`` writes quotes as oxigram reads them,
+    not as code."""
+    if extended:
+        return _unparse_quotes(text, entities)
+    return _unparse_spans(text, entities, extended=False)
+
+
+def _unparse_quotes(text: str, entities: list[MessageEntity]) -> str:
+    """Markdown with each quote's lines marked. A quote takes whole lines, so
+    a line break is added where one starts or ends inside a line, and between
+    two quotes that would read back as one."""
+    text = add_surrogates(text)
+    quotes = sorted((e for e in entities if e.type in _QUOTE_TYPES), key=lambda e: e.offset)
+    others = [e for e in entities if e.type not in _QUOTE_TYPES]
+
+    def spans(start: int, end: int) -> str:
+        """``text[start:end]`` with the part of every entity that is in it."""
+        inside = []
+        for entity in others:
+            first = max(entity.offset, start)
+            length = min(entity.offset + entity.length, end) - first
+            if length > 0:
+                part = copy(entity)
+                part.offset, part.length = first - start, length
+                inside.append(part)
+        return _unparse_spans(remove_surrogates(text[start:end]), inside, extended=True)
+
+    out = ""
+    cursor = 0
+    after_quote = False
+    for quote in quotes:
+        start, end = quote.offset, quote.offset + quote.length
+        if start < cursor or end <= start:
+            continue  # quotes do not nest
+        # a line break before the quote stays out of the spans: a delimiter
+        # after it would be at the start of the quote's line
+        has_break = start > cursor and text[start - 1] == "\n"
+        out += spans(cursor, start - has_break)
+        is_expandable = quote.type == MessageEntityType.EXPANDABLE_BLOCKQUOTE
+        if start > 0 and (has_break or not out.endswith("\n")):
+            out += "\n"
+        if after_quote and start == cursor and not is_expandable:
+            out += "\n"
+        lines = spans(start, end).split("\n")
+        out += (BOLD_DELIM if is_expandable else "") + "\n".join(f"> {line}" for line in lines)
+        cursor = end
+        after_quote = True
+        if cursor < len(text):
+            out += "\n"
+            cursor += text[cursor] == "\n"
+    return out + spans(cursor, len(text))
+
+
+def _unparse_spans(text: str, entities: list[MessageEntity], extended: bool) -> str:
+    """Markdown with every entity's delimiters around it."""
     inserts: list[tuple[int, str]] = []
     for entity in entities:
         delims = _markdown_delims(entity, extended)
