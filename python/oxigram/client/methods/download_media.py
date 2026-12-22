@@ -8,6 +8,7 @@ import inspect
 import io
 import mimetypes
 import os
+import re
 from collections.abc import Callable
 from datetime import datetime
 from functools import partial
@@ -127,10 +128,21 @@ def _media_of(message: Any) -> tuple[str, Any]:
     raise ValueError("This message doesn't contain any downloadable media")
 
 
+# What separates the parts of a path; on Windows also a drive or a stream.
+_PATH_SEPARATORS = re.compile(r"[\\/:]" if os.name == "nt" else "/")
+
+
+def _safe_name(name: str) -> str:
+    """The last part of a file name its sender chose, so that it can't lead
+    out of the download directory; empty when that names no file."""
+    name = _PATH_SEPARATORS.split(name.replace("\0", ""))[-1]
+    return "" if name in (".", "..") else name
+
+
 def _file_name(kind: str, media: Any) -> str:
     """The name a download gets when the caller gives none: the media's own
-    file name, else ``<kind>_<date>_<random><extension>``."""
-    own = getattr(media, "file_name", None)
+    file name without any directories in it, else ``<kind>_<date>_<random><extension>``."""
+    own = _safe_name(getattr(media, "file_name", None) or "")
     if own:
         return own
     mime_type = getattr(media, "mime_type", None)
@@ -162,10 +174,11 @@ async def download_media(
     found is downloaded.
 
     When ``file_name`` names a directory, the file keeps the media's own file
-    name, or else gets one like ``photo_2024-01-31_12-00-00_<random>.jpg``,
-    with an extension guessed from its MIME type or its kind (for a bare
-    ``file_id``, the kind it encodes). A bare file name with no directory goes
-    into ``downloads/``. Relative paths are relative to the current working
+    name (without any directories in it, so it can't be saved elsewhere), or
+    else gets one like ``photo_2024-01-31_12-00-00_<random>.jpg``, with an
+    extension guessed from its MIME type or its kind (for a bare ``file_id``,
+    the kind it encodes). A bare file name with no directory goes into
+    ``downloads/``. Relative paths are relative to the current working
     directory (the running script's directory in the ``pyrogram`` and
     ``hydrogram`` shims, as in Pyrogram), and missing directories are created.
 
