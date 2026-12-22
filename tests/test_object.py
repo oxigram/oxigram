@@ -153,3 +153,48 @@ def test_constructors_bind_the_client_they_are_given():
     assert "client" not in vars(message)
     message.reply_text("hi", quote=False)
     assert client.sent == [(5, "hi")]
+
+
+def test_unset_attributes_are_not_stored():
+    from oxigram.types import Chat, User
+    from oxigram.types.object import _stored
+
+    message = _message(from_user={"id": 7, "first_name": "Ann"})
+    for obj in (message, message.chat, message.from_user, Chat(id=1), User(id=1), Message(id=1)):
+        str(obj), repr(obj), obj == obj  # none of these fill it in
+        unset = [name for name, value in _stored(obj).items() if value is None]
+        assert unset in ([], ["_client"])
+    assert message.photo is None and message.chat.title is None
+    assert message.outgoing is False and message.empty is False
+    assert not hasattr(message, "no_such_attribute")
+
+
+def test_vars_has_every_attribute_in_declaration_order():
+    message = _message()
+    message.reply_to_message = Message(id=3)
+    message.custom = None  # an attribute of the bot's own
+    names = list(vars(message))
+    assert names[:4] == ["_client", "id", "text", "caption"]
+    assert names.index("reply_to_message") == names.index("reply_to_message_id") + 1
+    assert names[-1] == "custom"
+    assert vars(message)["photo"] is None
+    # and it is the object's own dict, as ever
+    message.__dict__["photo"] = "new"
+    assert message.photo == "new"
+    message.photo = None
+    assert vars(message)["photo"] is None
+    assert vars(message) is vars(message)
+
+
+def test_filled_in_and_sparse_objects_are_equal_and_print_the_same():
+    from oxigram.types import Object
+
+    class Holder(Object):
+        def __init__(self, message):
+            self.message = message
+
+    sparse, filled = _message(), _message()
+    vars(filled), vars(filled.chat)
+    assert str(sparse) == str(filled)
+    assert Holder(sparse) == Holder(filled)
+    assert Object.__eq__(sparse, filled)

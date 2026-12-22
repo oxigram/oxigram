@@ -7,6 +7,7 @@ from ..enums import UserStatus
 from ..utils import timestamp_to_datetime
 from ._from_dict import FromDict
 from .formatted import Link
+from .object import SparseObject
 from .profile import ChatPhoto, EmojiStatus
 from .profile import restrictions as _restrictions
 
@@ -17,7 +18,7 @@ if TYPE_CHECKING:
     from .profile import Restriction
 
 
-class User(FromDict):
+class User(SparseObject, FromDict):
     """A Telegram user or bot.
 
     Users that come from updates and client methods are bound to the client
@@ -234,6 +235,7 @@ class User(FromDict):
             else unique_gift_colors
         )
         self._client: Client | None = None
+        self._drop_defaults()
         if client is not None:
             self.bind(client)
 
@@ -360,3 +362,6 @@ class User(FromDict):
 
     def __hash__(self) -> int:
         return hash(self.id)
+
+
+User._declare_parameters()

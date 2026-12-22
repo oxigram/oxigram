@@ -59,7 +59,7 @@ from .live_photo import LivePhoto
 from .location import Location
 from .message_entity import MessageEntity
 from .message_origin import MessageOrigin
-from .object import pyrogram_dump
+from .object import SparseObject, _stored, pyrogram_dump
 from .passport import PassportData
 from .payments import (
     Invoice,
@@ -158,7 +158,7 @@ def _obj_json(obj: Any) -> Any:
     return str(obj)
 
 
-class Message(Update):
+class Message(SparseObject, Update):
     """A message in a chat: text, media, or a service message.
 
     Handlers receive messages bound to their client, so the bound methods
@@ -511,158 +511,160 @@ class Message(Update):
             the :class:`re.Match` objects found. ``None`` otherwise.
     """
 
+    # Every Pyrogram-visible field defaults to None so `if message.photo:`
+    # style checks work on fields oxigram does not fill. The defaults are the
+    # class's: a message stores only what it has (see `SparseObject`).
+    _client: Client | None = None
+    id: int | None = None
+    text: str | None = None
+    caption: str | None = None
+    date: datetime | None = None
+    outgoing: bool = False
+    service: MessageServiceType | None = None
+    empty: bool = False
+    chat: Chat | None = None
+    from_user: User | None = None
+    sender_chat: Chat | None = None
+    reply_to_message_id: int | None = None
+    reply_to_message: Message | None = None
+    media: Any | None = None
+    photo: Photo | None = None
+    video: Any | None = None
+    audio: Any | None = None
+    voice: Any | None = None
+    animation: Any | None = None
+    document: Any | None = None
+    sticker: Any | None = None
+    video_note: Any | None = None
+    poll: Poll | None = None
+    location: Location | None = None
+    venue: Venue | None = None
+    contact: Contact | None = None
+    dice: Dice | None = None
+    game: Game | None = None
+    web_page: WebPage | None = None
+    reply_markup: ReplyMarkup | None = None
+    entities: Any | None = None
+    caption_entities: Any | None = None
+    has_media_spoiler: bool | None = None
+    mentioned: bool | None = None
+    via_bot: User | None = None
+    forward_origin: MessageOrigin | None = None
+    forward_date: datetime | None = None
+    forward_from: User | None = None
+    forward_sender_name: str | None = None
+    forward_from_chat: Chat | None = None
+    forward_from_message_id: int | None = None
+    forward_signature: str | None = None
+    edit_date: datetime | None = None
+    views: int | None = None
+    forwards: int | None = None
+    author_signature: str | None = None
+    has_protected_content: bool | None = None
+    new_chat_members: list[User] | None = None
+    left_chat_member: User | None = None
+    new_chat_title: str | None = None
+    new_chat_photo: Photo | None = None
+    delete_chat_photo: bool | None = None
+    group_chat_created: bool | None = None
+    supergroup_chat_created: bool | None = None
+    channel_chat_created: bool | None = None
+    migrate_to_chat_id: int | None = None
+    migrate_from_chat_id: int | None = None
+    pinned_message: Message | None = None
+    _pinned_message_id: int | None = None
+    _reply_id: int | None = None
+    game_high_score: int | None = None
+    video_chat_started: VideoChatStarted | None = None
+    video_chat_ended: VideoChatEnded | None = None
+    video_chat_scheduled: VideoChatScheduled | None = None
+    video_chat_members_invited: VideoChatMembersInvited | None = None
+    web_app_data: WebAppData | None = None
+    reactions: MessageReactions | None = None
+    reply_to_top_message_id: int | None = None
+    # Past Pyrogram 2.0.106 (see `_compat`): forum topics.
+    message_thread_id: int | None = None
+    is_topic_message: bool | None = None
+    quote: TextQuote | None = None
+    external_reply: ExternalReplyInfo | None = None
+    reply_to_story: Story | None = None
+    reply_to_checklist_task_id: int | None = None
+    reply_to_poll_option_id: str | None = None
+    story: Story | None = None
+    effect_id: int | None = None
+    sender_boost_count: int | None = None
+    sender_tag: str | None = None
+    sender_business_bot: User | None = None
+    is_from_offline: bool | None = None
+    paid_star_count: int | None = None
+    is_paid_post: bool | None = None
+    show_caption_above_media: bool | None = None
+    link_preview_options: LinkPreviewOptions | None = None
+    forum_topic_created: ForumTopicCreated | None = None
+    forum_topic_edited: ForumTopicEdited | None = None
+    forum_topic_closed: ForumTopicClosed | None = None
+    forum_topic_reopened: ForumTopicReopened | None = None
+    general_forum_topic_hidden: GeneralForumTopicHidden | None = None
+    general_forum_topic_unhidden: GeneralForumTopicUnhidden | None = None
+    users_shared: UsersShared | None = None
+    chat_shared: ChatShared | None = None
+    giveaway: Giveaway | None = None
+    giveaway_winners: GiveawayWinners | None = None
+    giveaway_created: GiveawayCreated | None = None
+    giveaway_completed: GiveawayCompleted | None = None
+    boost_added: ChatBoostAdded | None = None
+    invoice: Invoice | None = None
+    paid_media: PaidMediaInfo | None = None
+    successful_payment: SuccessfulPayment | None = None
+    refunded_payment: RefundedPayment | None = None
+    gift: GiftInfo | None = None
+    unique_gift: UniqueGiftInfo | None = None
+    gift_upgrade_sent: GiftInfo | None = None
+    live_photo: LivePhoto | None = None
+    checklist: Checklist | None = None
+    checklist_tasks_done: ChecklistTasksDone | None = None
+    checklist_tasks_added: ChecklistTasksAdded | None = None
+    poll_option_added: PollOptionAdded | None = None
+    poll_option_deleted: PollOptionDeleted | None = None
+    chat_background_set: ChatBackground | None = None
+    write_access_allowed: WriteAccessAllowed | None = None
+    proximity_alert_triggered: ProximityAlertTriggered | None = None
+    message_auto_delete_timer_changed: MessageAutoDeleteTimerChanged | None = None
+    chat_owner_left: ChatOwnerLeft | None = None
+    chat_owner_changed: ChatOwnerChanged | None = None
+    paid_message_price_changed: PaidMessagePriceChanged | None = None
+    direct_message_price_changed: DirectMessagePriceChanged | None = None
+    paid_messages_waived: PaidMessagesWaived | None = None
+    suggested_post_info: SuggestedPostInfo | None = None
+    direct_messages_topic: DirectMessagesTopic | None = None
+    suggested_post_approved: SuggestedPostApproved | None = None
+    suggested_post_approval_failed: SuggestedPostApprovalFailed | None = None
+    suggested_post_declined: SuggestedPostDeclined | None = None
+    suggested_post_paid: SuggestedPostPaid | None = None
+    suggested_post_refunded: SuggestedPostRefunded | None = None
+    managed_bot_created: ManagedBotCreated | None = None
+    community_chat_added: CommunityChatAdded | None = None
+    community_chat_removed: CommunityChatRemoved | None = None
+    community_chat_joined: CommunityChatJoined | None = None
+    ton_wallet_transfer: TonWalletTransfer | None = None
+    passport_data: PassportData | None = None
+    business_connection_id: str | None = None
+    fact_check: FactCheck | None = None
+    guest_query_id: str | None = None
+    guest_bot_caller_user: User | None = None
+    guest_bot_caller_chat: Chat | None = None
+    ephemeral_message_id: int | None = None
+    receiver_user: User | None = None
+    rich_message: RichMessage | None = None
+    widget: Widget | None = None
+    media_group_id: str | None = None
+    scheduled: bool | None = None
+    from_scheduled: bool | None = None
+    command: Any | None = None
+    matches: Any | None = None
+
     def __init__(self, *, client: Client | None = None, **kwargs: Any) -> None:
-        # Every Pyrogram-visible field defaults to None so `if message.photo:`
-        # style checks work on fields oxigram does not fill.
-        self._client: Client | None = None
-        self.id: int | None = None
-        self.text: str | None = None
-        self.caption: str | None = None
-        self.date: datetime | None = None
-        self.outgoing: bool = False
-        self.service: MessageServiceType | None = None
-        self.empty: bool = False
-        self.chat: Chat | None = None
-        self.from_user: User | None = None
-        self.sender_chat: Chat | None = None
-        self.reply_to_message_id: int | None = None
-        self.reply_to_message: Message | None = None
-        self.media: Any | None = None
-        self.photo: Photo | None = None
-        self.video: Any | None = None
-        self.audio: Any | None = None
-        self.voice: Any | None = None
-        self.animation: Any | None = None
-        self.document: Any | None = None
-        self.sticker: Any | None = None
-        self.video_note: Any | None = None
-        self.poll: Poll | None = None
-        self.location: Location | None = None
-        self.venue: Venue | None = None
-        self.contact: Contact | None = None
-        self.dice: Dice | None = None
-        self.game: Game | None = None
-        self.web_page: WebPage | None = None
-        self.reply_markup: ReplyMarkup | None = None
-        self.entities: Any | None = None
-        self.caption_entities: Any | None = None
-        self.has_media_spoiler: bool | None = None
-        self.mentioned: bool | None = None
-        self.via_bot: User | None = None
-        self.forward_origin: MessageOrigin | None = None
-        self.forward_date: datetime | None = None
-        self.forward_from: User | None = None
-        self.forward_sender_name: str | None = None
-        self.forward_from_chat: Chat | None = None
-        self.forward_from_message_id: int | None = None
-        self.forward_signature: str | None = None
-        self.edit_date: datetime | None = None
-        self.views: int | None = None
-        self.forwards: int | None = None
-        self.author_signature: str | None = None
-        self.has_protected_content: bool | None = None
-        self.new_chat_members: list[User] | None = None
-        self.left_chat_member: User | None = None
-        self.new_chat_title: str | None = None
-        self.new_chat_photo: Photo | None = None
-        self.delete_chat_photo: bool | None = None
-        self.group_chat_created: bool | None = None
-        self.supergroup_chat_created: bool | None = None
-        self.channel_chat_created: bool | None = None
-        self.migrate_to_chat_id: int | None = None
-        self.migrate_from_chat_id: int | None = None
-        self.pinned_message: Message | None = None
-        self._pinned_message_id: int | None = None
-        self._reply_id: int | None = None
-        self.game_high_score: int | None = None
-        self.video_chat_started: VideoChatStarted | None = None
-        self.video_chat_ended: VideoChatEnded | None = None
-        self.video_chat_scheduled: VideoChatScheduled | None = None
-        self.video_chat_members_invited: VideoChatMembersInvited | None = None
-        self.web_app_data: WebAppData | None = None
-        self.reactions: MessageReactions | None = None
-        self.reply_to_top_message_id: int | None = None
-        # Past Pyrogram 2.0.106 (see `_compat`): forum topics.
-        self.message_thread_id: int | None = None
-        self.is_topic_message: bool | None = None
-        self.quote: TextQuote | None = None
-        self.external_reply: ExternalReplyInfo | None = None
-        self.reply_to_story: Story | None = None
-        self.reply_to_checklist_task_id: int | None = None
-        self.reply_to_poll_option_id: str | None = None
-        self.story: Story | None = None
-        self.effect_id: int | None = None
-        self.sender_boost_count: int | None = None
-        self.sender_tag: str | None = None
-        self.sender_business_bot: User | None = None
-        self.is_from_offline: bool | None = None
-        self.paid_star_count: int | None = None
-        self.is_paid_post: bool | None = None
-        self.show_caption_above_media: bool | None = None
-        self.link_preview_options: LinkPreviewOptions | None = None
-        self.forum_topic_created: ForumTopicCreated | None = None
-        self.forum_topic_edited: ForumTopicEdited | None = None
-        self.forum_topic_closed: ForumTopicClosed | None = None
-        self.forum_topic_reopened: ForumTopicReopened | None = None
-        self.general_forum_topic_hidden: GeneralForumTopicHidden | None = None
-        self.general_forum_topic_unhidden: GeneralForumTopicUnhidden | None = None
-        self.users_shared: UsersShared | None = None
-        self.chat_shared: ChatShared | None = None
-        self.giveaway: Giveaway | None = None
-        self.giveaway_winners: GiveawayWinners | None = None
-        self.giveaway_created: GiveawayCreated | None = None
-        self.giveaway_completed: GiveawayCompleted | None = None
-        self.boost_added: ChatBoostAdded | None = None
-        self.invoice: Invoice | None = None
-        self.paid_media: PaidMediaInfo | None = None
-        self.successful_payment: SuccessfulPayment | None = None
-        self.refunded_payment: RefundedPayment | None = None
-        self.gift: GiftInfo | None = None
-        self.unique_gift: UniqueGiftInfo | None = None
-        self.gift_upgrade_sent: GiftInfo | None = None
-        self.live_photo: LivePhoto | None = None
-        self.checklist: Checklist | None = None
-        self.checklist_tasks_done: ChecklistTasksDone | None = None
-        self.checklist_tasks_added: ChecklistTasksAdded | None = None
-        self.poll_option_added: PollOptionAdded | None = None
-        self.poll_option_deleted: PollOptionDeleted | None = None
-        self.chat_background_set: ChatBackground | None = None
-        self.write_access_allowed: WriteAccessAllowed | None = None
-        self.proximity_alert_triggered: ProximityAlertTriggered | None = None
-        self.message_auto_delete_timer_changed: MessageAutoDeleteTimerChanged | None = None
-        self.chat_owner_left: ChatOwnerLeft | None = None
-        self.chat_owner_changed: ChatOwnerChanged | None = None
-        self.paid_message_price_changed: PaidMessagePriceChanged | None = None
-        self.direct_message_price_changed: DirectMessagePriceChanged | None = None
-        self.paid_messages_waived: PaidMessagesWaived | None = None
-        self.suggested_post_info: SuggestedPostInfo | None = None
-        self.direct_messages_topic: DirectMessagesTopic | None = None
-        self.suggested_post_approved: SuggestedPostApproved | None = None
-        self.suggested_post_approval_failed: SuggestedPostApprovalFailed | None = None
-        self.suggested_post_declined: SuggestedPostDeclined | None = None
-        self.suggested_post_paid: SuggestedPostPaid | None = None
-        self.suggested_post_refunded: SuggestedPostRefunded | None = None
-        self.managed_bot_created: ManagedBotCreated | None = None
-        self.community_chat_added: CommunityChatAdded | None = None
-        self.community_chat_removed: CommunityChatRemoved | None = None
-        self.community_chat_joined: CommunityChatJoined | None = None
-        self.ton_wallet_transfer: TonWalletTransfer | None = None
-        self.passport_data: PassportData | None = None
-        self.business_connection_id: str | None = None
-        self.fact_check: FactCheck | None = None
-        self.guest_query_id: str | None = None
-        self.guest_bot_caller_user: User | None = None
-        self.guest_bot_caller_chat: Chat | None = None
-        self.ephemeral_message_id: int | None = None
-        self.receiver_user: User | None = None
-        self.rich_message: RichMessage | None = None
-        self.widget: Widget | None = None
-        self.media_group_id: str | None = None
-        self.scheduled: bool | None = None
-        self.from_scheduled: bool | None = None
-        self.command: Any | None = None
-        self.matches: Any | None = None
-        self.__dict__.update(kwargs)
+        _stored(self).update(kwargs)
         if client is not None:
             self.bind(client)
 
@@ -786,16 +788,17 @@ class Message(Update):
         )
         self.link_preview_options = LinkPreviewOptions._from_dict(data.get("link_preview_options"))
         for key, service_cls in TOPIC_SERVICE_TYPES.items():
-            value = data.get(key)
-            setattr(self, key, service_cls(**value) if value is not None else None)
+            if (value := data.get(key)) is not None:
+                setattr(self, key, service_cls(**value))
         self._pinned_message_id = data.get("pinned_message_id")
         self.users_shared = UsersShared._from_dict(data.get("users_shared"))
         self.chat_shared = ChatShared._from_dict(data.get("chat_shared"))
         for key, parse in SERVICE_PARSERS.items():
-            value = data.get(key)
-            setattr(self, key, parse(client, value) if value is not None else None)
+            if (value := data.get(key)) is not None:
+                setattr(self, key, parse(client, value))
         for key, value in media_fields(client, data).items():
-            setattr(self, key, value)
+            if value is not None:
+                setattr(self, key, value)
         # Entities follow the body: caption entities when the core routed
         # the body to `caption`, text entities otherwise.
         entities = legacy_entities(
@@ -842,8 +845,7 @@ class Message(Update):
         if self.caption:
             self.caption = Str._received(client, self.caption, entities)
         self.reply_markup = reply_markup_from_dict(data.get("reply_markup"), client)
-        self.command = None
-        self.matches = None
+        self._drop_defaults()
         return self
 
     @classmethod
@@ -3175,3 +3177,6 @@ class Message(Update):
 
     def __repr__(self) -> str:
         return f"Message(id={self.id!r}, chat={self.chat!r}, text={self.text!r})"
+
+
+Message._declare_defaults({name: vars(Message)[name] for name in Message.__annotations__})

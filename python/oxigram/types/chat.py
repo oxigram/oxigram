@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 from ..enums import ChatMembersFilter, ChatType
 from ..utils import timestamp_to_datetime
 from ._from_dict import FromDict
+from .object import SparseObject
 from .profile import ChatPhoto
 from .profile import restrictions as _restrictions
 from .service import ChatReactions
@@ -33,7 +34,7 @@ if TYPE_CHECKING:
     from .user import User
 
 
-class Chat(FromDict):
+class Chat(SparseObject, FromDict):
     """A chat: a private conversation, a bot, a basic group, a supergroup or a channel.
 
     Chats that come from updates and client methods are bound to the client
@@ -392,6 +393,7 @@ class Chat(FromDict):
             else share_theme
         )
         self._client: Client | None = None
+        self._drop_defaults()
         if client is not None:
             self.bind(client)
 
@@ -756,6 +758,9 @@ class Chat(FromDict):
 
     def __hash__(self) -> int:
         return hash(self.id)
+
+
+Chat._declare_parameters()
 
 
 class ChatPrivileges(FromDict):
