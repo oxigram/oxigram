@@ -38,7 +38,7 @@ def _message(**data):
 def test_text_knows_its_entities():
     message = _message(text="a😀b & <c>", entities=[{"type": "bold", "offset": 1, "length": 2}])
     assert message.text == "a😀b & <c>"
-    assert message.text.html == "a<b>😀</b>b & <c>"
+    assert message.text.html == "a<b>😀</b>b &amp; &lt;c&gt;"
     assert message.text.markdown == "a**😀**b & <c>"
 
 
@@ -50,7 +50,7 @@ def test_text_indexes_in_utf16_code_units():
 
 def test_caption_and_plain_text_are_str_too():
     plain = _message(text="no <formatting>")
-    assert plain.text.html == "no <formatting>"
+    assert plain.text.html == "no &lt;formatting&gt;"
     assert plain.text.entities == []
     captioned = _message(
         caption="cap", entities=[{"type": "italic", "offset": 0, "length": 3}], photo={}

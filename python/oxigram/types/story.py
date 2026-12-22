@@ -188,7 +188,7 @@ class Story(Update):
             media=MessageMediaType(media) if media in ("photo", "video") else None,
             photo=Photo._from_dict(data.get("photo")),
             video=Video(**video) if video else None,
-            caption=Str(caption).init(entities or []) if caption else None,
+            caption=Str._received(client, caption, entities) if caption else None,
             caption_entities=entities,
             is_pinned=data.get("is_pinned"),
             is_public=data.get("is_public"),

@@ -189,3 +189,35 @@ def test_html_reads_code_languages_and_custom_emoji():
     with pytest.raises(ValueError, match="emoji-id"):
         parse("<tg-emoji>x</tg-emoji>")
     assert parse("<tg-emoji>x</tg-emoji>", cls=pyrogram.Client)["entities"] is None
+
+
+def with_entities(text, entities, cls=oxigram.Client):
+    data = envelope(text)["message"]
+    data["entities"] = entities
+    return Message._from_dict(_client(cls)[0], data)
+
+
+@pytest.mark.parametrize(
+    ("text", "entities"),
+    [
+        ("a <b> b", [{"type": "bold", "offset": 0, "length": 1}]),
+        ("<i>no</i> & &lt; &amp;lt;", []),
+        ("&lt;", [{"type": "bold", "offset": 0, "length": 4}]),
+        (
+            "x <y>",
+            [{"type": "text_link", "offset": 0, "length": 1, "url": 'http://a/?a=1&copy=2"q<'}],
+        ),
+        ("x", [{"type": "pre", "offset": 0, "length": 1, "language": 'a"b'}]),
+    ],
+)
+def test_received_text_round_trips_through_html(text, entities):
+    parsed = parse(with_entities(text, entities).text.html)
+    assert parsed["message"] == text
+    assert (parsed["entities"] or []) == entities
+
+
+@pytest.mark.parametrize("shim", [pyrogram.Client, hydrogram.Client])
+def test_the_shims_keep_pyrogram_html(shim):
+    bold = [{"type": "bold", "offset": 0, "length": 1}]
+    assert with_entities("a <b> b", bold, shim).text.html == "<b>a</b> <b> b"
+    assert parse("&amp;lt;", cls=shim)["message"] == "<"

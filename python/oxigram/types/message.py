@@ -838,9 +838,9 @@ class Message(Update):
                 self.entities, self.caption_entities = self.caption_entities, None
         # Str remembers the entities, for `text.html` / `text.markdown`
         if self.text:
-            self.text = Str(self.text).init(entities or [])
+            self.text = Str._received(client, self.text, entities)
         if self.caption:
-            self.caption = Str(self.caption).init(entities or [])
+            self.caption = Str._received(client, self.caption, entities)
         self.reply_markup = reply_markup_from_dict(data.get("reply_markup"), client)
         self.command = None
         self.matches = None

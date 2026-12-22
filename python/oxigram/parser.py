@@ -319,8 +319,9 @@ class _EntityTagParser(StdlibHTMLParser):
 
     def handle_data(self, data) -> None:
         # The double-unescape quirk: convert_charrefs already decoded once,
-        # Pyrogram unescapes the data again (so "&lt;" ends up as "<").
-        data = html_module.unescape(data)
+        # Pyrogram unescapes the data again (so "&amp;lt;" ends up as "<").
+        if not self.extended:
+            data = html_module.unescape(data)
         for stack in self.tag_entities.values():
             for entity in stack:
                 entity["length"] += len(data)
@@ -400,18 +401,22 @@ def _mention_url(entity: MessageEntity) -> str:
     return f"tg://user?id={entity.user.id if entity.user is not None else None}"
 
 
-def _html_tags(entity: MessageEntity) -> tuple[str, str] | None:
+def _html_tags(entity: MessageEntity, extended: bool) -> tuple[str, str] | None:
     """The opening and closing tag of an entity; None if it does not format.
-    Attribute values go out verbatim, as in Pyrogram."""
+    Attribute values go out verbatim, as in Pyrogram, unless ``extended``."""
+
+    def attribute(value: str | None) -> str:
+        return html_module.escape(value or "") if extended else str(value)
+
     kind = entity.type
     name = _HTML_TAG_NAMES.get(kind) if kind is not None else None
     if name is not None:
         return f"<{name}>", f"</{name}>"
     if kind == MessageEntityType.PRE:
-        language = f' language="{entity.language}"' if entity.language else ""
+        language = f' language="{attribute(entity.language)}"' if entity.language else ""
         return f"<pre{language}>", "</pre>"
     if kind == MessageEntityType.TEXT_LINK:
-        return f'<a href="{entity.url}">', "</a>"
+        return f'<a href="{attribute(entity.url)}">', "</a>"
     if kind == MessageEntityType.TEXT_MENTION:
         return f'<a href="{_mention_url(entity)}">', "</a>"
     if kind == MessageEntityType.CUSTOM_EMOJI:
@@ -443,11 +448,16 @@ def _markdown_delims(entity: MessageEntity) -> tuple[str, str] | None:
     return None
 
 
-def _insert(text: str, inserts: list[tuple[int, str]], escape: bool) -> str:
+def _insert(
+    text: str, inserts: list[tuple[int, str]], escape: bool, escape_all: bool = False
+) -> str:
     """``text`` with each ``(utf16_position, markup)`` inserted, in the given
     order. With ``escape``, the text between the first and the last insertion
-    is HTML-escaped; the text around them stays as it is (Pyrogram's output)."""
+    is HTML-escaped; the text around them stays as it is (Pyrogram's output)
+    unless ``escape_all``."""
     text = add_surrogates(text)
+    if escape_all:
+        inserts = [(0, ""), *inserts, (len(text), "")]
     cursor = inserts[0][0] if inserts else len(text)
     out = [text[:cursor]]
     for position, markup in inserts:
@@ -458,11 +468,14 @@ def _insert(text: str, inserts: list[tuple[int, str]], escape: bool) -> str:
     return remove_surrogates("".join(out))
 
 
-def unparse_html(text: str, entities: list[MessageEntity]) -> str:
+def unparse_html(text: str, entities: list[MessageEntity], extended: bool = False) -> str:
     """The HTML that :meth:`Html.parse` reads back as ``text`` with
     ``entities``. Longer entities open first and every entity closes before
-    the ones that end with it open."""
-    tagged = [(entity, tags) for entity in entities if (tags := _html_tags(entity)) is not None]
+    the ones that end with it open. ``extended`` escapes all of the text and
+    the attributes, which Pyrogram does not."""
+    tagged = [
+        (entity, tags) for entity in entities if (tags := _html_tags(entity, extended)) is not None
+    ]
     tagged.sort(key=lambda item: -item[0].length)  # stable: list order breaks ties
     tagged.sort(key=lambda item: item[0].offset)
     events: list[tuple[int, int, int, int, str]] = []
@@ -474,7 +487,7 @@ def unparse_html(text: str, entities: list[MessageEntity]) -> str:
         else:
             events.append((end, 0, -rank, 0, closing))  # innermost closes first
     events.sort(key=lambda event: event[:4])
-    return _insert(text, [(event[0], event[4]) for event in events], escape=True)
+    return _insert(text, [(event[0], event[4]) for event in events], True, escape_all=extended)
 
 
 def unparse_markdown(text: str, entities: list[MessageEntity]) -> str:
@@ -546,9 +559,15 @@ class Parser:
         return kept
 
     @staticmethod
-    def unparse(text: str, entities: list[MessageEntity] | None, is_html: bool) -> str:
-        """``text`` with ``entities`` written back as HTML or Markdown."""
-        return (unparse_html if is_html else unparse_markdown)(text, list(entities or []))
+    def unparse(
+        text: str, entities: list[MessageEntity] | None, is_html: bool, extended: bool = False
+    ) -> str:
+        """``text`` with ``entities`` written back as HTML or Markdown:
+        Pyrogram's output, or with ``extended`` what oxigram's own clients
+        read back as the same text."""
+        if is_html:
+            return unparse_html(text, list(entities or []), extended)
+        return unparse_markdown(text, list(entities or []))
 
 
 __all__ = [

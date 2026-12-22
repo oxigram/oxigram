@@ -7,10 +7,12 @@ from __future__ import annotations
 import html
 from typing import TYPE_CHECKING, Any
 
+from .._compat import is_legacy
 from ..enums import ParseMode
 from ..parser import Parser, add_surrogates, remove_surrogates
 
 if TYPE_CHECKING:
+    from ..client import Client
     from .message_entity import MessageEntity
 
 
@@ -39,6 +41,8 @@ class Str(str):
     """
 
     entities: list[MessageEntity] | None
+    # False writes Pyrogram's markup, which does not always read back as is
+    _extended: bool = False
 
     def __init__(self, *args: Any) -> None:
         super().__init__()
@@ -56,6 +60,15 @@ class Str(str):
         self.entities = entities
         return self
 
+    @classmethod
+    def _received(
+        cls, client: Client | None, text: str, entities: list[MessageEntity] | None
+    ) -> Str:
+        """A text from Telegram, whose markup is written as ``client`` reads it."""
+        received = cls(text).init(entities or [])
+        received._extended = not is_legacy(client)
+        return received
+
     @property
     def markdown(self) -> str:
         """The text with its entities written as Markdown, in Pyrogram's dialect."""
@@ -63,8 +76,11 @@ class Str(str):
 
     @property
     def html(self) -> str:
-        """The text with its entities written as HTML."""
-        return Parser.unparse(self, self.entities, True)
+        """The text with its entities written as HTML. In a received message
+        everything else is escaped, so sending it with
+        :attr:`~oxigram.enums.ParseMode.HTML` gives the same text back (the
+        shims keep Pyrogram's output, which escapes only part of it)."""
+        return Parser.unparse(self, self.entities, True, self._extended)
 
     def __getitem__(self, item: Any) -> str:  # type: ignore[override]
         return remove_surrogates(add_surrogates(self)[item])
