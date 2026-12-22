@@ -41,12 +41,31 @@ pub(crate) fn messages_page_json(res: &tl::enums::messages::Messages) -> Value {
     json!({"count": count, "messages": messages})
 }
 
+/// A message's chat and sender when the caller already has them, so they are
+/// not looked up (and built) from the user/chat lists; `None` looks one up.
+#[derive(Default)]
+pub(crate) struct KnownPeers {
+    pub(crate) chat: Option<Value>,
+    /// `(from_user, sender_chat)`
+    pub(crate) sender: Option<(Value, Value)>,
+}
+
 /// A raw TL message as schema `message`, its peers looked up in the reply's
 /// user/chat lists.
 pub(crate) fn raw_message_json(
     message: &tl::enums::Message,
     users: &[tl::enums::User],
     chats: &[tl::enums::Chat],
+) -> Value {
+    raw_message_json_with(message, users, chats, KnownPeers::default())
+}
+
+/// `raw_message_json`, with the chat and sender in `known` used as they are.
+pub(crate) fn raw_message_json_with(
+    message: &tl::enums::Message,
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+    known: KnownPeers,
 ) -> Value {
     let (mut map, raw_text, media, entities, markup) = match message {
         tl::enums::Message::Message(m) => {
@@ -60,6 +79,7 @@ pub(crate) fn raw_message_json(
                 m.reply_to.as_ref(),
                 users,
                 chats,
+                known,
             );
             map.extend(message_extra_fields(m, users, chats));
             (
@@ -81,6 +101,7 @@ pub(crate) fn raw_message_json(
                 m.reply_to.as_ref(),
                 users,
                 chats,
+                known,
             );
             map.insert("mentioned".into(), json!(m.mentioned));
             // set even for kinds with no `service`: Pyrogram 2.0.106 gave no
@@ -100,14 +121,15 @@ pub(crate) fn raw_message_json(
         }
         // A deleted message: Pyrogram's `Message.empty`.
         tl::enums::Message::Empty(m) => {
+            let (from_user, sender_chat) = known.sender.unwrap_or_default();
             let value = json!({
                 "id": m.id,
                 "empty": true,
                 "date": Value::Null,
                 "outgoing": false,
-                "chat": Value::Null,
-                "from_user": Value::Null,
-                "sender_chat": Value::Null,
+                "chat": known.chat,
+                "from_user": from_user,
+                "sender_chat": sender_chat,
                 "reply_to_message_id": Value::Null,
             });
             let Value::Object(map) = value else {
@@ -413,9 +435,14 @@ pub(crate) fn common_message_fields(
     reply_to: Option<&tl::enums::MessageReplyHeader>,
     users: &[tl::enums::User],
     chats: &[tl::enums::Chat],
+    known: KnownPeers,
 ) -> serde_json::Map<String, Value> {
-    let (from_user, sender_chat) =
-        raw_message_sender_json(from_id, peer_id, outgoing, post, users, chats);
+    let (from_user, sender_chat) = known
+        .sender
+        .unwrap_or_else(|| raw_message_sender_json(from_id, peer_id, outgoing, post, users, chats));
+    let chat = known
+        .chat
+        .unwrap_or_else(|| raw_peer_chat_json(peer_id, users, chats));
     let (reply_to_message_id, message_thread_id, is_topic_message) = match reply_to {
         // In a forum topic, a message that replies to no other one replies
         // to the topic's first message, which is the thread id.
@@ -473,7 +500,7 @@ pub(crate) fn common_message_fields(
         "id": id,
         "date": (date != 0).then_some(date),
         "outgoing": outgoing,
-        "chat": raw_peer_chat_json(peer_id, users, chats),
+        "chat": chat,
         "from_user": from_user,
         "sender_chat": sender_chat,
         "reply_to_message_id": reply_to_message_id,
