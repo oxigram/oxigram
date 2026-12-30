@@ -21,17 +21,16 @@ impl PyClient {
             tl::enums::InputBotInlineMessageId::Id64(id) => id.dc_id,
         };
         self.run(move |ctx| async move {
-            ctx.client
-                .invoke_in_dc(
-                    dc_id,
-                    &tl::functions::messages::EditInlineBotMessageWidgetData {
-                        id,
-                        public_data,
-                        chat_data,
-                    },
-                )
-                .await
-                .map_err(|e| invocation_payload(&e))
+            ctx.invoke_in_dc(
+                dc_id,
+                &tl::functions::messages::EditInlineBotMessageWidgetData {
+                    id,
+                    public_data,
+                    chat_data,
+                },
+            )
+            .await
+            .map_err(|e| invocation_payload(&e))
         })
         .await
     }

@@ -14,6 +14,7 @@ use pyo3::prelude::*;
 
 use crate::client::PyClient;
 use crate::client::bridge::{CoreResult, native_task_panic, to_py_err};
+use crate::client::dc_auth::DcAuth;
 use crate::runtime::runtime;
 
 /// marked chat id -> peer ref (access hash).
@@ -29,6 +30,7 @@ pub(crate) struct Ctx {
     pub(crate) session: Arc<PyrogramSession>,
     pub(super) peers: RefCache,
     pub(super) peers_full: PeerCache,
+    pub(super) dc_auth: Arc<DcAuth>,
 }
 
 impl PyClient {
@@ -38,6 +40,7 @@ impl PyClient {
             session: Arc::clone(&self.session),
             peers: Arc::clone(&self.peers),
             peers_full: Arc::clone(&self.peers_full),
+            dc_auth: Arc::clone(&self.dc_auth),
         }
     }
 

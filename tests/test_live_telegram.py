@@ -24,6 +24,7 @@ import zlib
 import pytest
 from oxigram import Client
 from oxigram.enums import MessageMediaType, ParseMode
+from oxigram.errors import BadRequest
 from oxigram.types import (
     Document,
     InlineKeyboardButton,
@@ -703,6 +704,22 @@ def test_raw_invoke(tmp_path, session_dir):
                 )
                 assert type(resolved).__name__ == "ResolvedPeer"
                 assert resolved.users or resolved.chats
+
+    asyncio.run(main())
+
+
+def test_inline_edits_are_logged_in_on_every_dc(tmp_path, session_dir):
+    """An inline message is edited on the DC its id names, where the bot's
+    login must be copied first. The ids are made up, so Telegram refuses
+    them, but not with AUTH_KEY_UNREGISTERED (401)."""
+
+    async def main():
+        async with make_client(session_dir) as app:
+            for dc_id in (1, 2, 4, 5):
+                packed = struct.pack("<iqiq", dc_id, 1, 1, 1)
+                inline_id = base64.urlsafe_b64encode(packed).decode().rstrip("=")
+                with pytest.raises(BadRequest):
+                    await app.edit_inline_text(inline_id, "x")
 
     asyncio.run(main())
 

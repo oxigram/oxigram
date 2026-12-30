@@ -103,6 +103,7 @@ impl PyClient {
             handle,
             peers: Arc::new(Mutex::new(HashMap::new())),
             peers_full: Arc::new(Mutex::new(HashMap::new())),
+            dc_auth: Arc::default(),
             updates_rx: Mutex::new(Some(updates_rx)),
             stream: Arc::new(Mutex::new(None)),
             cancel_slot: Mutex::new(None),

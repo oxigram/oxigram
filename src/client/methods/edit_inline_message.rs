@@ -75,23 +75,22 @@ impl PyClient {
                 Some(_) => resolve_mention_entities(&ctx.session, entities).await,
                 None => None,
             };
-            ctx.client
-                .invoke_in_dc(
-                    dc_id,
-                    &tl::functions::messages::EditInlineBotMessage {
-                        no_webpage: !link_preview,
-                        invert_media,
-                        id,
-                        // a rich message replaces the text
-                        message: if rich_message.is_some() { None } else { text },
-                        media,
-                        reply_markup,
-                        entities,
-                        rich_message,
-                    },
-                )
-                .await
-                .map_err(|e| invocation_payload(&e))
+            ctx.invoke_in_dc(
+                dc_id,
+                &tl::functions::messages::EditInlineBotMessage {
+                    no_webpage: !link_preview,
+                    invert_media,
+                    id,
+                    // a rich message replaces the text
+                    message: if rich_message.is_some() { None } else { text },
+                    media,
+                    reply_markup,
+                    entities,
+                    rich_message,
+                },
+            )
+            .await
+            .map_err(|e| invocation_payload(&e))
         })
         .await
     }

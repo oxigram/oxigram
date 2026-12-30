@@ -18,6 +18,7 @@ mod bots;
 mod calls;
 mod checklists;
 mod context;
+mod dc_auth;
 // Also used by `file_id` and `migration`.
 pub(crate) mod bridge;
 mod downloads;
@@ -51,6 +52,7 @@ use pyo3::prelude::*;
 use tokio::sync::{mpsc, oneshot};
 
 use crate::client::context::{PeerCache, RefCache};
+use crate::client::dc_auth::DcAuth;
 
 #[pyclass]
 pub struct PyClient {
@@ -66,6 +68,8 @@ pub struct PyClient {
     /// marked chat id -> full peer object (names included). Fills the chat
     /// of `updateShortSentMessage` replies, which carry no peers.
     peers_full: PeerCache,
+    /// the logins copied to other DCs.
+    dc_auth: Arc<DcAuth>,
     /// update receiver from the sender pool, consumed by `start_updates`.
     updates_rx: Mutex<Option<mpsc::Receiver<UpdatesLike>>>,
     /// the update stream once started; the pump holds it while
